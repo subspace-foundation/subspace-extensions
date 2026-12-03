@@ -11,8 +11,8 @@ errors: [truncated, malformed]
 
 `POS_EXT` carries the positions a server relays to a client, at full precision and
 batched, in one extension message. Servers send it and clients receive it, and only
-when the client has been granted `positions_ext`. **This page is a draft without
-vectors**: it fixes the layout so that implementations and vectors can follow.
+when the client has been granted `positions_ext`. Its conformance vectors are in
+[`conformance/vectors/positions-ext/`](../conformance/vectors/positions-ext/).
 
 ## Compatibility
 
@@ -113,7 +113,10 @@ b0 04               energy = 1200
 - **`decode`** — input `bytes_hex`, the frame body. Result
   `{ "base_time", "records": [ { "pid", "dt", "x", "y", "vx", "vy", "rotation", "status", "bounty", "energy"?, "extra_hex"?, "weapon"?, "latency"?, "ext_hex"? } ] }`,
   or an error.
-- **`encode`** — the inverse: input the decode result; output `bytes_hex`.
+- **`encode`** — the inverse: input the decode result; output `bytes_hex`. It refuses,
+  as `malformed`, anything `decode` would refuse and any value the layout cannot hold:
+  no records or more than 255, an `x` or `y` outside the `i24` range
+  (−2^23 to 2^23 − 1), or more than 255 extension bytes.
 
 ## Errors
 
