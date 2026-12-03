@@ -1,7 +1,7 @@
 ---
 id: tile-layer
 title: Tile layer (TILE_LAYER)
-version: 0.1.0
+version: 0.1.1
 status: draft
 ops: [decode, encode, apply]
 errors: [truncated, unknown_kind, malformed]
@@ -81,6 +81,7 @@ The body of the extension frame. Little-endian.
 A message is applied whole or not at all: a receiver that finds any error in
 a body ignores the whole message. Bytes after the last field of a kind are
 ignored, as on every [extension message body](extension-packet.md#message-bodies).
+An encoder writes the fields of the kind and nothing after them.
 
 ### `SET` (kind 1)
 
@@ -176,3 +177,11 @@ No fields: every cell of the overlay becomes 0.
 - Because the map checksum ignores the overlay, a client cannot use the
   overlay to pass a modified map, and a server cannot use it to make a classic
   client fail its checksum.
+
+## Changes
+
+- **0.1.1** — Vectors only, no change on the wire. `encode-fill-whole-map`
+  expected a stray byte after `tile` and now expects the 10-byte body.
+  `encode-reset-trailing-ignored` expected bytes no message field produces and
+  is removed. Its decode twin still checks that trailing bytes are ignored. The
+  page now states that an encoder writes nothing after the last field.
