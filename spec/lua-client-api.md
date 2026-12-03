@@ -1,0 +1,222 @@
+---
+id: lua-client-api
+title: Lua client pack API
+version: 0.1.0
+status: draft
+ops: [run]
+errors: []
+---
+
+# Lua client pack API
+
+What a client pack's script can do: the hooks the client calls, the `oss`
+functions it can call, and how it draws and receives input. Scripts run in the
+[Lua sandbox](lua-sandbox.md), which sets the language, globals and limits.
+This page adds the `client` profile. Clients implement it; the
+[server module API](lua-server-api.md) is separate and shares only the
+sandbox.
+
+## Compatibility
+
+The API is versioned by the manifest's `api_version` (this page is API 1),
+and a client refuses a pack written for a newer API
+([pack format](pack-format.md#compatibility-gates)). Within API 1, new
+functions and hooks may be added; existing ones do not change meaning.
+
+The script is a view and a request: it draws, plays sounds and asks the server
+for things. The server decides everything that affects play. A script never
+sees more than the client is already allowed to draw, and never sends as
+another pack.
+
+## Hooks
+
+The client calls these globals when the script defines them, each as one call
+with its own budget. All are optional.
+
+| Hook | When | Arguments |
+|---|---|---|
+| `on_load()` | After the main chunk, when the pack starts. | |
+| `on_unload()` | Before the pack stops or is replaced by a reload. | |
+| `on_arena_enter(name)` | The player entered an arena. | arena name |
+| `on_arena_leave()` | The player left the arena. | |
+| `on_tick(dt)` | Every client frame or logic tick. | seconds since the last tick |
+| `on_draw_world(g)` | While the world is drawn, in world pixels. | drawing context |
+| `on_draw_hud(ui)` | While the HUD is drawn, in screen pixels. | [drawing context](#drawing) |
+| `on_ui_event(ev)` | [Input](#input) for this pack. | event table |
+| `on_ext(payload)` | `DATA` arrived for this pack. | payload string |
+
+An error in `on_load` is reported, and the pack keeps running; a failure in
+the main chunk means the pack never starts. On [reload](lua-sandbox.md#reload)
+the new main chunk runs first, then the old `on_unload`, then the new
+`on_load`.
+
+## The oss table
+
+| Function | Returns |
+|---|---|
+| `oss.send(payload)` | `true` if queued, `false` if over quota. |
+| `oss.sound(asset, volume?, x?, y?)` | `true` if played, `false` otherwise. |
+| `oss.me()` | The player's own state, or `nil`. |
+| `oss.visible_players()` | A list of visible players. |
+| `oss.arena_name()` | The arena name, or `nil`. |
+| `oss.bind_key(key)` | `true` if the key is now bound to the pack. |
+
+A wrong argument type is a runtime error in every function. Client scripts
+have no `server`, `on` or `store` globals.
+
+### Send and receive
+
+`oss.send(payload)` sends `payload` (a string of raw bytes) to the server as an
+extension [`DATA`](extension-packet.md#data-both-0x10) frame. The host stamps
+the frame with the pack's own `pack_idx`. No function takes a pack index, and
+extra arguments are ignored, so a script cannot send as another pack.
+
+- The payload is at most 472 bytes, the default frame limit minus the header.
+  More is a `limit` error.
+- At most 20 sends per pack per second of host time, counted in whole
+  seconds (0–999 ms, 1000–1999 ms, …). Further sends in that second return
+  `false` and send nothing.
+
+`on_ext(payload)` receives the payload of each `DATA` frame on the pack's own
+`pack_idx`, as a string. It never receives another pack's data.
+
+### Sound
+
+`oss.sound(asset, volume, x, y)` plays one of the pack's sounds. `asset` is
+the sound's pack path. `volume` defaults to 1 and is clamped to 0–1. `x` and
+`y`, when given, place the sound in the world in pixels; otherwise it plays
+without position. It returns `false`, without error, for a path the pack does
+not contain, and after 8 sounds in a second of host time.
+
+### Game state
+
+All of these return copies. Changing a returned table changes nothing in the
+client.
+
+- `oss.me()` returns `{ pid, name, ship, freq, x, y }` for the player, or `nil`
+  before the client knows them. A field is `nil` when the client does not know
+  it.
+- `oss.visible_players()` returns a list of the same tables for the players
+  the client would draw without any pack: no more.
+- `oss.arena_name()` returns the arena name, or `nil` outside an arena.
+
+## Drawing
+
+`on_draw_hud(ui)` receives a drawing context. The same functions are on the
+world context `g` of `on_draw_world`, in world pixels with the game's camera.
+
+| Function | Draws |
+|---|---|
+| `ui.panel(x, y, w, h, opts?)` | A panel; `opts.title` is its title. |
+| `ui.text(x, y, text, opts?)` | Text. |
+| `ui.button(x, y, w, h, label, opts?)` | A button; `opts.id` names it in click events. |
+| `ui.image(asset, x, y, w?, h?)` | One of the pack's images. |
+
+`ui.width`, `ui.height` and `ui.scale` give the screen size in pixels and the
+player's UI scale. Coordinates are numbers; anything else is a runtime error.
+
+- A context is valid only during the hook it was passed to. Using a saved
+  context later is a runtime error.
+- At most 1000 drawing calls per hook call; more is a `limit` error.
+- Drawing is immediate: what the hook draws this frame is what is shown this
+  frame.
+
+## Input
+
+`on_ui_event(ev)` receives:
+
+- `{ kind = "key", key = name, down = true|false }` for a key bound to the
+  pack, and
+- `{ kind = "click", id = button_id }` for a click on one of the pack's
+  buttons.
+
+A pack asks for a key with `oss.bind_key(name)`, usually in `on_load`. Key
+names are the client's names (`"F3"`, `"1"`, `"A"`). The client refuses
+(returns `false` for) any key bound to firing, steering, thrust, chat or the
+client's menus, and the player MAY rebind a pack's keys. While a pack panel has
+keyboard focus, the client MAY also deliver digit keys. Packs never receive
+events for keys they were refused: they cannot take fire, steering or chat.
+
+## Lifecycle
+
+A pack starts when it is loaded (on connect, or after download) and stops when
+the player leaves the zone, the pack is disabled, or the client unloads it.
+Disabling follows the [sandbox rules](lua-sandbox.md#overruns-and-disabling):
+the pack stops drawing and sending, the player keeps flying, and the client
+says which pack stopped and why.
+
+## Example: Voice Menu
+
+The Voice Menu pack's script, in full: F3 opens a menu, a digit or a click
+requests a clip, and a `PLAY` message from the server plays it. Its messages
+are defined on the [Voice Menu](voice-menu.md) page.
+
+```lua
+-- example.voice-menu
+local OPEN, N = false, 3
+local MSG_REQ, MSG_PLAY = 0x01, 0x02
+local CLIPS = { 'sounds/clip1.wav', 'sounds/clip2.wav', 'sounds/clip3.wav' }
+
+function on_load() oss.bind_key('F3') end
+
+local function request(id)
+  if id >= 1 and id <= N then oss.send(string.char(MSG_REQ, id)) end
+end
+
+function on_ui_event(ev)
+  if ev.kind == 'key' and ev.key == 'F3' and ev.down then
+    OPEN = not OPEN
+  elseif OPEN and ev.kind == 'key' and ev.down and ev.key >= '1' and ev.key <= '3' then
+    request(tonumber(ev.key))
+  elseif ev.kind == 'click' and ev.id and ev.id:find('^clip:') then
+    request(tonumber(ev.id:sub(6)))
+  end
+end
+
+function on_draw_hud(ui)
+  if not OPEN then return end
+  ui.panel(20, 80, 240, 120, { title = 'Voice' })
+  for i = 1, N do
+    ui.button(28, 88 + i * 28, 200, 24, i .. '  clip ' .. i, { id = 'clip:' .. i })
+  end
+end
+
+function on_ext(payload)
+  if #payload >= 2 and payload:byte(1) == MSG_PLAY then
+    local clip = CLIPS[payload:byte(2)]
+    if clip then oss.sound(clip, 1.0) end
+  end
+end
+```
+
+## Operations
+
+The [`run`](lua-sandbox.md#operations) operation with `profile` `"client"`.
+`host` is the test client's state:
+
+| Member | Meaning |
+|---|---|
+| `pack_idx` | The pack index the host stamps on sends. |
+| `me` | The table `oss.me()` returns, or `null`. |
+| `visible_players` | The list `oss.visible_players()` returns. |
+| `arena_name` | What `oss.arena_name()` returns. |
+| `sounds` | The pack's sound paths. |
+| `reserved_keys` | Keys `oss.bind_key` refuses. |
+
+The load step runs the main chunk and then `on_load`; its outcome carries the
+main chunk's values and the effects of both. Effects, besides `print`:
+
+- `{ "send": { "pack_idx", "payload_hex" } }`
+- `{ "sound": { "asset", "volume", "x", "y" } }`, with `null` for no position
+- `{ "ui": { "op", ... } }` with `op` `"panel"` (`x, y, w, h, title`), `"text"`
+  (`x, y, text`), `"button"` (`x, y, w, h, label, id`) or `"image"`
+  (`asset, x, y, w, h`), and `null` for absent options
+
+## Security considerations
+
+- The pack index is the host's, never the script's.
+- Game state is limited to what the client already draws, so a pack is not a
+  wallhack.
+- Reserved keys keep a pack from firing, steering or chatting for the player.
+- Send and sound quotas, and the drawing cap, bound what a runaway script can
+  do inside its budget.
