@@ -1,0 +1,441 @@
+---
+id: extension-packet
+title: Extension packet and capability handshake
+version: 0.1.0
+status: draft
+ops: [decode, encode, check_ack]
+errors: [truncated, wrong_type, unknown_proto, unknown_msg, length_mismatch, oversize, bad_pack_idx, malformed, not_offered]
+---
+
+# Extension packet and capability handshake
+
+Every Open SubSpace extension travels in one game packet type, the **extension
+frame**, in both directions. A client that wants extensions offers its
+capabilities and installed packs with `CAPS` right after login; a server that
+supports extensions answers with `CAPS_ACK`, granting a subset and assigning
+each pack a `pack_idx`. From then on, packs exchange opaque `DATA` on their
+`pack_idx`, and the host features the two sides agreed on (extended positions,
+live tile layers, ship visuals, compression, larger datagrams, another
+transport, login tokens) are switched on.
+
+Clients and servers both implement this page. The pack format and the Lua APIs
+that sit on top of it are separate pages.
+
+## Compatibility
+
+A peer that never sends `CAPS` plays exactly as today. The handshake is the
+only way into extensions, and it is opt-in from the client side:
+
+- A server MUST NOT send an extension frame to a peer that has not sent a
+  valid `CAPS` in the current session. Original clients never send `CAPS`, so
+  they never see an extension frame.
+- A client MUST NOT send any extension frame other than `CAPS` until it has
+  received `CAPS_ACK`. A server without extension support ignores the `CAPS`
+  (servers log and drop unknown packet types); the client then stays classic.
+  A client SHOULD stop waiting for `CAPS_ACK` and continue as classic after
+  5 seconds, and MUST NOT hold gameplay waiting for it.
+- The login packets (C2S `0x09` and `0x24`) and their responses are not
+  changed. Their sizes are fixed and old servers check them.
+- No other new packet type is used. A new feature is a new `msg` value in a
+  new `proto`, a new capability, or a `DATA` payload inside a pack. An
+  implementation MUST NOT claim further type bytes for extensions.
+- Requiring a pack to enter an arena is a server policy. A public arena MUST
+  NOT require the extension handshake.
+
+### Type byte
+
+The extension frame uses type byte **`0x40`** in both directions. It lies above
+every type the original protocol uses, in both directions.
+
+**This choice is draft.** It becomes final once unmodified Continuum clients
+are shown to ignore an S2C `0x40` without disconnecting
+([oss-core#2](https://github.com/subspace-foundation/oss-core/issues/2)), and
+servers without extension support are shown not to kick a C2S `0x40`. If the
+client test fails for `0x40` but passes for `0x26`, which the original client
+also ignores, the type byte becomes `0x26` with the framing on this page
+unchanged, in a new version of this page and its vectors. No other fallback is
+planned. Until then this page stays at 0.x.
+
+## Frame header
+
+Little-endian. Every extension frame starts with an 8-byte header:
+
+| Offset | Size | Type | Field | Meaning |
+|---|---|---|---|---|
+| 0 | 1 | u8 | `type` | `0x40` |
+| 1 | 1 | u8 | `proto` | Wire version of everything after this byte. This page defines `1`. |
+| 2 | 1 | u8 | `msg` | Message type, from the table under [Messages](#messages). |
+| 3 | 1 | u8 | `flags` | Bit 0 is [the long flag](#the-long-flag). Bits 1–7 are reserved: senders MUST set them to 0 and receivers MUST ignore them. |
+| 4 | 2 | u16 | `pack_idx` | `0xFFFF` for control messages; otherwise the pack index assigned in `CAPS_ACK`. See [`pack_idx`](#pack_idx). |
+| 6 | 2 | u16 | `len` | Number of payload bytes that follow; 0 when the long flag is set. |
+| 8 | `len` | bytes | `payload` | The message body. |
+
+Without the long flag, the frame is exactly `8 + len` bytes: fewer is
+`truncated`, more is `length_mismatch`.
+
+### Worked example
+
+A `DATA` frame for pack index 0 carrying two payload bytes:
+
+```
+40 01 10 00 00 00 02 00 01 02
+│  │  │  │  └───┘ └───┘ └───┘
+│  │  │  │    │     │     payload 01 02
+│  │  │  │    │     len = 2
+│  │  │  │    pack_idx = 0
+│  │  │  flags = 0
+│  │  msg = 0x10 DATA
+│  proto = 1
+type = 0x40
+```
+
+### The long flag
+
+A frame may travel either as an ordinary game datagram (reliable or not) or
+inside the original protocol's sized transfer, the one used for large map
+downloads. When a frame travels in a sized transfer and its payload may exceed
+65535 bytes, the sender sets flag bit 0 (**long**) and `len` to 0; the payload
+is then everything from offset 8 to the end of the transfer.
+
+- The long flag MUST NOT be used outside a sized transfer. A receiver that
+  sees it on a datagram reports `malformed`.
+- With the long flag set, `len` MUST be 0, otherwise `malformed`.
+- A frame in a sized transfer MAY instead leave the long flag clear and use
+  `len` as usual.
+
+### Size limits
+
+- A frame sent as a datagram MUST NOT exceed the **frame limit**: 480 bytes
+  by default, or `max_datagram − 32` once `max_datagram` has been granted (see
+  [Capabilities](#capabilities)). The 32 bytes are left for the core,
+  reliable and encryption headers around the frame. A larger frame is
+  `oversize`.
+- A frame in a sized transfer MUST NOT exceed 16 MiB (16 777 216 bytes)
+  including its header. A larger frame is `oversize`.
+
+Anything larger than the frame limit, such as a pack archive or a long
+catalogue, goes in a sized transfer.
+
+### `pack_idx`
+
+`DATA` frames MUST carry the `pack_idx` assigned to their pack in `CAPS_ACK`
+and MUST NOT use `0xFFFF`. Every other message is a control message and MUST
+use `0xFFFF`. A frame that breaks either rule is `bad_pack_idx`.
+
+A receiver drops `DATA` whose `pack_idx` was not assigned in this session.
+`pack_idx` values are per session: the same pack may have different indexes
+for different clients. A host stamps `pack_idx` on everything a pack sends;
+scripts never choose it.
+
+### Unknown proto and msg
+
+A receiver MUST ignore a frame with a `proto` it does not implement
+(`unknown_proto`) or a `msg` it does not know (`unknown_msg`), and MUST NOT
+disconnect the peer for it. `proto` is checked as soon as byte 1 is read,
+because the rest of the header may differ in another version.
+
+`msg` values not listed on this page are reserved for later versions of this
+page.
+
+## Messages
+
+| msg | Name | Direction | Control | Body |
+|---|---|---|---|---|
+| `0x01` | `CAPS` | C2S | yes | [CAPS](#caps-c2s-0x01) |
+| `0x02` | `CAPS_ACK` | S2C | yes | [CAPS_ACK](#caps_ack-s2c-0x02) |
+| `0x03` | `PACK_WANT` | C2S | yes | [PACK_WANT](#pack_want-c2s-0x03) |
+| `0x04` | `PACK_BLOB` | S2C | yes | [PACK_BLOB](#pack_blob-s2c-0x04) |
+| `0x05` | `PACK_UNAVAILABLE` | S2C | yes | [PACK_UNAVAILABLE](#pack_unavailable-s2c-0x05) |
+| `0x10` | `DATA` | both | no | [DATA](#data-both-0x10) |
+| `0x11` | `TILE_LAYER` | S2C | yes | [TILE_LAYER](#tile_layer-s2c-0x11) |
+| `0x12` | `SHIP_VISUAL` | S2C | yes | [SHIP_VISUAL](#ship_visual-s2c-0x12) |
+
+A message sent in the wrong direction is ignored.
+
+### Message bodies
+
+A receiver MUST ignore bytes after the last field a body defines, so that a
+later minor version can append fields without a new `proto`. Fields before
+that point are strict: a body that ends early is `truncated`, and a value
+outside the range this page gives is `malformed`. Encoders MUST NOT append
+bytes this page does not define.
+
+### `CAPS` (C2S, 0x01)
+
+Sent once per session by the client, as a reliable datagram, right after the
+login response. A server answers the first valid `CAPS` of a session and
+ignores any later one.
+
+| Size | Type | Field | Meaning |
+|---|---|---|---|
+| 1 | u8 | `ext_protocol` | Highest extension protocol the client implements; `1` here. 0 is `malformed`. |
+| 1 | u8 | `api_version` | Highest pack script API version the client implements. 0 is `malformed`. |
+| 1 | u8 | `cap_count` | Number of capability entries. |
+| … | | caps | `cap_count` [capability entries](#capabilities). |
+| 1 | u8 | `pack_count` | Number of pack entries. |
+| … | | packs | `pack_count` [pack entries](#pack-entry): packs the client already holds. |
+
+The pack list is a hint: a client lists the packs that fit in the frame, and
+fetches anything else it needs after `CAPS_ACK`.
+
+Worked example: `compress` (zstd) and `max_datagram` 1200 offered, one pack
+held:
+
+```
+40 01 01 00 ff ff 44 00          header: CAPS, control, len 68
+01 01                            ext_protocol 1, api_version 1
+02                               2 capabilities
+04 01 01                         compress, 1 byte: zstd
+05 02 b0 04                      max_datagram, 2 bytes: 1200
+01                               1 pack
+12 6578616d706c652e766f6963652d6d656e75   id "example.voice-menu"
+01 00 00 00 00 00                version 1.0.0
+11 × 32                          sha256
+```
+
+### `CAPS_ACK` (S2C, 0x02)
+
+The server's answer to `CAPS`.
+
+| Size | Type | Field | Meaning |
+|---|---|---|---|
+| 1 | u8 | `ext_protocol` | Protocol chosen; at most the client's. 0 is `malformed`. |
+| 1 | u8 | `cap_count` | Number of granted capability entries. |
+| … | | caps | Granted [capability entries](#capabilities). |
+| 1 | u8 | `pack_count` | Number of pack entries. |
+| … | | packs | Each a [pack entry](#pack-entry) followed by `u8 pack_flags` and `u16 pack_idx`. |
+
+`pack_flags`: bit 0 = required, bit 1 = optional. Exactly one of the two MUST
+be set; bits 2–7 are reserved (send 0, ignore). `pack_idx` MUST be in
+`0`–`0xFFFE` and unique within the message. Breaking either rule is
+`malformed`. In `CAPS_ACK`, a `compress` or `transport` entry MUST name exactly
+one id the receiver knows, and an unknown capability id is `malformed`, since
+the server can only grant what the client offered.
+
+A client fetches required packs it lacks with `PACK_WANT` before entering an
+arena that requires them. The server holds arena entry until they are ready,
+or refuses it with its usual refusal; it never changes the login response.
+
+Worked example: granting zstd and a 1000-byte `max_datagram`, with the pack
+above required at index 0:
+
+```
+40 01 02 00 ff ff 46 00          header: CAPS_ACK, control, len 70
+01                               ext_protocol 1
+02  04 01 01  05 02 e8 03        compress zstd, max_datagram 1000
+01                               1 pack
+12 6578616d706c652e766f6963652d6d656e75 01 00 00 00 00 00 11 × 32
+01                               pack_flags: required
+00 00                            pack_idx 0
+```
+
+The frame limit for this session becomes 1000 − 32 = 968 bytes.
+
+### `PACK_WANT` (C2S, 0x03)
+
+| Size | Type | Field |
+|---|---|---|
+| 32 | bytes | `sha256` of the wanted pack archive |
+
+```
+40 01 03 00 ff ff 20 00  11 × 32
+```
+
+### `PACK_BLOB` (S2C, 0x04)
+
+| Size | Type | Field |
+|---|---|---|
+| 32 | bytes | `sha256` |
+| 4 | u32 | `zip_len` |
+| `zip_len` | bytes | the archive |
+
+Sent in a sized transfer, normally with the long flag. The client MUST check
+that the SHA-256 of the archive equals `sha256` before storing or using it,
+and discards it otherwise. The archive's format is the pack format page's
+business; this page carries the bytes.
+
+```
+40 01 04 01 ff ff 00 00          header: PACK_BLOB, long flag, len 0
+11 × 32                          sha256
+06 00 00 00                      zip_len 6
+50 4b 05 06 00 00                archive bytes (an invented stub)
+```
+
+### `PACK_UNAVAILABLE` (S2C, 0x05)
+
+| Size | Type | Field | Meaning |
+|---|---|---|---|
+| 32 | bytes | `sha256` | The hash asked for. |
+| 1 | u8 | `reason` | 1 not found, 2 refused, 3 busy (try later). Other values are reported as is and treated as refused. |
+
+### `DATA` (both, 0x10)
+
+The whole payload belongs to the pack at `pack_idx`. Its layout is defined by
+that pack (for example [Voice Menu](voice-menu.md)). A `DATA` payload SHOULD
+fit the frame limit; larger ones go in a sized transfer.
+
+### `TILE_LAYER` (S2C, 0x11)
+
+A live overlay of map tiles, sent only when `tile_layer` was granted. The body
+is opaque in this version and is defined by a later version of this page.
+Receivers that have not been granted `tile_layer` ignore it.
+
+### `SHIP_VISUAL` (S2C, 0x12)
+
+Tells clients how to draw and collide another player's ship when a pack
+changes it. Sent only when `ship_visual` was granted.
+
+| Size | Type | Field | Meaning |
+|---|---|---|---|
+| 2 | u16 | `pid` | Player id. |
+| 2 | u16 | `radius_px` | Collision radius in pixels; 0 means the stock radius. |
+| 1 | u8 | `ship_kind` | 0–7, the eight ships. Other values are `malformed`. |
+| 1 | u8 | `vis_flags` | Bit 0: a sprite id follows. Bits 1–7 reserved. |
+| 2 | u16 | `sprite_id` | Present only when bit 0 is set: a sprite from one of the player's packs. |
+
+```
+40 01 12 00 ff ff 06 00  2a 00 14 00 04 00   pid 42, radius 20, ship 4, no sprite
+```
+
+## Capabilities
+
+Capabilities are a list of entries, each:
+
+| Size | Type | Field |
+|---|---|---|
+| 1 | u8 | `cap_id` |
+| 1 | u8 | `value_len` |
+| `value_len` | bytes | `value` |
+
+| cap_id | Name | Value | When both sides have it | Without it |
+|---|---|---|---|---|
+| `0x01` | `positions_ext` | none | Extended position payloads. | Original position packets. |
+| `0x02` | `tile_layer` | none | `TILE_LAYER` messages. | Doors and bricks only. |
+| `0x03` | `ship_visual` | none | `SHIP_VISUAL` messages. | Stock radius and sprite for everyone. |
+| `0x04` | `compress` | list of u8 algorithm ids, in preference order: `0x01` zstd | Large reliable payloads may be compressed with the chosen algorithm. | Uncompressed. |
+| `0x05` | `max_datagram` | u16 N, 512–1400 | Both peers accept core datagrams up to N bytes. N SHOULD NOT exceed 1200. | 512. |
+| `0x06` | `transport` | list of u8 transport ids, in preference order: `0x01` QUIC | The session may move to the chosen transport. | Stay on UDP. |
+| `0x07` | `login_token` | none | The login password field may be empty, with a token sent over the extension frame. | Classic password login. |
+
+`ext_protocol` is a field of `CAPS` and `CAPS_ACK` rather than a capability
+entry. Ids `0x08`–`0xFF` are reserved for later versions; `0x00` is never
+used. Encoders SHOULD write entries in ascending `cap_id` order; decoders MUST
+accept any order. How each feature behaves is defined by its own page; this
+page only negotiates it.
+
+Rules for decoding a capability list (in `CAPS`; `CAPS_ACK` adds the rules
+under [CAPS_ACK](#caps_ack-s2c-0x02)):
+
+- `cap_id` 0, or the same `cap_id` twice, is `malformed`.
+- An unknown `cap_id` is skipped using `value_len`.
+- A capability with no value MUST have `value_len` 0, otherwise `malformed`.
+- `max_datagram` MUST have `value_len` 2 and N in 512–1400, otherwise
+  `malformed`.
+- A `compress` or `transport` list MUST be non-empty, without id 0 or
+  duplicates, otherwise `malformed`. Unknown ids in it are dropped; if none is
+  left, the capability counts as not offered.
+
+### Granting capabilities
+
+A `CAPS_ACK` MUST NOT grant anything the `CAPS` did not offer:
+
+- every granted capability was offered;
+- a granted `compress` or `transport` names one id from the offered list;
+- a granted `max_datagram` is at most the offered N;
+- `ext_protocol` is at most the client's.
+
+A client that receives a `CAPS_ACK` breaking any of these reports
+`not_offered`, ignores the `CAPS_ACK` and stays classic for the session.
+
+## Pack entry
+
+| Size | Type | Field | Meaning |
+|---|---|---|---|
+| 1 | u8 | `id_len` | 1–64, otherwise `malformed`. |
+| `id_len` | bytes | `id` | Pack id: lower-case ASCII letters, digits, `.`, `-`, `_` only, otherwise `malformed`. |
+| 6 | u16 × 3 | `version` | major, minor, patch. |
+| 32 | bytes | `sha256` | SHA-256 of the pack archive. |
+
+## Decoding order
+
+A decoder checks, in this order, and stops at the first failure:
+
+1. No bytes: `truncated`.
+2. Byte 0 is not the extension type: `wrong_type`.
+3. Fewer than 2 bytes: `truncated`.
+4. `proto` is not 1: `unknown_proto`.
+5. Fewer than 8 bytes: `truncated`.
+6. In a datagram: the long flag is set, `malformed`; more bytes than the frame
+   limit, `oversize`. In a sized transfer: more than 16 MiB, `oversize`.
+7. Long flag set with `len` not 0: `malformed`. Otherwise, fewer than `len`
+   bytes after the header: `truncated`; more: `length_mismatch`.
+8. `msg` unknown: `unknown_msg`.
+9. `pack_idx` rule broken: `bad_pack_idx`.
+10. The body, field by field: `truncated` or `malformed`.
+
+The order matters only for which code a conformance case expects; a receiver
+drops the frame in every case.
+
+## Operations
+
+Vectors use these operations. Bytes are hex, as in
+[the vector format](../conformance/README.md#value-conventions).
+
+- **`decode`** — input `{ "bytes_hex", "via", "max_frame"? }`. `via` is
+  `"datagram"` or `"sized"`: how the frame arrived. `max_frame` is the frame
+  limit for datagrams (default 480). The result is
+  `{ "msg", "pack_idx", "long", "body" }`, where `msg` is the lower-case name
+  (`"caps"`, `"caps_ack"`, `"pack_want"`, `"pack_blob"`, `"pack_unavailable"`,
+  `"data"`, `"tile_layer"`, `"ship_visual"`) and `body` is:
+  - `caps`: `{ "ext_protocol", "api_version", "caps", "packs" }`
+  - `caps_ack`: `{ "ext_protocol", "caps", "packs" }`, each pack also with
+    `"required"` (boolean) and `"pack_idx"`
+  - `pack_want`: `{ "sha256_hex" }`
+  - `pack_blob`: `{ "sha256_hex", "zip_hex" }`
+  - `pack_unavailable`: `{ "sha256_hex", "reason" }`
+  - `data`: `{ "data_hex" }`
+  - `tile_layer`: `{ "body_hex" }`
+  - `ship_visual`: `{ "pid", "radius_px", "ship_kind", "sprite_id" }`, with
+    `sprite_id` `null` when absent
+
+  `caps` is an object holding only the known capabilities that were present:
+  flag capabilities as `true`, `compress` and `transport` as lists of names
+  (`"zstd"`, `"quic"`) in the order received, `max_datagram` as a number.
+  A pack is `{ "id", "version": "major.minor.patch", "sha256_hex" }`.
+- **`encode`** — input `{ "via", "frame" }`, where `frame` has the shape
+  `decode` returns. The result is `{ "bytes_hex" }`. Capabilities are written
+  in ascending `cap_id` order. Encoding refuses what decoding would refuse
+  (`bad_pack_idx`, `oversize`, the long flag in a datagram as `malformed`).
+- **`check_ack`** — input `{ "caps_hex", "ack_hex" }`: a `CAPS` frame and the
+  `CAPS_ACK` frame answering it, both as datagrams. Decodes both (their errors
+  apply), then checks [Granting capabilities](#granting-capabilities). The
+  result is `{ "ext_protocol", "caps", "max_frame" }`: the chosen protocol,
+  the granted capabilities, and the session's new frame limit.
+
+## Errors
+
+- **`truncated`** — the input ended before a complete header, payload or field.
+- **`wrong_type`** — byte 0 is not the extension type.
+- **`unknown_proto`** — `proto` is not one this receiver implements. Ignore the frame.
+- **`unknown_msg`** — `msg` is not one this receiver knows. Ignore the frame.
+- **`length_mismatch`** — more bytes follow the header than `len` says.
+- **`oversize`** — the frame exceeds its size limit.
+- **`bad_pack_idx`** — a control message not on `0xFFFF`, or `DATA` on `0xFFFF`.
+- **`malformed`** — a field outside its allowed values, or the long flag misused.
+- **`not_offered`** — a `CAPS_ACK` grants something its `CAPS` did not offer.
+
+## Security considerations
+
+- Every error means the frame is dropped. A receiver MUST NOT disconnect a
+  peer for `unknown_proto` or `unknown_msg`, and a client MUST NOT disconnect
+  for any malformed frame. A server MAY apply its usual abuse and flood limits
+  to a peer that keeps sending bad frames.
+- Counts come from the wire (`cap_count`, `pack_count`, `zip_len`): a decoder
+  MUST check each against the bytes actually present and MUST NOT allocate from
+  a count before that check.
+- `PACK_BLOB` archives are untrusted until their hash matches, and remain
+  untrusted input to the pack loader after that.
+- A server MUST NOT accept `DATA` on a `pack_idx` it did not assign to that
+  client, so a pack cannot speak for another.
+- Granting `max_datagram` raises the frame limit only after `CAPS_ACK` has been
+  sent and received; frames before that use 480.
