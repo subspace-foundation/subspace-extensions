@@ -1,7 +1,9 @@
 name: CI
 on:
   push:
-    branches: [main]
+    # Task branches too: pull_request events from some accounts start no runs,
+    # and the required `ci` check is per commit, so a push run satisfies it.
+    branches: [main, "t/**"]
   pull_request:
 
 permissions:
