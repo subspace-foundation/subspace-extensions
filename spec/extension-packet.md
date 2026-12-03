@@ -1,7 +1,7 @@
 ---
 id: extension-packet
 title: Extension packet and capability handshake
-version: 0.1.0
+version: 0.2.0
 status: draft
 ops: [decode, encode, check_ack]
 errors: [truncated, wrong_type, unknown_proto, unknown_msg, length_mismatch, oversize, bad_pack_idx, malformed, not_offered]
@@ -147,8 +147,8 @@ page.
 | `0x04` | `PACK_BLOB` | S2C | yes | [PACK_BLOB](#pack_blob-s2c-0x04) |
 | `0x05` | `PACK_UNAVAILABLE` | S2C | yes | [PACK_UNAVAILABLE](#pack_unavailable-s2c-0x05) |
 | `0x10` | `DATA` | both | no | [DATA](#data-both-0x10) |
-| `0x11` | `TILE_LAYER` | S2C | yes | [TILE_LAYER](#tile_layer-s2c-0x11) |
-| `0x12` | `SHIP_VISUAL` | S2C | yes | [SHIP_VISUAL](#ship_visual-s2c-0x12) |
+| `0x11` | `TILE_LAYER` | S2C | yes | [TILE_LAYER](#tile_layer-s2c-0x11), body in [tile-layer](tile-layer.md) (draft) |
+| `0x12` | `SHIP_VISUAL` | S2C | yes | [SHIP_VISUAL](#ship_visual-s2c-0x12), rules in [ship-visual](ship-visual.md) (draft) |
 | `0x13` | `POS_EXT` | S2C | yes | [positions-ext](positions-ext.md) (draft) |
 
 A message sent in the wrong direction is ignored.
@@ -277,25 +277,30 @@ fit the frame limit; larger ones go in a sized transfer.
 
 ### `TILE_LAYER` (S2C, 0x11)
 
-A live overlay of map tiles, sent only when `tile_layer` was granted. The body
-is opaque in this version and is defined by a later version of this page.
-Receivers that have not been granted `tile_layer` ignore it.
+A change to the arena's live overlay of map tiles, sent only when `tile_layer`
+was granted. The body is defined by the [tile layer](tile-layer.md) page; the
+frame decoder here passes it on as bytes. Receivers that have not been granted
+`tile_layer` ignore it.
 
 ### `SHIP_VISUAL` (S2C, 0x12)
 
-Tells clients how to draw and collide another player's ship when a pack
-changes it. Sent only when `ship_visual` was granted.
+Tells clients how to draw and collide another player's ship when a server
+module changes it. Sent only when `ship_visual` was granted. When it is sent
+and what clients do with it is defined by the [ship visuals](ship-visual.md)
+page.
 
 | Size | Type | Field | Meaning |
 |---|---|---|---|
 | 2 | u16 | `pid` | Player id. |
-| 2 | u16 | `radius_px` | Collision radius in pixels; 0 means the stock radius. |
+| 2 | u16 | `radius_px` | Collision radius in pixels, 0–1024; 0 means the stock radius. Above 1024 is `malformed`. |
 | 1 | u8 | `ship_kind` | 0–7, the eight ships. Other values are `malformed`. |
-| 1 | u8 | `vis_flags` | Bit 0: a sprite id follows. Bits 1–7 reserved. |
-| 2 | u16 | `sprite_id` | Present only when bit 0 is set: a sprite from one of the player's packs. |
+| 1 | u8 | `vis_flags` | Bit 0: a sprite follows. Bits 1–7 reserved. |
+| 2 | u16 | `sprite_id` | Present only when bit 0 is set: a ship sheet id, 1–65535. 0 is `malformed`. |
+| 2 | u16 | `sheet_pack_idx` | Present only when bit 0 is set: the receiver's `pack_idx` of the pack holding that sheet, 0–`0xFFFE`. `0xFFFF` is `malformed`. |
 
 ```
-40 01 12 00 ff ff 06 00  2a 00 14 00 04 00   pid 42, radius 20, ship 4, no sprite
+40 01 12 00 ff ff 06 00  2a 00 14 00 04 00               pid 42, radius 20, ship 4, no sprite
+40 01 12 00 ff ff 0a 00  2a 00 30 00 04 01 07 00 01 00   pid 42, radius 48, ship 4, sheet 7 of pack_idx 1
 ```
 
 ## Capabilities
@@ -396,8 +401,9 @@ Vectors use these operations. Bytes are hex, as in
   - `pack_unavailable`: `{ "sha256_hex", "reason" }`
   - `data`: `{ "data_hex" }`
   - `tile_layer`: `{ "body_hex" }`
-  - `ship_visual`: `{ "pid", "radius_px", "ship_kind", "sprite_id" }`, with
-    `sprite_id` `null` when absent
+  - `ship_visual`: `{ "pid", "radius_px", "ship_kind", "sprite_id",
+    "sheet_pack_idx" }`, with `sprite_id` and `sheet_pack_idx` `null` when
+    absent
 
   `caps` is an object holding only the known capabilities that were present:
   flag capabilities as `true`, `compress` and `transport` as lists of names

@@ -1,7 +1,7 @@
 ---
 id: pack-format
 title: Pack format, zone declaration, download and cache
-version: 0.1.0
+version: 0.1.1
 status: draft
 ops: [validate_manifest, validate_archive, content_hash, parse_packs_setting]
 errors: []
@@ -94,7 +94,8 @@ not bytes.
 | `[files]` | in archives | table | Pack path → lower-case hex SHA-256; see [Files and hashes](#files-and-hashes). |
 
 Fields this page does not define are ignored, so later versions can add them.
-`[[ship_sheet]]` tables are reserved for a later page on ship visuals.
+`[[ship_sheet]]` tables are defined by the [ship visuals](ship-visual.md#ship-sheets)
+page; an invalid sheet does not make the pack invalid.
 
 **Entry script.** If `entry` is set, that file is the entry script and MUST be
 in the archive (`missing_entry`). If it is not set and `scripts/main.lua`
