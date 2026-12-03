@@ -1,7 +1,7 @@
 ---
 id: extension-packet
 title: Extension packet and capability handshake
-version: 0.5.0
+version: 0.5.1
 status: draft
 ops: [decode, encode, check_ack, transport_limits]
 errors: [truncated, wrong_type, unknown_proto, unknown_msg, length_mismatch, oversize, bad_pack_idx, malformed, not_offered]
@@ -540,6 +540,11 @@ Vectors use these operations. Bytes are hex, as in
 
 ## Changes
 
+- **0.5.1** — Fixes a decode vector that still expected msg `0x06` to be
+  unknown; it now uses the unassigned msg `0x07`. The wire format is unchanged.
+- **0.5.0** — Assigns msg `0x06` to `COMPRESSED`, defined in
+  [compression](compression.md). Sessions without the `compress` grant are
+  unchanged.
 - **0.4.0** — Defines what a granted `max_datagram` changes in the core
   transport: datagrams of N bytes, big-packet and sized-transfer slices of
   N − 32 bytes, and a 64-packet reliable window. It also defines when each
