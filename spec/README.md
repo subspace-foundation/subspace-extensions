@@ -1,0 +1,67 @@
+# The specification
+
+One Markdown page per feature. Each page is versioned on its own and has its own
+directory of conformance vectors, `conformance/vectors/<page id>/`.
+
+## Pages
+
+| Page | Version | Status | Vectors |
+|---|---|---|---|
+| *(none yet)* | | | |
+
+Being written:
+
+- The extension packet and the capability handshake —
+  [subspace-extensions#2](https://github.com/subspace-foundation/subspace-extensions/issues/2).
+- The pack format: manifest, archive layout, listing, download and cache —
+  [subspace-extensions#3](https://github.com/subspace-foundation/subspace-extensions/issues/3).
+- The Lua APIs for client packs and server modules, and the sandbox limits they
+  share —
+  [subspace-extensions#4](https://github.com/subspace-foundation/subspace-extensions/issues/4).
+
+Add a row to the table when a page merges.
+
+## Rules every page follows
+
+**File and id.** A page is `spec/<id>.md`, where `<id>` is lower case, digits
+and hyphens. The id never changes once merged: vectors, implementations and the
+capability handshake refer to it. Pages are flat files in `spec/`; no
+subdirectories.
+
+**Front matter.** Every page starts with YAML front matter, checked against
+[spec-page.schema.json](../conformance/schema/spec-page.schema.json):
+
+```yaml
+---
+id: example-feature
+title: Example feature
+version: 0.1.0
+status: draft          # draft | stable | deprecated; 0.x cannot be stable
+ops: [decode, encode]  # operations its vectors may use
+errors: [truncated]    # error codes its vectors may expect
+---
+```
+
+`ops` and `errors` are the page's interface to the vectors. Each op is one thing
+an implementation's test harness can do with a case's `input` (decode these
+bytes, parse this manifest, run this script), and each error is a reason it can
+refuse. Define every op and error in the page's text. The checker refuses a
+vector that uses an op or error the front matter does not list.
+
+**Normative language.** MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as
+in RFC 2119, in capitals, and only where a requirement is meant. Everything
+else is explanation.
+
+**Byte layouts** are tables of offset, size, type and meaning, little-endian
+unless the page says otherwise (as the original protocol is), with at least one
+worked example in hex. Every worked example is also a vector.
+
+**Headings are anchors.** A vector's `section` names the heading it tests by
+its GitHub anchor (lower case, spaces to hyphens, punctuation dropped). Renaming
+a heading breaks those vectors, and the checker will say so.
+
+**Invented values only.** Names, addresses, keys and captures in examples are
+made up for the page. See the disclosure rule in
+[CLAUDE.md](../CLAUDE.md#what-must-never-reach-this-repository).
+
+Start from [_template.md](_template.md).

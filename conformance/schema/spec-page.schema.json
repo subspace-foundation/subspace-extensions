@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/subspace-foundation/subspace-extensions/conformance/schema/spec-page.schema.json",
+  "title": "Open SubSpace spec page front matter",
+  "description": "The YAML front matter at the top of every spec/<id>.md page. See spec/README.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "title", "version", "status"],
+  "properties": {
+    "id": {
+      "description": "Equal to the file name without .md.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "maxLength": 64
+    },
+    "title": { "type": "string", "minLength": 1 },
+    "version": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "status": { "enum": ["draft", "stable", "deprecated"] },
+    "ops": {
+      "description": "Operations conformance cases for this page may use.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$" }
+    },
+    "errors": {
+      "description": "Error codes an implementation reports, and cases may expect.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "version": { "pattern": "^0\\." } } },
+      "then": { "properties": { "status": { "enum": ["draft", "deprecated"] } } }
+    }
+  ]
+}
