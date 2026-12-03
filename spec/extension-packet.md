@@ -1,9 +1,9 @@
 ---
 id: extension-packet
 title: Extension packet and capability handshake
-version: 0.3.0
+version: 0.4.0
 status: draft
-ops: [decode, encode, check_ack]
+ops: [decode, encode, check_ack, transport_limits]
 errors: [truncated, wrong_type, unknown_proto, unknown_msg, length_mismatch, oversize, bad_pack_idx, malformed, not_offered]
 ---
 
@@ -319,7 +319,7 @@ Capabilities are a list of entries, each:
 | `0x02` | `tile_layer` | none | `TILE_LAYER` messages. | Doors and bricks only. |
 | `0x03` | `ship_visual` | none | `SHIP_VISUAL` messages. | Stock radius and sprite for everyone. |
 | `0x04` | `compress` | list of u8 algorithm ids, in preference order: `0x01` zstd | Large reliable payloads may be compressed with the chosen algorithm. | Uncompressed. |
-| `0x05` | `max_datagram` | u16 N, 512–1400 | Both peers accept core datagrams up to N bytes. N SHOULD NOT exceed 1200. | 512. |
+| `0x05` | `max_datagram` | u16 N, 512–1400 | Core datagrams up to N bytes, larger transfer chunks and a 64-packet reliable window ([Core transport](#core-transport-with-max_datagram)). N SHOULD NOT exceed 1200. | 512-byte datagrams and the original reliable window. |
 | `0x06` | `transport` | list of u8 transport ids, in preference order: `0x01` QUIC | The session may move to the chosen transport. | Stay on UDP. |
 | `0x07` | `login_token` | none | The login password field may be empty, with a token sent over the extension frame. | Classic password login. |
 | `0x08` | `position_rate` | u8 `delay`, 1–100 ticks | The client sends positions every `delay` ticks; the server limits who receives the extra ones ([position-rate](position-rate.md)). | The arena's `Misc:SendPositionDelay`. |
@@ -356,6 +356,52 @@ A `CAPS_ACK` MUST NOT grant anything the `CAPS` did not offer:
 
 A client that receives a `CAPS_ACK` breaking any of these reports
 `not_offered`, ignores the `CAPS_ACK` and stays classic for the session.
+
+### Core transport with `max_datagram`
+
+`max_datagram` is the one capability that changes the core protocol beneath
+the extension frame: the reliable layer that carries every game packet. A
+granted N changes four limits, in both directions, for the rest of the
+session:
+
+| Limit | Without the grant | With N granted |
+|---|---|---|
+| Largest core datagram on the wire, headers and encryption included | 512 bytes | N bytes |
+| Extension frame limit for datagrams ([Size limits](#size-limits)) | 480 bytes | N − 32 bytes |
+| Largest slice of a big packet (`00 08`/`00 09`) or a sized transfer (`00 0A`), before its own header | 480 bytes | N − 32 bytes |
+| Reliable window | the original protocol's | 64 |
+
+With the grant, the **reliable window** is 64 packets each way. A receiver
+MUST accept and acknowledge a reliable packet whose sequence number is up to
+63 past the next one it expects, rather than dropping it as out of window. A
+sender MUST NOT have more than 64 reliable packets sent and unacknowledged at
+once. Within that bound how many it keeps in flight, and how it paces
+retransmissions, are its own choice.
+
+Without the grant nothing changes: a peer sends datagrams of at most 512 bytes
+and keeps the reliable window it would use with an original client. Original
+clients and servers never offer `max_datagram`, so they always get the
+original transport.
+
+**When the limits change.** Each side starts *accepting* the larger limits
+before it starts *sending* with them, so neither ever sends something the
+other would drop:
+
+1. A client that offers N accepts datagrams up to N and the 64-packet window
+   from the moment it sends `CAPS`. If the server grants less, or nothing,
+   accepting more than the server sends does no harm.
+2. A server that grants N accepts and sends with the granted limits from the
+   moment it sends `CAPS_ACK`. The client already accepts them, by rule 1.
+3. The client sends with the granted N, which may be smaller than its offer,
+   from the moment it receives the `CAPS_ACK`.
+
+A client that is not granted `max_datagram` sends with the original limits
+throughout. It MAY go back to accepting only those.
+
+**What a client offers.** A client MUST NOT offer an N larger than its path
+can carry. Behind a WebSocket relay, that is at most the relay's own
+datagram limit. Without a better idea of the path, 1200 avoids IP
+fragmentation on almost every network.
 
 ## Pack entry
 
@@ -423,6 +469,13 @@ Vectors use these operations. Bytes are hex, as in
   apply), then checks [Granting capabilities](#granting-capabilities). The
   result is `{ "ext_protocol", "caps", "max_frame" }`: the chosen protocol,
   the granted capabilities, and the session's new frame limit.
+- **`transport_limits`** — input `{ "max_datagram" }`: the granted N, or
+  `null` when `max_datagram` was not granted. The result is
+  `{ "max_datagram", "max_frame", "chunk", "reliable_window" }`, the limits of
+  [Core transport](#core-transport-with-max_datagram): the largest core
+  datagram, the frame limit, the largest transfer slice, and the reliable
+  window (`null` for the original protocol's). An N outside 512–1400 is
+  `malformed`.
 
 ## Errors
 
@@ -451,3 +504,16 @@ Vectors use these operations. Bytes are hex, as in
   client, so a pack cannot speak for another.
 - Granting `max_datagram` raises the frame limit only after `CAPS_ACK` has been
   sent and received; frames before that use 480.
+- A larger window lets a peer have more unacknowledged data outstanding. It is
+  still bounded, at 64 × N bytes each way. A server MAY keep the limits it
+  applies to any peer's queued data, and disconnect a peer that exceeds them,
+  exactly as without the grant.
+
+## Changes
+
+- **0.4.0** — Defines what a granted `max_datagram` changes in the core
+  transport: datagrams of N bytes, big-packet and sized-transfer slices of
+  N − 32 bytes, and a 64-packet reliable window. It also defines when each
+  side switches to them ([Core transport](#core-transport-with-max_datagram)).
+  Adds the `transport_limits` operation. The wire format is unchanged, and
+  sessions without the grant are unchanged.
