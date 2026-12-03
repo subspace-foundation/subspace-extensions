@@ -9,11 +9,10 @@ directory of conformance vectors, `conformance/vectors/<page id>/`.
 |---|---|---|---|
 | [Extension packet and capability handshake](extension-packet.md) | 0.1.0 | draft | [extension-packet](../conformance/vectors/extension-packet/) |
 | [Voice Menu DATA messages](voice-menu.md) | 0.1.0 | draft | [voice-menu](../conformance/vectors/voice-menu/) |
+| [Pack format, zone declaration, download and cache](pack-format.md) | 0.1.0 | draft | [pack-format](../conformance/vectors/pack-format/) |
 
 Being written:
 
-- The pack format: manifest, archive layout, listing, download and cache —
-  [subspace-extensions#3](https://github.com/subspace-foundation/subspace-extensions/issues/3).
 - The Lua APIs for client packs and server modules, and the sandbox limits they
   share —
   [subspace-extensions#4](https://github.com/subspace-foundation/subspace-extensions/issues/4).
