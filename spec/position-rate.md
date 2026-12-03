@@ -1,7 +1,7 @@
 ---
 id: position-rate
 title: Position rate
-version: 0.1.0
+version: 0.2.0
 status: draft
 ops: [thin]
 errors: []
@@ -76,13 +76,20 @@ whose client was granted `position_rate`. The **classic interval** is the arena'
   interest rules choose. Of those recipients, only the ones that were granted
   `position_rate` **and** were chosen because the sender is near enough to be on their
   screen (or because they spectate the sender, or are attached to it) receive every
-  packet.
+  packet, unless the server limits them as below.
 - Every other chosen recipient — one without `position_rate`, or one chosen only by
   the radar rule for distant players — receives a plain position from a fast sender
   only when the packet is **due**: at most one per classic interval, by the
   [thinning rule](#thinning-rule). This keeps classic clients at the rate they would
   get from a classic sender, and keeps radar updates at the classic cadence for
   everyone.
+- A server MAY send a packet that is not due to only some of the recipients that
+  would otherwise receive every packet, to bound its cost in a crowded arena. When it
+  does, it SHOULD keep the ones nearest to the sender. It MUST still send every
+  packet to a recipient that spectates the sender or is attached to it, and these do
+  not count toward the number kept. A recipient that is left out receives the sender's due packets,
+  like any other chosen recipient. Recipients without `position_rate` are not
+  affected.
 - Packets that are never thinned: those with a weapon, and those the interest rules
   send to every player in the arena (for example a safe-zone entry or a flash).
 - Positions from a sender without `position_rate` are never thinned.
@@ -98,7 +105,8 @@ client time `t` (u32 ticks), let `slot = floor(t / classic_interval)`.
 1. A packet that is never thinned is due. It sets `last_slot = slot`.
 2. Otherwise the packet is due when `last_slot` is empty or `slot` differs from
    `last_slot`; then it sets `last_slot = slot`.
-3. Otherwise it is not due, and goes only to the recipients that receive every packet.
+3. Otherwise it is not due, and goes only to the recipients that receive every packet
+   (or to those of them the server keeps, if it limits them).
 
 Slots on a fixed grid keep the average rate to classic recipients at one packet per
 interval even when packets arrive with jitter, which a "time since the last one" rule
@@ -124,4 +132,5 @@ None. The capability's own errors are the
   today.
 - The thinning state is one value per player, so it cannot be grown by a peer.
 - A server sends a recipient only the positions its interest rules allow; this page
-  changes how often, never what a player may see.
+  changes how often, never what a player may see. A limit on fast recipients
+  lowers how often some recipients hear from a sender, never what they see.
