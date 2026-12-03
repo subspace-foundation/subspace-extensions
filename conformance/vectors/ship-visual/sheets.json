@@ -763,6 +763,134 @@
           "invalid": []
         }
       }
+    },
+    {
+      "id": "sheets-explicit-too-small",
+      "description": "Explicit frames of 7 x 7 are below the minimum.",
+      "section": "ship-sheets",
+      "op": "load_sheets",
+      "input": {
+        "sheets": [
+          {
+            "id": 4,
+            "asset": "assets/graphics/tiny.png",
+            "frame_width": 7,
+            "frame_height": 7
+          }
+        ],
+        "images": {
+          "assets/graphics/hull.png": {
+            "width": 960,
+            "height": 384
+          },
+          "assets/graphics/wide.png": {
+            "width": 1280,
+            "height": 256
+          },
+          "assets/graphics/stock.png": {
+            "width": 360,
+            "height": 144
+          },
+          "assets/graphics/odd.png": {
+            "width": 365,
+            "height": 144
+          },
+          "assets/graphics/tiny.png": {
+            "width": 70,
+            "height": 28
+          },
+          "assets/graphics/huge.png": {
+            "width": 10250,
+            "height": 4100
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "valid": [],
+          "invalid": [
+            0
+          ]
+        }
+      }
+    },
+    {
+      "id": "sheets-explicit-too-large",
+      "description": "Explicit frames of 1025 x 1025 are above the maximum.",
+      "section": "ship-sheets",
+      "op": "load_sheets",
+      "input": {
+        "sheets": [
+          {
+            "id": 5,
+            "asset": "assets/graphics/huge.png",
+            "frame_width": 1025,
+            "frame_height": 1025
+          }
+        ],
+        "images": {
+          "assets/graphics/hull.png": {
+            "width": 960,
+            "height": 384
+          },
+          "assets/graphics/wide.png": {
+            "width": 1280,
+            "height": 256
+          },
+          "assets/graphics/stock.png": {
+            "width": 360,
+            "height": 144
+          },
+          "assets/graphics/odd.png": {
+            "width": 365,
+            "height": 144
+          },
+          "assets/graphics/tiny.png": {
+            "width": 70,
+            "height": 28
+          },
+          "assets/graphics/huge.png": {
+            "width": 10250,
+            "height": 4100
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "valid": [],
+          "invalid": [
+            0
+          ]
+        }
+      }
+    },
+    {
+      "id": "sheets-uppercase-extension",
+      "description": "An asset ending .PNG is not a valid pack path.",
+      "section": "ship-sheets",
+      "op": "load_sheets",
+      "input": {
+        "sheets": [
+          {
+            "id": 1,
+            "asset": "assets/graphics/HULL.PNG"
+          }
+        ],
+        "images": {
+          "assets/graphics/HULL.PNG": {
+            "width": 360,
+            "height": 144
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "valid": [],
+          "invalid": [
+            0
+          ]
+        }
+      }
     }
   ]
 }

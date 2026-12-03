@@ -128,7 +128,7 @@ Each item:
 | 1 | u8 | `item_flags` | Bit 0 **usable** (an ability, see `USE`); bit 1 **consumed** (one is used up per use; only with bit 0, otherwise `malformed`). Bits 2–7 reserved. |
 | 4 | u32 | `cooldown` | Ticks between uses of a usable item; 0 for none. |
 | 1 | u8 | `prop_count` | 0–32. More is `malformed`. |
-| … | | props | `prop_count` × { `str8 key` 1–24 bytes of printable ASCII, `i32 delta` }. |
+| … | | props | `prop_count` × { `str8 key` 1–24 bytes, each 0x21–0x7E (printable ASCII, no spaces), `i32 delta` }. |
 
 A category id or item id that appears twice, or an item whose category is not
 in the message, is `malformed`.

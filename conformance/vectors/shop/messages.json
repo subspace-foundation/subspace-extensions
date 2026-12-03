@@ -1114,7 +1114,7 @@
     },
     {
       "id": "decode-catalog-prop-key-space",
-      "description": "A prop key with a space is not printable ASCII without spaces.",
+      "description": "A prop key containing a space (0x20) is outside 0x21–0x7E.",
       "section": "catalog-s2c-0x11",
       "op": "decode",
       "input": {
