@@ -7,7 +7,7 @@ directory of conformance vectors, `conformance/vectors/<page id>/`.
 
 | Page | Version | Status | Vectors |
 |---|---|---|---|
-| [Extension packet and capability handshake](extension-packet.md) | 0.3.0 | draft | [extension-packet](../conformance/vectors/extension-packet/) |
+| [Extension packet and capability handshake](extension-packet.md) | 0.5.0 | draft | [extension-packet](../conformance/vectors/extension-packet/) |
 | [Voice Menu DATA messages](voice-menu.md) | 0.1.0 | draft | [voice-menu](../conformance/vectors/voice-menu/) |
 | [Lua sandbox](lua-sandbox.md) | 0.1.0 | draft | [lua-sandbox](../conformance/vectors/lua-sandbox/) |
 | [Lua client pack API](lua-client-api.md) | 0.1.0 | draft | [lua-client-api](../conformance/vectors/lua-client-api/) |
@@ -15,6 +15,7 @@ directory of conformance vectors, `conformance/vectors/<page id>/`.
 | [Pack format, zone declaration, download and cache](pack-format.md) | 0.1.1 | draft | [pack-format](../conformance/vectors/pack-format/) |
 | [Extended positions (POS_EXT)](positions-ext.md) | 0.1.0 | draft | [positions-ext](../conformance/vectors/positions-ext/) |
 | [Position rate](position-rate.md) | 0.1.0 | draft | [position-rate](../conformance/vectors/position-rate/) |
+| [Compression of large reliable packets](compression.md) | 0.1.0 | draft | [compression](../conformance/vectors/compression/) |
 | [Tile layer (TILE_LAYER)](tile-layer.md) | 0.1.0 | draft | [tile-layer](../conformance/vectors/tile-layer/) |
 | [Ship visuals (SHIP_VISUAL) and ship sheets](ship-visual.md) | 0.1.0 | draft | [ship-visual](../conformance/vectors/ship-visual/) |
 | [Shop DATA messages](shop.md) | 0.1.0 | draft | [shop](../conformance/vectors/shop/) |
