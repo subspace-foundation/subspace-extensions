@@ -899,6 +899,75 @@
       ]
     },
     {
+      "id": "string-table-copy",
+      "description": "Replacing a function in the script's string table does not change string methods.",
+      "section": "globals",
+      "op": "run",
+      "input": {
+        "profile": "common",
+        "source": "string.rep = function() return 'replaced' end\nreturn ('x'):rep(2), string.rep('x', 2)"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [
+              "xx",
+              "replaced"
+            ],
+            "effects": []
+          },
+          "steps": []
+        }
+      },
+      "tags": [
+        "security"
+      ]
+    },
+    {
+      "id": "setmetatable-gc-refused",
+      "description": "A metatable with __gc is refused.",
+      "section": "globals",
+      "op": "run",
+      "input": {
+        "profile": "common",
+        "source": "setmetatable({}, { __gc = function() end })"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "error": "runtime"
+          },
+          "steps": []
+        }
+      },
+      "tags": [
+        "negative",
+        "security"
+      ]
+    },
+    {
+      "id": "setmetatable-mode-refused",
+      "description": "A metatable with __mode is refused.",
+      "section": "globals",
+      "op": "run",
+      "input": {
+        "profile": "common",
+        "source": "setmetatable({}, { __mode = 'k' })"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "error": "runtime"
+          },
+          "steps": []
+        }
+      },
+      "tags": [
+        "negative",
+        "security"
+      ]
+    },
+    {
       "id": "string-methods",
       "description": "String methods work through the method syntax.",
       "section": "language",

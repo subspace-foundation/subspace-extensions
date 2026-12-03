@@ -62,11 +62,20 @@ Why: no file, network, process or environment access; no way to compile code
 at run time or reach bytecode; no way to step around metatables or the
 budget; no coroutines, which would let a script park work outside a call.
 `getmetatable` is absent so that the shared string metatable cannot be
-reached. `setmetatable` works on tables.
+reached.
+
+**Isolation.** Each script gets its own copies of `string`, `table`, `math`,
+`timer` and its API tables. Replacing a function in them changes only that
+script's copy. String methods (`("x"):rep(3)`) resolve through a table the
+host owns, holding the guarded functions, which no script can reach or
+change.
+
+**Metatables.** `setmetatable` works on tables, but refuses (runtime error) a
+metatable that has a `__gc` or `__mode` field, because finalizers and weak
+tables run during garbage collection, outside any call and its budget.
 
 - `string.rep(s, n)` takes two arguments; a third is ignored.
-- String methods (`("x"):rep(3)`) reach the same guarded functions as
-  `string.rep`.
+- String methods reach the guarded functions, as described under Isolation.
 - `print` does not write to a console: it records a line for the host's
   script log or error overlay ([Print](#print)).
 - `math.random` is seeded by the host.
@@ -78,8 +87,11 @@ server module's own folder), with each `.` in the name as a folder
 separator. A name is lower-case letters, digits, `_` and `.`, with no empty
 part. Any other name, or a file that does not exist, is a runtime error. A
 module runs once, in the script's global table, and its result is cached:
-`nil` is stored as `true`. A module with a syntax error is a runtime error in
-the `require` call. There is no way to reach a file outside `scripts/`.
+`nil` is stored as `true`. A module with a syntax error, or one that requires
+itself again (directly or through other modules) before it has finished
+loading, is a runtime error in the `require` call. A module's code runs within
+the calling call, under the same budget. There is no way to reach a file
+outside `scripts/`.
 
 ## Outcomes
 
@@ -145,11 +157,33 @@ The `..` operator is not guarded separately; the memory cap bounds it.
 
 ## Pattern guards
 
-Lua patterns run inside the engine, outside the instruction budget, and can
-take far longer than their input suggests. So `string.find` (unless its
-`plain` argument is true), `string.match`, `string.gmatch` and `string.gsub`
-raise a `limit` error when the pattern is longer than **32 bytes** or the
-subject longer than **2 048 bytes**. Plain `find` has no limit.
+Lua patterns run inside the engine, outside the instruction budget, and
+backtracking can take far longer than their input suggests. So `string.find`
+(unless its `plain` argument is true), `string.match`, `string.gmatch` and
+`string.gsub` check the pattern and subject first, and raise a `limit` error
+when:
+
+1. the pattern is longer than **32 bytes**, or
+2. the subject is longer than **2 048 bytes**, or
+3. the pattern's **cost** for this subject is over **10 000 000**.
+
+The cost bounds the matcher's worst case without running it. Read the pattern
+as Lua does, item by item: a leading `^` anchors it (except in
+`string.gmatch`, where it never anchors); an item is `%` and the next
+character, a `[...]` set, or any other single character; `%bxy`, `%f[...]` and a
+final `$` are not quantifiable items. An item followed by `*`, `+` or `-` is an
+**unbounded** quantifier; an item followed by `?` is an **optional** item.
+With `n` the subject length (at least 1), `u` the number of unbounded
+quantifiers, `o` the number of optional items, and `a` = 0 for an anchored
+pattern and 1 otherwise:
+
+```
+cost = n ^ (u + a) × 2 ^ o
+```
+
+So one quantifier anywhere in a 2 KiB subject is allowed, and a typical
+anchored trim (`^%s*(.-)%s*$`) works on subjects up to about 215 bytes. Plain
+`find` has no limit.
 
 ## Timers
 
@@ -157,6 +191,8 @@ subject longer than **2 048 bytes**. Plain `find` has no limit.
 now; `timer.every(ms, fn)` calls it every `ms`. Both return an id;
 `timer.cancel(id)` stops a timer and returns whether it was active.
 
+- A timer is due when host time reaches its due time. A repeating timer's
+  next due time is one interval after the previous one.
 - At most **8** timers per script are active at once; a ninth is a `limit`
   error. A one-shot timer stops being active when it fires.
 - `ms` MUST be at least 10; less is a `limit` error.
@@ -179,7 +215,9 @@ timers and messages. A client pack that is disabled stops drawing and sending;
 the player keeps flying, and the host tells them which pack stopped and why.
 `runtime` and `limit` errors are not overruns, however many there are.
 
-A script whose first load fails (any outcome other than values) never runs.
+A script whose **main chunk** fails on first load (any outcome other than
+values) never runs. An error in a hook called after the main chunk, such as a
+client pack's `on_load`, is an ordinary error in a running script.
 
 ## Reload
 
@@ -220,8 +258,8 @@ first. Host time starts at 0. Steps:
   outcome is the first error among them, or empty values.
 - `{ "reload": source }` [reloads](#reload); the outcome is the new main
   chunk's, or its failure.
-- `{ "event": name, "args": [...] }` fires a server event
-  ([server API](lua-server-api.md#events)).
+- `{ "event": name, "args": [...] }` fires a server event; its outcome is
+  defined on the [server API](lua-server-api.md#operations) page.
 
 The result is `{ "load": outcome, "steps": [outcome, ...] }`, where an outcome
 is `{ "values": [...], "effects": [...] }` or `{ "error": class }`, with
@@ -233,11 +271,12 @@ numbers as JSON numbers, compared by value; a table whose keys are exactly
 `1..n` is an array (an empty table is `[]`), any other table an object with
 string keys. JSON to Lua for arguments: the reverse, plus `{ "bytes_hex": h }`
 for a string of raw bytes and `{ "ui": {...} }` for a drawing context
-([client API](lua-client-api.md#drawing)).
+([client API](lua-client-api.md#drawing)), for the HUD or the world.
 
-Because limits are approximate, vectors stay well inside or well outside
-them; a host passes the vectors without matching the reference's exact
-instruction or byte counts.
+Because the budget and memory limits are approximate, their vectors stay
+inside the MUST-allow margin or beyond the MUST-stop margin; a host passes
+them without matching anyone's exact instruction or byte counts. The string,
+pattern, timer and API limits are exact.
 
 ## Security considerations
 

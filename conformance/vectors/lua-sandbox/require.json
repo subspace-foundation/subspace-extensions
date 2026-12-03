@@ -17,7 +17,10 @@
           "scripts/ui/menu.lua": "return 'menu'",
           "scripts/broken.lua": "return (",
           "scripts/nothing.lua": "local x = 1",
-          "scripts/counter.lua": "count = (count or 0) + 1\nreturn count"
+          "scripts/counter.lua": "count = (count or 0) + 1\nreturn count",
+          "scripts/loop_a.lua": "return require('loop_b')",
+          "scripts/loop_b.lua": "return require('loop_a')",
+          "scripts/spin.lua": "while true do end"
         }
       },
       "expect": {
@@ -45,7 +48,10 @@
           "scripts/ui/menu.lua": "return 'menu'",
           "scripts/broken.lua": "return (",
           "scripts/nothing.lua": "local x = 1",
-          "scripts/counter.lua": "count = (count or 0) + 1\nreturn count"
+          "scripts/counter.lua": "count = (count or 0) + 1\nreturn count",
+          "scripts/loop_a.lua": "return require('loop_b')",
+          "scripts/loop_b.lua": "return require('loop_a')",
+          "scripts/spin.lua": "while true do end"
         }
       },
       "expect": {
@@ -73,7 +79,10 @@
           "scripts/ui/menu.lua": "return 'menu'",
           "scripts/broken.lua": "return (",
           "scripts/nothing.lua": "local x = 1",
-          "scripts/counter.lua": "count = (count or 0) + 1\nreturn count"
+          "scripts/counter.lua": "count = (count or 0) + 1\nreturn count",
+          "scripts/loop_a.lua": "return require('loop_b')",
+          "scripts/loop_b.lua": "return require('loop_a')",
+          "scripts/spin.lua": "while true do end"
         }
       },
       "expect": {
@@ -102,7 +111,10 @@
           "scripts/ui/menu.lua": "return 'menu'",
           "scripts/broken.lua": "return (",
           "scripts/nothing.lua": "local x = 1",
-          "scripts/counter.lua": "count = (count or 0) + 1\nreturn count"
+          "scripts/counter.lua": "count = (count or 0) + 1\nreturn count",
+          "scripts/loop_a.lua": "return require('loop_b')",
+          "scripts/loop_b.lua": "return require('loop_a')",
+          "scripts/spin.lua": "while true do end"
         }
       },
       "expect": {
@@ -130,7 +142,10 @@
           "scripts/ui/menu.lua": "return 'menu'",
           "scripts/broken.lua": "return (",
           "scripts/nothing.lua": "local x = 1",
-          "scripts/counter.lua": "count = (count or 0) + 1\nreturn count"
+          "scripts/counter.lua": "count = (count or 0) + 1\nreturn count",
+          "scripts/loop_a.lua": "return require('loop_b')",
+          "scripts/loop_b.lua": "return require('loop_a')",
+          "scripts/spin.lua": "while true do end"
         }
       },
       "expect": {
@@ -159,7 +174,10 @@
           "scripts/ui/menu.lua": "return 'menu'",
           "scripts/broken.lua": "return (",
           "scripts/nothing.lua": "local x = 1",
-          "scripts/counter.lua": "count = (count or 0) + 1\nreturn count"
+          "scripts/counter.lua": "count = (count or 0) + 1\nreturn count",
+          "scripts/loop_a.lua": "return require('loop_b')",
+          "scripts/loop_b.lua": "return require('loop_a')",
+          "scripts/spin.lua": "while true do end"
         }
       },
       "expect": {
@@ -188,7 +206,10 @@
           "scripts/ui/menu.lua": "return 'menu'",
           "scripts/broken.lua": "return (",
           "scripts/nothing.lua": "local x = 1",
-          "scripts/counter.lua": "count = (count or 0) + 1\nreturn count"
+          "scripts/counter.lua": "count = (count or 0) + 1\nreturn count",
+          "scripts/loop_a.lua": "return require('loop_b')",
+          "scripts/loop_b.lua": "return require('loop_a')",
+          "scripts/spin.lua": "while true do end"
         }
       },
       "expect": {
@@ -217,7 +238,10 @@
           "scripts/ui/menu.lua": "return 'menu'",
           "scripts/broken.lua": "return (",
           "scripts/nothing.lua": "local x = 1",
-          "scripts/counter.lua": "count = (count or 0) + 1\nreturn count"
+          "scripts/counter.lua": "count = (count or 0) + 1\nreturn count",
+          "scripts/loop_a.lua": "return require('loop_b')",
+          "scripts/loop_b.lua": "return require('loop_a')",
+          "scripts/spin.lua": "while true do end"
         }
       },
       "expect": {
@@ -246,7 +270,10 @@
           "scripts/ui/menu.lua": "return 'menu'",
           "scripts/broken.lua": "return (",
           "scripts/nothing.lua": "local x = 1",
-          "scripts/counter.lua": "count = (count or 0) + 1\nreturn count"
+          "scripts/counter.lua": "count = (count or 0) + 1\nreturn count",
+          "scripts/loop_a.lua": "return require('loop_b')",
+          "scripts/loop_b.lua": "return require('loop_a')",
+          "scripts/spin.lua": "while true do end"
         }
       },
       "expect": {
@@ -275,7 +302,10 @@
           "scripts/ui/menu.lua": "return 'menu'",
           "scripts/broken.lua": "return (",
           "scripts/nothing.lua": "local x = 1",
-          "scripts/counter.lua": "count = (count or 0) + 1\nreturn count"
+          "scripts/counter.lua": "count = (count or 0) + 1\nreturn count",
+          "scripts/loop_a.lua": "return require('loop_b')",
+          "scripts/loop_b.lua": "return require('loop_a')",
+          "scripts/spin.lua": "while true do end"
         }
       },
       "expect": {
@@ -304,7 +334,10 @@
           "scripts/ui/menu.lua": "return 'menu'",
           "scripts/broken.lua": "return (",
           "scripts/nothing.lua": "local x = 1",
-          "scripts/counter.lua": "count = (count or 0) + 1\nreturn count"
+          "scripts/counter.lua": "count = (count or 0) + 1\nreturn count",
+          "scripts/loop_a.lua": "return require('loop_b')",
+          "scripts/loop_b.lua": "return require('loop_a')",
+          "scripts/spin.lua": "while true do end"
         }
       },
       "expect": {
@@ -318,6 +351,70 @@
           "steps": []
         }
       }
+    },
+    {
+      "id": "require-loop",
+      "description": "A module that requires itself through another is a runtime error.",
+      "section": "require",
+      "op": "run",
+      "input": {
+        "profile": "common",
+        "source": "return require('loop_a')",
+        "files": {
+          "scripts/util.lua": "return { n = 7 }",
+          "scripts/ui/menu.lua": "return 'menu'",
+          "scripts/broken.lua": "return (",
+          "scripts/nothing.lua": "local x = 1",
+          "scripts/counter.lua": "count = (count or 0) + 1\nreturn count",
+          "scripts/loop_a.lua": "return require('loop_b')",
+          "scripts/loop_b.lua": "return require('loop_a')",
+          "scripts/spin.lua": "while true do end"
+        }
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "error": "runtime"
+          },
+          "steps": []
+        }
+      },
+      "tags": [
+        "negative",
+        "security"
+      ]
+    },
+    {
+      "id": "require-budget",
+      "description": "A module that runs away ends the call with budget.",
+      "section": "require",
+      "op": "run",
+      "input": {
+        "profile": "common",
+        "source": "local ok = pcall(require, 'spin')\nreturn 'escaped'",
+        "files": {
+          "scripts/util.lua": "return { n = 7 }",
+          "scripts/ui/menu.lua": "return 'menu'",
+          "scripts/broken.lua": "return (",
+          "scripts/nothing.lua": "local x = 1",
+          "scripts/counter.lua": "count = (count or 0) + 1\nreturn count",
+          "scripts/loop_a.lua": "return require('loop_b')",
+          "scripts/loop_b.lua": "return require('loop_a')",
+          "scripts/spin.lua": "while true do end"
+        }
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "error": "budget"
+          },
+          "steps": []
+        }
+      },
+      "tags": [
+        "negative",
+        "security"
+      ]
     }
   ]
 }

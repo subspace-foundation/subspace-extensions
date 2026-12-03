@@ -96,15 +96,19 @@ handlers; it has no load hook. On [reload](lua-sandbox.md#reload), the new
 main chunk runs, then the old version's `module.unload` handlers, and the new
 handlers replace the old. If the new chunk fails, the old handlers stay.
 A disabled module's handlers are not called, and its requests are allowed.
+If a module is disabled by an overrun during an event, its remaining handlers
+for that event are skipped.
 
 ## Operations
 
 The [`run`](lua-sandbox.md#operations) operation with `profile` `"server"`.
 `host` is the test server's state: `players` (the list `server.players()`
 returns) and `store` (the saved data at start). An `event` step fires an
-event. Its outcome's values are `[allowed]` for a request, or empty for a
-notice; if a handler errors, the outcome is that error. Effects, besides
-`print`:
+event. Its outcome is always values: `[allowed]` for a request, or empty for a
+notice, so the host's decision is visible even when handlers fail. Each
+handler that fails adds an effect `{ "handler_error": class }` at that point,
+and the next handler runs. For a module that is not running, a request
+outcome is `[true]` with no effects. Effects, besides `print`:
 
 - `{ "send": { "to", "payload_hex" } }`
 - `{ "message": { "to", "text" } }`

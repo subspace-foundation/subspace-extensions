@@ -164,7 +164,7 @@
       "op": "run",
       "input": {
         "profile": "common",
-        "source": "function hog() local t = {} for i = 1, 16 do t[i] = string.rep('a', 1048000) .. i end end\nfunction spin() while true do end end\nfunction ok() return 'ok' end",
+        "source": "function hog() local t = {} for i = 1, 20 do t[i] = string.rep('a', 1048000) .. i end end\nfunction spin() while true do end end\nfunction ok() return 'ok' end",
         "steps": [
           {
             "call": "hog",
@@ -316,7 +316,7 @@
     },
     {
       "id": "load-failure-not-running",
-      "description": "A script whose first load fails never runs.",
+      "description": "A script whose main chunk fails on first load never runs.",
       "section": "outcomes",
       "op": "run",
       "input": {

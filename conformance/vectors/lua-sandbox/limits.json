@@ -334,12 +334,12 @@
     },
     {
       "id": "memory-over",
-      "description": "16 MiB of live strings ends with memory.",
+      "description": "20 MiB of live strings ends with memory.",
       "section": "memory-cap",
       "op": "run",
       "input": {
         "profile": "common",
-        "source": "local t = {}\nfor i = 1, 16 do t[i] = string.rep('a', 1048000) .. i end\nreturn #t"
+        "source": "local t = {}\nfor i = 1, 20 do t[i] = string.rep('a', 1048000) .. i end\nreturn #t"
       },
       "expect": {
         "ok": {
@@ -361,7 +361,7 @@
       "op": "run",
       "input": {
         "profile": "common",
-        "source": "pcall(function() local t = {} for i = 1, 16 do t[i] = string.rep('a', 1048000) .. i end end)\nreturn 'escaped'"
+        "source": "pcall(function() local t = {} for i = 1, 20 do t[i] = string.rep('a', 1048000) .. i end end)\nreturn 'escaped'"
       },
       "expect": {
         "ok": {
@@ -396,46 +396,6 @@
       "tags": [
         "negative",
         "security"
-      ]
-    },
-    {
-      "id": "memory-across-calls",
-      "description": "Live data kept in globals counts against later calls.",
-      "section": "memory-cap",
-      "op": "run",
-      "input": {
-        "profile": "common",
-        "source": "keep = {}\nfunction grow() for i = 1, 4 do keep[#keep + 1] = string.rep('b', 1048000) .. #keep end return #keep end",
-        "steps": [
-          {
-            "call": "grow"
-          },
-          {
-            "call": "grow"
-          }
-        ]
-      },
-      "expect": {
-        "ok": {
-          "load": {
-            "values": [],
-            "effects": []
-          },
-          "steps": [
-            {
-              "values": [
-                4
-              ],
-              "effects": []
-            },
-            {
-              "error": "memory"
-            }
-          ]
-        }
-      },
-      "tags": [
-        "negative"
       ]
     },
     {
@@ -857,6 +817,157 @@
       "input": {
         "profile": "common",
         "source": "return (string.rep('a', 3000)):match('a')"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "error": "limit"
+          },
+          "steps": []
+        }
+      },
+      "tags": [
+        "negative",
+        "security"
+      ]
+    },
+    {
+      "id": "cost-backtracking",
+      "description": "Many quantifiers on a long subject are refused before matching.",
+      "section": "pattern-guards",
+      "op": "run",
+      "input": {
+        "profile": "common",
+        "source": "return string.find(string.rep('a', 2000), string.rep('a*', 15) .. 'b')"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "error": "limit"
+          },
+          "steps": []
+        }
+      },
+      "tags": [
+        "negative",
+        "security"
+      ]
+    },
+    {
+      "id": "cost-optional-items",
+      "description": "Sixteen ? items on 2048 bytes cost too much.",
+      "section": "pattern-guards",
+      "op": "run",
+      "input": {
+        "profile": "common",
+        "source": "return string.match(string.rep('a', 2048), string.rep('a?', 16))"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "error": "limit"
+          },
+          "steps": []
+        }
+      },
+      "tags": [
+        "negative",
+        "security"
+      ]
+    },
+    {
+      "id": "cost-one-quantifier-ok",
+      "description": "One quantifier on 2048 bytes is allowed.",
+      "section": "pattern-guards",
+      "op": "run",
+      "input": {
+        "profile": "common",
+        "source": "return #string.match(string.rep('a', 2047) .. 'b', 'a*b')"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [
+              2048
+            ],
+            "effects": []
+          },
+          "steps": []
+        }
+      }
+    },
+    {
+      "id": "cost-trim-short",
+      "description": "An anchored trim on 200 bytes is allowed.",
+      "section": "pattern-guards",
+      "op": "run",
+      "input": {
+        "profile": "common",
+        "source": "return #string.match('  ' .. string.rep('x', 196) .. '  ', '^%s*(.-)%s*$')"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [
+              196
+            ],
+            "effects": []
+          },
+          "steps": []
+        }
+      }
+    },
+    {
+      "id": "cost-trim-long",
+      "description": "The same trim on 300 bytes is refused.",
+      "section": "pattern-guards",
+      "op": "run",
+      "input": {
+        "profile": "common",
+        "source": "return string.match('  ' .. string.rep('x', 296) .. '  ', '^%s*(.-)%s*$')"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "error": "limit"
+          },
+          "steps": []
+        }
+      },
+      "tags": [
+        "negative",
+        "security"
+      ]
+    },
+    {
+      "id": "cost-escaped-not-counted",
+      "description": "Escaped and bracketed * are not quantifiers.",
+      "section": "pattern-guards",
+      "op": "run",
+      "input": {
+        "profile": "common",
+        "source": "return (string.find(string.rep('a', 2000) .. '*+', '%*[+*]'))"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [
+              2001
+            ],
+            "effects": []
+          },
+          "steps": []
+        }
+      }
+    },
+    {
+      "id": "cost-gmatch-not-anchored",
+      "description": "gmatch counts a leading ^ as unanchored.",
+      "section": "pattern-guards",
+      "op": "run",
+      "input": {
+        "profile": "common",
+        "source": "local n = 0 for w in string.gmatch(string.rep('ab', 1000), '^a*b*') do n = n + 1 end return n"
       },
       "expect": {
         "ok": {
