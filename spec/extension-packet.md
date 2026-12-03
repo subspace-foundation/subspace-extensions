@@ -1,7 +1,7 @@
 ---
 id: extension-packet
 title: Extension packet and capability handshake
-version: 0.2.0
+version: 0.3.0
 status: draft
 ops: [decode, encode, check_ack]
 errors: [truncated, wrong_type, unknown_proto, unknown_msg, length_mismatch, oversize, bad_pack_idx, malformed, not_offered]
@@ -322,9 +322,10 @@ Capabilities are a list of entries, each:
 | `0x05` | `max_datagram` | u16 N, 512–1400 | Both peers accept core datagrams up to N bytes. N SHOULD NOT exceed 1200. | 512. |
 | `0x06` | `transport` | list of u8 transport ids, in preference order: `0x01` QUIC | The session may move to the chosen transport. | Stay on UDP. |
 | `0x07` | `login_token` | none | The login password field may be empty, with a token sent over the extension frame. | Classic password login. |
+| `0x08` | `position_rate` | u8 `delay`, 1–100 ticks | The client sends positions every `delay` ticks; the server limits who receives the extra ones ([position-rate](position-rate.md)). | The arena's `Misc:SendPositionDelay`. |
 
 `ext_protocol` is a field of `CAPS` and `CAPS_ACK` rather than a capability
-entry. Ids `0x08`–`0xFF` are reserved for later versions; `0x00` is never
+entry. Ids `0x09`–`0xFF` are reserved for later versions; `0x00` is never
 used. Encoders SHOULD write entries in ascending `cap_id` order; decoders MUST
 accept any order. How each feature behaves is defined by its own page; this
 page only negotiates it.
@@ -337,6 +338,8 @@ under [CAPS_ACK](#caps_ack-s2c-0x02)):
 - A capability with no value MUST have `value_len` 0, otherwise `malformed`.
 - `max_datagram` MUST have `value_len` 2 and N in 512–1400, otherwise
   `malformed`.
+- `position_rate` MUST have `value_len` 1 and `delay` in 1–100, otherwise
+  `malformed`.
 - A `compress` or `transport` list MUST be non-empty, without id 0 or
   duplicates, otherwise `malformed`. Unknown ids in it are dropped; if none is
   left, the capability counts as not offered.
@@ -348,6 +351,7 @@ A `CAPS_ACK` MUST NOT grant anything the `CAPS` did not offer:
 - every granted capability was offered;
 - a granted `compress` or `transport` names one id from the offered list;
 - a granted `max_datagram` is at most the offered N;
+- a granted `position_rate` `delay` is at least the offered one;
 - `ext_protocol` is at most the client's.
 
 A client that receives a `CAPS_ACK` breaking any of these reports
@@ -407,7 +411,8 @@ Vectors use these operations. Bytes are hex, as in
 
   `caps` is an object holding only the known capabilities that were present:
   flag capabilities as `true`, `compress` and `transport` as lists of names
-  (`"zstd"`, `"quic"`) in the order received, `max_datagram` as a number.
+  (`"zstd"`, `"quic"`) in the order received, `max_datagram` and
+  `position_rate` as numbers.
   A pack is `{ "id", "version": "major.minor.patch", "sha256_hex" }`.
 - **`encode`** — input `{ "via", "frame" }`, where `frame` has the shape
   `decode` returns. The result is `{ "bytes_hex" }`. Capabilities are written
