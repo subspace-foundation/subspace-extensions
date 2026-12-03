@@ -73,6 +73,79 @@
       }
     },
     {
+      "id": "encode-caps-worked-example",
+      "description": "The worked CAPS example on the page.",
+      "section": "caps-c2s-0x01",
+      "op": "encode",
+      "input": {
+        "via": "datagram",
+        "frame": {
+          "msg": "caps",
+          "pack_idx": 65535,
+          "long": false,
+          "body": {
+            "ext_protocol": 1,
+            "api_version": 1,
+            "caps": {
+              "compress": [
+                "zstd"
+              ],
+              "max_datagram": 1200
+            },
+            "packs": [
+              {
+                "id": "example.voice-menu",
+                "version": "1.0.0",
+                "sha256_hex": "1111111111111111111111111111111111111111111111111111111111111111"
+              }
+            ]
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "bytes_hex": "40010100ffff44000101020401010502b00401126578616d706c652e766f6963652d6d656e750100000000001111111111111111111111111111111111111111111111111111111111111111"
+        }
+      }
+    },
+    {
+      "id": "encode-caps-ack-worked-example",
+      "description": "The worked CAPS_ACK example on the page.",
+      "section": "caps_ack-s2c-0x02",
+      "op": "encode",
+      "input": {
+        "via": "datagram",
+        "frame": {
+          "msg": "caps_ack",
+          "pack_idx": 65535,
+          "long": false,
+          "body": {
+            "ext_protocol": 1,
+            "caps": {
+              "compress": [
+                "zstd"
+              ],
+              "max_datagram": 1000
+            },
+            "packs": [
+              {
+                "id": "example.voice-menu",
+                "version": "1.0.0",
+                "sha256_hex": "1111111111111111111111111111111111111111111111111111111111111111",
+                "required": true,
+                "pack_idx": 0
+              }
+            ]
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "bytes_hex": "40010200ffff460001020401010502e80301126578616d706c652e766f6963652d6d656e750100000000001111111111111111111111111111111111111111111111111111111111111111010000"
+        }
+      }
+    },
+    {
       "id": "encode-caps-ack-minimal",
       "description": "CAPS_ACK granting nothing and listing no packs.",
       "section": "caps_ack-s2c-0x02",

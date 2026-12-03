@@ -163,6 +163,36 @@
       ]
     },
     {
+      "id": "decode-nack-truncated",
+      "description": "NACK without its reason byte.",
+      "section": "nack-s2c-0x03",
+      "op": "decode",
+      "input": {
+        "payload_hex": "03"
+      },
+      "expect": {
+        "error": "truncated"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "decode-nack-reason-zero",
+      "description": "NACK reason 0 is malformed.",
+      "section": "nack-s2c-0x03",
+      "op": "decode",
+      "input": {
+        "payload_hex": "0300"
+      },
+      "expect": {
+        "error": "malformed"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
       "id": "decode-unknown-msg",
       "description": "Voice message 0x09 is ignored.",
       "section": "payload",
@@ -172,6 +202,42 @@
       },
       "expect": {
         "error": "unknown_msg"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "encode-clip-zero",
+      "description": "PLAY_REQ for clip 0 cannot be encoded.",
+      "section": "play_req-c2s-0x01",
+      "op": "encode",
+      "input": {
+        "message": {
+          "msg": "play_req",
+          "clip_id": 0
+        }
+      },
+      "expect": {
+        "error": "malformed"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "encode-nack-reason-zero",
+      "description": "NACK reason 0 cannot be encoded.",
+      "section": "nack-s2c-0x03",
+      "op": "encode",
+      "input": {
+        "message": {
+          "msg": "nack",
+          "reason": 0
+        }
+      },
+      "expect": {
+        "error": "malformed"
       },
       "tags": [
         "negative"

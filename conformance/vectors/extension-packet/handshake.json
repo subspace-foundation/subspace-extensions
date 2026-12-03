@@ -114,6 +114,22 @@
       ]
     },
     {
+      "id": "check-ack-ack-protocol-zero",
+      "description": "A CAPS_ACK that does not decode fails the check with its decode error.",
+      "section": "granting-capabilities",
+      "op": "check_ack",
+      "input": {
+        "caps_hex": "40010100ffff040001010000",
+        "ack_hex": "40010200ffff0300000000"
+      },
+      "expect": {
+        "error": "malformed"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
       "id": "check-ack-higher-protocol",
       "description": "A CAPS_ACK choosing a protocol above the offer.",
       "section": "granting-capabilities",

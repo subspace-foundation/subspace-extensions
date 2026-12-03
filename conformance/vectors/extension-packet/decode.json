@@ -69,6 +69,75 @@
       }
     },
     {
+      "id": "decode-caps-worked-example",
+      "description": "The worked CAPS example on the page.",
+      "section": "caps-c2s-0x01",
+      "op": "decode",
+      "input": {
+        "bytes_hex": "40010100ffff44000101020401010502b00401126578616d706c652e766f6963652d6d656e750100000000001111111111111111111111111111111111111111111111111111111111111111",
+        "via": "datagram"
+      },
+      "expect": {
+        "ok": {
+          "msg": "caps",
+          "pack_idx": 65535,
+          "long": false,
+          "body": {
+            "ext_protocol": 1,
+            "api_version": 1,
+            "caps": {
+              "compress": [
+                "zstd"
+              ],
+              "max_datagram": 1200
+            },
+            "packs": [
+              {
+                "id": "example.voice-menu",
+                "version": "1.0.0",
+                "sha256_hex": "1111111111111111111111111111111111111111111111111111111111111111"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "decode-caps-ack-worked-example",
+      "description": "The worked CAPS_ACK example on the page.",
+      "section": "caps_ack-s2c-0x02",
+      "op": "decode",
+      "input": {
+        "bytes_hex": "40010200ffff460001020401010502e80301126578616d706c652e766f6963652d6d656e750100000000001111111111111111111111111111111111111111111111111111111111111111010000",
+        "via": "datagram"
+      },
+      "expect": {
+        "ok": {
+          "msg": "caps_ack",
+          "pack_idx": 65535,
+          "long": false,
+          "body": {
+            "ext_protocol": 1,
+            "caps": {
+              "compress": [
+                "zstd"
+              ],
+              "max_datagram": 1000
+            },
+            "packs": [
+              {
+                "id": "example.voice-menu",
+                "version": "1.0.0",
+                "sha256_hex": "1111111111111111111111111111111111111111111111111111111111111111",
+                "required": true,
+                "pack_idx": 0
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
       "id": "decode-caps-ack-minimal",
       "description": "CAPS_ACK granting nothing and listing no packs.",
       "section": "caps_ack-s2c-0x02",
@@ -989,6 +1058,70 @@
       },
       "expect": {
         "error": "truncated"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "decode-long-flag-with-len",
+      "description": "In a sized transfer, the long flag with len not 0.",
+      "section": "the-long-flag",
+      "op": "decode",
+      "input": {
+        "bytes_hex": "40010401ffff2400111111111111111111111111111111111111111111111111111111111111111100000000",
+        "via": "sized"
+      },
+      "expect": {
+        "error": "malformed"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "decode-pack-want-truncated",
+      "description": "PACK_WANT with a 31-byte hash.",
+      "section": "pack_want-c2s-0x03",
+      "op": "decode",
+      "input": {
+        "bytes_hex": "40010300ffff1f0011111111111111111111111111111111111111111111111111111111111111",
+        "via": "datagram"
+      },
+      "expect": {
+        "error": "truncated"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "decode-pack-unavailable-truncated",
+      "description": "PACK_UNAVAILABLE without its reason byte.",
+      "section": "pack_unavailable-s2c-0x05",
+      "op": "decode",
+      "input": {
+        "bytes_hex": "40010500ffff20003c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c",
+        "via": "datagram"
+      },
+      "expect": {
+        "error": "truncated"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "decode-caps-ack-ext-protocol-zero",
+      "description": "CAPS_ACK choosing ext_protocol 0.",
+      "section": "caps_ack-s2c-0x02",
+      "op": "decode",
+      "input": {
+        "bytes_hex": "40010200ffff0300000000",
+        "via": "datagram"
+      },
+      "expect": {
+        "error": "malformed"
       },
       "tags": [
         "negative"
