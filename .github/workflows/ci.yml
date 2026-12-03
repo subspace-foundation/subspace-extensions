@@ -1,0 +1,25 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  # The ruleset on main requires a check named exactly `ci`.
+  ci:
+    name: ci
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install checker dependencies
+        run: python -m pip install -r tools/requirements.txt
+      - name: Test the checker
+        run: python -m unittest discover -s tools/tests -v
+      - name: Validate spec pages, vectors and links
+        run: python tools/validate.py

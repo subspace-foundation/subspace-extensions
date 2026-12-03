@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/subspace-foundation/subspace-extensions/conformance/schema/vectors.schema.json",
+  "title": "Open SubSpace conformance vector file",
+  "description": "One file of conformance cases for one spec page. See conformance/README.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["spec", "spec_version", "description", "cases"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "spec": {
+      "description": "The id of the spec page these cases test (spec/<id>.md). The file must live in conformance/vectors/<id>/.",
+      "$ref": "#/$defs/id"
+    },
+    "spec_version": {
+      "description": "The spec page version the cases were written against. Same major as the page, not newer than it.",
+      "$ref": "#/$defs/semver"
+    },
+    "description": { "type": "string", "minLength": 1 },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/case" }
+    }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$", "maxLength": 64 },
+    "semver": { "type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$" },
+    "case": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "description", "op", "input", "expect"],
+      "properties": {
+        "id": {
+          "description": "Unique within the file. A case is addressed as <spec>/<file stem>/<id>.",
+          "$ref": "#/$defs/id"
+        },
+        "description": { "type": "string", "minLength": 1 },
+        "section": {
+          "description": "Anchor of the spec page heading this case checks, without '#'.",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]*$"
+        },
+        "op": {
+          "description": "The operation an implementation runs. Must be listed in the spec page's 'ops'.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$"
+        },
+        "input": { "type": "object" },
+        "expect": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["ok"],
+              "properties": { "ok": {} }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["error"],
+              "properties": {
+                "error": {
+                  "description": "An error code listed in the spec page's 'errors'.",
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*$"
+                }
+              }
+            }
+          ]
+        },
+        "tags": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" }
+        }
+      }
+    }
+  }
+}
