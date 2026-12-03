@@ -246,7 +246,10 @@ Images and sounds are also bound by the limits of the decoders that load them.
 ## Files and hashes
 
 `[files]` maps every file in the archive except `manifest.toml` to the
-lower-case hex SHA-256 of its contents. It is written by the pack tool when the
+lower-case hex SHA-256 of its contents. Each key MUST be a valid
+[pack path](#paths) other than `manifest.toml`, which cannot list its own hash
+(`bad_files_path`), and each value 64 lower-case hex digits (`bad_files_hash`).
+Keys are checked in byte order. It is written by the pack tool when the
 archive is built. In an archive, `[files]` MUST be present
 (`missing_files_table`) and MUST match the archive exactly. The paths are
 checked in byte order of their names: a file not listed is `file_not_listed`,
