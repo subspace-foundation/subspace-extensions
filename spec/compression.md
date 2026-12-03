@@ -106,8 +106,10 @@ so a sender MUST stay inside them:
 - **One frame.** `data` holds exactly one zstd frame (magic `28 b5 2f fd`).
   Skippable frames, a second frame or any byte after the frame are refused.
 - **No dictionary.** The frame's dictionary id is absent or 0.
-- **Window.** The frame's window size, as RFC 8878 defines it (the content size
-  for a single-segment frame), is at most 16 MiB.
+- **Window.** The frame's window size, as RFC 8878 defines it, is at most 8 MiB
+  (8 388 608 bytes), the size RFC 8878 recommends every decoder support. For a
+  single-segment frame the window is the content size, so a packet over 8 MiB
+  is sent in a frame with a window descriptor.
 - **Content size.** If the frame header gives a content size, it equals
   `raw_len`.
 - **Output.** The decompressed output is exactly `raw_len` bytes. A receiver
@@ -128,16 +130,18 @@ order, stopping at the first failure:
 4. `raw_len` is 0: `malformed`. Over 16 777 216: `oversize`.
 5. The zstd frame header, as far as it goes: fewer bytes than the header needs,
    `truncated`; a wrong magic number, a reserved bit set, a dictionary id other
-   than 0, a window over 16 MiB, or a content size other than `raw_len`,
+   than 0, a window over 8 MiB, or a content size other than `raw_len`,
    `malformed`.
-6. The blocks:
+6. The blocks, in order. The first of these to happen decides:
    - output that would pass `raw_len`: `oversize`;
-   - a block that cannot be decoded, or a checksum that doesn't match:
-     `malformed`;
-   - the bytes end before the frame's last block does: `truncated`;
-   - the frame ends with less output than `raw_len`, or bytes follow the frame:
-     `length_mismatch`.
-7. The inner packet is one that is [never compressed](#sending) in the
+   - a block that cannot be decoded: `malformed`;
+   - the bytes end before the frame does, including inside its 4-byte
+     checksum: `truncated`.
+7. Then, once the frame's last block is decoded, in this order:
+   - less output than `raw_len`: `length_mismatch`;
+   - a checksum that doesn't match: `malformed`;
+   - bytes after the frame: `length_mismatch`.
+8. The inner packet is one that is [never compressed](#sending) in the
    direction it travelled (for an extension frame, by its byte 2, `msg`):
    `malformed`. A shorter inner extension frame is left to the extension packet
    decoder.
@@ -176,7 +180,7 @@ Bytes are hex, as in [the vector format](../conformance/README.md#value-conventi
   output: a few bytes of RLE blocks can expand to gigabytes. A receiver bounds
   its output by `raw_len`, never by anything in the frame, and bounds `raw_len`
   by 16 MiB, so the most a peer can make it allocate is 16 MiB per frame.
-- The window limit bounds a decoder's working memory. Decoders that allocate the
+- The window limit bounds a decoder's working memory to 8 MiB. Decoders that allocate the
   window up front MUST apply it before decoding a block.
 - The packet inside goes through the same checks as the same packet sent
   uncompressed. Compression is never a way to send something a peer would
