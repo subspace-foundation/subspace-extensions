@@ -1,7 +1,7 @@
 ---
 id: position-rate
 title: Position rate
-version: 0.1.0
+version: 0.2.0
 status: draft
 ops: [thin]
 errors: []
@@ -83,6 +83,13 @@ whose client was granted `position_rate`. The **classic interval** is the arena'
   [thinning rule](#thinning-rule). This keeps classic clients at the rate they would
   get from a classic sender, and keeps radar updates at the classic cadence for
   everyone.
+- A server MAY send a packet that is not due to only some of the recipients that
+  would otherwise receive every packet, to bound its cost in a crowded arena. When it
+  does, it SHOULD keep the nearest ones. It MUST still send every packet to a
+  recipient that spectates the sender or is attached to it, and these do not count
+  toward its limit. A recipient that is left out receives the sender's due packets,
+  like any other chosen recipient. Recipients without `position_rate` are not
+  affected.
 - Packets that are never thinned: those with a weapon, and those the interest rules
   send to every player in the arena (for example a safe-zone entry or a flash).
 - Positions from a sender without `position_rate` are never thinned.
@@ -124,4 +131,5 @@ None. The capability's own errors are the
   today.
 - The thinning state is one value per player, so it cannot be grown by a peer.
 - A server sends a recipient only the positions its interest rules allow; this page
-  changes how often, never what a player may see.
+  changes how often, never what a player may see. A limit on fast recipients
+  lowers how often some recipients hear from a sender, never what they see.
