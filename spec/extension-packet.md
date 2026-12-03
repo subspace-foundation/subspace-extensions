@@ -149,6 +149,7 @@ page.
 | `0x10` | `DATA` | both | no | [DATA](#data-both-0x10) |
 | `0x11` | `TILE_LAYER` | S2C | yes | [TILE_LAYER](#tile_layer-s2c-0x11) |
 | `0x12` | `SHIP_VISUAL` | S2C | yes | [SHIP_VISUAL](#ship_visual-s2c-0x12) |
+| `0x13` | `POS_EXT` | S2C | yes | [positions-ext](positions-ext.md) (draft) |
 
 A message sent in the wrong direction is ignored.
 
@@ -309,7 +310,7 @@ Capabilities are a list of entries, each:
 
 | cap_id | Name | Value | When both sides have it | Without it |
 |---|---|---|---|---|
-| `0x01` | `positions_ext` | none | Extended position payloads. | Original position packets. |
+| `0x01` | `positions_ext` | none | Extended position payloads ([positions-ext](positions-ext.md)). | Original position packets. |
 | `0x02` | `tile_layer` | none | `TILE_LAYER` messages. | Doors and bricks only. |
 | `0x03` | `ship_visual` | none | `SHIP_VISUAL` messages. | Stock radius and sprite for everyone. |
 | `0x04` | `compress` | list of u8 algorithm ids, in preference order: `0x01` zstd | Large reliable payloads may be compressed with the chosen algorithm. | Uncompressed. |
