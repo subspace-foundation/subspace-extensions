@@ -23,6 +23,10 @@ The implementations that run these vectors today:
 Any other implementation is welcome to run them too; nothing here is specific to
 those three.
 
+New here? [The extension packet and CAPS, in brief](docs/extension-packet-in-brief.md)
+is a one-page introduction to the framing, the handshake and how to add a
+message.
+
 > **Status: draft.** Every page is at version 0.x and may change incompatibly.
 > The extension packet's type byte, `0x40`, is provisional until it has been
 > confirmed that unmodified Continuum clients ignore it.
@@ -30,6 +34,7 @@ those three.
 ## Layout
 
 ```
+docs/                    short introductions; the spec pages are normative
 spec/                    the specification, one Markdown page per feature
   README.md              index of the pages and the rules every page follows
   _template.md           starting point for a new page
