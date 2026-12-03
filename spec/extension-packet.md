@@ -395,8 +395,27 @@ other would drop:
 3. The client sends with the granted N, which may be smaller than its offer,
    from the moment it receives the `CAPS_ACK`.
 
-A client that is not granted `max_datagram` sends with the original limits
-throughout. It MAY go back to accepting only those.
+The switch is one way: limits only grow, and never shrink again within the
+session. A client that offered N keeps accepting N and the 64-packet window
+for the whole session, even if it is granted less or nothing, and even if it
+stopped waiting for `CAPS_ACK` ([Compatibility](#compatibility)). It cannot
+tell "not granted" from "`CAPS_ACK` not yet received", and the server may
+already be sending with the grant. A client that is not granted
+`max_datagram` sends with the original limits throughout. If a `CAPS_ACK`
+arrives after the client stopped waiting, the client MAY start sending with
+its grant then, or keep the original limits. Both are safe, because the
+server accepts either.
+
+Because limits only grow, everything sent before the switch is still
+acceptable after it. A reliable packet retransmitted after the switch is the
+same packet, and only the datagram it is grouped into may be larger. Once a
+side sends with the grant, any datagram it sends may be up to N bytes, and
+that includes clusters (`00 0E`) of small packets. N counts the whole
+datagram as it goes on the wire, encryption included.
+
+An implementation that grows its receive window during a session MUST keep
+the reliable packets it has already buffered out of order. They are still
+inside the larger window.
 
 **What a client offers.** A client MUST NOT offer an N larger than its path
 can carry. Behind a WebSocket relay, that is at most the relay's own
