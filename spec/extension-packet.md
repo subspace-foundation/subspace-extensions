@@ -1,7 +1,7 @@
 ---
 id: extension-packet
 title: Extension packet and capability handshake
-version: 0.4.0
+version: 0.5.0
 status: draft
 ops: [decode, encode, check_ack, transport_limits]
 errors: [truncated, wrong_type, unknown_proto, unknown_msg, length_mismatch, oversize, bad_pack_idx, malformed, not_offered]
@@ -146,6 +146,7 @@ page.
 | `0x03` | `PACK_WANT` | C2S | yes | [PACK_WANT](#pack_want-c2s-0x03) |
 | `0x04` | `PACK_BLOB` | S2C | yes | [PACK_BLOB](#pack_blob-s2c-0x04) |
 | `0x05` | `PACK_UNAVAILABLE` | S2C | yes | [PACK_UNAVAILABLE](#pack_unavailable-s2c-0x05) |
+| `0x06` | `COMPRESSED` | both | yes | [COMPRESSED](#compressed-both-0x06), body in [compression](compression.md) (draft) |
 | `0x10` | `DATA` | both | no | [DATA](#data-both-0x10) |
 | `0x11` | `TILE_LAYER` | S2C | yes | [TILE_LAYER](#tile_layer-s2c-0x11), body in [tile-layer](tile-layer.md) (draft) |
 | `0x12` | `SHIP_VISUAL` | S2C | yes | [SHIP_VISUAL](#ship_visual-s2c-0x12), rules in [ship-visual](ship-visual.md) (draft) |
@@ -269,6 +270,14 @@ business; this page carries the bytes.
 | 32 | bytes | `sha256` | The hash asked for. |
 | 1 | u8 | `reason` | 1 not found, 2 refused, 3 busy (try later). Other values are reported as is and treated as refused. |
 
+### `COMPRESSED` (both, 0x06)
+
+A large reliable game packet compressed with the algorithm granted in
+`compress`, sent only when `compress` was granted. The body and what may be
+inside it are defined by the [compression](compression.md) page; the frame
+decoder here passes the body on as bytes. A receiver that has not been granted
+`compress` ignores it.
+
 ### `DATA` (both, 0x10)
 
 The whole payload belongs to the pack at `pack_idx`. Its layout is defined by
@@ -318,7 +327,7 @@ Capabilities are a list of entries, each:
 | `0x01` | `positions_ext` | none | Extended position payloads ([positions-ext](positions-ext.md)). | Original position packets. |
 | `0x02` | `tile_layer` | none | `TILE_LAYER` messages. | Doors and bricks only. |
 | `0x03` | `ship_visual` | none | `SHIP_VISUAL` messages. | Stock radius and sprite for everyone. |
-| `0x04` | `compress` | list of u8 algorithm ids, in preference order: `0x01` zstd | Large reliable payloads may be compressed with the chosen algorithm. | Uncompressed. |
+| `0x04` | `compress` | list of u8 algorithm ids, in preference order: `0x01` zstd | Large reliable packets may be sent compressed with the chosen algorithm ([compression](compression.md)). | Uncompressed. |
 | `0x05` | `max_datagram` | u16 N, 512–1400 | Core datagrams up to N bytes, larger transfer chunks and a 64-packet reliable window ([Core transport](#core-transport-with-max_datagram)). N SHOULD NOT exceed 1200. | 512-byte datagrams and the original reliable window. |
 | `0x06` | `transport` | list of u8 transport ids, in preference order: `0x01` QUIC | The session may move to the chosen transport. | Stay on UDP. |
 | `0x07` | `login_token` | none | The login password field may be empty, with a token sent over the extension frame. | Classic password login. |
@@ -461,13 +470,14 @@ Vectors use these operations. Bytes are hex, as in
   limit for datagrams (default 480). The result is
   `{ "msg", "pack_idx", "long", "body" }`, where `msg` is the lower-case name
   (`"caps"`, `"caps_ack"`, `"pack_want"`, `"pack_blob"`, `"pack_unavailable"`,
-  `"data"`, `"tile_layer"`, `"ship_visual"`) and `body` is:
+  `"compressed"`, `"data"`, `"tile_layer"`, `"ship_visual"`) and `body` is:
   - `caps`: `{ "ext_protocol", "api_version", "caps", "packs" }`
   - `caps_ack`: `{ "ext_protocol", "caps", "packs" }`, each pack also with
     `"required"` (boolean) and `"pack_idx"`
   - `pack_want`: `{ "sha256_hex" }`
   - `pack_blob`: `{ "sha256_hex", "zip_hex" }`
   - `pack_unavailable`: `{ "sha256_hex", "reason" }`
+  - `compressed`: `{ "body_hex" }`
   - `data`: `{ "data_hex" }`
   - `tile_layer`: `{ "body_hex" }`
   - `ship_visual`: `{ "pid", "radius_px", "ship_kind", "sprite_id",
