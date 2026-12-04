@@ -60,7 +60,8 @@ module's pack. `module.unload` runs before the module is replaced by a reload
 or stopped.
 
 `player.kill` runs after the server has recorded a kill in the module's
-arena. `killer` and `killed` are player tables and may be the same player.
+arena. `killer` and `killed` are player tables (`{ pid, name, ship, freq }`, as
+for every event) and may be the same player.
 `bounty` is what the kill was worth, and `flags` is how many flags passed to
 the killer.
 
@@ -76,8 +77,8 @@ player it was sent to can read:
 Some messages never fire `chat.message`: private messages, messages to or
 from other zones, chat channels, and commands (messages the server handles
 as a command, such as those starting with `?` or `*`). A module sees the
-zone's open chat, not players' conversations with each other or with the
-zone. Handlers run after the server has accepted the message. A message the
+zone's open chat, not players' private conversations with each other or
+with the zone. Handlers run after the server has accepted the message. A message the
 server drops (a muted player, say) is not delivered.
 
 ### Requests
@@ -157,7 +158,7 @@ errors as effects. If the event is not delivered, there are no effects.
   the API.
 - Game events carry the zone's open chat only. A module never sees private
   messages, messages between zones, chat channels or commands, so a module
-  cannot be used to read players' conversations.
+  cannot be used to read players' private conversations.
 - Requests fail open: a broken or disabled module never stops players from
   playing as they would without it.
 

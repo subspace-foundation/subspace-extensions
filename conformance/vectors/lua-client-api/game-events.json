@@ -781,6 +781,85 @@
       }
     },
     {
+      "id": "chat-sender-gone",
+      "description": "A public message from a sender the client no longer knows has no from.",
+      "section": "game-events",
+      "op": "run",
+      "input": {
+        "profile": "client",
+        "host": {
+          "pack_idx": 3,
+          "me": {
+            "pid": 5,
+            "name": "Pilot Five",
+            "ship": 2,
+            "freq": 0,
+            "x": 8192,
+            "y": 8192
+          },
+          "visible_players": [
+            {
+              "pid": 5,
+              "name": "Pilot Five",
+              "ship": 2,
+              "freq": 0,
+              "x": 8192,
+              "y": 8192
+            },
+            {
+              "pid": 9,
+              "name": "Pilot Nine",
+              "ship": 7,
+              "freq": 1,
+              "x": 8000,
+              "y": 8400
+            }
+          ],
+          "arena_name": "0",
+          "sounds": [],
+          "reserved_keys": [
+            "Up",
+            "Down",
+            "Left",
+            "Right",
+            "Ctrl",
+            "Tab",
+            "Enter",
+            "Escape"
+          ]
+        },
+        "source": "function on_chat(ev) print(ev.kind .. ' ' .. (ev.from and ev.from.name or '-') .. ': ' .. ev.text) end",
+        "steps": [
+          {
+            "game": "chat",
+            "data": {
+              "kind": "public",
+              "from": null,
+              "text": "bye"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [],
+            "effects": []
+          },
+          "steps": [
+            {
+              "values": [],
+              "effects": [
+                {
+                  "print": "public -: bye"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
       "id": "chat-own-command",
       "description": "A message the player sends starting with ? or * is a command and is not delivered; another player's public message starting with ? is.",
       "section": "game-events",

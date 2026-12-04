@@ -141,8 +141,8 @@ is no separate death hook.
 - `text` is the message as the client shows it, in UTF-8.
 
 The player's own public, team and freq messages are delivered too, with
-`from` being the player. Some are never delivered: a message the player
-sends that starts with `?` or `*` (a command to the server), private
+`from` being the player. Some are never delivered: any message the player
+sends, of any kind, that starts with `?` or `*` (a command to the server), private
 messages, messages from other zones, chat channels, and moderator messages.
 Those are the player's own conversations with particular people or with the
 zone, not something everyone in the arena reads.
@@ -284,8 +284,9 @@ effects.
 - The pack index is the host's, never the script's.
 - Game state is limited to what the client already draws, so a pack is not a
   wallhack. Game events carry no positions for the same reason.
-- Chat events carry only what everyone in the arena on the same frequency
-  reads. A pack never sees the player's private messages, messages from
+- Chat events carry only messages that every player they were sent to can
+  read: public and arena messages, and team and freq messages, which the
+  whole receiving frequency reads. A pack never sees the player's private messages, messages from
   other zones, chat channels, or the commands the player types. A pack can
   send what it reads to its zone, so it must not read what the zone should
   not have.
