@@ -1,7 +1,7 @@
 ---
 id: lua-client-api
 title: Lua client pack API
-version: 0.4.0
+version: 0.5.0
 status: draft
 ops: [run]
 errors: []
@@ -76,9 +76,12 @@ its listed values, is a runtime error.
 | `oss.arena_name()` | The arena name, or `nil`. |
 | `oss.is_wall(x, y)` | Whether the map stops a ship at a world pixel, or `nil`. |
 | `oss.bind_key(key)` | `true` if the key is now bound to the pack. |
+| `oss.save(key, value)` | `true` if saved, `false` if over the size cap. |
+| `oss.load(key)` | The saved value, or `nil`. |
 
 A wrong argument type is a runtime error in every function. Client scripts
-have no `server`, `on` or `store` globals.
+have no `server`, `on` or `store` globals; `oss.save` and `oss.load` are
+their [saved data](#saved-data).
 
 ### Send and receive
 
@@ -133,8 +136,9 @@ client.
 - `oss.is_wall(x, y)` returns `true` if the arena's map tile at world pixel
   (`x`, `y`) stops a ship, as the client's own collision sees it now (walls,
   and doors while closed), and `false` otherwise. The tile is
-  (`math.floor(x / 16)`, `math.floor(y / 16)`); points outside the 1024 × 1024 tile map are walls.
-  It returns `nil` before the client has the arena's map.
+  (`math.floor(x / 16)`, `math.floor(y / 16)`); points outside the
+  1024 × 1024 tile map are walls, and so is a coordinate that is NaN or
+  infinite. It returns `nil` before the client has the arena's map.
 - `oss.arena_name()` returns the arena name, or `nil` outside an arena.
 
 ## Game events
@@ -293,6 +297,27 @@ editing keys, and tries a few in turn: `bind_key('F8') or bind_key('F9')`. While
 keyboard focus, the client MAY also deliver digit keys. Packs never receive
 events for keys they were refused: they cannot take fire, steering or chat.
 
+## Saved data
+
+A pack keeps a small key-value store on the player's machine that survives
+reloads, leaving the zone and restarting the client. It is per zone and per
+pack: the same pack in another zone, and every other pack, see none of it.
+The zone is the address and port the client connects to; the pack is its
+name, so a new version of the pack keeps the data.
+
+- `oss.save(key, value)` stores `value`, a string or a number, under `key`;
+  `nil` deletes. `oss.load(key)` returns what was saved, with its type, or
+  `nil`.
+- Keys are strings of 1–64 bytes. Any other key, or a value of another type,
+  is a runtime error.
+- A pack's keys and values together are at most 16 KiB (16384 bytes): each
+  key and string counts its bytes, each number counts 8. A `save` that would
+  go over returns `false` and changes nothing.
+- Saved data MUST survive the pack's unload and a client restart. A client
+  crash MAY lose the saves of its last few seconds.
+- The player can see each pack's size and clear its data in the client's
+  pack list. The zone never sees the store unless the pack sends it.
+
 ## Lifecycle
 
 A pack starts when it is loaded (on connect, or after download) and stops when
@@ -353,11 +378,12 @@ The [`run`](lua-sandbox.md#operations) operation with `profile` `"client"`.
 | Member | Meaning |
 |---|---|
 | `pack_idx` | The pack index the host stamps on sends. |
-| `me` | The table `oss.me()` returns, or `null`. |
-| `visible_players` | The list `oss.visible_players()` returns. |
+| `me` | The table `oss.me()` returns, or `null`. The host passes only the fields this page lists. |
+| `visible_players` | The list `oss.visible_players()` returns, with only the fields this page lists. |
 | `arena_name` | What `oss.arena_name()` returns. |
 | `sounds` | The pack's sound paths. |
 | `reserved_keys` | Keys `oss.bind_key` refuses. |
+| `store` | Optional: the pack's saved data at start, an object of strings and numbers. Absent means empty. |
 | `walls` | Optional: a list of `[tx, ty]` tiles that stop a ship. Absent or `null` means the host has no map. |
 | `glyph_width` | Optional, default 8: the test host's font is this many units wide for every character, so `text_width` is it times the number of characters. |
 
@@ -410,12 +436,16 @@ effects.
   other zones, chat channels, or the commands the player types. A pack can
   send what it reads to its zone, so it must not read what the zone should
   not have.
+- Saved data is the pack's own: other packs and other zones cannot read it,
+  keys are names rather than paths, and the size cap bounds what a pack can
+  write to the player's disk.
 - Reserved keys keep a pack from firing, steering or chatting for the player.
 - Send and sound quotas, and the drawing cap, bound what a runaway script can
   do inside its budget.
 
 ## Changes
 
+- **0.5.0**: [saved data](#saved-data), `oss.save` and `oss.load`; the host passes only the listed player fields; `is_wall` of NaN or infinity is a wall.
 - **0.4.0**: `oss.me()` adds `vx`, `vy`, `rotation`, `energy`, `bounty` and `alive`; `visible_players()` is defined as the players shown on screen or on the radar; `oss.is_wall(x, y)`.
 - **0.3.0**:
   - Clarifications: `on_arena_enter` when a pack starts or reloads inside an arena; the key names; `visible_players()` includes the player; unknown options and fields are ignored.
