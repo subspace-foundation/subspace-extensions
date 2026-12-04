@@ -1,7 +1,7 @@
 ---
 id: lua-client-api
 title: Lua client pack API
-version: 0.3.0
+version: 0.4.0
 status: draft
 ops: [run]
 errors: []
@@ -74,6 +74,7 @@ its listed values, is a runtime error.
 | `oss.me()` | The player's own state, or `nil`. |
 | `oss.visible_players()` | A list of visible players. |
 | `oss.arena_name()` | The arena name, or `nil`. |
+| `oss.is_wall(x, y)` | Whether the map stops a ship at a world pixel, or `nil`. |
 | `oss.bind_key(key)` | `true` if the key is now bound to the pack. |
 
 A wrong argument type is a runtime error in every function. Client scripts
@@ -108,13 +109,32 @@ not contain, and after 8 sounds in a second of host time.
 All of these return copies. Changing a returned table changes nothing in the
 client.
 
-- `oss.me()` returns `{ pid, name, ship, freq, x, y }` for the player, or `nil`
-  before the client knows them. A field is `nil` when the client does not know
-  it.
-- `oss.visible_players()` returns a list of the same tables for the players
-  the client would draw without any pack: no more. The list includes the
-  player while the player is in a ship; skip `oss.me().pid` to get the
-  others.
+- `oss.me()` returns the player's own state, or `nil` before the client knows
+  the player. A field is `nil` when the client does not know it (a spectator
+  has no `vx` or `energy`, for example). Every field is something the player's
+  own screen already shows.
+
+  | Field | Meaning |
+  |---|---|
+  | `pid`, `name`, `ship`, `freq` | Who the player is. `ship` 0–7, or 8 for a spectator. |
+  | `x`, `y` | Position in [world pixels](#units). |
+  | `vx`, `vy` | Velocity in world pixels per second. |
+  | `rotation` | 0–39: 0 points up, each step is 9 degrees clockwise. |
+  | `energy`, `bounty` | As the HUD shows them. |
+  | `alive` | `false` from the player's death until they respawn, else `true`. |
+
+- `oss.visible_players()` returns `{ pid, name, ship, freq, x, y }` for every
+  player the client shows right now, on screen or on the radar, at the
+  position it shows them. Players it shows nowhere (out of radar range, in
+  another arena, spectators) are not listed: no more than the client draws
+  without any pack. The list includes the player while the player is in a
+  ship; skip `oss.me().pid` to get the others. Other players' velocity,
+  energy and bounty are never given.
+- `oss.is_wall(x, y)` returns `true` if the arena's map tile at world pixel
+  (`x`, `y`) stops a ship, as the client's own collision sees it now (walls,
+  and doors while closed), and `false` otherwise. The tile is
+  (`math.floor(x / 16)`, `math.floor(y / 16)`); points outside the 1024 × 1024 tile map are walls.
+  It returns `nil` before the client has the arena's map.
 - `oss.arena_name()` returns the arena name, or `nil` outside an arena.
 
 ## Game events
@@ -338,6 +358,7 @@ The [`run`](lua-sandbox.md#operations) operation with `profile` `"client"`.
 | `arena_name` | What `oss.arena_name()` returns. |
 | `sounds` | The pack's sound paths. |
 | `reserved_keys` | Keys `oss.bind_key` refuses. |
+| `walls` | Optional: a list of `[tx, ty]` tiles that stop a ship. Absent or `null` means the host has no map. |
 | `glyph_width` | Optional, default 8: the test host's font is this many units wide for every character, so `text_width` is it times the number of characters. |
 
 The load step runs the main chunk, then `on_load`, then `on_arena_enter` with
@@ -381,7 +402,8 @@ effects.
 
 - The pack index is the host's, never the script's.
 - Game state is limited to what the client already draws, so a pack is not a
-  wallhack. Game events carry no positions for the same reason.
+  wallhack: its own ship's full state, other players only where the client
+  shows them, and the map the client already has. Game events carry no positions for the same reason.
 - Chat events carry only messages that every player they were sent to can
   read: public and arena messages, and team and freq messages, which the
   whole receiving frequency reads. A pack never sees the player's private messages, messages from
@@ -394,6 +416,7 @@ effects.
 
 ## Changes
 
+- **0.4.0**: `oss.me()` adds `vx`, `vy`, `rotation`, `energy`, `bounty` and `alive`; `visible_players()` is defined as the players shown on screen or on the radar; `oss.is_wall(x, y)`.
 - **0.3.0**:
   - Clarifications: `on_arena_enter` when a pack starts or reloads inside an arena; the key names; `visible_players()` includes the player; unknown options and fields are ignored.
   - Drawing: the options of each function, text colour and alignment, `rect`, `line`, `text_width`, `from_world`, HUD units and colour names.
