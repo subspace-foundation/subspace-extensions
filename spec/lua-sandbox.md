@@ -1,7 +1,7 @@
 ---
 id: lua-sandbox
 title: Lua sandbox
-version: 0.1.0
+version: 0.2.0
 status: draft
 ops: [run]
 errors: []
@@ -260,6 +260,11 @@ first. Host time starts at 0. Steps:
   chunk's, or its failure.
 - `{ "event": name, "args": [...] }` fires a server event; its outcome is
   defined on the [server API](lua-server-api.md#operations) page.
+- `{ "game": kind, "data": {...} }` hands the host a game event (a kill, a
+  chat message), as its game code would see it. The host decides whether
+  and how the script hears of it, by the rules of the
+  [client API](lua-client-api.md#operations) or the
+  [server API](lua-server-api.md#operations), which define the outcome.
 
 The result is `{ "load": outcome, "steps": [outcome, ...] }`, where an outcome
 is `{ "values": [...], "effects": [...] }` or `{ "error": class }`, with
@@ -288,3 +293,8 @@ pattern, timer and API limits are exact.
   own failure.
 - Hosts MUST NOT pass their own objects (sockets, renderer, game state) into a
   script, only plain values and the API functions on the API pages.
+
+## Changes
+
+- **0.2.0**: The `game` step.
+- **0.1.0**: First version.
