@@ -1,7 +1,7 @@
 ---
 id: extension-packet
 title: Extension packet and capability handshake
-version: 0.6.0
+version: 0.7.0
 status: draft
 ops: [decode, encode, check_ack, transport_limits]
 errors: [truncated, wrong_type, unknown_proto, unknown_msg, length_mismatch, oversize, bad_pack_idx, malformed, not_offered]
@@ -16,7 +16,7 @@ supports extensions answers with `CAPS_ACK`, granting a subset and assigning
 each pack a `pack_idx`. From then on, packs exchange opaque `DATA` on their
 `pack_idx`, and the host features the two sides agreed on (extended positions,
 live tile layers, ship visuals, compression, larger datagrams, another
-transport, login tokens, command discovery) are switched on.
+transport, login tokens, command discovery, personal packs) are switched on.
 
 Clients and servers both implement this page. The pack format and the Lua APIs
 that sit on top of it are separate pages.
@@ -213,9 +213,9 @@ The server's answer to `CAPS`.
 `pack_flags`: bit 0 = required, bit 1 = optional. Exactly one of the two MUST
 be set; bits 2–7 are reserved (send 0, ignore). `pack_idx` MUST be in
 `0`–`0xFFFE` and unique within the message. Breaking either rule is
-`malformed`. In `CAPS_ACK`, a `compress` or `transport` entry MUST name exactly
-one id the receiver knows, and an unknown capability id is `malformed`, since
-the server can only grant what the client offered.
+`malformed`. In `CAPS_ACK`, a `compress`, `transport` or `personal_packs` entry
+MUST name exactly one id the receiver knows, and an unknown capability id is
+`malformed`, since the server can only grant what the client offered.
 
 A client fetches required packs it lacks with `PACK_WANT` before entering an
 arena that requires them. The server holds arena entry until they are ready,
@@ -344,9 +344,10 @@ Capabilities are a list of entries, each:
 | `0x07` | `login_token` | none | The login password field may be empty, with a token sent over the extension frame. | Classic password login. |
 | `0x08` | `position_rate` | u8 `delay`, 1–100 ticks | The client sends positions every `delay` ticks; the server limits who receives the extra ones ([position-rate](position-rate.md)). | The arena's `Misc:SendPositionDelay`. |
 | `0x09` | `commands` | none | The client may ask for the commands the player may use, with their help ([commands](commands.md)). | Chat commands and `?help` only. |
+| `0x0A` | `personal_packs` | list of u8 scope ids, in preference order: `0x01` all | The client may run the player's own packs in this zone, within the granted scope ([personal packs](pack-format.md#personal-packs)). | The player's own packs stay off in this zone. |
 
 `ext_protocol` is a field of `CAPS` and `CAPS_ACK` rather than a capability
-entry. Ids `0x0A`–`0xFF` are reserved for later versions; `0x00` is never
+entry. Ids `0x0B`–`0xFF` are reserved for later versions; `0x00` is never
 used. Encoders SHOULD write entries in ascending `cap_id` order; decoders MUST
 accept any order. How each feature behaves is defined by its own page; this
 page only negotiates it.
@@ -361,8 +362,8 @@ under [CAPS_ACK](#caps_ack-s2c-0x02)):
   `malformed`.
 - `position_rate` MUST have `value_len` 1 and `delay` in 1–100, otherwise
   `malformed`.
-- A `compress` or `transport` list MUST be non-empty, without id 0 or
-  duplicates, otherwise `malformed`. Unknown ids in it are dropped; if none is
+- A `compress`, `transport` or `personal_packs` list MUST be non-empty,
+  without id 0 or duplicates, otherwise `malformed`. Unknown ids in it are dropped; if none is
   left, the capability counts as not offered.
 
 ### Granting capabilities
@@ -370,7 +371,8 @@ under [CAPS_ACK](#caps_ack-s2c-0x02)):
 A `CAPS_ACK` MUST NOT grant anything the `CAPS` did not offer:
 
 - every granted capability was offered;
-- a granted `compress` or `transport` names one id from the offered list;
+- a granted `compress`, `transport` or `personal_packs` names one id from the
+  offered list;
 - a granted `max_datagram` is at most the offered N;
 - a granted `position_rate` `delay` is at least the offered one;
 - `ext_protocol` is at most the client's.
@@ -499,8 +501,8 @@ Vectors use these operations. Bytes are hex, as in
     absent
 
   `caps` is an object holding only the known capabilities that were present:
-  flag capabilities as `true`, `compress` and `transport` as lists of names
-  (`"zstd"`, `"quic"`) in the order received, `max_datagram` and
+  flag capabilities as `true`, `compress`, `transport` and `personal_packs` as
+  lists of names (`"zstd"`, `"quic"`, `"all"`) in the order received, `max_datagram` and
   `position_rate` as numbers.
   A pack is `{ "id", "version": "major.minor.patch", "sha256_hex" }`.
 - **`encode`** — input `{ "via", "frame" }`, where `frame` has the shape
@@ -553,6 +555,11 @@ Vectors use these operations. Bytes are hex, as in
   exactly as without the grant.
 
 ## Changes
+
+- **0.7.0** — Assigns capability `0x0A` to `personal_packs`, a list of scope
+  ids like `compress`, with one scope defined: `0x01` all. Its meaning is in
+  [personal packs](pack-format.md#personal-packs). Sessions without the grant
+  are unchanged: the player's own packs stay off.
 
 - **0.6.0** — Assigns capability `0x09` to `commands`, and msg `0x14`, `0x15`
   and `0x16` to `CMD_LIST_REQ`, `CMD_LIST` and `CMD_LIST_CHANGED`, defined in

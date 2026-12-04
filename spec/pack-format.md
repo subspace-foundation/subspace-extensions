@@ -1,9 +1,9 @@
 ---
 id: pack-format
 title: Pack format, zone declaration, download and cache
-version: 0.1.2
+version: 0.2.0
 status: draft
-ops: [validate_manifest, validate_archive, content_hash, parse_packs_setting]
+ops: [validate_manifest, validate_archive, content_hash, parse_packs_setting, personal_packs]
 errors: []
 ---
 
@@ -12,8 +12,8 @@ errors: []
 A **pack** is a zip archive of scripts, images and sounds that a zone offers
 and a client loads, so a zone can add features without a new client. This page
 defines what is in the archive, how its manifest is validated, how a pack is
-identified by hash, how a zone declares which packs an arena uses, and how a
-client downloads and caches them. The bytes that carry packs over the network
+identified by hash, how a zone declares which packs an arena uses, how a
+client downloads and caches them, and when a player's own packs may run. The bytes that carry packs over the network
 are on the [extension packet](extension-packet.md) page; the script API is on
 its own page.
 
@@ -354,6 +354,82 @@ player which pack failed and why (the message above, where there is one), and
 does not request the same hash again in that session. If the pack was required,
 the server keeps the player out of that arena; the connection stays up.
 
+## Personal packs
+
+A **personal pack** is one the player adds to their own client, rather than
+one a zone offers. Players use them to change their own game: a waypoint
+marker, a menu, a different HUD. A zone decides whether they may run there,
+and the default is no.
+
+**Where they come from.** A client MAY load personal packs from a folder in
+its own data directory that the player fills. Each entry in the folder is a
+pack archive (`.zip`) or a folder holding what the archive would hold once
+unpacked. A client SHOULD skip entries whose names start with `.`. Personal
+packs are never downloaded from a zone and never stored in the
+[cache](#download-and-cache).
+
+**The same checks and sandbox.** A personal pack MUST pass the
+[archive checks](#archive-checks) and the [compatibility
+gates](#compatibility-gates) before it is used. For a folder, the checks
+apply to its files as if they were an archive's. It runs in the same sandbox,
+with the same limits, as a pack from a zone. A pack that fails a check is
+inactive, and the client tells the player which pack failed and why, as
+under [Failures](#download-and-cache).
+
+**Where they run.**
+
+- **Offline**, with no zone (a practice or sandbox game): personal packs run.
+- **In a zone**, only while that session's `CAPS_ACK` grants the
+  [`personal_packs`](extension-packet.md#capabilities) capability, and only
+  within the granted scope. A zone that grants nothing turns them off. That
+  includes a zone without the capability handshake, one that does not
+  implement this capability, and one whose operator leaves it off. A client
+  MUST NOT run a personal pack in a zone that has not granted the capability.
+- A new session starts with them off until its own `CAPS_ACK`, so a grant
+  never carries over to a reconnect or to another zone.
+
+**Scopes.** The capability's value is a list of scope ids. A client offers
+the scopes it implements, and a server grants at most one of them.
+
+| Scope id | Name | Granted means |
+|---|---|---|
+| `0x01` | `all` | Every personal pack that passes its checks may run. |
+
+Ids `0x02`–`0xFF` are reserved for narrower scopes in later versions (for
+example, packs that only change how things look). A server MUST NOT grant a
+scope broader than its operator allows. A client offers only scopes it can
+enforce, so a scope it does not know is never granted to it, and its
+personal packs stay off: the setting fails closed.
+
+Worked example: a client offers `all`, and a zone that allows personal packs
+grants it.
+
+```
+0a 01 01    CAPS:     personal_packs, value_len 1, scopes [all]
+0a 01 01    CAPS_ACK: personal_packs, value_len 1, scope all
+```
+
+**No channel to the zone.** A personal pack has no `pack_idx`. It sends no
+`DATA`: in the [client API](lua-client-api.md#send-and-receive), `oss.send`
+returns `false` and sends nothing. It receives none either: `on_ext` is never
+called. A client MUST NOT list personal packs in `CAPS`, so a zone never
+learns which ones a player has.
+
+**When ids clash.** When the zone's `CAPS_ACK` offers a pack, required or
+optional, with the same `pack_id` as a personal pack, the zone's pack is used
+and the personal pack is not started in that session, whatever the two
+versions. When two personal packs share a `pack_id`, the client starts at
+most one of them: the first by the byte order of their entry names. It
+reports the others as duplicates.
+
+**For the player.** A client SHOULD let the player turn each personal pack on
+or off, and SHOULD show when the current zone has personal packs off.
+
+**For the zone.** A server MUST NOT grant `personal_packs` unless its
+operator has turned it on, so the default is off. Granting it changes nothing
+else on the server: it never sees the packs, gets no `DATA` from them, and
+cannot add, require or remove one. A zone's own packs stay the zone's choice.
+
 ## Operations
 
 - **`validate_manifest`** — input `{ "manifest_toml", "api_version"?,
@@ -375,6 +451,18 @@ the server keeps the player out of that arena; the connection stays up.
   "optional": [...] }` with entries `{ "pack_id", "version" }` in order, or the
   invalid shape.
 
+- **`personal_packs`** — input `{ "zone", "granted", "zone_packs",
+  "personal" }`. `zone` is `false` offline and `true` in a zone. `granted` is
+  the granted scope name (`"all"`) or `null` when nothing was granted.
+  `zone_packs` lists the `pack_id`s the zone's `CAPS_ACK` offered, and
+  `personal` lists the personal packs that passed their checks as
+  `{ "name", "pack_id" }` (`name` is the folder entry's name), in any order.
+  Result `{ "run": [name, ...], "off": { name: reason } }`. `run` is in the
+  byte order of names, and every input name appears in exactly one of the
+  two. Each reason is `zone_off` (in a zone without a grant), `zone_pack`
+  (the zone offers a pack with that id) or `duplicate` (an earlier entry has
+  that id). When more than one applies, the first in that order is given.
+
 Validation never fails as an operation: a bad manifest or archive is a valid
 result that says it is invalid. So this page defines no error codes.
 
@@ -392,3 +480,14 @@ result that says it is invalid. So this page defines no error codes.
   without changing the manifest.
 - Signing is not in this version. A later version may add a signature over the
   content hash.
+- Personal packs come from the player's own disk, but are checked and
+  sandboxed like any other pack: a pack the player was given by someone else
+  is untrusted input. They cannot reach the zone, and the zone cannot see
+  them.
+
+## Changes
+
+- **0.2.0** — Adds [personal packs](#personal-packs): packs the player adds
+  to their own client. They run offline, and in a zone only while it grants
+  the `personal_packs` capability. Adds the `personal_packs` operation.
+  Archives, manifests and zone declarations are unchanged.
