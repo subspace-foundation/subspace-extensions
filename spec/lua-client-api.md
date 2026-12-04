@@ -1,7 +1,7 @@
 ---
 id: lua-client-api
 title: Lua client pack API
-version: 0.2.0
+version: 0.3.0
 status: draft
 ops: [run]
 errors: []
@@ -41,7 +41,7 @@ with its own budget. All are optional.
 | `on_arena_leave()` | The player left the arena. | |
 | `on_tick(dt)` | Every client frame or logic tick. | seconds since the last tick |
 | `on_draw_world(g)` | While the world is drawn, in world pixels. | drawing context |
-| `on_draw_hud(ui)` | While the HUD is drawn, in screen pixels. | [drawing context](#drawing) |
+| `on_draw_hud(ui)` | While the HUD is drawn, in [HUD units](#units). | [drawing context](#drawing) |
 | `on_ui_event(ev)` | [Input](#input) for this pack. | event table |
 | `on_ext(payload)` | `DATA` arrived for this pack. | payload string |
 | `on_kill(ev)` | A player in the arena was killed. | [kill event](#game-events) |
@@ -51,6 +51,19 @@ An error in `on_load` is reported, and the pack keeps running; a failure in
 the main chunk means the pack never starts. On [reload](lua-sandbox.md#reload)
 the new main chunk runs first, then the old `on_unload`, then the new
 `on_load`.
+
+**Starting inside an arena.** When a pack starts, or is reloaded, while the
+player is already in an arena, the host calls `on_arena_enter(name)` right
+after `on_load`, as if the player had just entered. A pack enabled in the
+middle of a game, reloaded while its author works on it, or started by a bot
+already in an arena sees the same hooks as one loaded before the player
+entered. Outside an arena it is not called.
+
+**Unknown options and fields.** A host ignores an option name, or a field of
+a table a pack passes, that this page does not define, so a pack written for
+a later API 1 version still runs on an older client (without the newer
+option's effect). A defined option with a value of the wrong type, or outside
+its listed values, is a runtime error.
 
 ## The oss table
 
@@ -99,7 +112,9 @@ client.
   before the client knows them. A field is `nil` when the client does not know
   it.
 - `oss.visible_players()` returns a list of the same tables for the players
-  the client would draw without any pack: no more.
+  the client would draw without any pack: no more. The list includes the
+  player while the player is in a ship; skip `oss.me().pid` to get the
+  others.
 - `oss.arena_name()` returns the arena name, or `nil` outside an arena.
 
 ## Game events
@@ -157,19 +172,74 @@ replayed to it.
 `on_draw_hud(ui)` receives a drawing context. The same functions are on the
 world context `g` of `on_draw_world`, in world pixels with the game's camera.
 
-| Function | Draws |
+| Function | Draws or returns |
 |---|---|
-| `ui.panel(x, y, w, h, opts?)` | A panel; `opts.title` is its title. |
+| `ui.panel(x, y, w, h, opts?)` | A panel. |
 | `ui.text(x, y, text, opts?)` | Text. |
-| `ui.button(x, y, w, h, label, opts?)` | A button; `opts.id` names it in click events. |
+| `ui.button(x, y, w, h, label, opts?)` | A button. |
 | `ui.image(asset, x, y, w?, h?)` | One of the pack's images. |
+| `ui.rect(x, y, w, h, opts?)` | A rectangle, outlined or filled. |
+| `ui.line(x1, y1, x2, y2, opts?)` | A straight line, one unit wide. |
+| `ui.text_width(text)` | The width `text` takes when drawn, in the context's units. |
+| `ui.from_world(x, y)` | Where world pixel (`x`, `y`) is on this context: two numbers. |
 
-`ui.width`, `ui.height` and `ui.scale` give the screen size in pixels and the
-player's UI scale. Coordinates are numbers; anything else is a runtime error.
+The options, all optional:
+
+| Function | Option | Values |
+|---|---|---|
+| `panel` | `title` | A string shown as the panel's title. |
+| `text` | `color` | A [colour name](#colours); default `"white"`. |
+| `text` | `align` | `"left"` (default), `"center"` or `"right"`: `x` is the text's left edge, its centre or its right edge. `y` is always its top. |
+| `button` | `id` | A string naming the button in [click events](#input). |
+| `rect` | `color` | A [colour name](#colours); default `"white"`. |
+| `rect` | `fill` | `true` to fill the rectangle; default `false`, an outline one unit wide inside it. |
+| `line` | `color` | A [colour name](#colours); default `"white"`. |
+
+As for [any table](#hooks), an option this page does not list is ignored, and
+a listed option with a value of the wrong type, or outside its values, is a
+runtime error.
+
+`ui.text_width` measures with the client's own font, so a pack centres or
+right-aligns text, or sizes a panel to it, without assuming a glyph width.
+Clients' fonts differ: a pack uses this, never a constant.
+
+There is no circle: an image (a ring, an arrow) is the way to draw one.
+
+### Units
+
+- **HUD units.** The HUD context's coordinates are the window's pixels divided
+  by the player's UI scale. `ui.width` and `ui.height` are the HUD's size in
+  those units and `ui.scale` is the scale: a 2560 × 1600 window at scale 2 is
+  a 1280 × 800 HUD. (0, 0) is the top left corner. A pack that sizes things
+  in HUD units looks the same at every scale.
+- **World pixels.** The world context's coordinates are the map's pixels,
+  16 to a tile, (0, 0) at the map's top left. `g.width`, `g.height` and
+  `g.scale` are the same values as the HUD's.
+- **Between the two.** `ui.from_world(x, y)` returns where a world pixel is
+  drawn on the HUD this frame, with the game's camera and zoom. It may be
+  outside 0 to `ui.width` or `ui.height` when the point is off screen; an
+  arrow at the screen's edge toward something off screen starts from that.
+  On the world context, `g.from_world(x, y)` returns `x, y` unchanged.
+
+### Colours
+
+Colour names are the game's text colours:
+
+| Name | Use in the game |
+|---|---|
+| `"white"` | Ordinary text. |
+| `"yellow"` | Your team. |
+| `"green"` | Good news, arena messages. |
+| `"blue"` | Other teams. |
+| `"red"` | Warnings. |
+
+The client draws them in its own palette, which a player may change. A pack
+names a colour, never an RGB value.
 
 - A context is valid only during the hook it was passed to. Using a saved
   context later is a runtime error.
 - At most 1000 drawing calls per hook call; more is a `limit` error.
+  `text_width` and `from_world` draw nothing and do not count.
 - Drawing is immediate: what the hook draws this frame is what is shown this
   frame.
 
@@ -183,9 +253,23 @@ player's UI scale. Coordinates are numbers; anything else is a runtime error.
   buttons.
 
 A pack asks for a key with `oss.bind_key(name)`, usually in `on_load`. Key
-names are the client's names (`"F3"`, `"1"`, `"A"`). The client refuses
+names are these, case-sensitive:
+
+| Keys | Names |
+|---|---|
+| Function keys | `"F1"` to `"F12"` |
+| Editing and moving | `"Insert"`, `"Delete"`, `"Home"`, `"End"`, `"PgUp"`, `"PgDn"` |
+| Arrows | `"Up"`, `"Down"`, `"Left"`, `"Right"` |
+| Letters and digits | `"A"` to `"Z"`, `"0"` to `"9"` |
+| Keypad | `"Numpad 0"` to `"Numpad 9"`, `"Numpad +"`, `"Numpad -"`, `"Numpad *"`, `"Numpad /"`, `"Numpad Enter"` |
+| Others | `"Space"`, `"Enter"`, `"Tab"`, `"Backspace"`, `"Esc"`, `"Shift"`, `"Ctrl"`, `"Alt"` |
+
+`bind_key` returns `false` for a name not in the table. The client refuses
 (returns `false` for) any key bound to firing, steering, thrust, chat or the
-client's menus, and the player MAY rebind a pack's keys. While a pack panel has
+client's menus, and the player MAY rebind a pack's keys. Every key that types
+in the chat line (letters, digits, `Space`, the keypad's digits and
+operators) is chat's, so in practice a pack binds the function keys and the
+editing keys, and tries a few in turn: `bind_key('F8') or bind_key('F9')`. While a pack panel has
 keyboard focus, the client MAY also deliver digit keys. Packs never receive
 events for keys they were refused: they cannot take fire, steering or chat.
 
@@ -255,14 +339,29 @@ The [`run`](lua-sandbox.md#operations) operation with `profile` `"client"`.
 | `sounds` | The pack's sound paths. |
 | `reserved_keys` | Keys `oss.bind_key` refuses. |
 
-The load step runs the main chunk and then `on_load`; its outcome carries the
-main chunk's values and the effects of both. Effects, besides `print`:
+| `glyph_width` | Optional, default 8: the test host's font is this many units wide for every character, so `text_width` is it times the number of characters. |
+
+The load step runs the main chunk, then `on_load`, then `on_arena_enter` with
+`arena_name` when that is not `null` ([starting inside an arena](#hooks)); its
+outcome carries the main chunk's values and the effects of all three. A
+`reload` step does the same after the old `on_unload`. Effects,
+besides `print`:
 
 - `{ "send": { "pack_idx", "payload_hex" } }`
 - `{ "sound": { "asset", "volume", "x", "y" } }`, with `null` for no position
 - `{ "ui": { "op", ... } }` with `op` `"panel"` (`x, y, w, h, title`), `"text"`
-  (`x, y, text`), `"button"` (`x, y, w, h, label, id`) or `"image"`
-  (`asset, x, y, w, h`), and `null` for absent options
+  (`x, y, text, color, align`), `"button"` (`x, y, w, h, label, id`),
+  `"image"` (`asset, x, y, w, h`), `"rect"` (`x, y, w, h, color, fill`) or
+  `"line"` (`x1, y1, x2, y2, color`), and `null` for absent options.
+  `text_width` and `from_world` draw nothing and give no effect.
+
+A drawing context in a step's arguments, `{ "ui": {...} }`, has `width`,
+`height` and `scale`, and for `from_world` `camera_x`, `camera_y` and `zoom`:
+the world pixel at the centre of the context, and HUD units per world pixel.
+`from_world(x, y)` on a HUD context returns
+`(x - camera_x) * zoom + width / 2` and `(y - camera_y) * zoom + height / 2`.
+The context passed to `on_draw_world` is a world context, whose
+`from_world` returns its arguments.
 
 The [`game` step](lua-sandbox.md#operations) gives the client a game event,
 as its game code would receive it. The host applies the rules in
@@ -295,6 +394,10 @@ effects.
   do inside its budget.
 
 ## Changes
+
+- **0.3.0**:
+  - Clarifications: `on_arena_enter` when a pack starts or reloads inside an arena; the key names; `visible_players()` includes the player; unknown options and fields are ignored.
+  - Drawing: the options of each function, text colour and alignment, `rect`, `line`, `text_width`, `from_world`, HUD units and colour names.
 
 - **0.2.0**: `on_kill` and `on_chat` game events, and the `game` step for
   testing them.
