@@ -105,11 +105,15 @@ it, or asks again (see [Refreshing](#refreshing)).
 
 The four bits of `targets` have the values of SubspaceServer's `CommandTarget`
 (`None` 1, `Player` 2, `Team` 4, `Arena` 8), and mean what ASSS's command help
-calls the targets of a command. A server that has no target information for a
-command sends bit 0 alone.
+calls the targets of a command. A server sets only the bits for the ways this
+player may send the command: a command the player may type publicly but not send
+privately does not have bit 1. A server that has no target information for a
+command sends bit 0 alone, if the player may type it publicly.
 
 A list MUST NOT hold the same `name` twice. A server whose commands differ only
-in case, or that registers one name twice, sends it once.
+in case, or that registers one name twice, sends it once. A command whose name
+cannot be written in these characters, or is longer than 32 bytes, is left out
+of the list. It can still be run as before.
 
 ### Text
 
