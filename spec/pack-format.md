@@ -1,7 +1,7 @@
 ---
 id: pack-format
 title: Pack format, zone declaration, download and cache
-version: 0.1.1
+version: 0.1.2
 status: draft
 ops: [validate_manifest, validate_archive, content_hash, parse_packs_setting]
 errors: []
@@ -96,6 +96,8 @@ not bytes.
 Fields this page does not define are ignored, so later versions can add them.
 `[[ship_sheet]]` tables are defined by the [ship visuals](ship-visual.md#ship-sheets)
 page; an invalid sheet does not make the pack invalid.
+The `[lighting]` table is defined by the [lighting](lighting.md#the-lighting-table)
+page; an invalid entry in it does not make the pack invalid either.
 
 **Entry script.** If `entry` is set, that file is the entry script and MUST be
 in the archive (`missing_entry`). If it is not set and `scripts/main.lua`
