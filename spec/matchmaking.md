@@ -73,10 +73,11 @@ A **name** is a player name, a `str8` of 1–20 bytes. A **rating** is a u16;
 **Size.** Every payload is at most 472 bytes, the most one `DATA` frame
 carries. A longer payload is `malformed`, and an encoder refuses a message
 that would be longer. The limits below keep most messages inside it: 8 queues
-are at most 466 bytes, and a 4 against 4 `MATCH_STATE` at most 260. Only a
-`MATCH_STATE` with more than two teams and long names can pass the cap (four
-teams of four, every name 20 bytes, is 492); a server shortens names or sends
-fewer slots rather than send it.
+are at most 466 bytes, and a 4 against 4 `MATCH_STATE` at most 260. A
+`MATCH_STATE` with 16 slots, long names and a long `match_type` can pass the
+cap: with 20-byte names and a 16-byte `match_type` it is 476 bytes for two
+teams of eight and 492 for four teams of four. A server shortens names or
+sends fewer slots rather than send it.
 
 **Decoding.** An empty payload is `truncated`, and an unknown first byte
 `unknown_msg`. Then a payload over 472 bytes is `malformed`. Then the
