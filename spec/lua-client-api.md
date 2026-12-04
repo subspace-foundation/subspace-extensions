@@ -180,7 +180,7 @@ world context `g` of `on_draw_world`, in world pixels with the game's camera.
 | `ui.image(asset, x, y, w?, h?)` | One of the pack's images. |
 | `ui.rect(x, y, w, h, opts?)` | A rectangle, outlined or filled. |
 | `ui.line(x1, y1, x2, y2, opts?)` | A straight line, one unit wide. |
-| `ui.text_width(text)` | The width `text` takes when drawn, in the context's units. |
+| `ui.text_width(text)` | The width `text` takes when drawn, in the context's units. It counts characters (UTF-8), not bytes. |
 | `ui.from_world(x, y)` | Where world pixel (`x`, `y`) is on this context: two numbers. |
 
 The options, all optional:
@@ -268,7 +268,7 @@ names are these, case-sensitive:
 (returns `false` for) any key bound to firing, steering, thrust, chat or the
 client's menus, and the player MAY rebind a pack's keys. Every key that types
 in the chat line (letters, digits, `Space`, the keypad's digits and
-operators) is chat's, so in practice a pack binds the function keys and the
+operators) is chat's, and the client MUST refuse it too. So in practice a pack binds the function keys and the
 editing keys, and tries a few in turn: `bind_key('F8') or bind_key('F9')`. While a pack panel has
 keyboard focus, the client MAY also deliver digit keys. Packs never receive
 events for keys they were refused: they cannot take fire, steering or chat.
