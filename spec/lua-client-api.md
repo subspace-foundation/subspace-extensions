@@ -1,7 +1,7 @@
 ---
 id: lua-client-api
 title: Lua client pack API
-version: 0.5.0
+version: 0.6.0
 status: draft
 ops: [run]
 errors: []
@@ -46,6 +46,7 @@ with its own budget. All are optional.
 | `on_ext(payload)` | `DATA` arrived for this pack. | payload string |
 | `on_kill(ev)` | A player in the arena was killed. | [kill event](#game-events) |
 | `on_chat(ev)` | A chat message the player can see. | [chat event](#game-events) |
+| `on_commands()` | What `oss.commands()` returns changed. | |
 
 An error in `on_load` is reported, and the pack keeps running; a failure in
 the main chunk means the pack never starts. On [reload](lua-sandbox.md#reload)
@@ -74,6 +75,7 @@ its listed values, is a runtime error.
 | `oss.me()` | The player's own state, or `nil`. |
 | `oss.visible_players()` | A list of visible players. |
 | `oss.arena_name()` | The arena name, or `nil`. |
+| `oss.commands()` | The zone's [commands](#commands) the player may use. |
 | `oss.is_wall(x, y)` | Whether the map stops a ship at a world pixel, or `nil`. |
 | `oss.bind_key(key)` | `true` if the key is now bound to the pack. |
 | `oss.save(key, value)` | `true` if saved, `false` if over the size cap. |
@@ -140,6 +142,36 @@ client.
   1024 × 1024 tile map are walls, and so is a coordinate that is NaN or
   infinite. It returns `nil` before the client has the arena's map.
 - `oss.arena_name()` returns the arena name, or `nil` outside an arena.
+
+### Commands
+
+A zone that supports [command discovery](commands.md) tells the client which
+commands the player may use. `oss.commands()` returns a copy of the list the
+client holds, sorted by name, one table per command:
+
+| Field | Meaning |
+|---|---|
+| `name` | The name, as typed after `?` or `*`. |
+| `args` | The arguments, such as `<name>` (required) or `[queue]` (optional). |
+| `summary` | One line saying what it does. |
+| `category` | A label to group it by, or `""`. |
+| `help` | The full help, lines separated by `"\n"`, or `""` when the summary says it all. |
+| `targets` | How it may be sent, as a list of words in this order: `"none"` (typed publicly), `"player"`, `"team"`, `"arena"`: the [`targets` bits](commands.md#command-entry) that are set. |
+
+With no list it returns an empty list, never `nil`. The client MAY keep a
+zone's list between visits, so a pack can see a list before the zone has
+answered in this session.
+
+`on_commands()` runs when what `oss.commands()` returns changes: the list
+arrived, or the zone sent another one (the player entered another arena, or
+was given other permissions). A new list equal to the one the client holds is
+not a change. A pack that starts while the client holds a list sees it from
+its main chunk; `on_commands` is not called for it. Once a pack has called
+`oss.commands()`, the client SHOULD keep the list current, asking the zone
+again when it [says the list changed](commands.md#refreshing).
+
+The text is the zone's: show it as plain text. A pack cannot run a command:
+the player still types it and presses Enter.
 
 ## Game events
 
@@ -384,6 +416,7 @@ The [`run`](lua-sandbox.md#operations) operation with `profile` `"client"`.
 | `sounds` | The pack's sound paths. |
 | `reserved_keys` | Keys `oss.bind_key` refuses. |
 | `store` | Optional: the pack's saved data at start, an object of strings and numbers. Absent means empty. |
+| `commands` | Optional: the list `oss.commands()` returns at start, in its order. Absent means empty. |
 | `walls` | Optional: a list of `[tx, ty]` tiles that stop a ship. Absent or `null` means the host has no map. |
 | `glyph_width` | Optional, default 8: the test host's font is this many units wide for every character, so `text_width` is it times the number of characters. |
 
@@ -411,14 +444,18 @@ The context passed to `on_draw_world` is a world context, whose
 
 The [`game` step](lua-sandbox.md#operations) gives the client a game event,
 as its game code would receive it. The host applies the rules in
-[Game events](#game-events) and calls `on_kill` or `on_chat` if the event is
-delivered. The step's outcome is that call's outcome. If the event is not
+[Game events](#game-events) and [Commands](#commands), and calls `on_kill`,
+`on_chat` or `on_commands` if the event is delivered. The step's outcome is that call's outcome. If the event is not
 delivered, or the hook is not defined, the outcome is empty values with no
 effects.
 
 - `{ "game": "kill", "data": { "killer", "killed", "bounty", "flags" } }`.
   The players are full player tables, `x` and `y` included. The host drops
   the position before calling the hook.
+- `{ "game": "commands", "data": { "commands" } }`: the client's command
+  list is now `commands`, in the shape and order `oss.commands()` returns.
+  If it differs from the list the host held, the host calls `on_commands`;
+  otherwise nothing is delivered.
 - `{ "game": "chat", "data": { "kind", "from", "text" } }`. `kind` is any of
   the client's message kinds: `"public"`, `"team"`, `"freq"`, `"arena"`,
   `"private"`, `"remote"`, `"channel"` or `"moderator"`. `from` is a player
@@ -439,12 +476,16 @@ effects.
 - Saved data is the pack's own: other packs and other zones cannot read it,
   keys are names rather than paths, and the size cap bounds what a pack can
   write to the player's disk.
+- The command list is text from the zone, shown as plain text. A pack can
+  read it but never send a command for the player: there is no function that
+  sends chat.
 - Reserved keys keep a pack from firing, steering or chatting for the player.
 - Send and sound quotas, and the drawing cap, bound what a runaway script can
   do inside its budget.
 
 ## Changes
 
+- **0.6.0**: [commands](#commands): `oss.commands()` and the `on_commands` hook, the host's `commands` and the `commands` game step.
 - **0.5.0**: [saved data](#saved-data), `oss.save` and `oss.load`; the host passes only the listed player fields; `is_wall` of NaN or infinity is a wall.
 - **0.4.0**: `oss.me()` adds `vx`, `vy`, `rotation`, `energy`, `bounty` and `alive`; `visible_players()` is defined as the players shown on screen or on the radar; `oss.is_wall(x, y)`.
 - **0.3.0**:
