@@ -1,7 +1,7 @@
 ---
 id: lua-client-api
 title: Lua client pack API
-version: 0.6.0
+version: 0.7.0
 status: draft
 ops: [run]
 errors: []
@@ -42,7 +42,7 @@ with its own budget. All are optional.
 | `on_tick(dt)` | Every client frame or logic tick. | seconds since the last tick |
 | `on_draw_world(g)` | While the world is drawn, in world pixels. | drawing context |
 | `on_draw_hud(ui)` | While the HUD is drawn, in [HUD units](#units). | [drawing context](#drawing) |
-| `on_ui_event(ev)` | [Input](#input) for this pack. | event table |
+| `on_ui_event(ev)` | [Input](#input) for this pack, or the [selection](#selecting-a-ship) changed. | event table |
 | `on_ext(payload)` | `DATA` arrived for this pack. | payload string |
 | `on_kill(ev)` | A player in the arena was killed. | [kill event](#game-events) |
 | `on_chat(ev)` | A chat message the player can see. | [chat event](#game-events) |
@@ -76,6 +76,8 @@ its listed values, is a runtime error.
 | `oss.visible_players()` | A list of visible players. |
 | `oss.arena_name()` | The arena name, or `nil`. |
 | `oss.commands()` | The zone's [commands](#commands) the player may use. |
+| `oss.selected()` | The [selected](#selecting-a-ship) player's `pid`, or `nil`. |
+| `oss.chat_input(text)` | `true`: `text` is now in the [chat line](#the-chat-line), unsent. |
 | `oss.is_wall(x, y)` | Whether the map stops a ship at a world pixel, or `nil`. |
 | `oss.bind_key(key)` | `true` if the key is now bound to the pack. |
 | `oss.save(key, value)` | `true` if saved, `false` if over the size cap. |
@@ -306,7 +308,9 @@ names a colour, never an RGB value.
 - `{ kind = "key", key = name, down = true|false }` for a key bound to the
   pack, and
 - `{ kind = "click", id = button_id }` for a click on one of the pack's
-  buttons.
+  buttons, and
+- `{ kind = "select", pid = pid }` when the [selection](#selecting-a-ship)
+  changes.
 
 A pack asks for a key with `oss.bind_key(name)`, usually in `on_load`. Key
 names are these, case-sensitive:
@@ -328,6 +332,46 @@ operators) is chat's, and the client MUST refuse it too. So in practice a pack b
 editing keys, and tries a few in turn: `bind_key('F8') or bind_key('F9')`. While a pack panel has
 keyboard focus, the client MAY also deliver digit keys. Packs never receive
 events for keys they were refused: they cannot take fire, steering or chat.
+
+### Selecting a ship
+
+The player can select one ship the client shows. A click on a ship drawn on
+screen or on the radar selects it; a click that hits nothing clears the
+selection. Clicks go first to the client's own interface and to the packs'
+buttons, so a click that one of those takes selects nothing. The client's own
+keyboard selection (the list of players beside the radar, for example) selects
+in the same way.
+
+Only a player in `oss.visible_players()` can be selected: a ship the client
+does not show (cloaked, out of radar range, in another arena) cannot be, so
+selection reveals nothing. When the selected player is no longer shown, the
+selection clears. The player may select their own ship.
+
+- `oss.selected()` returns the selected player's `pid`, or `nil` when nothing
+  is selected.
+- When the selection changes, every pack that defines `on_ui_event` receives
+  `{ kind = "select", pid = pid }`, with `pid` `nil` when the selection
+  cleared. Selecting the player already selected is not a change.
+
+The selection is the client's, one for all packs. A pack cannot set it.
+
+### The chat line
+
+`oss.chat_input(text)` puts `text` in the player's chat line, replacing what
+it held, with the cursor at the end, and opens the line if it was closed. It
+never sends: the player reads the line and presses Enter, or changes it, or
+closes it. It returns `true`.
+
+- It may be called only while the client is delivering the pack's own `key`
+  or `click` input to `on_ui_event` (so only in answer to the player). Called
+  anywhere else, including from a hook that calls `on_ui_event` itself, it is
+  a `runtime` error.
+- `text` is at most 250 bytes; more is a `limit` error.
+- A control character (a byte below `0x20`, or `0x7F`) in `text` is a
+  `runtime` error.
+
+A pack uses it to start a message for the player, such as `:name:` for a
+private message: the player still decides whether it is sent.
 
 ## Saved data
 
@@ -418,6 +462,7 @@ The [`run`](lua-sandbox.md#operations) operation with `profile` `"client"`.
 | `store` | Optional: the pack's saved data at start, an object of strings and numbers. Absent means empty. |
 | `commands` | Optional: the list `oss.commands()` returns at start, in its order. Absent means empty. |
 | `walls` | Optional: a list of `[tx, ty]` tiles that stop a ship. Absent or `null` means the host has no map. |
+| `selected` | Optional: the `pid` selected at start, or `null` (absent means `null`). A `pid` not in `visible_players` means `null`. |
 | `glyph_width` | Optional, default 8: the test host's font is this many units wide for every character, so `text_width` is it times the number of characters. |
 
 The load step runs the main chunk, then `on_load`, then `on_arena_enter` with
@@ -433,6 +478,11 @@ besides `print`:
   `"image"` (`asset, x, y, w, h`), `"rect"` (`x, y, w, h, color, fill`) or
   `"line"` (`x1, y1, x2, y2, color`), and `null` for absent options.
   `text_width` and `from_world` draw nothing and give no effect.
+- `{ "chat_input": { "text" } }`
+
+A `call` step to `on_ui_event` whose argument has `kind` `"key"` or `"click"`
+is the host delivering that input, so `oss.chat_input` is allowed during it.
+Any other call, and any call the script makes itself, is not.
 
 A drawing context in a step's arguments, `{ "ui": {...} }`, has `width`,
 `height` and `scale`, and for `from_world` `camera_x`, `camera_y` and `zoom`:
@@ -456,6 +506,11 @@ effects.
   list is now `commands`, in the shape and order `oss.commands()` returns.
   If it differs from the list the host held, the host calls `on_commands`;
   otherwise nothing is delivered.
+- `{ "game": "select", "data": { "pid" } }`: the player selected the player
+  `pid` (a click or the client's own keyboard selection), or cleared the
+  selection (`null`). A `pid` not in `visible_players` clears it. If the
+  selection changed, the host calls `on_ui_event` with the `select` event;
+  otherwise nothing is delivered.
 - `{ "game": "chat", "data": { "kind", "from", "text" } }`. `kind` is any of
   the client's message kinds: `"public"`, `"team"`, `"freq"`, `"arena"`,
   `"private"`, `"remote"`, `"channel"` or `"moderator"`. `from` is a player
@@ -478,13 +533,18 @@ effects.
   write to the player's disk.
 - The command list is text from the zone, shown as plain text. A pack can
   read it but never send a command for the player: there is no function that
-  sends chat.
+  sends chat. `oss.chat_input` only fills the chat line, only while the
+  player's own key or click is being handled, and the player still presses
+  Enter.
+- Only a player the client shows can be selected, so the selection reveals
+  no one the client hides (cloaked, out of radar range, in another arena).
 - Reserved keys keep a pack from firing, steering or chatting for the player.
 - Send and sound quotas, and the drawing cap, bound what a runaway script can
   do inside its budget.
 
 ## Changes
 
+- **0.7.0**: [selecting a ship](#selecting-a-ship): `oss.selected()` and the `select` event, the host's `selected` and the `select` game step; [the chat line](#the-chat-line): `oss.chat_input(text)` and its effect.
 - **0.6.0**: [commands](#commands): `oss.commands()` and the `on_commands` hook, the host's `commands` and the `commands` game step.
 - **0.5.0**: [saved data](#saved-data), `oss.save` and `oss.load`; the host passes only the listed player fields; `is_wall` of NaN or infinity is a wall.
 - **0.4.0**: `oss.me()` adds `vx`, `vy`, `rotation`, `energy`, `bounty` and `alive`; `visible_players()` is defined as the players shown on screen or on the radar; `oss.is_wall(x, y)`.
