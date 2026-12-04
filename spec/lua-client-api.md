@@ -338,7 +338,6 @@ The [`run`](lua-sandbox.md#operations) operation with `profile` `"client"`.
 | `arena_name` | What `oss.arena_name()` returns. |
 | `sounds` | The pack's sound paths. |
 | `reserved_keys` | Keys `oss.bind_key` refuses. |
-
 | `glyph_width` | Optional, default 8: the test host's font is this many units wide for every character, so `text_width` is it times the number of characters. |
 
 The load step runs the main chunk, then `on_load`, then `on_arena_enter` with
