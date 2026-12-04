@@ -1,7 +1,7 @@
 ---
 id: lua-server-api
 title: Lua server module API
-version: 0.1.0
+version: 0.2.0
 status: draft
 ops: [run]
 errors: []
@@ -44,6 +44,8 @@ the zone's configuration; its `DATA` traffic is that pack's.
 | `player.enter` | player | notice |
 | `player.leave` | player | notice |
 | `ext.data` | player, payload | notice |
+| `player.kill` | killer, killed, bounty, flags | notice |
+| `chat.message` | player, kind, text, freq | notice |
 | `ship_change.request` | player, ship (0–8) | [request](#requests) |
 | `freq_change.request` | player, freq | [request](#requests) |
 | `module.unload` | | notice |
@@ -56,6 +58,28 @@ remaining handlers still run.
 `ext.data` delivers the payload of a `DATA` frame from a player on the
 module's pack. `module.unload` runs before the module is replaced by a reload
 or stopped.
+
+`player.kill` runs after the server has recorded a kill in the module's
+arena. `killer` and `killed` are player tables (`{ pid, name, ship, freq }`, as
+for every event) and may be the same player.
+`bounty` is what the kill was worth, and `flags` is how many flags passed to
+the killer.
+
+`chat.message` runs for a chat message in the module's arena that every
+player it was sent to can read:
+
+| `kind` | Message | `freq` |
+|---|---|---|
+| `"public"` | Public chat, macros included. | `nil` |
+| `"team"` | A message to the sender's own frequency. | the sender's frequency |
+| `"freq"` | A message to another frequency. | the frequency it was sent to |
+
+Some messages never fire `chat.message`: private messages, messages to or
+from other zones, chat channels, and commands (messages the server handles
+as a command, such as those starting with `?` or `*`). A module sees the
+zone's open chat, not players' private conversations with each other or
+with the zone. Handlers run after the server has accepted the message. A message the
+server drops (a muted player, say) is not delivered.
 
 ### Requests
 
@@ -114,11 +138,32 @@ outcome is `[true]` with no effects. Effects, besides `print`:
 - `{ "message": { "to", "text" } }`
 - `{ "arena_message": text }`
 
+The [`game` step](lua-sandbox.md#operations) gives the server a game event,
+as its game code would see it. The host applies the rules in
+[Events](#events) and fires `player.kill` or `chat.message` if the event is
+delivered. The outcome is that of a notice: empty values, with handler
+errors as effects. If the event is not delivered, there are no effects.
+
+- `{ "game": "kill", "data": { "killer", "killed", "bounty", "flags" } }`
+- `{ "game": "chat", "data": { "kind", "from", "text", "freq" } }`. `kind`
+  is one of `"public"`, `"team"`, `"freq"`, `"private"`, `"remote"`,
+  `"channel"` or `"command"`. `from` is the sender's player table, and
+  `freq` is the frequency for `"team"` and `"freq"` (else `null`).
+
 ## Security considerations
 
 - Modules are code the zone owner installs; the sandbox still applies, so a
   bad module cannot take the server down.
 - A module decides requests but cannot reach the server's own state beyond
   the API.
+- Game events carry the zone's open chat only. A module never sees private
+  messages, messages between zones, chat channels or commands, so a module
+  cannot be used to read players' private conversations.
 - Requests fail open: a broken or disabled module never stops players from
   playing as they would without it.
+
+## Changes
+
+- **0.2.0**: `player.kill` and `chat.message` events, and the `game` step
+  for testing them.
+- **0.1.0**: First version.

@@ -1,7 +1,7 @@
 ---
 id: lua-client-api
 title: Lua client pack API
-version: 0.1.0
+version: 0.2.0
 status: draft
 ops: [run]
 errors: []
@@ -44,6 +44,8 @@ with its own budget. All are optional.
 | `on_draw_hud(ui)` | While the HUD is drawn, in screen pixels. | [drawing context](#drawing) |
 | `on_ui_event(ev)` | [Input](#input) for this pack. | event table |
 | `on_ext(payload)` | `DATA` arrived for this pack. | payload string |
+| `on_kill(ev)` | A player in the arena was killed. | [kill event](#game-events) |
+| `on_chat(ev)` | A chat message the player can see. | [chat event](#game-events) |
 
 An error in `on_load` is reported, and the pack keeps running; a failure in
 the main chunk means the pack never starts. On [reload](lua-sandbox.md#reload)
@@ -99,6 +101,56 @@ client.
 - `oss.visible_players()` returns a list of the same tables for the players
   the client would draw without any pack: no more.
 - `oss.arena_name()` returns the arena name, or `nil` outside an arena.
+
+## Game events
+
+`on_kill` and `on_chat` tell a pack what happened in the arena, as the
+player sees it in the kill and chat lines. They carry nothing the player
+could not already read on screen.
+
+Each takes one table, so later API 1 versions can add fields without
+changing the hook. The players in it are `{ pid, name, ship, freq }`, as the
+client knows them at that moment. They have no `x` or `y`: an event never
+says where a player is. Use `oss.visible_players()` for that.
+
+**Kill.** `on_kill(ev)` runs for every kill the client is told about, in
+the player's arena:
+
+| Field | Value |
+|---|---|
+| `killer` | The player who made the kill. |
+| `killed` | The player who died. May be the same player as `killer`. |
+| `bounty` | The bounty the kill was worth, as the server reported it. |
+| `flags` | How many flags passed to the killer (0 in most arenas). |
+
+The player's own death is a kill whose `killed.pid` is `oss.me().pid`. There
+is no separate death hook.
+
+**Chat.** `on_chat(ev)` runs for these messages only:
+
+| `kind` | Message |
+|---|---|
+| `"public"` | Public chat in the arena, macros included. |
+| `"team"` | A message to the player's team (its own frequency). |
+| `"freq"` | A message from another frequency to the player's. |
+| `"arena"` | A message from the zone to the whole arena. `from` is `nil`. |
+
+`ev` is `{ kind, from, text }`:
+- `from` is the sender, or `nil` for an `"arena"` message or a sender the
+  client no longer knows.
+- `text` is the message as the client shows it, in UTF-8.
+
+The player's own public, team and freq messages are delivered too, with
+`from` being the player. Some are never delivered: any message the player
+sends, of any kind, that starts with `?` or `*` (a command to the server), private
+messages, messages from other zones, chat channels, and moderator messages.
+Those are the player's own conversations with particular people or with the
+zone, not something everyone in the arena reads.
+
+**Order.** Events are delivered to every running pack in the order the
+client received them, each once. They are delivered between hook calls,
+never during one. An event that arrives before a pack has started is not
+replayed to it.
 
 ## Drawing
 
@@ -212,11 +264,38 @@ main chunk's values and the effects of both. Effects, besides `print`:
   (`x, y, text`), `"button"` (`x, y, w, h, label, id`) or `"image"`
   (`asset, x, y, w, h`), and `null` for absent options
 
+The [`game` step](lua-sandbox.md#operations) gives the client a game event,
+as its game code would receive it. The host applies the rules in
+[Game events](#game-events) and calls `on_kill` or `on_chat` if the event is
+delivered. The step's outcome is that call's outcome. If the event is not
+delivered, or the hook is not defined, the outcome is empty values with no
+effects.
+
+- `{ "game": "kill", "data": { "killer", "killed", "bounty", "flags" } }`.
+  The players are full player tables, `x` and `y` included. The host drops
+  the position before calling the hook.
+- `{ "game": "chat", "data": { "kind", "from", "text" } }`. `kind` is any of
+  the client's message kinds: `"public"`, `"team"`, `"freq"`, `"arena"`,
+  `"private"`, `"remote"`, `"channel"` or `"moderator"`. `from` is a player
+  table or `null`. A message the player sent has `from` equal to `me`.
+
 ## Security considerations
 
 - The pack index is the host's, never the script's.
 - Game state is limited to what the client already draws, so a pack is not a
-  wallhack.
+  wallhack. Game events carry no positions for the same reason.
+- Chat events carry only messages that every player they were sent to can
+  read: public and arena messages, and team and freq messages, which the
+  whole receiving frequency reads. A pack never sees the player's private messages, messages from
+  other zones, chat channels, or the commands the player types. A pack can
+  send what it reads to its zone, so it must not read what the zone should
+  not have.
 - Reserved keys keep a pack from firing, steering or chatting for the player.
 - Send and sound quotas, and the drawing cap, bound what a runaway script can
   do inside its budget.
+
+## Changes
+
+- **0.2.0**: `on_kill` and `on_chat` game events, and the `game` step for
+  testing them.
+- **0.1.0**: First version.
