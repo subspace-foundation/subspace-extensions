@@ -152,8 +152,8 @@ on a station glow.
 A mask may belong to any sheet the client draws in the world: `tiles` (the
 map's tileset), `wall`, `over1` to `over5`, `goal`, `flag`, `prizes`,
 `ships`, and the sheets of [What is lit](#what-is-lit), named by their kind
-(`bombs`, `explode1` and so on). No other sheet has a mask: the HUD's sheets
-none, and a name not on this list is ignored. A client MAY place all of an arena's masks in one texture of at most
+(`bombs`, `explode1` and so on). No other sheet has a mask: a mask for a HUD
+sheet, or for any name not on this list, is ignored. A client MAY place all of an arena's masks in one texture of at most
 2048 × 2048 pixels, and leave out masks that don't fit.
 
 ## The player's caps
