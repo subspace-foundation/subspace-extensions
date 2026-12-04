@@ -1,7 +1,7 @@
 ---
 id: extension-packet
 title: Extension packet and capability handshake
-version: 0.5.1
+version: 0.6.0
 status: draft
 ops: [decode, encode, check_ack, transport_limits]
 errors: [truncated, wrong_type, unknown_proto, unknown_msg, length_mismatch, oversize, bad_pack_idx, malformed, not_offered]
@@ -16,7 +16,7 @@ supports extensions answers with `CAPS_ACK`, granting a subset and assigning
 each pack a `pack_idx`. From then on, packs exchange opaque `DATA` on their
 `pack_idx`, and the host features the two sides agreed on (extended positions,
 live tile layers, ship visuals, compression, larger datagrams, another
-transport, login tokens) are switched on.
+transport, login tokens, command discovery) are switched on.
 
 Clients and servers both implement this page. The pack format and the Lua APIs
 that sit on top of it are separate pages.
@@ -151,6 +151,9 @@ page.
 | `0x11` | `TILE_LAYER` | S2C | yes | [TILE_LAYER](#tile_layer-s2c-0x11), body in [tile-layer](tile-layer.md) (draft) |
 | `0x12` | `SHIP_VISUAL` | S2C | yes | [SHIP_VISUAL](#ship_visual-s2c-0x12), rules in [ship-visual](ship-visual.md) (draft) |
 | `0x13` | `POS_EXT` | S2C | yes | [positions-ext](positions-ext.md) (draft) |
+| `0x14` | `CMD_LIST_REQ` | C2S | yes | [CMD_LIST_REQ and the rest](#cmd_list_req-c2s-0x14-cmd_list-s2c-0x15-cmd_list_changed-s2c-0x16), body in [commands](commands.md) (draft) |
+| `0x15` | `CMD_LIST` | S2C | yes | the same |
+| `0x16` | `CMD_LIST_CHANGED` | S2C | yes | the same |
 
 A message sent in the wrong direction is ignored.
 
@@ -312,6 +315,14 @@ page.
 40 01 12 00 ff ff 0a 00  2a 00 30 00 04 01 07 00 01 00   pid 42, radius 48, ship 4, sheet 7 of pack_idx 1
 ```
 
+### `CMD_LIST_REQ` (C2S, 0x14), `CMD_LIST` (S2C, 0x15), `CMD_LIST_CHANGED` (S2C, 0x16)
+
+Command discovery, sent only when `commands` was granted: the client asks for
+the commands the player may use, and the server answers with them and says when
+they change. The bodies are defined by the [commands](commands.md) page; the
+frame decoder here passes them on as bytes. Receivers without the grant ignore
+them.
+
 ## Capabilities
 
 Capabilities are a list of entries, each:
@@ -332,6 +343,7 @@ Capabilities are a list of entries, each:
 | `0x06` | `transport` | list of u8 transport ids, in preference order: `0x01` QUIC | The session may move to the chosen transport. | Stay on UDP. |
 | `0x07` | `login_token` | none | The login password field may be empty, with a token sent over the extension frame. | Classic password login. |
 | `0x08` | `position_rate` | u8 `delay`, 1–100 ticks | The client sends positions every `delay` ticks; the server limits who receives the extra ones ([position-rate](position-rate.md)). | The arena's `Misc:SendPositionDelay`. |
+| `0x09` | `commands` | none | The client may ask for the commands the player may use, with their help ([commands](commands.md)). | Chat commands and `?help` only. |
 
 `ext_protocol` is a field of `CAPS` and `CAPS_ACK` rather than a capability
 entry. Ids `0x09`–`0xFF` are reserved for later versions; `0x00` is never
@@ -470,7 +482,8 @@ Vectors use these operations. Bytes are hex, as in
   limit for datagrams (default 480). The result is
   `{ "msg", "pack_idx", "long", "body" }`, where `msg` is the lower-case name
   (`"caps"`, `"caps_ack"`, `"pack_want"`, `"pack_blob"`, `"pack_unavailable"`,
-  `"compressed"`, `"data"`, `"tile_layer"`, `"ship_visual"`) and `body` is:
+  `"compressed"`, `"data"`, `"tile_layer"`, `"ship_visual"`, `"cmd_list_req"`,
+  `"cmd_list"`, `"cmd_list_changed"`) and `body` is:
   - `caps`: `{ "ext_protocol", "api_version", "caps", "packs" }`
   - `caps_ack`: `{ "ext_protocol", "caps", "packs" }`, each pack also with
     `"required"` (boolean) and `"pack_idx"`
@@ -480,6 +493,7 @@ Vectors use these operations. Bytes are hex, as in
   - `compressed`: `{ "body_hex" }`
   - `data`: `{ "data_hex" }`
   - `tile_layer`: `{ "body_hex" }`
+  - `cmd_list_req`, `cmd_list`, `cmd_list_changed`: `{ "body_hex" }`
   - `ship_visual`: `{ "pid", "radius_px", "ship_kind", "sprite_id",
     "sheet_pack_idx" }`, with `sprite_id` and `sheet_pack_idx` `null` when
     absent
@@ -540,6 +554,9 @@ Vectors use these operations. Bytes are hex, as in
 
 ## Changes
 
+- **0.6.0** — Assigns capability `0x09` to `commands`, and msg `0x14`, `0x15`
+  and `0x16` to `CMD_LIST_REQ`, `CMD_LIST` and `CMD_LIST_CHANGED`, defined in
+  [commands](commands.md). Sessions without the `commands` grant are unchanged.
 - **0.5.1** — Fixes a decode vector that still expected msg `0x06` to be
   unknown; it now uses the unassigned msg `0x07`. The wire format is unchanged.
 - **0.5.0** — Assigns msg `0x06` to `COMPRESSED`, defined in

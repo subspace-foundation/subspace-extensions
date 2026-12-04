@@ -7,7 +7,7 @@ directory of conformance vectors, `conformance/vectors/<page id>/`.
 
 | Page | Version | Status | Vectors |
 |---|---|---|---|
-| [Extension packet and capability handshake](extension-packet.md) | 0.5.1 | draft | [extension-packet](../conformance/vectors/extension-packet/) |
+| [Extension packet and capability handshake](extension-packet.md) | 0.6.0 | draft | [extension-packet](../conformance/vectors/extension-packet/) |
 | [Voice Menu DATA messages](voice-menu.md) | 0.1.0 | draft | [voice-menu](../conformance/vectors/voice-menu/) |
 | [Lua sandbox](lua-sandbox.md) | 0.1.0 | draft | [lua-sandbox](../conformance/vectors/lua-sandbox/) |
 | [Lua client pack API](lua-client-api.md) | 0.1.0 | draft | [lua-client-api](../conformance/vectors/lua-client-api/) |
@@ -19,6 +19,7 @@ directory of conformance vectors, `conformance/vectors/<page id>/`.
 | [Tile layer (TILE_LAYER)](tile-layer.md) | 0.1.0 | draft | [tile-layer](../conformance/vectors/tile-layer/) |
 | [Ship visuals (SHIP_VISUAL) and ship sheets](ship-visual.md) | 0.1.0 | draft | [ship-visual](../conformance/vectors/ship-visual/) |
 | [Shop DATA messages](shop.md) | 0.1.0 | draft | [shop](../conformance/vectors/shop/) |
+| [Command discovery](commands.md) | 0.1.0 | draft | [commands](../conformance/vectors/commands/) |
 
 Add a row to the table when a page merges.
 
