@@ -12,12 +12,13 @@ directory of conformance vectors, `conformance/vectors/<page id>/`.
 | [Lua sandbox](lua-sandbox.md) | 0.2.0 | draft | [lua-sandbox](../conformance/vectors/lua-sandbox/) |
 | [Lua client pack API](lua-client-api.md) | 0.6.0 | draft | [lua-client-api](../conformance/vectors/lua-client-api/) |
 | [Lua server module API](lua-server-api.md) | 0.2.0 | draft | [lua-server-api](../conformance/vectors/lua-server-api/) |
-| [Pack format, zone declaration, download and cache](pack-format.md) | 0.1.1 | draft | [pack-format](../conformance/vectors/pack-format/) |
+| [Pack format, zone declaration, download and cache](pack-format.md) | 0.1.2 | draft | [pack-format](../conformance/vectors/pack-format/) |
 | [Extended positions (POS_EXT)](positions-ext.md) | 0.1.0 | draft | [positions-ext](../conformance/vectors/positions-ext/) |
 | [Position rate](position-rate.md) | 0.2.0 | draft | [position-rate](../conformance/vectors/position-rate/) |
 | [Compression of large reliable packets](compression.md) | 0.1.0 | draft | [compression](../conformance/vectors/compression/) |
 | [Tile layer (TILE_LAYER)](tile-layer.md) | 0.1.0 | draft | [tile-layer](../conformance/vectors/tile-layer/) |
 | [Ship visuals (SHIP_VISUAL) and ship sheets](ship-visual.md) | 0.1.0 | draft | [ship-visual](../conformance/vectors/ship-visual/) |
+| [Lighting packs](lighting.md) | 0.1.0 | draft | [lighting](../conformance/vectors/lighting/) |
 | [Shop DATA messages](shop.md) | 0.1.0 | draft | [shop](../conformance/vectors/shop/) |
 | [Command discovery](commands.md) | 0.1.0 | draft | [commands](../conformance/vectors/commands/) |
 
