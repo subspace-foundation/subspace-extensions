@@ -447,6 +447,112 @@
       }
     },
     {
+      "id": "decode-card-saturated",
+      "description": "Counts that do not fit are sent as 0xFFFF; no sum between them is checked, and the rating stops at 0xFFFE.",
+      "section": "card-s2c-0x11",
+      "op": "decode",
+      "input": {
+        "payload_hex": "1105000c00034d617800000103317631feffffff0100ffffffff"
+      },
+      "expect": {
+        "ok": {
+          "msg": "card",
+          "req": 5,
+          "pid": 12,
+          "name": "Max",
+          "own": false,
+          "hidden": false,
+          "titles": [],
+          "stats": [
+            {
+              "game_type": "1v1",
+              "rating": 65534,
+              "wins": 65535,
+              "losses": 1,
+              "matches": 65535,
+              "rank": 65535
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "encode-card-saturated",
+      "description": "Counts that do not fit are sent as 0xFFFF; no sum between them is checked, and the rating stops at 0xFFFE.",
+      "section": "card-s2c-0x11",
+      "op": "encode",
+      "input": {
+        "message": {
+          "msg": "card",
+          "req": 5,
+          "pid": 12,
+          "name": "Max",
+          "own": false,
+          "hidden": false,
+          "titles": [],
+          "stats": [
+            {
+              "game_type": "1v1",
+              "rating": 65534,
+              "wins": 65535,
+              "losses": 1,
+              "matches": 65535,
+              "rank": 65535
+            }
+          ]
+        }
+      },
+      "expect": {
+        "ok": {
+          "payload_hex": "1105000c00034d617800000103317631feffffff0100ffffffff"
+        }
+      }
+    },
+    {
+      "id": "decode-card-hidden-without-own",
+      "description": "hidden without own decodes as sent; a client ignores it (only its own card carries it).",
+      "section": "card-s2c-0x11",
+      "op": "decode",
+      "input": {
+        "payload_hex": "1106000d0003416e6e020000"
+      },
+      "expect": {
+        "ok": {
+          "msg": "card",
+          "req": 6,
+          "pid": 13,
+          "name": "Ann",
+          "own": false,
+          "hidden": true,
+          "titles": [],
+          "stats": []
+        }
+      }
+    },
+    {
+      "id": "encode-card-hidden-without-own",
+      "description": "hidden without own decodes as sent; a client ignores it (only its own card carries it).",
+      "section": "card-s2c-0x11",
+      "op": "encode",
+      "input": {
+        "message": {
+          "msg": "card",
+          "req": 6,
+          "pid": 13,
+          "name": "Ann",
+          "own": false,
+          "hidden": true,
+          "titles": [],
+          "stats": []
+        }
+      },
+      "expect": {
+        "ok": {
+          "payload_hex": "1106000d0003416e6e020000"
+        }
+      }
+    },
+    {
       "id": "decode-card-utf8",
       "description": "Strings are UTF-8; lengths are in bytes.",
       "section": "card-s2c-0x11",
@@ -802,18 +908,6 @@
       "op": "decode",
       "input": {
         "payload_hex": "1101000900014200000203327632ffff000000000000000003327632ffff0000000000000000"
-      },
-      "expect": {
-        "error": "malformed"
-      }
-    },
-    {
-      "id": "decode-card-fewer-matches-than-results",
-      "description": "matches below wins + losses is malformed.",
-      "section": "errors",
-      "op": "decode",
-      "input": {
-        "payload_hex": "1101000900014200000103327632ffff0300020004000000"
       },
       "expect": {
         "error": "malformed"

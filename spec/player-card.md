@@ -84,7 +84,7 @@ range is `malformed`.
 | 1 | 2 | u16 | `req` | From the `CARD_REQ`. |
 | 3 | 2 | u16 | `pid` | From the `CARD_REQ`. |
 | 5 | 1 + n | str8 | `name` | The player's name, 1–20 bytes. |
-| | 1 | u8 | `card_flags` | Bit 0 **own**: the card is the asker's own. Bit 1 **hidden**: the player has hidden their card; set only on the asker's own card. Bits 2–7 are reserved: sent as 0, ignored. |
+| | 1 | u8 | `card_flags` | Bit 0 **own**: the card is the asker's own. Bit 1 **hidden**: the player has hidden their card; set only on the asker's own card, and ignored by a client when **own** is clear. Bits 2–7 are reserved: sent as 0, ignored. |
 | | 1 | u8 | `title_count` | 0–8. More is `malformed`. |
 | | … | | titles | `title_count` titles, each a `str8` of 1–24 bytes, in the order the zone lists them. |
 | | 1 | u8 | `stat_count` | 0–8. More is `malformed`. |
@@ -95,14 +95,15 @@ Each stats row:
 | Size | Type | Field | Meaning |
 |---|---|---|---|
 | 1 + n | str8 | `game_type` | 1–16 bytes, such as `"2v2"`. A game type that appears twice is `malformed`. |
-| 2 | u16 | `rating` | `0xFFFF` means none yet. |
+| 2 | u16 | `rating` | `0xFFFF` means none yet. A rating above `0xFFFE` is sent as `0xFFFE`. |
 | 2 | u16 | `wins` | |
 | 2 | u16 | `losses` | |
-| 2 | u16 | `matches` | Matches played, draws and unfinished ones included, so at least `wins + losses`; fewer is `malformed`. |
+| 2 | u16 | `matches` | Matches played, draws and unfinished ones included. |
 | 2 | u16 | `rank` | The player's place in the game type's public ranking, from 1; 0 means unranked. |
 
-A zone with no statistics for the player sends `CARD` with `stat_count` 0. A
-count that would not fit in 16 bits is sent as `0xFFFF`.
+A zone with no statistics for the player sends `CARD` with `stat_count` 0.
+`wins`, `losses`, `matches` and `rank` that would not fit in 16 bits are sent
+as `0xFFFF`, so a receiver checks no sum between them.
 
 ```
 11 07 00 2a 00 05 41 6c 69 63 65 00 01 07 56 65 74 65 72 61 6e
@@ -129,7 +130,7 @@ count that would not fit in 16 bits is sent as `0xFFFF`.
 A server answers each `CARD_REQ` it accepts with exactly one `CARD` or
 `CARD_NONE`, carrying the request's `req` and `pid`, in this order of checks:
 
-1. **Rate.** At most 2 requests per player per second of server time, counted
+1. **Rate.** At most 2 requests per asking player per second of server time, counted
    in whole seconds. A later request in the same second is answered
    `CARD_NONE` with `rate`. A server MAY drop, without an answer, requests
    beyond 10 in a second.
