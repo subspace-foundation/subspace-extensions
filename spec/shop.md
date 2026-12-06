@@ -1,7 +1,7 @@
 ---
 id: shop
 title: Shop DATA messages
-version: 0.1.0
+version: 0.1.1
 status: draft
 ops: [decode, encode, handle]
 errors: [truncated, unknown_msg, malformed]
@@ -323,3 +323,9 @@ carry over a ship change.
   player's inventory or money to another.
 - Strings from the server are shown to players as plain text, never
   interpreted as markup or commands.
+
+## Changes
+
+- **0.1.1** — Vector fix: `encode-result-unknown-status` expected one 0x00 after the
+  empty message that `RESULT` does not have. No change to the format.
+- **0.1.0** — First version.
