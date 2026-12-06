@@ -213,30 +213,33 @@ table from that archive. If the table does not parse, the module answers no
 
 For each `SAY_REQ` from a player who is in an arena and holds the pack:
 
-1. **Phrase.** `voice` must be a voice id of the table and `code` a `say`
+1. **Burst.** Every request counts, whatever the answer to it: a player may
+   send a few in a row, by default 3 within 6 seconds. The request beyond
+   that silences the player's voice lines for 10 seconds by default and is
+   answered with `NACK` 4 with `seconds` left. During the silence the server
+   drops requests; it MAY answer them with `NACK` 4 too. Arenas MAY set the
+   three numbers. Counting refused requests too means a client cannot make
+   the server work without limit by asking for phrases that do not exist or
+   lines it may not say.
+2. **Phrase.** `voice` must be a voice id of the table and `code` a `say`
    record's code; otherwise `NACK` 3.
-2. **Allowed.** The player must be allowed to send that chat now, by the
+3. **Allowed.** The player must be allowed to send that chat now, by the
    rules the server applies to typed public chat (`global`) or team chat
    (`team`): mutes, the arena's chat restrictions, the player's own chat
    mask. The arena may turn voice lines off. Otherwise `NACK` 5.
-3. **Burst.** A player may say a few lines in a row: by default 3 within
-   6 seconds. The request beyond that silences the player's voice lines for
-   10 seconds by default and is answered with `NACK` 4 with `seconds` left.
-   During the silence the server drops requests; it MAY answer them with
-   `NACK` 4 too. Every request that reaches this step counts. Arenas MAY set
-   the three numbers.
 4. **The line.** The server sends the phrase's text, with `{square}` filled,
    as the player's own chat: public chat to the arena for `global`, team
    chat to the player's frequency for `team`. It goes out as typed chat
    would, with no chat sound, so every client, classic or not, shows it, and
-   whatever watches the arena's chat sees it.
+   whatever watches the arena's chat sees it. It counts toward the server's
+   chat flood limit like a typed line, so a player who mixes voice lines and
+   typed chat can be muted for flooding as one who only types.
 5. **The clip.** Right after, the server sends `SAY` to every player who
    received that chat line and holds the pack, the speaker included, each on
    their own `pack_idx`. Nobody who did not receive the line is told of it.
 
 A client without the pack sees only the chat line.
 
-## Operations
 ## Operations
 
 - **`decode`** — input `{ "payload_hex" }`, the `DATA` payload. The result is
@@ -269,9 +272,11 @@ A client without the pack sees only the chat line.
 
 - The server is the only judge of `clip_id` and rate: clients send requests,
   never `PLAY`. A server MUST NOT relay a `PLAY` received from a client.
-- Rate limiting is per player, so one player cannot flood the arena with
-  sound. Requests over the limit cost the server one comparison and are
-  dropped.
+- Rate limiting is per player and counts every request, refused ones
+  included, so one player cannot flood the arena with sound or make the
+  server look up phrases without limit. Requests over the limit cost the
+  server one comparison and are dropped. Lines also count toward the chat
+  flood limit.
 - A client asks for a phrase by code; the text comes from the server's own
   copy of the table. A client cannot make the server say anything a player
   could not already type, and a line obeys every rule typed chat obeys.
