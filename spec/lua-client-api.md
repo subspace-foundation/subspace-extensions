@@ -1,7 +1,7 @@
 ---
 id: lua-client-api
 title: Lua client pack API
-version: 0.7.0
+version: 0.8.0
 status: draft
 ops: [run]
 errors: []
@@ -42,7 +42,7 @@ with its own budget. All are optional.
 | `on_tick(dt)` | Every client frame or logic tick. | seconds since the last tick |
 | `on_draw_world(g)` | While the world is drawn, in world pixels. | drawing context |
 | `on_draw_hud(ui)` | While the HUD is drawn, in [HUD units](#units). | [drawing context](#drawing) |
-| `on_ui_event(ev)` | [Input](#input) for this pack, or the [selection](#selecting-a-ship) changed. | event table |
+| `on_ui_event(ev)` | [Input](#input) for this pack, the [selection](#selecting-a-ship) changed, or the pack's [key capture](#menu-keys-and-key-capture) ended. | event table |
 | `on_ext(payload)` | `DATA` arrived for this pack. | payload string |
 | `on_kill(ev)` | A player in the arena was killed. | [kill event](#game-events) |
 | `on_chat(ev)` | A chat message the player can see. | [chat event](#game-events) |
@@ -80,6 +80,10 @@ its listed values, is a runtime error.
 | `oss.chat_input(text)` | `true`: `text` is now in the [chat line](#the-chat-line), unsent. |
 | `oss.is_wall(x, y)` | Whether the map stops a ship at a world pixel, or `nil`. |
 | `oss.bind_key(key)` | `true` if the key is now bound to the pack. |
+| `oss.bind_menu_key(key)` | `true` if the key now [opens the pack's menu](#menu-keys-and-key-capture). |
+| `oss.capture_keys()` | `true` if the pack now [holds the keyboard's letters](#menu-keys-and-key-capture). |
+| `oss.release_keys()` | `true` if the pack held the capture and gave it back. |
+| `oss.read(asset)` | The text of one of the pack's [data files](#reading-the-packs-files), or `nil`. |
 | `oss.save(key, value)` | `true` if saved, `false` if over the size cap. |
 | `oss.load(key)` | The saved value, or `nil`. |
 
@@ -110,6 +114,15 @@ the sound's pack path. `volume` defaults to 1 and is clamped to 0–1. `x` and
 `y`, when given, place the sound in the world in pixels; otherwise it plays
 without position. It returns `false`, without error, for a path the pack does
 not contain, and after 8 sounds in a second of host time.
+
+### Reading the pack's files
+
+`oss.read(asset)` returns the content of one of the pack's own files as a
+string: a file under `assets/` whose extension is `txt` or `json`. For any
+other path, or a file the pack does not contain, it returns `nil`. A pack
+keeps tables (a phrase list, a layout) as data files this way instead of as
+Lua source. It reads only its own pack. A non-string `asset` is a runtime
+error.
 
 ### Game state
 
@@ -310,7 +323,9 @@ names a colour, never an RGB value.
 - `{ kind = "click", id = button_id }` for a click on one of the pack's
   buttons, and
 - `{ kind = "select", pid = pid }` when the [selection](#selecting-a-ship)
-  changes.
+  changes, and
+- `{ kind = "release", reason = why }` when the client ended the pack's
+  [key capture](#menu-keys-and-key-capture).
 
 A pack asks for a key with `oss.bind_key(name)`, usually in `on_load`. Key
 names are these, case-sensitive:
@@ -332,6 +347,84 @@ operators) is chat's, and the client MUST refuse it too. So in practice a pack b
 editing keys, and tries a few in turn: `bind_key('F8') or bind_key('F9')`. While a pack panel has
 keyboard focus, the client MAY also deliver digit keys. Packs never receive
 events for keys they were refused: they cannot take fire, steering or chat.
+
+### Menu keys and key capture
+
+A pack menu driven by letters, such as a voice menu (V, then G for Global,
+then H for "Hi!"), needs two things the rules above keep from packs: a
+letter to open it, and the letters that follow. The client lends them for
+a moment, and the player keeps flying.
+
+**The menu key.** `oss.bind_menu_key(name)` binds a key that opens the
+pack's menu. It takes every name `bind_key` takes, and also the letters `"A"`
+to `"Z"`, one letter per pack. It returns `false` for a name not in the
+[key table](#input), a key the client refuses to `bind_key` other than a
+letter (so never digits, `Space` or the keypad), a letter another pack
+already holds as its menu key, a second letter while the pack holds one
+(the same letter again returns `true`), and any letter when the client
+allows the pack none.
+
+- The client allows a letter only to a pack the player chose: an optional
+  pack, or one the player loaded. It refuses every letter to a pack the zone
+  requires, and to a pack whose letter key the player turned off. Such a
+  pack falls back to a key that does not type (the Voice Menu pack tries
+  `V`, then `F8`).
+
+- A letter menu key is delivered, as `key` events, only while the chat line
+  is empty and no pack holds the capture. Otherwise the letter types, as it
+  always does. So a player can still type a message, and only a message
+  that starts with that letter needs another way in (the pack may offer one:
+  see `oss.chat_input` below).
+- Any other menu key behaves as a key from `bind_key`.
+- The player MAY rebind a pack's menu key, or turn it off, as for any pack
+  key; turning a pack's letter key off is enough to stop a letter menu
+  catching messages.
+
+**The capture.** `oss.capture_keys()` gives the pack the keys that type: from
+then on the client delivers `key` events (down and up) for the letters `"A"`
+to `"Z"`, the digits `"0"` to `"9"`, `"Backspace"` and `"Esc"` to the pack
+alone. They do not type in the chat line, run the player's macros or act as
+game keys. Every other key, flying and firing among them, works as usual.
+
+- It may be called only while the client is delivering the pack's own `key`
+  or `click` input to `on_ui_event`, as for [`oss.chat_input`](#the-chat-line).
+  Called anywhere else it is a `runtime` error.
+- It returns `false`, and changes nothing, when another pack holds the
+  capture. Calling it again while holding it returns `true`.
+
+The capture ends when:
+
+1. the pack calls `oss.release_keys()`, which returns `true` if the pack held
+   it and `false` otherwise (and may be called anywhere);
+2. the pack calls `oss.chat_input`: the line takes the keys back;
+3. the player presses `Esc`: the pack receives that key down, then the
+   capture ends;
+4. **four seconds** of host time pass without a key down delivered to the
+   pack (only the captured keys count: other keys and clicks do not keep a
+   capture alive);
+5. the player presses a key that types and is not captured (`Space`, a
+   punctuation mark, a character from an input method): the player is
+   writing a message;
+6. the player leaves the arena, or the client opens one of its own menus or
+   dialogs;
+7. the pack stops.
+
+In cases 3 to 6 the pack then receives `{ kind = "release", reason = why }`,
+with `why` `"esc"` (case 3), `"idle"` (4), `"typing"` (5) or `"client"` (6),
+so it can close its menu. It never holds the capture past one of these, so a
+stuck pack cannot keep the player's keyboard.
+
+The `esc` and `typing` events are the player's own keys: during them
+`oss.chat_input` is allowed. After a `typing` event the key that ended the
+capture goes on to the chat line, after any text the pack put there, so a
+pack that hands back what it took (`oss.chat_input("vs")`) leaves the line as
+the player typed it ("vs " and on). A pack whose menu key is a letter SHOULD
+do so: when the player types a key that leads nowhere in its menu, and on a
+`typing` release, it hands everything typed since the menu key back to the
+chat line. Then the only message a letter menu can catch is one whose first
+letters spell a whole path to a line (with the Voice Menu pack, "vgo" says
+"Oops!");
+the player can turn the pack's letter key off.
 
 ### Selecting a ship
 
@@ -366,6 +459,10 @@ closes it. It returns `true`.
   or `click` input to `on_ui_event` (so only in answer to the player). Called
   anywhere else, including from a hook that calls `on_ui_event` itself, it is
   a `runtime` error.
+- It ends the pack's [key capture](#menu-keys-and-key-capture), if it held
+  one, with no `release` event. A letter menu can hand a letter it does not
+  know to the chat line this way, so a player who opened it by mistake while
+  typing loses nothing.
 - `text` is at most 250 bytes; more is a `limit` error.
 - A control character (a byte below `0x20`, or `0x7F`) in `text` is a
   `runtime` error.
@@ -463,6 +560,9 @@ The [`run`](lua-sandbox.md#operations) operation with `profile` `"client"`.
 | `commands` | Optional: the list `oss.commands()` returns at start, in its order. Absent means empty. |
 | `walls` | Optional: a list of `[tx, ty]` tiles that stop a ship. Absent or `null` means the host has no map. |
 | `selected` | Optional: the `pid` selected at start, or `null` (absent means `null`). A `pid` not in `visible_players` means `null`. |
+| `files` | Optional: the pack's files `oss.read` can return, an object of path to text. Absent means none. |
+| `menu_keys_taken` | Optional: letters other packs hold as menu keys. Absent means none. |
+| `letter_menu_key` | Optional, default `true`: whether the client allows the pack a letter as its menu key. |
 | `glyph_width` | Optional, default 8: the test host's font is this many units wide for every character, so `text_width` is it times the number of characters. |
 
 The load step runs the main chunk, then `on_load`, then `on_arena_enter` with
@@ -479,6 +579,10 @@ besides `print`:
   `"line"` (`x1, y1, x2, y2, color`), and `null` for absent options.
   `text_width` and `from_world` draw nothing and give no effect.
 - `{ "chat_input": { "text" } }`
+- `{ "capture_keys": {} }` when `oss.capture_keys` takes the capture, and
+  `{ "release_keys": {} }` when the capture ends by `oss.release_keys`,
+  `oss.chat_input` or the `release` game step. A call that changes nothing
+  (already held, not held) gives no effect.
 
 A `call` step to `on_ui_event` whose argument has `kind` `"key"` or `"click"`
 is the host delivering that input, so `oss.chat_input` is allowed during it.
@@ -511,6 +615,11 @@ effects.
   selection (`null`). A `pid` not in `visible_players` clears it. If the
   selection changed, the host calls `on_ui_event` with the `select` event;
   otherwise nothing is delivered.
+- `{ "game": "release", "data": { "reason" } }`: the client ended the pack's
+  key capture, `reason` being `"esc"`, `"idle"`, `"typing"` or `"client"`
+  (absent means `"client"`). If the pack held it, the host ends it and calls
+  `on_ui_event` with the `release` event (during which `oss.chat_input` is
+  allowed for `"esc"` and `"typing"`); otherwise nothing is delivered.
 - `{ "game": "chat", "data": { "kind", "from", "text" } }`. `kind` is any of
   the client's message kinds: `"public"`, `"team"`, `"freq"`, `"arena"`,
   `"private"`, `"remote"`, `"channel"` or `"moderator"`. `from` is a player
@@ -539,11 +648,24 @@ effects.
 - Only a player the client shows can be selected, so the selection reveals
   no one the client hides (cloaked, out of radar range, in another arena).
 - Reserved keys keep a pack from firing, steering or chatting for the player.
+  A capture takes only letters, digits, Backspace and Esc, ends on Esc, four
+  idle seconds or any other key that types, and is started only by the
+  player's own key or click, so a pack cannot make the player stop flying.
+  A letter menu key works only while the chat line is empty, one letter per
+  pack, only for a pack the player chose, and the player can turn it off.
+  A letter menu does take the letters typed after its key: a pack that hands
+  them back (as it SHOULD) loses no message, except one whose first letters
+  spell a whole path to a line, which says that line instead. A pack that
+  does not hand them back can eat the start of a message that begins with
+  its letter; the player sees the menu open and can turn its letter off.
+- `oss.read` reads only the pack's own data files, which the player's client
+  already downloaded and checked.
 - Send and sound quotas, and the drawing cap, bound what a runaway script can
   do inside its budget.
 
 ## Changes
 
+- **0.8.0**: [reading the pack's files](#reading-the-packs-files): `oss.read(asset)` and the host's `files`; [menu keys and key capture](#menu-keys-and-key-capture): `oss.bind_menu_key` (one letter per pack, only for packs the player chose), `oss.capture_keys`, `oss.release_keys`, the `release` event and its `reason` (a key that types ends a capture), the host's `menu_keys_taken` and `letter_menu_key`, the `capture_keys` and `release_keys` effects and the `release` game step; `oss.chat_input` ends a capture.
 - **0.7.0**: [selecting a ship](#selecting-a-ship): `oss.selected()` and the `select` event, the host's `selected` and the `select` game step; [the chat line](#the-chat-line): `oss.chat_input(text)` and its effect.
 - **0.6.0**: [commands](#commands): `oss.commands()` and the `on_commands` hook, the host's `commands` and the `commands` game step.
 - **0.5.0**: [saved data](#saved-data), `oss.save` and `oss.load`; the host passes only the listed player fields; `is_wall` of NaN or infinity is a wall.
