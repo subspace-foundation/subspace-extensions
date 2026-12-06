@@ -126,8 +126,11 @@ contract.
   falls first, at the same rate, to 0, and then the new freq starts. When
   `progress` reaches 255 the freq owns the ring, `progress` returns to 0 and
   `capturing` to none, and the server sends `EVENT` `taken`.
+- While only the owner counts, `progress` falls at the same rate, to 0: a
+  holder that comes back undoes a capture.
 - While nobody counts, `progress` falls at half the rate, to 0.
-- The owner gains 1 point per second it holds the ring uncontested. The first
+- The owner gains 1 point per second it holds the ring uncontested, the
+  first a full second after it took the ring. The first
   freq to reach `target` wins: the server sends `EVENT` `won`, pauses for a
   few seconds with `paused` set, then clears the owner and the scores and
   sends `EVENT` `round`.
