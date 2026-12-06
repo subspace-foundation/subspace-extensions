@@ -23,6 +23,7 @@ directory of conformance vectors, `conformance/vectors/<page id>/`.
 | [Command discovery](commands.md) | 0.1.0 | draft | [commands](../conformance/vectors/commands/) |
 | [Matchmaking DATA messages](matchmaking.md) | 0.1.0 | draft | [matchmaking](../conformance/vectors/matchmaking/) |
 | [Player card DATA messages](player-card.md) | 0.1.0 | draft | [player-card](../conformance/vectors/player-card/) |
+| [Zone link](zone-link.md) | 0.1.0 | draft | [zone-link](../conformance/vectors/zone-link/) |
 
 Add a row to the table when a page merges.
 
