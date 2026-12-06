@@ -229,6 +229,12 @@ answers `welcome` (or `error` with `unknown_code` or `expired_code`). The zone
 MUST store the zone id and secret before it answers any request, so a restart
 does not lose the link.
 
+A zone that gets `error` `unauthorized` in answer to its proof treats it like
+[`revoked`](#revoked-s2z): it discards its zone id, secret and bindings, does
+not dial again, and is linked again only with a new claim. It SHOULD log this
+as an error its operator will see. (A site that has lost or reset its records
+no longer knows the zone; retrying the old secret cannot succeed.)
+
 The site answers `error` `unsupported_protocol` to a `protocol` it does not
 speak. Neither side sends any other frame before the connection is ready.
 
