@@ -27,8 +27,8 @@ messages under another id.
 
 - Everything here travels in extension `DATA` frames, so only clients that
   completed the [capability handshake](extension-packet.md#compatibility)
-  and hold the pack see it. A client without the pack drops `DATA` for a
-  `pack_idx` it does not know. Classic clients, Continuum included, and
+  and were given the pack's `pack_idx` see it. A client without the pack
+  drops `DATA` for a `pack_idx` it does not know. Classic clients, Continuum included, and
   clients without the pack see every name plain.
 - The effects pack is a [cosmetic pack](pack-format.md#cosmetic-packs): its
   manifest says `cosmetic = true`, so it is always optional and a player who
@@ -124,12 +124,20 @@ Changes. The receiver updates the players listed and keeps the rest.
 
 These rules keep every holder's view of the arena the same.
 
-- When a client holding the pack enters an arena, and when it sends
-  `HELLO` from inside one, the server sends it `ALL` with every player in
-  that arena who wears an effect, the client's own player included. If more
-  than 150 do, `ALL` carries the first 150 and `SET` messages carry the
-  rest. A server answers at most one `HELLO` a second from each client and
-  ignores the others; a `HELLO` from a client in no arena is ignored.
+- "A holder" below is a client the server has given the pack's `pack_idx`
+  in its extension handshake: the server cannot tell whether the player has
+  the pack turned on, so it sends to every client it gave the index.
+- When a holder enters an arena, and when it sends `HELLO` from inside one,
+  the server sends it `ALL` with every player in that arena who wears an
+  effect, the client's own player included. If more than 150 do, `ALL`
+  carries the first 150 and `SET` messages carry the rest.
+- A server answers at most one `HELLO` a second from each client, and
+  defers rather than drops: a `HELLO` within a second of the last answer is
+  answered when that second is up, and further `HELLO`s while one is waiting
+  add nothing (one waiting answer per client). So a pack turned off and on
+  again within a second still gets the table. A `HELLO` from a client in no
+  arena is ignored, and a waiting answer is dropped if the client leaves
+  the arena first (entering the next one sends `ALL` anyway).
 - When a player who wears an effect enters the arena, the server sends `SET`
   with that player to every holder already in it.
 - When a player puts an effect on, changes it or takes it off, or loses the
@@ -192,7 +200,26 @@ These rules hold for any pack that reads these messages.
   result is `{ "payload_hex" }`. Encoding refuses a message that decoding
   would call `malformed`.
 
+The vectors cover these two operations. The server rules in
+[How a server sends effects](#how-a-server-sends-effects) (when `ALL` and
+`SET` go, and the deferred `HELLO` answer) are not wire operations, so an
+implementation tests them itself: for example, a second `HELLO` within the
+second is answered once, when the second is up, and not before.
+
 ## Errors
+
+A decoder checks in this order and reports the first that fails:
+1. the payload is empty: `truncated`;
+2. the first byte is not a message type: `unknown_msg` (a `HELLO` is
+   complete after its type byte);
+3. there is no `count` byte: `truncated`;
+4. `count` is over 150, or 0 in a `SET`: `malformed`;
+5. the payload is shorter than `count` entries: `truncated`;
+6. the entries, in order: a pid of `0xFFFF`, effect 0 in `ALL`, or a pid
+   already seen: `malformed`.
+
+So `11 97` (151 entries promised, none present) is `malformed`, and
+`12 02 ff ff 01` (two promised, one present) is `truncated`.
 
 - **`truncated`** — the payload is empty, or ended before the last entry its
   `count` promises.
