@@ -142,6 +142,12 @@ that a player can always see the plain game:
 - The player can turn each cosmetic pack off on its own, as any optional
   pack.
 
+`cosmetic` is the pack's own claim, and nothing checks it. It gives a pack
+no extra trust: a cosmetic pack is sandboxed like any other, and the flag
+only lets the player turn it off. A cosmetic pack SHOULD NOT use the game
+state that script API 2 adds ([lua-client-api](lua-client-api.md#game-state-api-2)),
+and a client MAY warn the player when one does.
+
 A client that does not know the field ignores it, as any unknown field.
 
 ### Compatibility gates
@@ -270,7 +276,39 @@ report no `where` (`null`).
 | One script | 256 KiB (262 144 bytes), declared size | `script_too_large` |
 | Unpacked total | 16 MiB (16 777 216 bytes), declared sizes | `too_large_unpacked` |
 
-Images and sounds are also bound by the limits of the decoders that load them.
+### Sound limits
+
+The archive checks see only a file's path, type and size. What a sound
+decodes to is bounded when a client loads or plays it, for WAV and Ogg Vorbis
+alike, in `sounds/` and `assets/`:
+
+| Limit | Value |
+|---|---|
+| Channels | 1 or 2 |
+| Sample rate | 8 000 to 48 000 Hz |
+| WAV samples | 8- or 16-bit PCM |
+| One sound, decoded | 10 seconds, and at most 1 920 000 bytes as 16-bit PCM (10 seconds of 48 kHz stereo) |
+| A pack's decoded sounds held at once | 16 MiB (16 777 216 bytes) as 16-bit PCM |
+| Music decoded ahead of what is playing | 1 second |
+
+- A client MUST read a sound's channels and sample rate from its header
+  before decoding any of it, and MUST refuse a sound outside them. A refused
+  sound plays nothing.
+- A sound played as a sound (not as music) MUST either be refused at load
+  when it decodes to more than 10 seconds, or be decoded as it plays and
+  stopped at 10 seconds. A client MAY decode any sound as it plays.
+- A decoder MUST stop as soon as its output passes the limit, so a file that
+  lies about its length costs no more than the limit to find out.
+- A sound that would take a pack's decoded sounds past 16 MiB is not held
+  decoded: the client decodes it as it plays, or it plays nothing.
+- Music is never decoded whole. A client MUST hold at most 1 second of a
+  track decoded ahead of what is playing, so a track of any length costs
+  memory for one second and decoding at the speed it plays. A track whose
+  decoding falls behind its playing SHOULD be stopped.
+
+Images are bound only by the decoders that load them in this version. A
+client SHOULD refuse an image wider or taller than 4096 pixels before
+decoding it. A later version will make an image limit normative.
 
 ## Files and hashes
 
@@ -505,9 +543,13 @@ result that says it is invalid. So this page defines no error codes.
   a valid pack can never write outside its own directory, on any file system.
 - `[files]` makes every file accountable: nothing can be added to a pack
   without changing the manifest.
-- Ogg Vorbis is decoded by the client from an untrusted pack, so its decoder
-  is bound like the image and WAV decoders: a file it cannot decode plays
-  nothing. A client SHOULD use a decoder written in a memory-safe language.
+- Sounds are decoded by the client from an untrusted pack. The
+  [sound limits](#sound-limits) bound the channels, rate, length and memory
+  of every decoded sound, and music is streamed with a bounded decode-ahead,
+  so a small file cannot unpack into a large one. A file that cannot be
+  decoded plays nothing. A client SHOULD use decoders written in a
+  memory-safe language. Images are not yet bound by this page beyond their
+  decoders.
 - A player can always turn off cosmetic packs, so a zone cannot use one to
   force looks on players who do not want them.
 - Signing is not in this version. A later version may add a signature over the
@@ -523,9 +565,17 @@ result that says it is invalid. So this page defines no error codes.
   `api_version` 2 or later, and the `needs_api_2` archive code for one in an
   API 1 pack. Adds the `cosmetic` manifest field and
   [cosmetic packs](#cosmetic-packs): a "Show cosmetics" option, and a
-  cosmetic pack is always optional. `validate_manifest` and
-  `validate_archive` results include `cosmetic`. Adds `true or false` to the
+  cosmetic pack is always optional; the flag is self-declared. Adds
+  [sound limits](#sound-limits) for WAV and Ogg Vorbis, the same for every
+  pack: channels, sample rate, 10 seconds per sound, 16 MiB of decoded sound
+  per pack, and 1 second of music decoded ahead. Adds `true or false` to the
   `wrong_type` message's types.
+
+  **Consumers.** `validate_manifest` and `validate_archive` results now
+  include `cosmetic`. A harness MUST emit it. When comparing with results
+  written before 0.3.0, which lack the member, a missing `cosmetic` compares
+  as `false`. A server that loads a cosmetic pack listed under `Required`
+  offers it as optional.
 - **0.2.0** — Adds [personal packs](#personal-packs): packs the player adds
   to their own client. They run offline, and in a zone only while it grants
   the `personal_packs` capability. Adds the `personal_packs` operation.
