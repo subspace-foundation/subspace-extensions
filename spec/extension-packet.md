@@ -1,9 +1,9 @@
 ---
 id: extension-packet
 title: Extension packet and capability handshake
-version: 0.7.0
+version: 0.8.0
 status: draft
-ops: [decode, encode, check_ack, transport_limits]
+ops: [decode, encode, check_ack, transport_limits, assemble_pack_list]
 errors: [truncated, wrong_type, unknown_proto, unknown_msg, length_mismatch, oversize, bad_pack_idx, malformed, not_offered]
 ---
 
@@ -13,7 +13,8 @@ Every Open SubSpace extension travels in one game packet type, the **extension
 frame**, in both directions. A client that wants extensions offers its
 capabilities and installed packs with `CAPS` right after login; a server that
 supports extensions answers with `CAPS_ACK`, granting a subset and assigning
-each pack a `pack_idx`. From then on, packs exchange opaque `DATA` on their
+each pack a `pack_idx` (in `CAPS_ACK` itself, or in `PACK_LIST` frames right
+after it when the list is long). From then on, packs exchange opaque `DATA` on their
 `pack_idx`, and the host features the two sides agreed on (extended positions,
 live tile layers, ship visuals, compression, larger datagrams, another
 transport, login tokens, command discovery, personal packs) are switched on.
@@ -154,6 +155,7 @@ page.
 | `0x14` | `CMD_LIST_REQ` | C2S | yes | [CMD_LIST_REQ and the rest](#cmd_list_req-c2s-0x14-cmd_list-s2c-0x15-cmd_list_changed-s2c-0x16), body in [commands](commands.md) (draft) |
 | `0x15` | `CMD_LIST` | S2C | yes | the same |
 | `0x16` | `CMD_LIST_CHANGED` | S2C | yes | the same |
+| `0x17` | `PACK_LIST` | S2C | yes | [PACK_LIST](#pack_list-s2c-0x17) |
 
 A message sent in the wrong direction is ignored.
 
@@ -216,6 +218,13 @@ be set; bits 2–7 are reserved (send 0, ignore). `pack_idx` MUST be in
 `malformed`. In `CAPS_ACK`, a `compress`, `transport` or `personal_packs` entry
 MUST name exactly one id the receiver knows, and an unknown capability id is
 `malformed`, since the server can only grant what the client offered.
+
+The pack list in `CAPS_ACK` must fit in one datagram frame, which holds only
+a handful of packs. A server whose packs do not all fit SHOULD list the
+required packs first and leave out the ones that do not fit. A client that
+offered [`pack_list`](#capabilities) avoids the cut: when the server grants
+it, `CAPS_ACK` MUST list no packs (`pack_count` 0, otherwise `malformed`) and
+the whole list follows in [`PACK_LIST`](#pack_list-s2c-0x17) frames.
 
 A client fetches required packs it lacks with `PACK_WANT` before entering an
 arena that requires them. The server holds arena entry until they are ready,
@@ -323,6 +332,59 @@ they change. The bodies are defined by the [commands](commands.md) page; the
 frame decoder here passes them on as bytes. Receivers without the grant ignore
 them.
 
+### `PACK_LIST` (S2C, 0x17)
+
+The zone's pack list, for a client granted `pack_list`. It carries the same
+entries `CAPS_ACK` would, split over as many frames as the list needs.
+
+| Size | Type | Field | Meaning |
+|---|---|---|---|
+| 2 | u16 | `total` | Number of packs in the whole list, the same in every frame of it. |
+| 1 | u8 | `count` | Number of entries in this frame, at most `total`, otherwise `malformed`. |
+| … | | packs | `count` entries as in `CAPS_ACK`: a [pack entry](#pack-entry), `u8 pack_flags` and `u16 pack_idx`, with the same rules. `pack_idx` MUST be unique within the frame, otherwise `malformed`. |
+
+How the server sends it:
+
+- Only to a client it granted `pack_list`, in answer to the `CAPS_ACK` that
+  grants it.
+- Immediately after that `CAPS_ACK`, as reliable datagrams, before any other
+  extension frame to that client. The frames MUST NOT go in a sized
+  transfer: the original protocol does not order a sized transfer with the
+  reliable packets around it, and a frame that names a `pack_idx`
+  (`DATA`, `SHIP_VISUAL`) must not overtake the list that assigns it.
+- Each frame within the session's frame limit, which already includes a
+  `max_datagram` granted in that `CAPS_ACK`.
+- At least one frame, even when `total` is 0, so the client knows the list
+  is complete. Every frame but the last SHOULD hold as many entries as fit.
+- Once per session.
+
+```
+40 01 17 00 ff ff 75 00          header: PACK_LIST, control, len 117
+02 00                            total 2
+02                               2 entries in this frame
+0f 6578616d706c652e7061636b2d3031 01 00 00 00 01 00 01 × 32   "example.pack-01" 1.0.1
+01 00 00                         required, pack_idx 0
+0f 6578616d706c652e7061636b2d3032 01 00 00 00 02 00 02 × 32   "example.pack-02" 1.0.2
+02 01 00                         optional, pack_idx 1
+```
+
+#### Assembling the list
+
+The client adds each frame's entries to the list in arrival order. The list is
+complete when it holds `total` entries. While assembling:
+
+- a frame whose `total` differs from the first frame's is `malformed`;
+- a `pack_idx` already in the list is `malformed`;
+- entries beyond `total` are `malformed`.
+
+The offending frame is dropped, as with every error. A client ignores
+`PACK_LIST` when it was not granted `pack_list`, and after its list is
+complete. A client SHOULD NOT wait more than 5 seconds after `CAPS_ACK` for
+the list to complete. After that it goes on with the packs it has, and a
+later frame may still add packs. As in `CAPS_ACK`, a client fetches required
+packs it lacks with `PACK_WANT`. It may ask for each pack as soon as that pack
+is listed.
+
 ## Capabilities
 
 Capabilities are a list of entries, each:
@@ -345,9 +407,10 @@ Capabilities are a list of entries, each:
 | `0x08` | `position_rate` | u8 `delay`, 1–100 ticks | The client sends positions every `delay` ticks; the server limits who receives the extra ones ([position-rate](position-rate.md)). | The arena's `Misc:SendPositionDelay`. |
 | `0x09` | `commands` | none | The client may ask for the commands the player may use, with their help ([commands](commands.md)). | Chat commands and `?help` only. |
 | `0x0A` | `personal_packs` | list of u8 scope ids, in preference order: `0x01` all | The client may run the player's own packs in this zone, within the granted scope ([personal packs](pack-format.md#personal-packs)). | The player's own packs stay off in this zone. |
+| `0x0B` | `pack_list` | none | `CAPS_ACK` lists no packs; the whole list follows in [`PACK_LIST`](#pack_list-s2c-0x17) frames, so a zone may offer any number of packs. | `CAPS_ACK` lists the packs that fit in one frame. |
 
 `ext_protocol` is a field of `CAPS` and `CAPS_ACK` rather than a capability
-entry. Ids `0x0B`–`0xFF` are reserved for later versions; `0x00` is never
+entry. Ids `0x0C`–`0xFF` are reserved for later versions; `0x00` is never
 used. Encoders SHOULD write entries in ascending `cap_id` order; decoders MUST
 accept any order. How each feature behaves is defined by its own page; this
 page only negotiates it.
@@ -485,7 +548,7 @@ Vectors use these operations. Bytes are hex, as in
   `{ "msg", "pack_idx", "long", "body" }`, where `msg` is the lower-case name
   (`"caps"`, `"caps_ack"`, `"pack_want"`, `"pack_blob"`, `"pack_unavailable"`,
   `"compressed"`, `"data"`, `"tile_layer"`, `"ship_visual"`, `"cmd_list_req"`,
-  `"cmd_list"`, `"cmd_list_changed"`) and `body` is:
+  `"cmd_list"`, `"cmd_list_changed"`, `"pack_list"`) and `body` is:
   - `caps`: `{ "ext_protocol", "api_version", "caps", "packs" }`
   - `caps_ack`: `{ "ext_protocol", "caps", "packs" }`, each pack also with
     `"required"` (boolean) and `"pack_idx"`
@@ -496,6 +559,7 @@ Vectors use these operations. Bytes are hex, as in
   - `data`: `{ "data_hex" }`
   - `tile_layer`: `{ "body_hex" }`
   - `cmd_list_req`, `cmd_list`, `cmd_list_changed`: `{ "body_hex" }`
+  - `pack_list`: `{ "total", "packs" }`, each pack as in `caps_ack`
   - `ship_visual`: `{ "pid", "radius_px", "ship_kind", "sprite_id",
     "sheet_pack_idx" }`, with `sprite_id` and `sheet_pack_idx` `null` when
     absent
@@ -521,6 +585,15 @@ Vectors use these operations. Bytes are hex, as in
   datagram, the frame limit, the largest transfer slice, and the reliable
   window (`null` for the original protocol's). An N outside 512–1400 is
   `malformed`.
+- **`assemble_pack_list`** — input `{ "frames", "max_frame"? }`: the
+  `PACK_LIST` frames a client received after a `CAPS_ACK` granting
+  `pack_list`, in order, each as a datagram with frame limit `max_frame`
+  (default 480). Decodes each frame (its errors apply; a frame other than
+  `PACK_LIST` is `malformed`) and adds it to the list as
+  [Assembling the list](#assembling-the-list) says. The first error is the
+  result. Otherwise the result is `{ "complete", "total", "packs" }`: whether
+  the list holds `total` entries, the total, and the entries in arrival
+  order, each as in `caps_ack`.
 
 ## Errors
 
@@ -540,7 +613,7 @@ Vectors use these operations. Bytes are hex, as in
   peer for `unknown_proto` or `unknown_msg`, and a client MUST NOT disconnect
   for any malformed frame. A server MAY apply its usual abuse and flood limits
   to a peer that keeps sending bad frames.
-- Counts come from the wire (`cap_count`, `pack_count`, `zip_len`): a decoder
+- Counts come from the wire (`cap_count`, `pack_count`, `count`, `zip_len`): a decoder
   MUST check each against the bytes actually present and MUST NOT allocate from
   a count before that check.
 - `PACK_BLOB` archives are untrusted until their hash matches, and remain
@@ -555,6 +628,13 @@ Vectors use these operations. Bytes are hex, as in
   exactly as without the grant.
 
 ## Changes
+
+- **0.8.0** — Assigns capability `0x0B` to `pack_list` and msg `0x17` to
+  `PACK_LIST`, so a zone can offer more packs than fit in one `CAPS_ACK`
+  frame. With the grant, `CAPS_ACK` lists no packs and the list follows in
+  `PACK_LIST` frames, sent as reliable datagrams. Adds the
+  `assemble_pack_list` operation. Clients that do not offer `pack_list` are
+  unchanged: they get the packs that fit, required first.
 
 - **0.7.0** — Assigns capability `0x0A` to `personal_packs`, a list of scope
   ids like `compress`, with one scope defined: `0x01` all. Its meaning is in
