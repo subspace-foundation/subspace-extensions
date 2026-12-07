@@ -1870,7 +1870,7 @@
       "op": "run",
       "input": {
         "profile": "client",
-        "source": "function on_ui_event(ev) end\nfunction on_draw_hud(ui) ui.input('i', 0, 0, 50, '', { focus = true }) end",
+        "source": "oss.bind_key('F8')\nfunction on_ui_event(ev) end\nfunction on_draw_hud(ui) ui.input('i', 0, 0, 50, '', { focus = true }) end",
         "steps": [
           {
             "call": "on_draw_hud",
@@ -2002,7 +2002,7 @@
       "op": "run",
       "input": {
         "profile": "client",
-        "source": "local want = false\nfunction on_ui_event(ev) end\nfunction on_draw_hud(ui)\n  ui.input('i', 0, 0, 50, '', { focus = want })\nend\nfunction later() want = true end",
+        "source": "oss.bind_key('F8')\nlocal want = false\nfunction on_ui_event(ev) end\nfunction on_draw_hud(ui)\n  ui.input('i', 0, 0, 50, '', { focus = want })\nend\nfunction later() want = true end",
         "steps": [
           {
             "call": "on_ui_event",
@@ -2111,7 +2111,7 @@
       "op": "run",
       "input": {
         "profile": "client",
-        "source": "local function f(v) if v == nil then return '-' elseif type(v) == 'number' then return string.format('%g', v) end return tostring(v) end\nfunction on_ui_event(ev) print(ev.kind .. ' ' .. f(ev.id) .. ' ' .. f(ev.value) .. ' ' .. f(ev.index) .. ' ' .. f(ev.x) .. ' ' .. f(ev.y)) end\nfunction on_draw_hud(ui) ui.input('i', 0, 0, 50, '', { focus = true }) end",
+        "source": "oss.bind_key('F8')\nlocal function f(v) if v == nil then return '-' elseif type(v) == 'number' then return string.format('%g', v) end return tostring(v) end\nfunction on_ui_event(ev) print(ev.kind .. ' ' .. f(ev.id) .. ' ' .. f(ev.value) .. ' ' .. f(ev.index) .. ' ' .. f(ev.x) .. ' ' .. f(ev.y)) end\nfunction on_draw_hud(ui) ui.input('i', 0, 0, 50, '', { focus = true }) end",
         "steps": [
           {
             "call": "on_ui_event",
@@ -2231,7 +2231,7 @@
       "op": "run",
       "input": {
         "profile": "client",
-        "source": "function on_ui_event(ev) print(ev.kind) end\nfunction on_draw_hud(ui) ui.input('i', 0, 0, 50, '', { focus = true }) end",
+        "source": "oss.bind_key('F8')\nfunction on_ui_event(ev) print(ev.kind) end\nfunction on_draw_hud(ui) ui.input('i', 0, 0, 50, '', { focus = true }) end",
         "steps": [
           {
             "call": "on_ui_event",
@@ -2348,6 +2348,16 @@
                   "height": 800,
                   "scale": 2
                 }
+              }
+            ]
+          },
+          {
+            "call": "on_ui_event",
+            "args": [
+              {
+                "kind": "key",
+                "key": "F8",
+                "down": false
               }
             ]
           },
@@ -2551,6 +2561,379 @@
                   "print": "key"
                 }
               ]
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "print": "key"
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "ui": {
+                    "op": "input",
+                    "id": "i",
+                    "x": 0,
+                    "y": 0,
+                    "w": 50,
+                    "text": "",
+                    "max": 256,
+                    "placeholder": null,
+                    "focused": true,
+                    "style": {}
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "focus-keys-cannot-be-bound",
+      "description": "A pack can never bind Esc, Enter, Tab, Shift, Ctrl or Alt, so the Enter or Esc that leaves a field is never a bound key: a pack that tries to bind Enter cannot take focus back with it.",
+      "section": "focus",
+      "op": "run",
+      "input": {
+        "profile": "client",
+        "source": "local got = { oss.bind_key('Enter'), oss.bind_key('Esc'), oss.bind_key('Tab'), oss.bind_key('Shift'), oss.bind_key('Ctrl'), oss.bind_key('Alt'), oss.bind_menu_key('Enter') }\nfunction on_ui_event(ev) print(ev.kind) end\nfunction on_draw_hud(ui) ui.input('i', 0, 0, 50, '', { focus = true }) return table.unpack(got) end",
+        "steps": [
+          {
+            "call": "on_draw_hud",
+            "args": [
+              {
+                "ui": {
+                  "width": 1280,
+                  "height": 800,
+                  "scale": 2
+                }
+              }
+            ]
+          },
+          {
+            "game": "focus",
+            "data": {
+              "id": "i"
+            }
+          },
+          {
+            "game": "widget",
+            "data": {
+              "id": "i",
+              "action": "enter"
+            }
+          },
+          {
+            "call": "on_ui_event",
+            "args": [
+              {
+                "kind": "key",
+                "key": "Enter",
+                "down": true
+              }
+            ]
+          },
+          {
+            "call": "on_draw_hud",
+            "args": [
+              {
+                "ui": {
+                  "width": 1280,
+                  "height": 800,
+                  "scale": 2
+                }
+              }
+            ]
+          }
+        ],
+        "host": {
+          "api_version": 2
+        }
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [],
+            "effects": []
+          },
+          "steps": [
+            {
+              "values": [
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false
+              ],
+              "effects": [
+                {
+                  "ui": {
+                    "op": "input",
+                    "id": "i",
+                    "x": 0,
+                    "y": 0,
+                    "w": 50,
+                    "text": "",
+                    "max": 256,
+                    "placeholder": null,
+                    "focused": false,
+                    "style": {}
+                  }
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "print": "focus"
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "print": "submit"
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "print": "key"
+                }
+              ]
+            },
+            {
+              "values": [
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false
+              ],
+              "effects": [
+                {
+                  "ui": {
+                    "op": "input",
+                    "id": "i",
+                    "x": 0,
+                    "y": 0,
+                    "w": 50,
+                    "text": "",
+                    "max": 256,
+                    "placeholder": null,
+                    "focused": false,
+                    "style": {}
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "focus-needs-a-fresh-press",
+      "description": "Only a key down allows focus = true, and a held key's repeats count as one press: a repeat after the player left the field does not allow it.",
+      "section": "focus",
+      "op": "run",
+      "input": {
+        "profile": "client",
+        "source": "oss.bind_key('F8')\nfunction on_ui_event(ev) end\nfunction on_draw_hud(ui) ui.input('i', 0, 0, 50, '', { focus = true }) end",
+        "steps": [
+          {
+            "call": "on_ui_event",
+            "args": [
+              {
+                "kind": "key",
+                "key": "F8",
+                "down": true
+              }
+            ]
+          },
+          {
+            "call": "on_draw_hud",
+            "args": [
+              {
+                "ui": {
+                  "width": 1280,
+                  "height": 800,
+                  "scale": 2
+                }
+              }
+            ]
+          },
+          {
+            "game": "focus",
+            "data": {
+              "id": null
+            }
+          },
+          {
+            "call": "on_ui_event",
+            "args": [
+              {
+                "kind": "key",
+                "key": "F8",
+                "down": true
+              }
+            ]
+          },
+          {
+            "call": "on_draw_hud",
+            "args": [
+              {
+                "ui": {
+                  "width": 1280,
+                  "height": 800,
+                  "scale": 2
+                }
+              }
+            ]
+          },
+          {
+            "call": "on_ui_event",
+            "args": [
+              {
+                "kind": "key",
+                "key": "F8",
+                "down": false
+              }
+            ]
+          },
+          {
+            "call": "on_draw_hud",
+            "args": [
+              {
+                "ui": {
+                  "width": 1280,
+                  "height": 800,
+                  "scale": 2
+                }
+              }
+            ]
+          },
+          {
+            "call": "on_ui_event",
+            "args": [
+              {
+                "kind": "key",
+                "key": "F8",
+                "down": true
+              }
+            ]
+          },
+          {
+            "call": "on_draw_hud",
+            "args": [
+              {
+                "ui": {
+                  "width": 1280,
+                  "height": 800,
+                  "scale": 2
+                }
+              }
+            ]
+          }
+        ],
+        "host": {
+          "api_version": 2
+        }
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [],
+            "effects": []
+          },
+          "steps": [
+            {
+              "values": [],
+              "effects": []
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "ui": {
+                    "op": "input",
+                    "id": "i",
+                    "x": 0,
+                    "y": 0,
+                    "w": 50,
+                    "text": "",
+                    "max": 256,
+                    "placeholder": null,
+                    "focused": true,
+                    "style": {}
+                  }
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": []
+            },
+            {
+              "values": [],
+              "effects": []
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "ui": {
+                    "op": "input",
+                    "id": "i",
+                    "x": 0,
+                    "y": 0,
+                    "w": 50,
+                    "text": "",
+                    "max": 256,
+                    "placeholder": null,
+                    "focused": false,
+                    "style": {}
+                  }
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": []
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "ui": {
+                    "op": "input",
+                    "id": "i",
+                    "x": 0,
+                    "y": 0,
+                    "w": 50,
+                    "text": "",
+                    "max": 256,
+                    "placeholder": null,
+                    "focused": false,
+                    "style": {}
+                  }
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": []
             },
             {
               "values": [],

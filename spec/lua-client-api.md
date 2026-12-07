@@ -736,7 +736,15 @@ takes keys from chat or from flying:
 - **Taking focus.** A field takes focus when the player clicks it. A pack
   can also give its field focus with `focus = true`, but only in the first
   `on_draw_hud` run after the client delivered a `key` event for one of the
-  pack's bound keys, and never while the chat line is open. Anywhere else
+  pack's bound keys, and never while the chat line is open. The client MUST
+  hold that to a fresh press:
+  - only a key down allows it, and the repeats of a held key count as that
+    one press: they do not allow it again;
+  - the key press that ends a field's focus never allows it, whatever key
+    it is;
+  - digit keys the client delivers while a pack panel has keyboard focus
+    ([Input](#input)) never allow it; nor does a key held by a
+    [key capture](#menu-keys-and-key-capture). Anywhere else
   `focus = true` does nothing. No widget event allows it, nor a `click` on a
   button: not `focus`, `submit`, `change`, `pick` or any other. So a field
   the player has just left, by Enter, Esc or a click elsewhere, cannot take
@@ -813,7 +821,11 @@ names are these, case-sensitive:
 (returns `false` for) any key bound to firing, steering, thrust, chat or the
 client's menus, and the player MAY rebind a pack's keys. Every key that types
 in the chat line (letters, digits, `Space`, the keypad's digits and
-operators) is chat's, and the client MUST refuse it too. So in practice a pack binds the function keys and the
+operators) is chat's, and the client MUST refuse it too. The client MUST
+also always refuse `"Esc"`, `"Enter"`, `"Tab"`, `"Shift"`, `"Ctrl"` and
+`"Alt"`, whatever the player's own bindings: they close, send, move between
+and modify the client's own lines and menus, and they end a
+[text field's focus](#focus). So in practice a pack binds the function keys and the
 editing keys, and tries a few in turn: `bind_key('F8') or bind_key('F9')`. While a pack panel has
 keyboard focus, the client MAY also deliver digit keys. Packs never receive
 events for keys they were refused: they cannot take fire, steering or chat.
@@ -1084,7 +1096,7 @@ The [`run`](lua-sandbox.md#operations) operation with `profile` `"client"`.
 | `visible_players` | The list `oss.visible_players()` returns, with only the fields this page lists. |
 | `arena_name` | What `oss.arena_name()` returns. |
 | `sounds` | The pack's sound paths. |
-| `reserved_keys` | Keys `oss.bind_key` refuses. |
+| `reserved_keys` | Keys `oss.bind_key` refuses, besides `Esc`, `Enter`, `Tab`, `Shift`, `Ctrl` and `Alt`, which it always refuses. |
 | `store` | Optional: the pack's saved data at start, an object of strings and numbers. Absent means empty. |
 | `commands` | Optional: the list `oss.commands()` returns at start, in its order. Absent means empty. |
 | `walls` | Optional: a list of `[tx, ty]` tiles that stop a ship. Absent or `null` means the host has no map. |
@@ -1158,7 +1170,10 @@ besides `print`:
 A `call` step to `on_ui_event` whose argument has `kind` `"key"` or `"click"`
 is the host delivering that input, so `oss.chat_input` is allowed during it.
 Any other call, and any call the script makes itself, is not. A `call` step
-to `on_ui_event` with `kind` `"key"` is the one input that allows
+to `on_ui_event` with `kind` `"key"`, for a key the pack has bound (with
+`oss.bind_key`, or as its menu key while no capture is held), `down`
+`true`, and that key not already down from an earlier step without a step
+with `down` `false` between (a repeat), is the one input that allows
 `focus = true`: the next `call` step to `on_draw_hud` may give a field
 focus. No other step allows it, `click`, `widget` and `focus` steps among
 them.
@@ -1311,8 +1326,11 @@ effects.
   every value they show. Their input is held to the rules for keys:
   - a field has keys only while it has focus;
   - it takes focus from the player's click on it, or from the pack right
-    after one of the pack's bound keys, never while the chat line is open,
-    so a pack cannot take focus back from a player who left its field;
+    after a fresh press of one of the pack's bound keys, never while the
+    chat line is open. No pack can bind the keys that end focus (Esc and
+    Enter) nor Tab, Shift, Ctrl or Alt, a held key's repeats count once, and
+    the press that ends focus never counts, so a pack cannot take focus back
+    from a player who left its field;
   - it gives focus back on Enter, Esc or a click elsewhere;
   - it takes only the keys the chat line takes, so flying and firing go on;
   - it is outlined and named for its pack, so a pack cannot pass its field
@@ -1331,7 +1349,7 @@ effects.
 
 ## Changes
 
-- **0.12.0**: [Widgets (API 2)](#widgets-api-2): `ui.window`, `ui.toggle`, `ui.slider`, `ui.input` and `ui.list` on the HUD context, their events (`change`, `submit`, `pick`, `move`, `close`, `collapse`, `focus`), [focus](#focus) and its rules (`focus = true` only after a bound key), window places (data keys, 64 a pack, held to the screen), the player's way past widgets (transparent widgets, and those past half the HUD, take no clicks; a key or option hides them all), the [widget style](#widget-style) and [limits](#widget-limits); `oss.capture_keys` returns `false` while a field has focus; the host's `windows` and `chat_open`, the widget `ui` effects and the `widget` and `focus` game steps.
+- **0.12.0**: [Widgets (API 2)](#widgets-api-2): `ui.window`, `ui.toggle`, `ui.slider`, `ui.input` and `ui.list` on the HUD context, their events (`change`, `submit`, `pick`, `move`, `close`, `collapse`, `focus`), [focus](#focus) and its rules (`focus = true` only after a fresh press of a bound key; `Esc`, `Enter`, `Tab`, `Shift`, `Ctrl` and `Alt` can never be bound), window places (data keys, 64 a pack, held to the screen), the player's way past widgets (transparent widgets, and those past half the HUD, take no clicks; a key or option hides them all), the [widget style](#widget-style) and [limits](#widget-limits); `oss.capture_keys` returns `false` while a field has focus; the host's `windows` and `chat_open`, the widget `ui` effects and the `widget` and `focus` game steps.
 - **0.11.1**: [What a pack can see](#what-a-pack-can-see): `oss.players()` follows the stat box's current view (its order, only the numbers it draws, empty while hidden or showing no player rows); a radar dot in `visible_players()` has no `ship`; a ball whose carrier is not drawn on screen is not listed. Vectors `radar-dot-no-ship`, `players-view-numbers` and `ball-hidden-carrier`.
 - **0.11.0**: [Game state (API 2)](#game-state-api-2): the rules for [what a pack can see](#what-a-pack-can-see), each value with where the client shows it; `oss.players`, `oss.flags`, `oss.balls`, `oss.scores`; `on_screen`, `rotation` and `label` in `visible_players()`; `oss.me().flags`; `on_goal` and `on_flag_victory`; [the under layer](#the-under-layer) (`on_draw_under`, `layer = "under"`); the host's `players`, `flags`, `balls`, `scores` and `hidden`, and the `goal` and `flag_victory` game steps.
 - **0.10.0**: [Graphics (API 2)](#graphics-api-2), for packs with `api_version = 2`. It adds:
