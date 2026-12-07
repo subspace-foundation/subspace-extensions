@@ -306,14 +306,14 @@ or `false` over the [action quota](#action-quota).
   | `objective` | at most 64 bytes | `""` |
   | `scores` | `{ [freq] = score }`, at most 8 entries, freq 0–9999, score an integer −2147483648 to 2147483647 | `{}` |
 
-  `timer_ms` is `math.floor(timer × 1000)`. Rows are sorted as the game HUD
+  `timer_ms` is `timer × 1000` rounded to the nearest integer (halves up). Without a `timer`, `running` and `up` are ignored. Rows are sorted as the game HUD
   page requires. An objective over 64 bytes or more than 8 scores is a
   `limit` error; any other wrong value a `runtime` error.
 - `hud.banner(text, opts)` sends `HUD_BANNER`. `text` is 1–64 bytes (more
   is a `limit` error, empty a `runtime` error). `opts` is optional:
   `style` (`"info"`, `"win"` or `"alert"`, default `"info"`), `freq`
   (0–9999 or `nil`), `secs` (0.1–60, default 3; `ms` is
-  `math.floor(secs × 1000)`).
+  `secs × 1000` rounded the same way).
 - `hud.point(freq, delta[, pid])` sends `HUD_POINT`: `freq` 0–9999, `delta`
   a non-zero integer −32768 to 32767, `pid` 0–65534 or `nil`.
 
@@ -341,9 +341,11 @@ restarts. Where it is kept is up to the server.
 A module loads when its arena or the zone starts. Its main chunk registers
 handlers; it has no load hook. On [reload](lua-sandbox.md#reload), the new
 main chunk runs, then the old version's `module.unload` handlers, and the new
-handlers replace the old. If the new chunk fails, the old handlers stay. On a reload, the old
-version's [commands](#commands) and [flag game](#flags) end before the new
-main chunk runs, so the new version adds and takes its own.
+handlers replace the old. If the new chunk fails, the old handlers stay.
+The same goes for [commands](#commands) and the [flag game](#flags): the
+new main chunk adds its own commands and takes the flags as if the old
+version had none, and only when it succeeds do the old version's commands
+and flag game end. If it fails, the old ones stay.
 A disabled module's handlers are not called, and its requests are allowed.
 If a module is disabled by an overrun during an event, its remaining handlers
 for that event are skipped.
@@ -395,7 +397,7 @@ host's flags with `count` flags off the map. Effects of 0.3.0:
   `hud.state` call records one.
 
 New events are fired with `event` steps, with the arguments in the
-[Events](#events) table. Two kinds of game step decide delivery:
+[Events](#events) table.
 
 The [`game` step](lua-sandbox.md#operations) gives the server a game event,
 as its game code would see it. The host applies the rules in
@@ -408,11 +410,13 @@ errors as effects. If the event is not delivered, there are no effects.
   is one of `"public"`, `"team"`, `"freq"`, `"private"`, `"remote"`,
   `"channel"` or `"command"`. `from` is the sender's player table, and
   `freq` is the frequency for `"team"` and `"freq"` (else `null`).
-- 0.3.0: `{ "game": "flag_touch", "data": { "player", "flag" } }`. If the
+Since 0.3.0, two more game steps decide delivery:
+
+- `{ "game": "flag_touch", "data": { "player", "flag" } }`. If the
   module runs the flag game, `flag.touch` is asked and the outcome is
   `[allowed]`, as for a request. Otherwise no handler runs and the outcome
   is `[true]`: the arena's own flag game decides.
-- 0.3.0: `{ "game": "command", "data": { "from", "name", "args" } }`, a
+- `{ "game": "command", "data": { "from", "name", "args" } }`, a
   player using `?name args`. If the module added `name`, its function runs
   with `from` and `args`; otherwise nothing runs. The outcome is that of a
   notice.
