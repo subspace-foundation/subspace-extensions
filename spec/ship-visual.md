@@ -1,7 +1,7 @@
 ---
 id: ship-visual
 title: Ship visuals (SHIP_VISUAL) and ship sheets
-version: 0.1.0
+version: 0.2.0
 status: draft
 ops: [resolve, fanout, load_sheets]
 errors: [malformed]
@@ -108,6 +108,7 @@ id = 7                              # 1–65535, unique in the pack
 asset = "assets/graphics/hull.png"  # a PNG in the pack
 frame_width = 96                    # optional, with frame_height
 frame_height = 96
+roll_asset = "assets/graphics/hull-roll.png"  # optional roll image
 ```
 
 | Field | Required | Meaning |
@@ -115,6 +116,7 @@ frame_height = 96
 | `id` | yes | Integer 1–65535, unique among this pack's sheets. |
 | `asset` | yes | A pack path under `assets/` ending `.png`, listed in the pack's `[files]`. |
 | `frame_width`, `frame_height` | no | Integers 8–1024. Both or neither. |
+| `roll_asset` | no | A pack path under `assets/` ending `.png`, listed in the pack's `[files]`: the sheet's [roll image](#roll-images). |
 
 A sheet holds the 40 rotation frames of one ship in 10 columns and 4 rows,
 like the stock ship sheets: frame `n` is at column `n mod 10`, row `n div 10`,
@@ -129,6 +131,67 @@ of the pack that shares an id with another. An invalid sheet does not make the
 pack invalid: the pack loads, and players with that sprite are drawn stock.
 Sheet size and radius are independent; a pack SHOULD give a sheet a
 size close to twice the radius the server uses with it.
+
+### Roll images
+
+A classic ship banks: when it thrusts across the direction it is moving in, it
+is drawn rolled, one wing down. Each stock ship has a roll file beside its flat
+frames (`wbroll.bm2` for the Warbird, `jvroll.bm2` for the Javelin, and so on),
+and a ship sheet MAY have one too, named by `roll_asset`.
+
+A roll image holds the ship at 10 roll angles, each a block laid out like the
+sheet itself (40 headings in 10 columns and 4 rows), the blocks stacked top to
+bottom: rolled left 45°, 36°, 27°, 18° and 9°, then right 9°, 18°, 27°, 36°
+and 45°. Left means the ship's left wing goes down. The level ship is not
+repeated: it is the sheet. Roll step `r`, from −5 (left 45°) to 5 (right 45°),
+is block `r + 5` when `r` is negative and block `r + 4` when it is positive,
+so heading `n` at roll step `r` is at column `n mod 10`, row
+`4 × block + n div 10`. The stock roll files have this layout with 36-pixel
+frames (360 × 1440).
+
+A roll image uses its sheet's frame size: it MUST be exactly
+`10 × frame_width` pixels wide and `40 × frame_height` high, and a sheet with a
+roll image MUST have frames no larger than 128 × 128 pixels. A roll image that
+breaks a rule, or whose path breaks the `asset` rules, is not used: the sheet
+stays valid and its ship is drawn level. Clients that do not draw roll frames
+ignore `roll_asset`.
+
+### Choosing the roll frame
+
+Roll is drawing only. It MUST NOT change the ship's position, its collisions,
+or anything the client sends. The rule below is how a client SHOULD choose the
+roll step; a client MAY draw every ship level instead.
+
+- **Thrust direction.** A ship thrusting forward thrusts along its heading; a
+  ship thrusting in reverse, against it. A ship with no thrust, or one moving
+  slower than 100 pixels per 10 seconds, has target roll step 0.
+- **Target.** Let `φ` be the angle from the ship's direction of travel (its
+  velocity) to its thrust direction, measured clockwise on screen. Thrusting
+  forward, the target roll step is `round(5 × sin φ)`, rounding halves away
+  from zero, so a ship thrusting square across its travel rolls the full 45°
+  towards the side it thrusts to, one thrusting along its travel or straight
+  against it stays level, and a ship thrusting to the right of its travel,
+  curving right, rolls right.
+  Thrusting in reverse, the ship faces away from its thrust, so the step is
+  negated.
+- **Easing.** The drawn roll step moves one step towards the target every
+  40 ms (every 4 ticks of 10 ms), so a full roll takes 200 ms, and it returns
+  to level the same way when the thrust stops.
+- **Other players.** The original position packets do not say whether a ship
+  is thrusting. For other players a client MAY estimate it from the change in
+  the ship's reported velocity: a gain along its heading is forward thrust, a
+  gain against it reverse thrust; it then holds that estimate until the next
+  report.
+- **Which image.** A ship drawn with a pack sheet uses that sheet's roll
+  image, and a ship drawn with a stock sprite uses the stock roll file for its
+  ship if the client has one. With no usable roll image, the ship is drawn
+  level, whatever its roll step.
+
+For example, a ship travelling up the screen (`φ` measured from up) that
+thrusts forward with its nose turned 90° clockwise (pointing right) has target
+step 5, right 45°; nose 30° clockwise, step 3 (right 27°); nose 90°
+anticlockwise, step −5; nose 180° (braking), step 0. The same ship thrusting in
+reverse with its nose 90° clockwise has target step −5.
 
 ## Operations
 
@@ -162,7 +225,8 @@ size close to twice the radius the server uses with it.
   tables as JSON objects, and a map from asset path to `{ "width", "height" }`
   for the PNG files the pack holds. The result is
   `{ "valid", "invalid" }`: `valid` lists `{ "id", "frame_width",
-  "frame_height" }` for the sheets that can be used, in input order, and
+  "frame_height", "roll" }` for the sheets that can be used, in input order,
+  where `roll` is `true` when the sheet has a usable roll image, and
   `invalid` lists the indexes (from 0) of the others.
 
 ## Errors
@@ -177,6 +241,14 @@ size close to twice the radius the server uses with it.
 - A large radius is a gameplay choice the server makes for everyone at once.
   Because the server's own hit tests use the same radius, a client that
   ignores `SHIP_VISUAL` gains nothing against the server.
-- Ship sheet images are untrusted pack content: a client checks their
+- Ship sheet and roll images are untrusted pack content: a client checks their
   dimensions before allocating frames, and the size limits above bound the
-  memory one sheet can take.
+  memory one sheet can take. The 128-pixel frame limit for roll images keeps a
+  roll image to at most 1280 × 5120 pixels.
+
+## Changes
+
+- **0.2.0**: Adds the optional [roll image](#roll-images) (`roll_asset`) of a
+  ship sheet, and [how a client chooses the roll frame](#choosing-the-roll-frame).
+  `load_sheets` results gain `roll`. Messages and server rules are unchanged.
+- **0.1.0**: First version.
