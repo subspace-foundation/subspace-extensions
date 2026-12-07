@@ -162,36 +162,32 @@ Roll is drawing only. It MUST NOT change the ship's position, its collisions,
 or anything the client sends. The rule below is how a client SHOULD choose the
 roll step; a client MAY draw every ship level instead.
 
-- **Thrust direction.** A ship thrusting forward thrusts along its heading; a
-  ship thrusting in reverse, against it. A ship with no thrust, or one moving
-  slower than 100 pixels per 10 seconds, has target roll step 0.
+- **When.** Only a thrusting ship rolls, forward or in reverse. A ship with no
+  thrust, or one moving slower than 100 pixels per 10 seconds, has target
+  roll step 0.
 - **Target.** Let `φ` be the angle from the ship's direction of travel (its
-  velocity) to its thrust direction, measured clockwise on screen. Thrusting
-  forward, the target roll step is `round(5 × sin φ)`, rounding halves away
-  from zero, so a ship thrusting square across its travel rolls the full 45°
-  towards the side it thrusts to, one thrusting along its travel or straight
-  against it stays level, and a ship thrusting to the right of its travel,
-  curving right, rolls right.
-  Thrusting in reverse, the ship faces away from its thrust, so the step is
-  negated.
+  velocity) to its heading (where its nose points), measured clockwise on
+  screen. The target roll step is `round(5 × sin φ)`, rounding halves away
+  from zero. So a ship whose nose is turned square across its travel rolls the
+  full 45° towards the side its nose is turned to, and one flying nose first
+  or tail first stays level. The rule is the same in reverse: what decides the
+  roll is how far the ship is turned across its travel.
 - **Easing.** The drawn roll step moves one step towards the target every
   40 ms (every 4 ticks of 10 ms), so a full roll takes 200 ms, and it returns
   to level the same way when the thrust stops.
 - **Other players.** The original position packets do not say whether a ship
   is thrusting. For other players a client MAY estimate it from the change in
-  the ship's reported velocity: a gain along its heading is forward thrust, a
-  gain against it reverse thrust; it then holds that estimate until the next
-  report.
+  the ship's reported velocity: a change along its heading means it is
+  thrusting. It then holds that estimate until the next report.
 - **Which image.** A ship drawn with a pack sheet uses that sheet's roll
   image, and a ship drawn with a stock sprite uses the stock roll file for its
   ship if the client has one. With no usable roll image, the ship is drawn
   level, whatever its roll step.
 
-For example, a ship travelling up the screen (`φ` measured from up) that
-thrusts forward with its nose turned 90° clockwise (pointing right) has target
-step 5, right 45°; nose 30° clockwise, step 3 (right 27°); nose 90°
-anticlockwise, step −5; nose 180° (braking), step 0. The same ship thrusting in
-reverse with its nose 90° clockwise has target step −5.
+For example, take a ship travelling up the screen while it thrusts. With its
+nose turned 90° clockwise (pointing right) the target is step 5, right 45°;
+36° clockwise (four headings), step 3 (right 27°: 5 × sin 36° is about 2.94);
+90° anticlockwise, step −5; 180° (tail first), step 0.
 
 ## Operations
 
