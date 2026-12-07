@@ -93,6 +93,7 @@ its listed values, is a runtime error.
 | `oss.settings()` | The zone's [settings](#pack-settings) for this pack in this arena, or `nil`. |
 | `oss.can_configure()` | Whether the zone lets this player change them. |
 | `oss.configure(changes)` | `true` if the change was sent, or `false` and a reason. |
+| `oss.burst(spec)` | API 2: `true` if the [burst](#particles) started. |
 
 A wrong argument type is a runtime error in every function. Client scripts
 have no `server`, `on` or `store` globals; `oss.save` and `oss.load` are
@@ -255,11 +256,12 @@ world context `g` of `on_draw_world`, in world pixels with the game's camera.
 | `ui.panel(x, y, w, h, opts?)` | A panel. |
 | `ui.text(x, y, text, opts?)` | Text. |
 | `ui.button(x, y, w, h, label, opts?)` | A button. |
-| `ui.image(asset, x, y, w?, h?)` | One of the pack's images. |
+| `ui.image(asset, x, y, w?, h?, opts?)` | One of the pack's images. `opts` is [API 2](#more-options). |
 | `ui.rect(x, y, w, h, opts?)` | A rectangle, outlined or filled. |
 | `ui.line(x1, y1, x2, y2, opts?)` | A straight line, one unit wide. |
-| `ui.text_width(text)` | The width `text` takes when drawn, in the context's units. It counts characters (UTF-8), not bytes. |
+| `ui.text_width(text, opts?)` | The width `text` takes when drawn, in the context's units. It counts characters (UTF-8), not bytes. `opts` is [API 2](#more-options). |
 | `ui.from_world(x, y)` | Where world pixel (`x`, `y`) is on this context: two numbers. |
+| `ui.image_size(asset)` | API 2: an image's width and height in pixels, or `nil` ([more options](#more-options)). |
 
 The options, all optional:
 
@@ -359,7 +361,7 @@ are optional. `ui.image` takes them as a sixth argument:
 | `alpha` | all | 0 to 1, default 1: multiplied into the shape's opacity. |
 | `blend` | all | `"normal"` (default) or `"add"`: the shape's colour, times its opacity, is added to what is beneath it. |
 | `rotate` | `panel`, `text`, `image`, `rect` | Radians, any finite number; positive turns clockwise on screen. Default 0. |
-| `scale` | `panel`, `text`, `image`, `rect` | 0 to 16, default 1. |
+| `scale` | `panel`, `text`, `image`, `rect`, `text_width` | 0 to 16, default 1. |
 | `pivot` | `panel`, `text`, `image`, `rect` | `{px, py}`, finite numbers: the point that `rotate` and `scale` keep still, as a fraction of the shape's box. Default `{0.5, 0.5}`, its centre. |
 | `tint` | `image` | A hex colour as for `color`: multiplied into the image's pixels. Default white. |
 | `src` | `image` | `{x, y, w, h}` in the image's pixels, `x` and `y` at least 0, `w` and `h` above 0: draw only that part of the image. |
