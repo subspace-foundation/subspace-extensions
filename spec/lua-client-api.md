@@ -1,7 +1,7 @@
 ---
 id: lua-client-api
 title: Lua client pack API
-version: 0.13.0
+version: 0.14.0
 status: draft
 ops: [run]
 errors: []
@@ -392,6 +392,7 @@ are optional. `ui.image` takes them as a sixth argument:
 | `ease` | all | 0 to 2 seconds, default 0: how the [element](#motion) moves to new values. |
 | `from` | all | A table of some of `x`, `y`, `alpha`, `scale` and `rotate` (values as above; `x` and `y` finite): where a new [element](#motion) starts. |
 | `spin` | all | Radians a second, −50 to 50, default 0: the client keeps turning the [element](#motion). Only the shapes that take `rotate` turn; on a `line` or `button` it does nothing. |
+| `follow` | all, in the world and under contexts | A player's `pid`, an integer 0 to 65535: the shape's place is [relative to that player's ship](#following-a-ship). In the HUD context, a runtime error. |
 | `pulse` | all | `{rate = r, alpha = a, scale = s}`. `rate` is 0.05 to 20 cycles a second and is required, with `alpha` or `scale` or both: the [element](#motion) swings between its own value and these. `scale` swings only the shapes that take `scale`; on a `line` or `button` only `alpha` does. |
 
 A wrong type, or a value outside its range, is a runtime error. That includes:
@@ -479,6 +480,43 @@ is reloaded or stops loses its elements, and so does an arena change.
 
 To fade an element out, a pack keeps drawing it at `alpha = 0` with `ease`
 until it is gone.
+
+### Following a ship
+
+A world or under shape with `follow = pid` is placed relative to that
+player's ship, so a pack can decorate a ship or its name without drawing
+again as the ship moves:
+- Its `x`, `y` (a line's `x1`, `y1`, `x2`, `y2`) are world pixels from the
+  ship's place as the client draws it this frame, the place
+  `visible_players()` gives as `x`, `y`. The client adds that place every
+  frame.
+- A shape following a player the client does not draw on screen (not in
+  `visible_players()` with `on_screen`, or not there at all) is not drawn.
+  An unknown pid is not an error; the shape is drawn once that player is.
+- [Motion](#motion) works as for any shape, on the relative values: `ease`
+  and `from` move the shape about the ship, and `spin` and `pulse` run as
+  usual.
+- `follow` tells the pack nothing: a pack still learns where a player is
+  only from `visible_players()`, and the client draws a followed shape only
+  where it would draw that ship.
+
+### When draw hooks run
+
+A draw hook runs again only when what it draws could have changed. A
+client runs `on_draw_hud`, `on_draw_world` and `on_draw_under`:
+- after any other call to the pack: a hook (`on_tick` included, when the
+  pack has one), a timer, `DATA`, a game event or input;
+- after the screen's size or the player's UI scale changes;
+- on every tick, while the hook's last run read something the client
+  changes every tick (`oss.me()`, `oss.visible_players()`, `oss.players()`,
+  `oss.flags()`, `oss.balls()` or `oss.scores()`, or, in the HUD context,
+  `ui.from_world`), or failed.
+
+Otherwise the client draws what the hook drew last, moving its elements and
+followed shapes every frame. So a pack that draws at ships with `follow`,
+and keys what moves, pays for its drawing only when it has something new to
+draw. A client MAY run draw hooks more often than this; a pack MUST NOT
+count on how often they run.
 
 ### Particles
 
@@ -1496,6 +1534,7 @@ effects.
 
 ## Changes
 
+- **0.14.0**: [Following a ship](#following-a-ship): the `follow` option places a world or under shape relative to a player's ship every frame, and is a runtime error on the HUD. [When draw hooks run](#when-draw-hooks-run): after a call to the pack, a screen change, or on every tick only while the hook's last run read state that changes every tick or failed. Vectors `follow.json`.
 - **0.13.0**: [Sound and music (API 2)](#sound-and-music-api-2): pack audio never drowns out the game's (a "Pack sounds" level under the sound-effects volume, 100 % by default, a "Pack music" level defaulting to 30 %, an "Allow pack music" option, game sounds take voices first); placed sounds, in every pack, are held to the screen; sounds follow pack-format's [sound limits](pack-format.md#sound-limits); `oss.sound(asset, opts)` with `volume`, `x`, `y`, `pitch` and `key` ([sound options](#sound-options)); keyed sounds and `oss.stop_sound`; at most 16 sounds of a pack at once; [music](#music) with `oss.music` (`volume`, `loop`, `fade`, `crossfade`), one track a pack, the most recent heard, 2 changes a second, streamed; `ogg` sounds; the `pitch` and `key` of the `sound` effect and the `stop_sound` and `music` effects.
 - **0.12.0**: [Widgets (API 2)](#widgets-api-2): `ui.window`, `ui.toggle`, `ui.slider`, `ui.input` and `ui.list` on the HUD context, their events (`change`, `submit`, `pick`, `move`, `close`, `collapse`, `focus`), [focus](#focus) and its rules (`focus = true` only after a fresh press of a bound key; `Esc`, `Enter`, `Tab`, `Shift`, `Ctrl` and `Alt` can never be bound), window places (data keys, 64 a pack, held to the screen), the player's way past widgets (transparent widgets, and those past half the HUD, take no clicks; a key or option hides them all), the [widget style](#widget-style) and [limits](#widget-limits); `oss.capture_keys` returns `false` while a field has focus; the host's `windows` and `chat_open`, the widget `ui` effects and the `widget` and `focus` game steps.
 - **0.11.1**: [What a pack can see](#what-a-pack-can-see): `oss.players()` follows the stat box's current view (its order, only the numbers it draws, empty while hidden or showing no player rows); a radar dot in `visible_players()` has no `ship`; a ball whose carrier is not drawn on screen is not listed. Vectors `radar-dot-no-ship`, `players-view-numbers` and `ball-hidden-carrier`.
