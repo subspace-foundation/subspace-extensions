@@ -10,7 +10,7 @@ directory of conformance vectors, `conformance/vectors/<page id>/`.
 | [Extension packet and capability handshake](extension-packet.md) | 0.9.0 | draft | [extension-packet](../conformance/vectors/extension-packet/) |
 | [Voice Menu DATA messages](voice-menu.md) | 0.2.0 | draft | [voice-menu](../conformance/vectors/voice-menu/) |
 | [Lua sandbox](lua-sandbox.md) | 0.2.0 | draft | [lua-sandbox](../conformance/vectors/lua-sandbox/) |
-| [Lua client pack API](lua-client-api.md) | 0.10.0 | draft | [lua-client-api](../conformance/vectors/lua-client-api/) |
+| [Lua client pack API](lua-client-api.md) | 0.11.0 | draft | [lua-client-api](../conformance/vectors/lua-client-api/) |
 | [Lua server module API](lua-server-api.md) | 0.2.0 | draft | [lua-server-api](../conformance/vectors/lua-server-api/) |
 | [Pack format, zone declaration, download and cache](pack-format.md) | 0.2.0 | draft | [pack-format](../conformance/vectors/pack-format/) |
 | [Extended positions (POS_EXT)](positions-ext.md) | 0.1.0 | draft | [positions-ext](../conformance/vectors/positions-ext/) |
