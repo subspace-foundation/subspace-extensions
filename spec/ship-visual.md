@@ -1,7 +1,7 @@
 ---
 id: ship-visual
 title: Ship visuals (SHIP_VISUAL) and ship sheets
-version: 0.3.0
+version: 0.3.1
 status: draft
 ops: [resolve, fanout, load_sheets, choose_sprite]
 errors: [malformed]
@@ -218,6 +218,10 @@ staff hull) and sends it as an ordinary `SHIP_VISUAL` with the stock radius.
 Clients that were not granted `ship_visual`, or that do not hold the skin's
 pack, draw the stock ship.
 
+[Name effects](name-effects.md) are assigned the same way: the zone decides
+who may wear which, and the player chooses among them. They travel as `DATA`
+on their own pack rather than in `SHIP_VISUAL`.
+
 A skin must not hide or disguise a ship. So a sheet with `skin_ships` is a
 **skin sheet**, and it is valid only if, besides the rules for every sheet:
 
@@ -329,6 +333,8 @@ to draw every skin as the stock ship.
 
 ## Changes
 
+- **0.3.1**: Points [skins](#skins) at [name effects](name-effects.md), which are
+  assigned the same way. No change to behaviour.
 - **0.3.0**: Adds [skins](#skins): the `[[ship_sheet]]` fields `skin_ships`
   and `name`, the rules for skin sheets, and how a client chooses between a
   sheet and the stock sprite (`choose_sprite`). A visual with the stock radius

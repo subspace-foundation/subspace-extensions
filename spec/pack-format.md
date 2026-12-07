@@ -1,7 +1,7 @@
 ---
 id: pack-format
 title: Pack format, zone declaration, download and cache
-version: 0.3.0
+version: 0.3.1
 status: draft
 ops: [validate_manifest, validate_archive, content_hash, parse_packs_setting, personal_packs]
 errors: []
@@ -146,7 +146,11 @@ that a player can always see the plain game:
 no extra trust: a cosmetic pack is sandboxed like any other, and the flag
 only lets the player turn it off. A cosmetic pack SHOULD NOT use the game
 state that script API 2 adds ([lua-client-api](lua-client-api.md#game-state-api-2)),
-and a client MAY warn the player when one does.
+and a client MAY warn the player when one does. That means `oss.players`,
+`oss.flags`, `oss.balls`, `oss.scores` and the API 2 events. The fields API 2
+adds to `visible_players()` (`on_screen`, `rotation` and `label`) only
+describe the ships and name labels drawn on screen, which is what a cosmetic
+pack decorates, so it may read them; [name effects](name-effects.md) do.
 
 A client that does not know the field ignores it, as any unknown field.
 
@@ -561,6 +565,9 @@ result that says it is invalid. So this page defines no error codes.
 
 ## Changes
 
+- **0.3.1** — Says which API 2 game state a [cosmetic pack](#cosmetic-packs)
+  should not use, and that the `visible_players()` fields describing what is
+  drawn on screen are not among it. No change to behaviour or vectors.
 - **0.3.0** — Adds `ogg` (Ogg Vorbis) under `sounds/` for packs with
   `api_version` 2 or later, and the `needs_api_2` archive code for one in an
   API 1 pack. Adds the `cosmetic` manifest field and
