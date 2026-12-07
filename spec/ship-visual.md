@@ -1,9 +1,9 @@
 ---
 id: ship-visual
 title: Ship visuals (SHIP_VISUAL) and ship sheets
-version: 0.2.0
+version: 0.3.0
 status: draft
-ops: [resolve, fanout, load_sheets]
+ops: [resolve, fanout, load_sheets, choose_sprite]
 errors: [malformed]
 ---
 
@@ -73,6 +73,10 @@ player, and applies it as follows.
   pack at `sheet_pack_idx`. If the client does not hold that pack, the pack
   has no valid sheet with that id, or its image cannot be loaded, the client
   draws the stock sprite. The radius still applies.
+- A visual whose radius is the stock radius for its ship is a
+  [skin](#skins): its sprite is drawn only if the sheet is a valid skin for
+  that ship (see [Drawing a skin](#drawing-a-skin)); otherwise the client
+  draws the stock sprite.
 - A sprite frame is drawn centred on the ship's position, whatever its size.
 
 A `SHIP_VISUAL` that the extension packet decoder refuses is ignored and
@@ -93,6 +97,9 @@ changes nothing.
   recipient that holds the sheet's pack, with that recipient's own
   `pack_idx` for it, and leaves it out for everyone else.
 - A spectator has no visual; no `SHIP_VISUAL` describes a spectator.
+- A player's [skin](#skins) is sent as a visual with `radius_px` 0 and the
+  skin's sheet as the sprite. When the arena itself gives the player's ship a
+  visual that is not stock, that visual is sent instead and the skin is not.
 - Weapons, collisions and any anti-cheat check the server runs MUST use the
   described player's radius from its visual, the same one the clients use.
 
@@ -111,12 +118,25 @@ frame_height = 96
 roll_asset = "assets/graphics/hull-roll.png"  # optional roll image
 ```
 
+A [skin](#skins) is a sheet with `skin_ships`:
+
+```toml
+[[ship_sheet]]
+id = 2
+asset = "assets/ships/ember.png"    # 360 × 144: 36-pixel frames
+roll_asset = "assets/ships/ember-roll.png"
+skin_ships = [0]                    # Warbird
+name = "Ember"
+```
+
 | Field | Required | Meaning |
 |---|---|---|
 | `id` | yes | Integer 1–65535, unique among this pack's sheets. |
 | `asset` | yes | A pack path under `assets/` ending `.png`, listed in the pack's `[files]`. |
 | `frame_width`, `frame_height` | no | Integers 8–1024. Both or neither. |
 | `roll_asset` | no | A pack path under `assets/` ending `.png`, listed in the pack's `[files]`: the sheet's [roll image](#roll-images). |
+| `skin_ships` | no | A non-empty list of distinct integers 0–7, the ships (0 Warbird to 7 Shark) that may wear this sheet as a [skin](#skins). |
+| `name` | no | A string of 1–32 characters: the sheet's name, for menus and lists. |
 
 A sheet holds the 40 rotation frames of one ship in 10 columns and 4 rows,
 like the stock ship sheets: frame `n` is at column `n mod 10`, row `n div 10`,
@@ -189,6 +209,53 @@ nose turned 90° clockwise (pointing right) the target is step 5, right 45°;
 36° clockwise (four headings), step 3 (right 27°: 5 × sin 36° is about 2.94);
 90° anticlockwise, step −5; 180° (tail first), step 0.
 
+### Skins
+
+A skin changes how one player's ship looks to everyone in the arena, and
+nothing else: the ship keeps its radius, its physics and its settings. A zone
+decides who wears which skin (for example a reward, a squad's colours or a
+staff hull) and sends it as an ordinary `SHIP_VISUAL` with the stock radius.
+Clients that were not granted `ship_visual`, or that do not hold the skin's
+pack, draw the stock ship.
+
+A skin must not hide or disguise a ship. So a sheet with `skin_ships` is a
+**skin sheet**, and it is valid only if, besides the rules for every sheet:
+
+- its frames are exactly 36 × 36 pixels, the size of the stock ships (the
+  image is 360 × 144);
+- in each of its 40 frames, at least **200** pixels are opaque (alpha 128 or
+  more; every pixel of an image without alpha is opaque). The thinnest stock
+  frame has about 420;
+- in each frame, the centre of its opaque pixels is at most **5 pixels** from
+  the frame's centre. The stock ships are within 4.
+
+Pixel `(x, y)` of a frame counts at its centre, `(x + 0.5, y + 0.5)`, and the
+frame's centre is `(18, 18)`. A skin sheet that breaks a rule is invalid, like
+any other invalid sheet.
+
+A skin sheet's roll image follows the [roll image](#roll-images) rules and,
+block by block, the same two pixel rules for each of its 400 frames. A roll
+image that breaks them is not used, and the skin is drawn level.
+
+#### Drawing a skin
+
+A client chooses what to draw for a player's sprite as follows (operation
+`choose_sprite`):
+
+1. With no usable sheet (the cases in [Client rules](#client-rules)), draw
+   the stock sprite.
+2. If the player's radius is not the stock radius for its ship, draw the
+   sheet. This is a visual such as a larger hull, not a skin.
+3. Otherwise the visual is a skin. Draw the sheet only if it is a valid skin
+   sheet whose `skin_ships` lists the player's ship, and the viewer has not
+   asked to see stock ships. Otherwise draw the stock sprite.
+
+A skin replaces the ship's frames and nothing else. The client MUST draw
+everything else about a skinned ship as it would for the stock ship: its name
+and the colour that tells a teammate from an enemy, its radar dot, its
+exhaust, its explosion and the rest. A client SHOULD give the player an option
+to draw every skin as the stock ship.
+
 ## Operations
 
 - **`resolve`** — what a client draws and collides with. Input
@@ -219,11 +286,24 @@ nose turned 90° clockwise (pointing right) the target is step 5, right 45°;
   `malformed`.
 - **`load_sheets`** — input `{ "sheets", "images" }`: the `[[ship_sheet]]`
   tables as JSON objects, and a map from asset path to `{ "width", "height" }`
-  for the PNG files the pack holds. The result is
+  for the PNG files the pack holds. For the pixel rules of
+  [skins](#skins), an image may also give `min_opaque`, the fewest opaque
+  pixels in any of its frames, and `max_offset`, the largest distance of any
+  frame's opaque centre from that frame's centre; an implementation computes
+  them from the image. A skin sheet or roll image whose image lacks them breaks
+  the pixel rules. The result is
   `{ "valid", "invalid" }`: `valid` lists `{ "id", "frame_width",
-  "frame_height", "roll" }` for the sheets that can be used, in input order,
-  where `roll` is `true` when the sheet has a usable roll image, and
-  `invalid` lists the indexes (from 0) of the others.
+  "frame_height", "roll", "skin" }` for the sheets that can be used, in input
+  order, where `roll` is `true` when the sheet has a usable roll image and
+  `skin` is the sheet's `skin_ships` (or `null` for a sheet that is not a
+  skin), and `invalid` lists the indexes (from 0) of the others.
+- **`choose_sprite`** — what a client draws for one player
+  ([Drawing a skin](#drawing-a-skin)). Input `{ "ship", "radius",
+  "stock_radius", "sheet", "show_stock" }`: the player's ship 0–7, its radius
+  and the stock radius for that ship in pixels, the sheet its sprite names as
+  a `load_sheets` `valid` entry (or `null` when there is no usable sheet), and
+  whether the viewer asked to see stock ships (absent means `false`). The
+  result is `{ "draw" }`: `"sheet"` or `"stock"`.
 
 ## Errors
 
@@ -241,9 +321,20 @@ nose turned 90° clockwise (pointing right) the target is step 5, right 45°;
   dimensions before allocating frames, and the size limits above bound the
   memory one sheet can take. The 64-pixel frame limit for roll images keeps a
   roll image to at most 640 × 2560 pixels.
+- A skin is chosen by the zone, but its sheet is still checked by every
+  client: with the stock radius, only a stock-sized sheet that is visibly
+  there and centred, declared for that ship, is drawn. A zone cannot make a
+  ship smaller, invisible or off-centre on screen with a skin, and a player
+  can always turn skins off for themselves.
 
 ## Changes
 
+- **0.3.0**: Adds [skins](#skins): the `[[ship_sheet]]` fields `skin_ships`
+  and `name`, the rules for skin sheets, and how a client chooses between a
+  sheet and the stock sprite (`choose_sprite`). A visual with the stock radius
+  now draws only a valid skin for its ship; a 0.2.0 server that sent a sprite
+  with the stock radius is drawn stock by 0.3.0 clients. `load_sheets` results
+  gain `skin`. Messages are unchanged.
 - **0.2.0**: Adds the optional [roll image](#roll-images) (`roll_asset`) of a
   ship sheet, and [how a client chooses the roll frame](#choosing-the-roll-frame).
   `load_sheets` results gain `roll`. Messages and server rules are unchanged.
