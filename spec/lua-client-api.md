@@ -641,6 +641,20 @@ the client gives a click to the topmost widget under it. Clicks go to the
 packs' widgets and buttons before the game, as for
 [buttons](#selecting-a-ship): a click that a widget takes selects no ship.
 
+**The player's way past.** A pack cannot use widgets to keep clicks from
+the game:
+- A widget drawn with `alpha` below 0.05 takes no clicks: they fall through
+  to what is beneath it.
+- Each pack's widgets take clicks over at most half the HUD's area. The
+  client adds up the area of each widget's box (its window, its returned
+  size, or a list's `w × h`) in call order. A widget that would pass half the
+  HUD is drawn but takes no clicks, and neither do the pack's widgets after
+  it.
+- The client MUST give the player a key or an option that hides every pack's
+  widgets at once. While they are hidden they are not drawn, take no clicks
+  or keys, and a pack's focused field loses focus. A pack is not told; its
+  draws go on and simply take no input.
+
 ### The controls
 
 | Call | Options |
@@ -663,7 +677,16 @@ packs' widgets and buttons before the game, as for
   machine (not in [saved data](#saved-data)). It uses the remembered place
   when the pack first draws that window, after a reload, a restart or
   another session. The content box is from the place the window is drawn.
-  The client SHOULD keep part of each title bar on screen.
+  - The client MUST treat the window `id` as data, never as part of a file
+    path: it keeps a pack's places in one store of its own, or names them by
+    a hash.
+  - It MUST remember at most 64 places per pack, dropping the one dropped
+    longest ago.
+  - It MUST keep part of the title bar of a window at a dropped or
+    remembered place on screen, holding that place to the current HUD when
+    it uses it (the HUD may be smaller than when the place was
+    remembered). A pack that draws its own window off screen hides only its
+    own window.
 - **Slider.** The handle shows `value`, held between `min` and `max` and, with
   a `step`, at the nearest `min + k × step`. The player drags it.
 - **Text field.** It shows `text`, cut to `max` characters, or `placeholder`
@@ -712,10 +735,14 @@ takes keys from chat or from flying:
 
 - **Taking focus.** A field takes focus when the player clicks it. A pack
   can also give its field focus with `focus = true`, but only in the first
-  `on_draw_hud` run after the client delivered the pack's own input (a bound
-  key, a `click` or a widget event), and never while the chat line is open.
-  Anywhere else `focus = true` does nothing. A pack cannot take focus while
-  the player is doing something else.
+  `on_draw_hud` run after the client delivered a `key` event for one of the
+  pack's bound keys, and never while the chat line is open. Anywhere else
+  `focus = true` does nothing. No widget event allows it, nor a `click` on a
+  button: not `focus`, `submit`, `change`, `pick` or any other. So a field
+  the player has just left, by Enter, Esc or a click elsewhere, cannot take
+  focus again until the player presses one of the pack's bound keys or
+  clicks the field. A pack cannot take focus while the player is doing
+  something else, nor keep it from them.
 - **One focus.** At most one field, among all packs, has focus. When a field
   takes it, the chat line closes (its text is kept), and a key capture any
   pack holds ends, with no `release` event, as `oss.chat_input` ends it.
@@ -732,7 +759,8 @@ takes keys from chat or from flying:
   `{ kind = "focus", id, value = false }`.
 - **Seen as the pack's.** The client MUST outline the focused field and show
   the pack's name beside it, so the player can tell a pack's field from the
-  chat line.
+  chat line. The outline and the name are the client's: the widget's
+  `alpha`, `color` and `font` do not apply to them.
 
 A pack never sees what is typed in the chat line, nor any key while it has
 no focused field, beyond its bound keys and capture.
@@ -1129,15 +1157,21 @@ besides `print`:
 
 A `call` step to `on_ui_event` whose argument has `kind` `"key"` or `"click"`
 is the host delivering that input, so `oss.chat_input` is allowed during it.
-Any other call, and any call the script makes itself, is not. Such a step,
-and a `widget` or `focus` step that delivers an event, is the pack's own
-input for `focus = true`: the next `call` step to `on_draw_hud` may give a
-field focus.
+Any other call, and any call the script makes itself, is not. A `call` step
+to `on_ui_event` with `kind` `"key"` is the one input that allows
+`focus = true`: the next `call` step to `on_draw_hud` may give a field
+focus. No other step allows it, `click`, `widget` and `focus` steps among
+them.
 
 **The test host's widget sizes.** A window's title bar is 16 units tall and
 its frame 4 wide, so its content box is `x + 4, y + 20, w − 8, h − 24`, a
 size below 0 being 0. A toggle is `24 + text_width(label)` wide and 16 tall,
-a slider `w` wide and 16 tall, and a field `w` wide and 20 tall.
+a slider `w` wide and 16 tall, and a field `w` wide and 20 tall. The host
+holds a dropped or remembered window place to the HUD of the last
+`on_draw_hud` call: `x` between `32 − w` and `width − 32`, and `y` between 0
+and `height − 16`. A widget takes no clicks, so `widget` and `focus` steps
+on it deliver nothing, when its `alpha` is below 0.05 or it is past half of
+that HUD's area ([the player's way past](#widgets-api-2)).
 
 A drawing context in a step's arguments, `{ "ui": {...} }`, has `width`,
 `height` and `scale`, and for `from_world` `camera_x`, `camera_y` and `zoom`:
@@ -1204,7 +1238,7 @@ effects.
   | `"type"`, with `text` | field with focus | `change`, `text` with control characters removed and cut to `max`; nothing if that is the text drawn. |
   | `"enter"` | field with focus | `submit` with the text drawn; the field loses focus. |
   | `"pick"`, with `index` | list | `pick`, for an `index` from 1 to the number of rows. |
-  | `"drop"`, with `x` and `y` | `draggable` window | `move`; the window is drawn there, and remembered, until the pack draws it at a different `x, y`. |
+  | `"drop"`, with `x` and `y` | `draggable` window | `move` with the place held to the HUD; the window is drawn there, and remembered, until the pack draws it at a different `x, y`. |
   | `"close"` | `closable` window | `close`. |
   | `"collapse"` | `collapsible` window | `collapse`, the opposite of `collapsed`. |
 - `{ "game": "focus", "data": { "id" } }` (API 2): the player clicked the
@@ -1276,8 +1310,9 @@ effects.
 - [Widgets](#widgets-api-2) add no way to see anything: the pack holds
   every value they show. Their input is held to the rules for keys:
   - a field has keys only while it has focus;
-  - it takes focus from the player's click, or from the pack right after the
-    player's own input to it, never while the chat line is open;
+  - it takes focus from the player's click on it, or from the pack right
+    after one of the pack's bound keys, never while the chat line is open,
+    so a pack cannot take focus back from a player who left its field;
   - it gives focus back on Enter, Esc or a click elsewhere;
   - it takes only the keys the chat line takes, so flying and firing go on;
   - it is outlined and named for its pack, so a pack cannot pass its field
@@ -1285,15 +1320,18 @@ effects.
 
   A pack never receives what the player types in chat. Window places are
   kept on the player's machine apart from the pack's saved data, so they
-  reveal nothing to the zone. The widget caps bound the work of a runaway
-  hook.
+  reveal nothing to the zone. They are keyed by data, never by path, at
+  most 64 a pack, and held to the screen. Widgets cannot keep clicks from
+  the game: transparent ones take none, a pack's widgets take clicks over
+  at most half the HUD, and the player can hide them all. The widget caps
+  bound the work of a runaway hook.
 - The hex colours an API 2 pack draws are not the player's palette. A pack
   that shows the game's meanings (teams, warnings) in its own colours can mislead a
   player who changed the palette; packs SHOULD use names for those.
 
 ## Changes
 
-- **0.12.0**: [Widgets (API 2)](#widgets-api-2): `ui.window`, `ui.toggle`, `ui.slider`, `ui.input` and `ui.list` on the HUD context, their events (`change`, `submit`, `pick`, `move`, `close`, `collapse`, `focus`), [focus](#focus) and its rules, the [widget style](#widget-style) and [limits](#widget-limits); `oss.capture_keys` returns `false` while a field has focus; the host's `windows` and `chat_open`, the widget `ui` effects and the `widget` and `focus` game steps.
+- **0.12.0**: [Widgets (API 2)](#widgets-api-2): `ui.window`, `ui.toggle`, `ui.slider`, `ui.input` and `ui.list` on the HUD context, their events (`change`, `submit`, `pick`, `move`, `close`, `collapse`, `focus`), [focus](#focus) and its rules (`focus = true` only after a bound key), window places (data keys, 64 a pack, held to the screen), the player's way past widgets (transparent widgets, and those past half the HUD, take no clicks; a key or option hides them all), the [widget style](#widget-style) and [limits](#widget-limits); `oss.capture_keys` returns `false` while a field has focus; the host's `windows` and `chat_open`, the widget `ui` effects and the `widget` and `focus` game steps.
 - **0.11.1**: [What a pack can see](#what-a-pack-can-see): `oss.players()` follows the stat box's current view (its order, only the numbers it draws, empty while hidden or showing no player rows); a radar dot in `visible_players()` has no `ship`; a ball whose carrier is not drawn on screen is not listed. Vectors `radar-dot-no-ship`, `players-view-numbers` and `ball-hidden-carrier`.
 - **0.11.0**: [Game state (API 2)](#game-state-api-2): the rules for [what a pack can see](#what-a-pack-can-see), each value with where the client shows it; `oss.players`, `oss.flags`, `oss.balls`, `oss.scores`; `on_screen`, `rotation` and `label` in `visible_players()`; `oss.me().flags`; `on_goal` and `on_flag_victory`; [the under layer](#the-under-layer) (`on_draw_under`, `layer = "under"`); the host's `players`, `flags`, `balls`, `scores` and `hidden`, and the `goal` and `flag_victory` game steps.
 - **0.10.0**: [Graphics (API 2)](#graphics-api-2), for packs with `api_version = 2`. It adds:

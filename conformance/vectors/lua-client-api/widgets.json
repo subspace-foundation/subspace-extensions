@@ -530,6 +530,120 @@
       }
     },
     {
+      "id": "window-place-held-to-the-screen",
+      "description": "A remembered or dropped place is held to the HUD so part of the title bar stays on screen: x between 32 - w and width - 32, y between 0 and height - 16.",
+      "section": "the-controls",
+      "op": "run",
+      "input": {
+        "profile": "client",
+        "source": "local function f(v) if v == nil then return '-' elseif type(v) == 'number' then return string.format('%g', v) end return tostring(v) end\nfunction on_ui_event(ev) print(ev.kind .. ' ' .. f(ev.id) .. ' ' .. f(ev.value) .. ' ' .. f(ev.index) .. ' ' .. f(ev.x) .. ' ' .. f(ev.y)) end\nfunction on_draw_hud(ui) ui.window('w', 0, 0, 100, 60, { draggable = true }) end",
+        "steps": [
+          {
+            "call": "on_draw_hud",
+            "args": [
+              {
+                "ui": {
+                  "width": 1280,
+                  "height": 800,
+                  "scale": 2
+                }
+              }
+            ]
+          },
+          {
+            "game": "widget",
+            "data": {
+              "id": "w",
+              "action": "drop",
+              "x": -500,
+              "y": 900
+            }
+          },
+          {
+            "call": "on_draw_hud",
+            "args": [
+              {
+                "ui": {
+                  "width": 1280,
+                  "height": 800,
+                  "scale": 2
+                }
+              }
+            ]
+          }
+        ],
+        "host": {
+          "api_version": 2,
+          "windows": {
+            "w": [
+              5000,
+              -50
+            ]
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [],
+            "effects": []
+          },
+          "steps": [
+            {
+              "values": [],
+              "effects": [
+                {
+                  "ui": {
+                    "op": "window",
+                    "id": "w",
+                    "x": 1248,
+                    "y": 0,
+                    "w": 100,
+                    "h": 60,
+                    "title": null,
+                    "draggable": true,
+                    "closable": false,
+                    "collapsible": false,
+                    "collapsed": false,
+                    "style": {}
+                  }
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "print": "move w - - -68 784"
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "ui": {
+                    "op": "window",
+                    "id": "w",
+                    "x": -68,
+                    "y": 784,
+                    "w": 100,
+                    "h": 60,
+                    "title": null,
+                    "draggable": true,
+                    "closable": false,
+                    "collapsible": false,
+                    "collapsed": false,
+                    "style": {}
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
       "id": "window-drop-needs-draggable",
       "description": "A window that is not draggable cannot be dropped: nothing is delivered.",
       "section": "widget-events",
@@ -1882,8 +1996,8 @@
       }
     },
     {
-      "id": "focus-option-after-click-only-once",
-      "description": "The input that allows focus = true is used up by the next on_draw_hud run.",
+      "id": "focus-option-used-once",
+      "description": "The bound key that allows focus = true is used up by the next on_draw_hud run.",
       "section": "focus",
       "op": "run",
       "input": {
@@ -1894,8 +2008,9 @@
             "call": "on_ui_event",
             "args": [
               {
-                "kind": "click",
-                "id": "b"
+                "kind": "key",
+                "key": "F8",
+                "down": true
               }
             ]
           },
@@ -2002,8 +2117,9 @@
             "call": "on_ui_event",
             "args": [
               {
-                "kind": "click",
-                "id": "b"
+                "kind": "key",
+                "key": "F8",
+                "down": true
               }
             ]
           },
@@ -2054,7 +2170,7 @@
               "values": [],
               "effects": [
                 {
-                  "print": "click b - - - -"
+                  "print": "key - - - - -"
                 }
               ]
             },
@@ -2082,6 +2198,357 @@
               "effects": [
                 {
                   "print": "focus i true - - -"
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "ui": {
+                    "op": "input",
+                    "id": "i",
+                    "x": 0,
+                    "y": 0,
+                    "w": 50,
+                    "text": "",
+                    "max": 256,
+                    "placeholder": null,
+                    "focused": true,
+                    "style": {}
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "focus-cannot-be-taken-back",
+      "description": "After the player leaves a field by Esc, Enter or a click elsewhere, focus = true does nothing until a bound key: no widget event, focus event or button click allows it.",
+      "section": "focus",
+      "op": "run",
+      "input": {
+        "profile": "client",
+        "source": "function on_ui_event(ev) print(ev.kind) end\nfunction on_draw_hud(ui) ui.input('i', 0, 0, 50, '', { focus = true }) end",
+        "steps": [
+          {
+            "call": "on_ui_event",
+            "args": [
+              {
+                "kind": "key",
+                "key": "F8",
+                "down": true
+              }
+            ]
+          },
+          {
+            "call": "on_draw_hud",
+            "args": [
+              {
+                "ui": {
+                  "width": 1280,
+                  "height": 800,
+                  "scale": 2
+                }
+              }
+            ]
+          },
+          {
+            "game": "focus",
+            "data": {
+              "id": null
+            }
+          },
+          {
+            "call": "on_draw_hud",
+            "args": [
+              {
+                "ui": {
+                  "width": 1280,
+                  "height": 800,
+                  "scale": 2
+                }
+              }
+            ]
+          },
+          {
+            "game": "focus",
+            "data": {
+              "id": "i"
+            }
+          },
+          {
+            "game": "widget",
+            "data": {
+              "id": "i",
+              "action": "enter"
+            }
+          },
+          {
+            "call": "on_draw_hud",
+            "args": [
+              {
+                "ui": {
+                  "width": 1280,
+                  "height": 800,
+                  "scale": 2
+                }
+              }
+            ]
+          },
+          {
+            "game": "focus",
+            "data": {
+              "id": "i"
+            }
+          },
+          {
+            "game": "widget",
+            "data": {
+              "id": "i",
+              "action": "type",
+              "text": "a"
+            }
+          },
+          {
+            "game": "focus",
+            "data": {
+              "id": null
+            }
+          },
+          {
+            "call": "on_draw_hud",
+            "args": [
+              {
+                "ui": {
+                  "width": 1280,
+                  "height": 800,
+                  "scale": 2
+                }
+              }
+            ]
+          },
+          {
+            "call": "on_ui_event",
+            "args": [
+              {
+                "kind": "click",
+                "id": "b"
+              }
+            ]
+          },
+          {
+            "call": "on_draw_hud",
+            "args": [
+              {
+                "ui": {
+                  "width": 1280,
+                  "height": 800,
+                  "scale": 2
+                }
+              }
+            ]
+          },
+          {
+            "call": "on_ui_event",
+            "args": [
+              {
+                "kind": "key",
+                "key": "F8",
+                "down": true
+              }
+            ]
+          },
+          {
+            "call": "on_draw_hud",
+            "args": [
+              {
+                "ui": {
+                  "width": 1280,
+                  "height": 800,
+                  "scale": 2
+                }
+              }
+            ]
+          }
+        ],
+        "host": {
+          "api_version": 2
+        }
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [],
+            "effects": []
+          },
+          "steps": [
+            {
+              "values": [],
+              "effects": [
+                {
+                  "print": "key"
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "ui": {
+                    "op": "input",
+                    "id": "i",
+                    "x": 0,
+                    "y": 0,
+                    "w": 50,
+                    "text": "",
+                    "max": 256,
+                    "placeholder": null,
+                    "focused": true,
+                    "style": {}
+                  }
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "print": "focus"
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "ui": {
+                    "op": "input",
+                    "id": "i",
+                    "x": 0,
+                    "y": 0,
+                    "w": 50,
+                    "text": "",
+                    "max": 256,
+                    "placeholder": null,
+                    "focused": false,
+                    "style": {}
+                  }
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "print": "focus"
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "print": "submit"
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "ui": {
+                    "op": "input",
+                    "id": "i",
+                    "x": 0,
+                    "y": 0,
+                    "w": 50,
+                    "text": "",
+                    "max": 256,
+                    "placeholder": null,
+                    "focused": false,
+                    "style": {}
+                  }
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "print": "focus"
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "print": "change"
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "print": "focus"
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "ui": {
+                    "op": "input",
+                    "id": "i",
+                    "x": 0,
+                    "y": 0,
+                    "w": 50,
+                    "text": "",
+                    "max": 256,
+                    "placeholder": null,
+                    "focused": false,
+                    "style": {}
+                  }
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "print": "click"
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "ui": {
+                    "op": "input",
+                    "id": "i",
+                    "x": 0,
+                    "y": 0,
+                    "w": 50,
+                    "text": "",
+                    "max": 256,
+                    "placeholder": null,
+                    "focused": false,
+                    "style": {}
+                  }
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "print": "key"
                 }
               ]
             },
@@ -9244,6 +9711,287 @@
                   }
                 }
               ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "transparent-widgets-take-no-clicks",
+      "description": "A widget drawn with alpha below 0.05 takes no clicks.",
+      "section": "widgets-api-2",
+      "op": "run",
+      "input": {
+        "profile": "client",
+        "source": "local function f(v) if v == nil then return '-' elseif type(v) == 'number' then return string.format('%g', v) end return tostring(v) end\nfunction on_ui_event(ev) print(ev.kind .. ' ' .. f(ev.id) .. ' ' .. f(ev.value) .. ' ' .. f(ev.index) .. ' ' .. f(ev.x) .. ' ' .. f(ev.y)) end\nfunction on_draw_hud(ui)\n  ui.toggle('t', 0, 0, 'x', false, { alpha = 0 })\n  ui.input('i', 0, 40, 50, '', { alpha = 0.04 })\n  ui.toggle('u', 0, 80, 'x', false, { alpha = 0.05 })\nend",
+        "steps": [
+          {
+            "call": "on_draw_hud",
+            "args": [
+              {
+                "ui": {
+                  "width": 1280,
+                  "height": 800,
+                  "scale": 2
+                }
+              }
+            ]
+          },
+          {
+            "game": "widget",
+            "data": {
+              "id": "t",
+              "action": "switch"
+            }
+          },
+          {
+            "game": "focus",
+            "data": {
+              "id": "i"
+            }
+          },
+          {
+            "game": "widget",
+            "data": {
+              "id": "u",
+              "action": "switch"
+            }
+          }
+        ],
+        "host": {
+          "api_version": 2
+        }
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [],
+            "effects": []
+          },
+          "steps": [
+            {
+              "values": [],
+              "effects": [
+                {
+                  "ui": {
+                    "op": "toggle",
+                    "id": "t",
+                    "x": 0,
+                    "y": 0,
+                    "label": "x",
+                    "on": false,
+                    "style": {
+                      "alpha": 0
+                    }
+                  }
+                },
+                {
+                  "ui": {
+                    "op": "input",
+                    "id": "i",
+                    "x": 0,
+                    "y": 40,
+                    "w": 50,
+                    "text": "",
+                    "max": 256,
+                    "placeholder": null,
+                    "focused": false,
+                    "style": {
+                      "alpha": 0.04
+                    }
+                  }
+                },
+                {
+                  "ui": {
+                    "op": "toggle",
+                    "id": "u",
+                    "x": 0,
+                    "y": 80,
+                    "label": "x",
+                    "on": false,
+                    "style": {
+                      "alpha": 0.05
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": []
+            },
+            {
+              "values": [],
+              "effects": []
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "print": "change u true - - -"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "widgets-past-half-the-hud",
+      "description": "A pack's widgets take clicks over at most half the HUD's area, counted in call order: a widget that would pass it, and every one after, takes none.",
+      "section": "widgets-api-2",
+      "op": "run",
+      "input": {
+        "profile": "client",
+        "source": "local function f(v) if v == nil then return '-' elseif type(v) == 'number' then return string.format('%g', v) end return tostring(v) end\nfunction on_ui_event(ev) print(ev.kind .. ' ' .. f(ev.id) .. ' ' .. f(ev.value) .. ' ' .. f(ev.index) .. ' ' .. f(ev.x) .. ' ' .. f(ev.y)) end\nlocal n = 0\nfunction on_draw_hud(ui)\n  n = n + 1\n  ui.window('big', 0, 0, 1280, n == 1 and 400 or 401, { closable = true })\n  ui.toggle('t', 0, 500, 'x', false)\nend",
+        "steps": [
+          {
+            "call": "on_draw_hud",
+            "args": [
+              {
+                "ui": {
+                  "width": 1280,
+                  "height": 800,
+                  "scale": 2
+                }
+              }
+            ]
+          },
+          {
+            "game": "widget",
+            "data": {
+              "id": "big",
+              "action": "close"
+            }
+          },
+          {
+            "game": "widget",
+            "data": {
+              "id": "t",
+              "action": "switch"
+            }
+          },
+          {
+            "call": "on_draw_hud",
+            "args": [
+              {
+                "ui": {
+                  "width": 1280,
+                  "height": 800,
+                  "scale": 2
+                }
+              }
+            ]
+          },
+          {
+            "game": "widget",
+            "data": {
+              "id": "big",
+              "action": "close"
+            }
+          },
+          {
+            "game": "widget",
+            "data": {
+              "id": "t",
+              "action": "switch"
+            }
+          }
+        ],
+        "host": {
+          "api_version": 2
+        }
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [],
+            "effects": []
+          },
+          "steps": [
+            {
+              "values": [],
+              "effects": [
+                {
+                  "ui": {
+                    "op": "window",
+                    "id": "big",
+                    "x": 0,
+                    "y": 0,
+                    "w": 1280,
+                    "h": 400,
+                    "title": null,
+                    "draggable": false,
+                    "closable": true,
+                    "collapsible": false,
+                    "collapsed": false,
+                    "style": {}
+                  }
+                },
+                {
+                  "ui": {
+                    "op": "toggle",
+                    "id": "t",
+                    "x": 0,
+                    "y": 500,
+                    "label": "x",
+                    "on": false,
+                    "style": {}
+                  }
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "print": "close big - - - -"
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": []
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "ui": {
+                    "op": "window",
+                    "id": "big",
+                    "x": 0,
+                    "y": 0,
+                    "w": 1280,
+                    "h": 401,
+                    "title": null,
+                    "draggable": false,
+                    "closable": true,
+                    "collapsible": false,
+                    "collapsed": false,
+                    "style": {}
+                  }
+                },
+                {
+                  "ui": {
+                    "op": "toggle",
+                    "id": "t",
+                    "x": 0,
+                    "y": 500,
+                    "label": "x",
+                    "on": false,
+                    "style": {}
+                  }
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": []
+            },
+            {
+              "values": [],
+              "effects": []
             }
           ]
         }
