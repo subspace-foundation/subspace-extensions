@@ -1,7 +1,7 @@
 ---
 id: pack-format
 title: Pack format, zone declaration, download and cache
-version: 0.2.0
+version: 0.3.0
 status: draft
 ops: [validate_manifest, validate_archive, content_hash, parse_packs_setting, personal_packs]
 errors: []
@@ -57,11 +57,16 @@ list for its top-level folder (`file_type`):
 | Folder | Extensions |
 |---|---|
 | `scripts/` | `lua` |
-| `sounds/` | `wav`, `wa2` |
+| `sounds/` | `wav`, `wa2`, `ogg` |
 | `assets/` | `png`, `bmp`, `bm2`, `wav`, `wa2`, `json`, `txt` |
 
 Native code, executables and archives inside the pack are never allowed. Later
 versions of this page may add extensions.
+
+An `ogg` file is Ogg Vorbis audio, for music and long sounds that would be too
+large as WAV. It is for script API 2: in a pack whose `api_version` is 1 it is
+`needs_api_2` (see [Archive checks](#archive-checks)), so an API 1 pack still
+loads on a client that knows only WAV.
 
 ### Paths
 
@@ -91,6 +96,7 @@ not bytes.
 | `min_ext_protocol` | no | integer | 1–255. Default 1. |
 | `requires` | no | list of text | Pack ids this pack needs. At most 32, not its own id. Default `[]`. |
 | `conflicts` | no | list of text | Pack ids it cannot run beside. At most 32, not its own id. Default `[]`. |
+| `cosmetic` | no | boolean | `true` if the pack only changes how players look; see [Cosmetic packs](#cosmetic-packs). Default `false`. |
 | `[files]` | in archives | table | Pack path → lower-case hex SHA-256; see [Files and hashes](#files-and-hashes). |
 
 Fields this page does not define are ignored, so later versions can add them.
@@ -120,6 +126,23 @@ license = "MIT"
 "sounds/clip2.wav" = "2c38a492492775ea68e4f3b70f761f664bb995e3870d82d21f14247d3f0af87c"
 "sounds/clip3.wav" = "45a898eca997314f690c10e116a6311e416d7431f861ad777beadbb84f9d1fab"
 ```
+
+### Cosmetic packs
+
+A pack with `cosmetic = true` only changes how players look (name effects,
+ship looks) and nothing that affects play or what the player can read. So
+that a player can always see the plain game:
+
+- A client MUST give the player a "Show cosmetics" option, on by default.
+  With it off, no cosmetic pack runs and every ship is drawn with its
+  standard look.
+- A cosmetic pack is always optional. A zone that lists one under `Required`
+  is treated as listing it under `Optional`: a client that lacks it, or
+  turns it off, still enters the arena.
+- The player can turn each cosmetic pack off on its own, as any optional
+  pack.
+
+A client that does not know the field ignores it, as any unknown field.
 
 ### Compatibility gates
 
@@ -165,7 +188,7 @@ beside them.
 Placeholders: `{f}` is the field name (`requires entry` or `conflicts entry`
 for one item of those lists, `each of authors` for one author); `{v}` is the
 offending value as written; `{t}` is `text`, `a whole number`, `a list of text`
-or `a table`; `{lo}`, `{hi}`, `{n}` and `{s}` are decimal numbers. A wrong type
+`a table` or `true or false`; `{lo}`, `{hi}`, `{n}` and `{s}` are decimal numbers. A wrong type
 in `[files]` (a table expected) reports `where` as `files`.
 
 ## Archive checks
@@ -192,8 +215,10 @@ loading a downloaded or local pack.
 8. The manifest, as in [Manifest fields](#manifest-fields); its codes and
    messages are reported unchanged. A manifest that is not UTF-8 is
    `toml_syntax`.
-9. [Files and hashes](#files-and-hashes).
-10. The entry script exists: `missing_entry`.
+9. With `api_version` 1, each `ogg` file, in the zip directory's order:
+   `needs_api_2`.
+10. [Files and hashes](#files-and-hashes).
+11. The entry script exists: `missing_entry`.
 
 | Code | Message |
 |---|---|
@@ -210,6 +235,7 @@ loading a downloaded or local pack.
 | `too_large_unpacked` | The pack unpacks to {n} bytes; packs may unpack to at most 16 MiB (16777216 bytes). |
 | `missing_manifest` | The pack has no manifest.toml at its root. |
 | `corrupt` | {p} is damaged: its contents do not match the zip directory. |
+| `needs_api_2` | {p} is Ogg Vorbis audio, which needs api_version 2 or later. |
 | `missing_files_table` | manifest.toml has no [files] table; run the pack tool to fill it. |
 | `file_not_listed` | {p} is in the pack but not listed in [files]. |
 | `file_missing` | {p} is listed in [files] but missing from the pack. |
@@ -324,7 +350,8 @@ arena, the server validates each listed archive with the
 [archive checks](#archive-checks), requires its manifest's `pack_id` and
 `version` to match the entry, and computes its archive hash. A required pack
 that fails stops the arena from loading, with the message in the server log;
-an optional one is left out of the list.
+an optional one is left out of the list. A required pack whose manifest says
+`cosmetic = true` is offered as optional ([cosmetic packs](#cosmetic-packs)).
 
 ## Download and cache
 
@@ -478,6 +505,11 @@ result that says it is invalid. So this page defines no error codes.
   a valid pack can never write outside its own directory, on any file system.
 - `[files]` makes every file accountable: nothing can be added to a pack
   without changing the manifest.
+- Ogg Vorbis is decoded by the client from an untrusted pack, so its decoder
+  is bound like the image and WAV decoders: a file it cannot decode plays
+  nothing. A client SHOULD use a decoder written in a memory-safe language.
+- A player can always turn off cosmetic packs, so a zone cannot use one to
+  force looks on players who do not want them.
 - Signing is not in this version. A later version may add a signature over the
   content hash.
 - Personal packs come from the player's own disk, but are checked and
@@ -487,6 +519,13 @@ result that says it is invalid. So this page defines no error codes.
 
 ## Changes
 
+- **0.3.0** — Adds `ogg` (Ogg Vorbis) under `sounds/` for packs with
+  `api_version` 2 or later, and the `needs_api_2` archive code for one in an
+  API 1 pack. Adds the `cosmetic` manifest field and
+  [cosmetic packs](#cosmetic-packs): a "Show cosmetics" option, and a
+  cosmetic pack is always optional. `validate_manifest` and
+  `validate_archive` results include `cosmetic`. Adds `true or false` to the
+  `wrong_type` message's types.
 - **0.2.0** — Adds [personal packs](#personal-packs): packs the player adds
   to their own client. They run offline, and in a zone only while it grants
   the `personal_packs` capability. Adds the `personal_packs` operation.
