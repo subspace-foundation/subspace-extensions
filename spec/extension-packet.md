@@ -1,7 +1,7 @@
 ---
 id: extension-packet
 title: Extension packet and capability handshake
-version: 0.8.0
+version: 0.8.1
 status: draft
 ops: [decode, encode, check_ack, transport_limits, assemble_pack_list]
 errors: [truncated, wrong_type, unknown_proto, unknown_msg, length_mismatch, oversize, bad_pack_idx, malformed, not_offered]
@@ -385,6 +385,12 @@ later frame may still add packs. As in `CAPS_ACK`, a client fetches required
 packs it lacks with `PACK_WANT`. It may ask for each pack as soon as that pack
 is listed.
 
+Until a pack is listed, its `pack_idx` is not assigned in this session. A
+client drops a `DATA` frame on it, and a `SHIP_VISUAL` whose `sheet_pack_idx`
+names it, as for any `pack_idx` not assigned in the session (see
+[`pack_idx`](#pack_idx)). A server following this page never sends either
+before the list, so this only guards against a broken or hostile one.
+
 ## Capabilities
 
 Capabilities are a list of entries, each:
@@ -628,6 +634,10 @@ Vectors use these operations. Bytes are hex, as in
   exactly as without the grant.
 
 ## Changes
+
+- **0.8.1** — Clarifies that a client drops `DATA` or `SHIP_VISUAL` that
+  names a `pack_idx` not yet listed in `PACK_LIST`. Prose only: the wire
+  format and the vectors are unchanged.
 
 - **0.8.0** — Assigns capability `0x0B` to `pack_list` and msg `0x17` to
   `PACK_LIST`, so a zone can offer more packs than fit in one `CAPS_ACK`

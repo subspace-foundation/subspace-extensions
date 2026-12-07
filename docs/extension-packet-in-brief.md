@@ -93,9 +93,6 @@ The rules that keep it safe:
    ([Granting capabilities](../spec/extension-packet.md#granting-capabilities)).
 4. **One answer per session.** A server answers the first valid `CAPS` and
    ignores any later one.
-   A long pack list doesn't fit in `CAPS_ACK`: a client that offers
-   `pack_list` gets the whole list in `PACK_LIST` frames right after it
-   ([PACK_LIST](../spec/extension-packet.md#pack_list-s2c-0x17)).
 5. **No other new packet types, and login stays the same.** The login packets
    keep their fixed sizes, and a public arena never requires the handshake.
 
@@ -105,6 +102,11 @@ layer, ship visuals, compression, larger datagrams and position rate; the
 [Capabilities](../spec/extension-packet.md#capabilities) table lists them all.
 Each feature's behaviour is defined on its own page. The handshake only
 negotiates it.
+
+`CAPS_ACK` lists the zone's packs, but one frame holds only a handful. A
+client that offers `pack_list` gets the whole list instead, in `PACK_LIST`
+frames right after the `CAPS_ACK`
+([PACK_LIST](../spec/extension-packet.md#pack_list-s2c-0x17)).
 
 ## Adding a message without a new packet type
 
