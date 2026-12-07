@@ -575,7 +575,9 @@ result that says it is invalid. So this page defines no error codes.
   include `cosmetic`. A harness MUST emit it. When comparing with results
   written before 0.3.0, which lack the member, a missing `cosmetic` compares
   as `false`. A server that loads a cosmetic pack listed under `Required`
-  offers it as optional.
+  offers it as optional. Follow-ups: subspace-foundation/oss-client#200
+  (validation and vectors) and subspace-foundation/oss-server#93 (cosmetic
+  packs under `Required`).
 - **0.2.0** — Adds [personal packs](#personal-packs): packs the player adds
   to their own client. They run offline, and in a zone only while it grants
   the `personal_packs` capability. Adds the `personal_packs` operation.
