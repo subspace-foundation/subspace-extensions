@@ -139,7 +139,7 @@ before it, and:
 at offset 0, with no other chunk of the same message between them. Each
 chunk is as long as the frame limit allows, the last one taking what is
 left: with the default frame limit of 480 bytes, 8 bytes of frame header and
-13 bytes of fixed fields, a chunk holds up to 459 bytes. The `split`
+17 bytes of fixed fields, a chunk holds up to 455 bytes. The `split`
 operation gives the frames.
 
 **Receiving.** A receiver assembles each message's lists:
@@ -155,7 +155,8 @@ operation gives the frames.
 
 A server assembles each player's writes separately. A client assembles
 `SETTINGS` for all packs in one stream, since a server sends one list at a
-time.
+time. Two lists in a row may differ only in `can_write` (a
+[resend](#settings-s2c-0x18)): each is a list of its own.
 
 ## Messages
 
@@ -166,6 +167,15 @@ body is the receiver's pack index from `CAPS_ACK` or `PACK_LIST`, 0–`0xFFFE`;
 `0xFFFF` is `malformed`. A receiver drops a message about a `pack_idx` that
 was not assigned in the session.
 
+**Stays.** Every time a player enters an arena, the server starts a new
+**stay** and gives it an `epoch`: a u32 that differs from the player's
+previous stay's on the connection (counting up from 1 per connection does).
+Every `SETTINGS` of a stay carries its epoch, and a client puts the epoch of
+the settings it changed in its `SETTINGS_SET`. A write made in one arena can
+then never land in another: a server refuses a write whose epoch is not the
+player's current one, even when the revisions happen to match (as two empty
+stores' 0 and 0 do).
+
 ### `SETTINGS` (S2C, 0x18)
 
 The whole of one pack's settings in the arena the player is in.
@@ -173,13 +183,15 @@ The whole of one pack's settings in the arena the player is in.
 | Size | Type | Field | Meaning |
 |---|---|---|---|
 | 2 | u16 | `pack_idx` | The pack. |
-| 4 | u32 | `revision` | The settings' revision: 0 when nothing was ever written for this pack in this arena, then one more for every accepted write. |
+| 4 | u32 | `epoch` | The player's current [stay](#messages). |
+| 4 | u32 | `revision` | The settings' revision: 0 when nothing was ever written for this pack in this arena, then one more for every write that changed them. |
 | 1 | u8 | `flags` | Bit 0 **can_write**: this player may change these settings now. Bits 1–7 reserved: senders set them to 0, receivers ignore them. |
 | 6 + | | chunk | A [chunk](#chunks) of a settings [entries](#entries) list. |
 
 ```
-40 01 18 00 ff ff 16 00                     SETTINGS, control, len 22
+40 01 18 00 ff ff 1a 00                     SETTINGS, control, len 26
 02 00                                       pack_idx 2
+03 00 00 00                                 epoch 3
 07 00 00 00                                 revision 7
 01                                          can_write
 09 00 00 00 09 00                           total 9, offset 0, chunk 9
@@ -189,14 +201,19 @@ The whole of one pack's settings in the arena the player is in.
 **When a server sends it.** To a player granted `pack_settings`:
 
 - **On entering an arena:** once the player is in the arena, one `SETTINGS`
-  for every pack in the player's session, after the arena's entry packets.
+  for every pack in the player's session, after the arena's entry packets,
+  with the new stay's epoch. A server sends `SETTINGS` for a pack only once
+  the pack list that assigns its `pack_idx` is complete (with `pack_list`
+  granted, after the last `PACK_LIST` frame); if the list completes after
+  the arena entry, it sends them then.
   For a pack with nothing stored, that is revision 0 and an empty list (one
   chunk, `total` 1, `00`). So a client holds the arena's settings for every
   pack it may run, including packs it downloads later, and knows the arena
   has none rather than waiting for them.
-- **On a change:** after accepting a write, to every player in the arena who
-  was granted `pack_settings` and whose session has the pack, before the
-  writer's `SETTINGS_RESULT`.
+- **On a change:** after accepting a write that changed the settings, to
+  every player in the arena who was granted `pack_settings` and whose
+  session has the pack, before the writer's `SETTINGS_RESULT`. A write that
+  changed nothing sends no `SETTINGS`.
 - **When a player's right to write changes,** a server SHOULD send that
   player the pack's `SETTINGS` again, with the same revision and the new
   `can_write`.
@@ -206,9 +223,10 @@ is in. The settings are the same for everyone in the arena; only `can_write`
 differs from player to player.
 
 **What a client does.** A completed `SETTINGS` replaces everything the client
-held for that pack. A client discards all the settings it holds when the
-player leaves the arena, and before entering another. Because frames arrive
-in order, settings for the new arena always come after that.
+held for that pack, epoch included. A client drops a `SETTINGS` for a
+`pack_idx` the session has not assigned. A client discards all the settings it
+holds when the player leaves the arena, and before entering another. Because
+frames arrive in order, settings for the new arena always come after that.
 
 `can_write` is a hint for the pack's interface (whether to offer a setup
 mode). The server decides every write itself.
@@ -221,20 +239,25 @@ A change to one pack's settings in the player's arena.
 |---|---|---|---|
 | 2 | u16 | `pack_idx` | The pack. |
 | 1 | u8 | `request` | Chosen by the client, 1–255, returned in the answer. 0 is `malformed`. |
-| 4 | u32 | `base` | The revision the client's change was made against. |
+| 4 | u32 | `epoch` | The epoch of the `SETTINGS` the change was made against. |
+| 4 | u32 | `base` | The revision the change was made against. |
 | 6 + | | chunk | A [chunk](#chunks) of a changes [entries](#entries) list. |
 
 ```
-40 01 19 00 ff ff 17 00                     SETTINGS_SET, control, len 23
+40 01 19 00 ff ff 1b 00                     SETTINGS_SET, control, len 27
 02 00                                       pack_idx 2
 05                                          request 5
+03 00 00 00                                 epoch 3
 07 00 00 00                                 base revision 7
 0a 00 00 00 0a 00                           total 10, offset 0, chunk 10
 02 01 61 01 00 31 01 62 00 00               "a" = "1", delete "b"
 ```
 
 A client has at most one write waiting for an answer per pack, and SHOULD
-have at most one in all.
+have at most one in all. It SHOULD NOT reuse a `request` soon (counting 1 to
+255 and round again does), and it ignores a `SETTINGS_RESULT` whose `request`
+is not that of the write it is waiting on for that pack: a late answer to a
+write it gave up on, say.
 
 ### `SETTINGS_RESULT` (S2C, 0x1A)
 
@@ -249,13 +272,20 @@ The answer to a `SETTINGS_SET`.
 
 | status | Name | Meaning |
 |---|---|---|
-| 0 | `ok` | Written. The new `SETTINGS` came first. |
+| 0 | `ok` | Written. If it changed the settings, the new `SETTINGS` came first; if it changed nothing, the revision is the current one and no `SETTINGS` came. |
 | 1 | `denied` | This player may not change this pack's settings here. |
-| 2 | `stale` | `base` is not the current revision: someone else wrote first. The current settings are in the last `SETTINGS`. |
-| 3 | `too_large` | The result would break a [limit](#limits). |
+| 2 | `stale` | The change was made against settings that are no longer current: someone else wrote first (`base` is not the current revision), or it was made in an earlier stay (`epoch`). The current settings already arrived, in the last `SETTINGS`. |
+| 3 | `too_large` | The result of a well-formed change would break a [limit](#limits). |
 | 4 | `invalid` | The changes could not be assembled or decoded. |
-| 5 | `unavailable` | Not now: the player is not in an arena, the server could not save, or the store is off for this pack or arena. |
-| 6 | `busy` | Too many writes; try again later. |
+| 5 | `unavailable` | Not now: the player is not in an arena or left it before the write was complete, the write was not completed in time, the server could not save, or the store is off or full for this pack or arena. |
+| 6 | `busy` | Too many writes, or a newer write from the player replaced this one before it was complete; try again later. |
+
+A changes list that breaks the [entries](#entries) rules is `invalid`, even
+where the rule broken is a size (a value over 8192 bytes, more than 64
+entries): no conforming client sends one, because it checks the sizes first.
+The [client API](lua-client-api.md#pack-settings) does, and reports such a
+change as `too_large` without sending it. From a server, `too_large` means a
+well-formed change whose result would break a limit.
 
 A status above 6 is `malformed`.
 
@@ -275,22 +305,37 @@ A status above 6 is `malformed`.
   capability the operator gives). It MAY decide per pack and per arena. It
   MUST NOT trust anything the client says about its rights.
 - **Order of checks.** A server checks a completed write in this order and
-  answers the first that fails: `denied`, `invalid` (the list), `stale`,
-  `too_large`. `busy` and `unavailable` may come first, before the write is
-  examined. The `apply_write` operation checks the four.
+  answers the first that fails: `denied`, `stale` (the epoch is not the
+  player's current one), `invalid` (the list), `stale` (`base` is not the
+  current revision), `too_large`. `busy` and `unavailable` may come first,
+  before the write is examined. The `apply_write` operation checks these.
+- **Checking early.** A server SHOULD check the first chunk of a write (offset
+  0) for `denied` and for the epoch before keeping anything, and if either
+  fails answer it at once and discard the chunks that continue it (same
+  `pack_idx`, `request`, `epoch`, `base` and `total`) without assembling
+  them. A player who may not write then cannot make the server hold the
+  16577 bytes of a whole list. Such a write is answered once.
 - **Applying.** The changes are applied together or not at all: each key
   with a value replaces or adds that key, each with an empty value deletes
-  it. An accepted write raises the revision by one, even if it changed
-  nothing, and is saved before the server answers. A server MUST keep the
-  settings and the revision across restarts: a revision never goes back. A
-  store at revision `0xFFFFFFFF` takes no more writes (`unavailable`).
+  it. A write that changes the settings raises the revision by one and is
+  saved before the server answers. A write that changes nothing (every value
+  is already the one held, every deleted key is already absent) is `ok` and
+  leaves the revision as it is; the server need not save it and sends no
+  `SETTINGS`. A server MUST keep the settings and the revision across
+  restarts: a revision never goes back. A store at revision `0xFFFFFFFF`
+  takes no more changes (`unavailable`).
 - **Unfinished writes.** A server keeps at most one write in assembly per
-  player. It drops it when the player leaves the arena or sends a new first
-  chunk, and MAY drop it after 10 seconds without a chunk. A chunk that
-  breaks the [chunk rules](#chunks) is answered `invalid`, with the
-  `request` of the chunk. A server answers every completed write.
-- **Rate.** A server MAY limit writes per player and answer `busy` beyond
-  the limit.
+  player, and answers every write it drops, with the dropped write's
+  `request`: `busy` when a new first chunk replaces it, `unavailable` when
+  the player leaves the arena, and `invalid` when a chunk breaks the
+  [chunk rules](#chunks). It MAY drop a write after 10 seconds without a
+  chunk, answering `unavailable`. A server answers every completed write.
+- **Rate.** A server SHOULD limit writes per player (5 in 10 seconds is
+  plenty for a person setting up a pack) and answer `busy` beyond the limit.
+- **Size.** A server SHOULD bound how many stores it keeps (arena and pack
+  pairs with something stored), and answer `unavailable` to a write that
+  would start a new one past the bound, so a zone's disk use stays bounded
+  however many arenas players open.
 - **Record.** A server SHOULD log every accepted write: who, which pack and
   arena, and the new revision.
 
@@ -299,36 +344,41 @@ A status above 6 is `malformed`.
 - **`decode`** — input `{ "msg", "body_hex" }`, `msg` being `"settings"`,
   `"settings_set"` or `"settings_result"`, and `body_hex` the message body
   (after the frame header). The result is:
-  - `settings`: `{ "pack_idx", "revision", "can_write", "total", "offset",
-    "chunk_hex" }`
-  - `settings_set`: `{ "pack_idx", "request", "base", "total", "offset",
-    "chunk_hex" }`
+  - `settings`: `{ "pack_idx", "epoch", "revision", "can_write", "total",
+    "offset", "chunk_hex" }`
+  - `settings_set`: `{ "pack_idx", "request", "epoch", "base", "total",
+    "offset", "chunk_hex" }`
   - `settings_result`: `{ "pack_idx", "request", "status", "revision" }`,
     `status` being the lower-case name.
 - **`encode`** — input `{ "msg", "message" }`, `message` in the shape
   `decode` returns; the result is `{ "body_hex" }`. Encoding refuses what
-  decoding would refuse.
+  decoding would refuse, a `status` name this page does not define
+  included.
 - **`decode_entries`** — input `{ "kind", "list_hex" }`, `kind` being
   `"settings"` or `"changes"`. The result is `{ "entries" }`, a list of
   `{ "key", "value_hex" }` in order.
 - **`split`** — input `{ "msg", "message", "entries", "max_frame"? }`:
   `msg` is `"settings"` or `"settings_set"`, `message` its fixed fields
-  (`pack_idx`, `revision`, `can_write`, or `pack_idx`, `request`, `base`),
+  (`pack_idx`, `epoch`, `revision`, `can_write`, or `pack_idx`, `request`,
+  `epoch`, `base`),
   `entries` the list as `decode_entries` returns it, of the kind the message
   carries, and `max_frame` the frame limit (default 480). The result is
   `{ "bodies" }`: the body of every frame, in order, as [Sending](#chunks)
   says. An `entries` that breaks the rules is `malformed`.
-- **`assemble`** — input `{ "msg", "bodies" }`: the bodies of the frames of
-  one message a receiver got, in order. Each is decoded (its errors apply)
-  and assembled as [Receiving](#chunks) says; the first error is the result.
-  Otherwise the result is `{ "lists", "pending" }`: every list completed, in
-  order, each as `decode` returns its first chunk without `total`, `offset`
-  and `chunk_hex` but with `entries`; and whether a list is still being
-  assembled after the last body.
-- **`apply_write`** — input `{ "settings", "write", "may_write" }`:
+- **`assemble`** — input `{ "msg", "bodies", "assigned"? }`: the bodies of
+  the frames of one message a receiver got, in order, and the `pack_idx`
+  values assigned in the session (absent means all). Each body is decoded
+  (its errors apply) and assembled as [Receiving](#chunks) says; the first
+  error is the result. Otherwise the result is `{ "lists", "pending" }`:
+  every list completed for an assigned `pack_idx`, in order (a list for one
+  not assigned is dropped), each as `decode` returns its first chunk without
+  `total`, `offset` and `chunk_hex` but with `entries`; and whether a list is
+  still being assembled after the last body.
+- **`apply_write`** — input `{ "settings", "write", "may_write", "epoch" }`:
   `settings` is `{ "revision", "entries" }`, the store; `write` is
-  `{ "base", "list_hex" }`, a completed changes list; `may_write` whether the
-  writer may write. The result is `{ "status", "revision", "entries" }`: the
+  `{ "epoch", "base", "list_hex" }`, a completed changes list; `may_write`
+  whether the writer may write, and `epoch` the writer's current stay. The
+  result is `{ "status", "revision", "entries" }`: the
   [first check](#how-a-server-keeps-the-store) that fails, or `ok`, with the
   store after it.
 
@@ -352,9 +402,11 @@ A status above 6 is `malformed`.
   pack per arena entry, in chunks a client assembles one at a time. A
   receiver checks `total`, `chunk_len` and `count` against the limits and the
   bytes present before allocating.
-- A server bounds unfinished writes (one per player) and MAY rate-limit
-  writes. A client cannot make the server send settings to anyone but the
-  players already in its arena.
+- A server bounds unfinished writes (one per player), checks the right to
+  write on a write's first chunk, rate-limits writes and bounds how many
+  stores it keeps. A client cannot make the server send settings to anyone
+  but the players already in its arena, nor change another arena's settings:
+  a write carries the epoch of the stay it was made in.
 
 ## Changes
 

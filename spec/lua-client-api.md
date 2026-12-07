@@ -538,6 +538,10 @@ zone's, the same for everyone in the arena.
   `"timeout"` when no answer came within 10 seconds of host time. Leaving the
   arena ends the wait with `"unavailable"`. After a change is made, the new
   settings arrive first: `on_settings` is called before `on_configured(true)`.
+  A change that changes nothing (every value already set, every deleted key
+  already absent) is `true` with no new settings. `"stale"` means another
+  change reached the zone first, and the settings it made have already
+  arrived: `oss.settings()` holds them, so a pack can look again and retry.
 - `on_settings()` is called when settings from the zone have arrived and
   what `oss.settings()` or `oss.can_configure()` returns has changed. It is
   not called on leaving the arena, where the settings are dropped
