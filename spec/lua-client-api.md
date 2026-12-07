@@ -1,7 +1,7 @@
 ---
 id: lua-client-api
 title: Lua client pack API
-version: 0.9.0
+version: 0.10.0
 status: draft
 ops: [run]
 errors: []
@@ -18,10 +18,12 @@ sandbox.
 
 ## Compatibility
 
-The API is versioned by the manifest's `api_version` (this page is API 1),
-and a client refuses a pack written for a newer API
-([pack format](pack-format.md#compatibility-gates)). Within API 1, new
-functions and hooks may be added; existing ones do not change meaning.
+The API is versioned by the manifest's `api_version`. This page is API 1,
+and API 2 is API 1 plus [Graphics (API 2)](#graphics-api-2). A client refuses
+a pack written for an API it does not implement
+([pack format](pack-format.md#compatibility-gates)). Within an API, new
+functions and hooks may be added; existing ones do not change meaning. A
+client that implements API 2 runs API 1 packs exactly as API 1 says.
 
 The script is a view and a request: it draws, plays sounds and asks the server
 for things. The server decides everything that affects play. A script never
@@ -91,6 +93,7 @@ its listed values, is a runtime error.
 | `oss.settings()` | The zone's [settings](#pack-settings) for this pack in this arena, or `nil`. |
 | `oss.can_configure()` | Whether the zone lets this player change them. |
 | `oss.configure(changes)` | `true` if the change was sent, or `false` and a reason. |
+| `oss.burst(spec)` | API 2: `true` if the [burst](#particles) started. |
 
 A wrong argument type is a runtime error in every function. Client scripts
 have no `server`, `on` or `store` globals; `oss.save` and `oss.load` are
@@ -253,11 +256,12 @@ world context `g` of `on_draw_world`, in world pixels with the game's camera.
 | `ui.panel(x, y, w, h, opts?)` | A panel. |
 | `ui.text(x, y, text, opts?)` | Text. |
 | `ui.button(x, y, w, h, label, opts?)` | A button. |
-| `ui.image(asset, x, y, w?, h?)` | One of the pack's images. |
+| `ui.image(asset, x, y, w?, h?, opts?)` | One of the pack's images. `opts` is [API 2](#more-options). |
 | `ui.rect(x, y, w, h, opts?)` | A rectangle, outlined or filled. |
 | `ui.line(x1, y1, x2, y2, opts?)` | A straight line, one unit wide. |
-| `ui.text_width(text)` | The width `text` takes when drawn, in the context's units. It counts characters (UTF-8), not bytes. |
+| `ui.text_width(text, opts?)` | The width `text` takes when drawn, in the context's units. It counts characters (UTF-8), not bytes. `opts` is [API 2](#more-options). |
 | `ui.from_world(x, y)` | Where world pixel (`x`, `y`) is on this context: two numbers. |
+| `ui.image_size(asset)` | API 2: an image's width and height in pixels, or `nil` ([more options](#more-options)). |
 
 The options, all optional:
 
@@ -309,15 +313,200 @@ Colour names are the game's text colours:
 | `"blue"` | Other teams. |
 | `"red"` | Warnings. |
 
-The client draws them in its own palette, which a player may change. A pack
-names a colour, never an RGB value.
+The client draws them in its own palette, which a player may change. In API 1
+a pack names a colour, never an RGB value; API 2 adds
+[hex colours](#more-options) for a pack's own art.
 
 - A context is valid only during the hook it was passed to. Using a saved
   context later is a runtime error.
 - At most 1000 drawing calls per hook call; more is a `limit` error.
   `text_width` and `from_world` draw nothing and do not count.
 - Drawing is immediate: what the hook draws this frame is what is shown this
-  frame.
+  frame, except for the [motion](#motion) an API 2 pack asks the client for.
+
+## Graphics (API 2)
+
+A pack whose manifest says `api_version = 2` gets everything on this page,
+plus the drawing below. It adds:
+
+- colour of the pack's own choosing, and opacity;
+- rotation and scale;
+- sprite-sheet frames;
+- an additive glow;
+- motion the client runs every frame;
+- particles;
+- fonts made from the pack's own images.
+
+A client that implements this section supports API 2. A client that does not
+refuses the pack ([pack format](pack-format.md#compatibility-gates)).
+
+**In an API 1 pack** none of this exists:
+- an option this section adds is [ignored](#hooks), as any unknown option is;
+- a colour that is not a name is still a runtime error;
+- `oss.burst` and `ui.image_size` are `nil`.
+
+The script's budgets do not change. Everything that moves between hook runs is
+run by the client, from what the hook drew, at no cost to the script.
+
+### More options
+
+In API 2, these options are added to the [drawing](#drawing) functions. All
+are optional. `ui.image` takes them as a sixth argument:
+`ui.image(asset, x, y, w?, h?, opts?)`. `ui.text_width` takes `font`, `font_advance` and
+`scale` as a second argument: `ui.text_width(text, opts?)`.
+
+| Option | On | Values |
+|---|---|---|
+| `color` | `text`, `rect`, `line` | A [colour name](#colours), or `"#rrggbb"` or `"#rrggbbaa"` in hex digits (either case). |
+| `alpha` | all | 0 to 1, default 1: multiplied into the shape's opacity. |
+| `blend` | all | `"normal"` (default) or `"add"`: the shape's colour, times its opacity, is added to what is beneath it. |
+| `rotate` | `panel`, `text`, `image`, `rect` | Radians, any finite number; positive turns clockwise on screen. Default 0. |
+| `scale` | `panel`, `text`, `image`, `rect`, `text_width` | 0 to 16, default 1. |
+| `pivot` | `panel`, `text`, `image`, `rect` | `{px, py}`, finite numbers: the point that `rotate` and `scale` keep still, as a fraction of the shape's box. Default `{0.5, 0.5}`, its centre. |
+| `tint` | `image` | A hex colour as for `color`: multiplied into the image's pixels. Default white. |
+| `src` | `image` | `{x, y, w, h}` in the image's pixels, `x` and `y` at least 0, `w` and `h` above 0: draw only that part of the image. The part is clipped to the image; a part that lies wholly outside it draws nothing. |
+| `font` | `text`, `text_width` | A pack path of an image that is a [grid font](#grid-fonts). |
+| `font_advance` | `text`, `text_width` | 1 to 256: the units a character moves the next one, at scale 1. Default: the grid cell's width. |
+| `width` | `line` | 1 to 8, default 1: the line's width in the context's units. |
+| `key` | all | A string of 1 to 64 bytes naming the shape as [the same element](#motion) from one hook run to the next. |
+| `ease` | all | 0 to 2 seconds, default 0: how the [element](#motion) moves to new values. |
+| `from` | all | A table of some of `x`, `y`, `alpha`, `scale` and `rotate` (values as above; `x` and `y` finite): where a new [element](#motion) starts. |
+| `spin` | all | Radians a second, −50 to 50, default 0: the client keeps turning the [element](#motion). Only the shapes that take `rotate` turn; on a `line` or `button` it does nothing. |
+| `pulse` | all | `{rate = r, alpha = a, scale = s}`. `rate` is 0.05 to 20 cycles a second and is required, with `alpha` or `scale` or both: the [element](#motion) swings between its own value and these. `scale` swings only the shapes that take `scale`; on a `line` or `button` only `alpha` does. |
+
+A wrong type, or a value outside its range, is a runtime error. That includes:
+- a `pivot` or `src` that is not a list of 2 or 4 numbers;
+- `pulse` without `rate`, or with neither `alpha` nor `scale`.
+
+An option given to a function it is not listed for is ignored.
+
+**The shape's box.** Here is the box of each shape. `rotate`, `scale` and
+`pivot` apply to that box, and to everything inside it:
+
+| Shape | Box |
+|---|---|
+| `panel` | `x`, `y`, `w`, `h`. |
+| `rect` | `x`, `y`, `w`, `h`. |
+| `image` | `x`, `y`, `w`, `h`. `w` and `h` default to the size of `src`, or of the whole image. |
+| `text` | Its left edge after `align`, its top `y`, as wide as `text_width` (without `scale`) and as tall as the font's line. |
+
+`scale` on text grows it about the pivot like any shape. A pack that wants big
+text at a point uses `pivot = {0, 0}`, or the alignment's own edge.
+
+`ui.text_width(text, opts)` with `scale` returns the scaled width.
+`ui.image_size(asset)` returns the width and height of one of the pack's
+images in pixels, or `nil` for a path that is not one. Neither one draws or
+counts toward the cap.
+
+**Colour.** A hex colour is drawn as given. The player's palette changes the
+names, never hex colours. A pack still uses names where colour means
+something in the game, such as the player's team, other teams and warnings, so
+the meaning follows the player's palette.
+
+### Grid fonts
+
+A grid font is one of the pack's images laid out as 16 columns and 6 rows of
+equal cells, holding the characters 32 to 127 in order: cell `c − 32`, left to
+right, then top to bottom. The cell is the image's width divided by 16 and
+its height divided by 6, rounded down. It is also the font's line height.
+
+`text` with `font` draws each character's cell. `font_advance` sets how far
+each character moves the next; the default is the cell's width.
+- A character outside 32 to 126 draws cell `?` (63).
+- `color` (default white), `alpha` and `blend` multiply into the cell's pixels,
+  so a font drawn in white can be drawn in any colour.
+
+`text_width(text, {font = f})` is the number of characters (UTF-8) times the
+advance, times `scale`.
+
+`font` naming a path that is not one of the pack's images is a runtime error,
+both on `text` and on `text_width`.
+
+### Motion
+
+A hook runs on ticks and events, not every frame. The client redraws what the
+hook drew last. For motion between hook runs, a pack draws where things
+should be and gives the shape a `key`. The client then runs the motion every
+frame:
+
+- **The element.** A shape with a `key` is an element. The same `key` drawn
+  in the next run of the same hook is the same element.
+  - Each hook call may use a key once: a second shape with the same key is a
+    runtime error.
+  - At most 256 shapes may have a key in one hook call; more is a `limit`
+    error.
+  - An element that a hook run does not draw again is gone.
+- **`ease`.** The client draws each element at shown values of `x`, `y`,
+  `alpha`, `scale` and `rotate`. When the hook draws new values, the shown
+  ones move toward them each frame:
+  `shown += (drawn − shown) × (1 − e^(−3·dt / ease))`, where `dt` is the
+  frame's time in seconds. With `ease` 0 they jump. Everything else about
+  the shape is drawn as the hook last drew it at once. That includes its size
+  and its other corner: `x2`, `y2` of a line move by the same offset as
+  `x1`, `y1`.
+- **`from`.** When an element is new, its shown values start at `from`'s
+  members, and at the drawn values for the rest. With `ease` above 0 it then
+  moves in; this is how a banner slides or fades in.
+- **`spin`.** The client adds `spin × t` to the shown rotation. `t` is the
+  seconds since the element was new, or, for a shape without a key, since
+  the hook drew it.
+- **`pulse`.** The client draws the shape's alpha (or scale) as
+  `v + (p − v) × (1 − cos(2π · rate · t)) / 2`. `v` is the shown value, `p`
+  is `pulse`'s, and `t` is as for `spin`.
+
+The client keeps an element's shown values while the pack runs. A pack that
+is reloaded or stops loses its elements, and so does an arena change.
+
+To fade an element out, a pack keeps drawing it at `alpha = 0` with `ease`
+until it is gone.
+
+### Particles
+
+`oss.burst(spec)` asks the client for a burst of particles, which the client
+moves and draws on its own every frame until each one's life ends. It may be
+called from any hook. It does not draw, so a draw hook that runs again does
+not repeat it. It returns `true`, or `false` without error:
+- after 8 bursts in a second of host time, counted as for
+  [sounds](#sound);
+- for an `image` the pack does not have.
+
+| Member | Values | Default |
+|---|---|---|
+| `layer` | `"hud"` or `"world"` | `"hud"` |
+| `x`, `y` | Where, in the layer's units ([HUD units](#units) or world pixels). Required. | |
+| `image` | A pack path of an image, or `nil` for a 4 × 4 square. | `nil` |
+| `count` | 1 to 64, then rounded down. | 16 |
+| `speed` | Units a second, 0 to 2000, picked from `{min, max}` per particle. | `{50, 150}` |
+| `angle` | Radians, picked from `{min, max}`: 0 is right, positive clockwise on screen. | `{0, 2π}` |
+| `life` | Seconds, 0.05 to 5, picked from `{min, max}`. | `{0.5, 1}` |
+| `scale` | 0 to 16, `{start, end}` over the particle's life. | `{1, 1}` |
+| `alpha` | 0 to 1, `{start, end}`. | `{1, 0}` |
+| `color` | A colour, as for `color` above, multiplied into the image. | `"white"` |
+| `blend` | `"normal"` or `"add"`. | `"normal"` |
+| `drag` | 0 to 20: speed falls by `e^(−drag·dt)`. | 0 |
+| `gravity` | −2000 to 2000 units a second squared, downward. | 0 |
+
+A `{min, max}` or `{start, end}` member is a list of two numbers, or a single number meaning both.
+`x` or `y` missing, a wrong type, or a value outside its range is a runtime
+error.
+
+Each frame the client moves each particle: speed falls by the drag,
+`gravity × dt` is added to its downward speed, and the particle moves by its
+speed × `dt`. It is drawn centred on its place, at the image's size (or 4 × 4)
+times its scale. A pack has at most 512 particles alive; a burst that would
+pass that removes the oldest first. A pack cannot read particles back.
+
+### Draw cost
+
+Larger scales, stacked glows and particles cost the GPU more than the
+drawing cap measures. So a client MUST bound each pack's drawing by area as
+well:
+- Each frame, it adds up the screen area of everything the pack draws,
+  particles included.
+- Past four times the screen's area, it draws no more of that pack's shapes
+  that frame, and SHOULD tell the pack's author once.
+
+This is not a script error: the area depends on the player's window.
 
 ## Input
 
@@ -626,6 +815,8 @@ The [`run`](lua-sandbox.md#operations) operation with `profile` `"client"`.
 | `files` | Optional: the pack's files `oss.read` can return, an object of path to text. Absent means none. |
 | `menu_keys_taken` | Optional: letters other packs hold as menu keys. Absent means none. |
 | `letter_menu_key` | Optional, default `true`: whether the client allows the pack a letter as its menu key. |
+| `api_version` | Optional, default 1: the manifest's `api_version`, 1 or 2. |
+| `images` | Optional: the pack's images, an object of path to `[width, height]` in pixels. Absent means none. |
 | `glyph_width` | Optional, default 8: the test host's font is this many units wide for every character, so `text_width` is it times the number of characters. |
 | `settings` | Optional: the [pack settings](#pack-settings) the client holds at start, `{ "revision", "entries", "can_configure" }` with `entries` an object of key to value. Absent or `null` means none held. |
 
@@ -642,6 +833,19 @@ besides `print`:
   `"image"` (`asset, x, y, w, h`), `"rect"` (`x, y, w, h, color, fill`) or
   `"line"` (`x1, y1, x2, y2, color`), and `null` for absent options.
   `text_width` and `from_world` draw nothing and give no effect.
+- In an API 2 pack every `ui` effect also has `style`: an object of the
+  [API 2 options](#more-options) given that apply to its function, and no
+  others, normalised. A hex colour, in `color` or `tint`, is lower case
+  `"#rrggbbaa"` (`"ff"` added to six digits); a name stays a name.
+  `pivot` and `src` are lists; `from` and `pulse` are objects of the members
+  given. `count` is not rounded here, since it is no drawing option.
+  `image_size` draws nothing and gives no effect. An API 1 pack's effects
+  have no `style`.
+- `{ "burst": { "layer", "x", "y", "image", "count", "speed", "angle",
+  "life", "scale", "alpha", "color", "blend", "drag", "gravity" } }` for an
+  `oss.burst` that returned `true`, every member filled in with its default,
+  pairs as two-number lists, `count` rounded down and colours normalised as
+  above.
 - `{ "chat_input": { "text" } }`
 - `{ "configure": { "base", "changes" } }` when `oss.configure` sends a
   request: the revision held, and an object of key to the new value, or
@@ -743,9 +947,29 @@ effects.
   already downloaded and checked.
 - Send and sound quotas, and the drawing cap, bound what a runaway script can
   do inside its budget.
+- API 2 adds no way to see or send anything. Its options only change how the
+  pack's own shapes are drawn. Its costs are bounded:
+  - the key cap;
+  - the particle quota and the cap on live particles;
+  - the area cap, the one cap the GPU's work needs, since scale and blending
+    can make a few calls costly.
+- API 2 runs no code of the pack's on the GPU: no shaders and no blend
+  modes beyond normal and add. A pack cannot hang or probe the player's
+  graphics driver.
+- The hex colours an API 2 pack draws are not the player's palette. A pack
+  that shows the game's meanings (teams, warnings) in its own colours can mislead a
+  player who changed the palette; packs SHOULD use names for those.
 
 ## Changes
 
+- **0.10.0**: [Graphics (API 2)](#graphics-api-2), for packs with `api_version = 2`. It adds:
+  - hex colours, `alpha`, `blend`, `rotate`, `scale`, `pivot`, `tint`, image `src` frames and line `width`;
+  - [grid fonts](#grid-fonts);
+  - [motion](#motion) the client runs (`key`, `ease`, `from`, `spin`, `pulse`);
+  - [particles](#particles) (`oss.burst`);
+  - `ui.image_size`;
+  - the [area cap](#draw-cost);
+  - the host's `api_version` and `images`, the `style` member of `ui` effects, and the `burst` effect.
 - **0.9.0**: [pack settings](#pack-settings): `oss.settings`, `oss.can_configure`, `oss.configure`, the `on_settings` and `on_configured` hooks, the host's `settings`, the `configure` effect and the `settings` and `configured` game steps.
 - **0.8.0**: [reading the pack's files](#reading-the-packs-files): `oss.read(asset)` and the host's `files`; [menu keys and key capture](#menu-keys-and-key-capture): `oss.bind_menu_key` (one letter per pack, only for packs the player chose), `oss.capture_keys`, `oss.release_keys`, the `release` event and its `reason` (a key that types ends a capture), the host's `menu_keys_taken` and `letter_menu_key`, the `capture_keys` and `release_keys` effects and the `release` game step; `oss.chat_input` ends a capture.
 - **0.7.0**: [selecting a ship](#selecting-a-ship): `oss.selected()` and the `select` event, the host's `selected` and the `select` game step; [the chat line](#the-chat-line): `oss.chat_input(text)` and its effect.
