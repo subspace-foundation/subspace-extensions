@@ -1,7 +1,7 @@
 ---
 id: extension-packet
 title: Extension packet and capability handshake
-version: 0.8.1
+version: 0.9.0
 status: draft
 ops: [decode, encode, check_ack, transport_limits, assemble_pack_list]
 errors: [truncated, wrong_type, unknown_proto, unknown_msg, length_mismatch, oversize, bad_pack_idx, malformed, not_offered]
@@ -17,7 +17,7 @@ each pack a `pack_idx` (in `CAPS_ACK` itself, or in `PACK_LIST` frames right
 after it when the list is long). From then on, packs exchange opaque `DATA` on their
 `pack_idx`, and the host features the two sides agreed on (extended positions,
 live tile layers, ship visuals, compression, larger datagrams, another
-transport, login tokens, command discovery, personal packs) are switched on.
+transport, login tokens, command discovery, personal packs, pack settings) are switched on.
 
 Clients and servers both implement this page. The pack format and the Lua APIs
 that sit on top of it are separate pages.
@@ -156,6 +156,9 @@ page.
 | `0x15` | `CMD_LIST` | S2C | yes | the same |
 | `0x16` | `CMD_LIST_CHANGED` | S2C | yes | the same |
 | `0x17` | `PACK_LIST` | S2C | yes | [PACK_LIST](#pack_list-s2c-0x17) |
+| `0x18` | `SETTINGS` | S2C | yes | [SETTINGS and the rest](#settings-s2c-0x18-settings_set-c2s-0x19-settings_result-s2c-0x1a), body in [pack settings](pack-settings.md) (draft) |
+| `0x19` | `SETTINGS_SET` | C2S | yes | the same |
+| `0x1A` | `SETTINGS_RESULT` | S2C | yes | the same |
 
 A message sent in the wrong direction is ignored.
 
@@ -391,6 +394,14 @@ names it, as for any `pack_idx` not assigned in the session (see
 [`pack_idx`](#pack_idx)). A server following this page never sends either
 before the list, so this only guards against a broken or hostile one.
 
+### `SETTINGS` (S2C, 0x18), `SETTINGS_SET` (C2S, 0x19), `SETTINGS_RESULT` (S2C, 0x1A)
+
+[Pack settings](pack-settings.md): the zone's settings for each pack in the
+player's arena, and the staff's changes to them. Their bodies are defined on
+that page; at this layer they are opaque. They are sent only after
+`pack_settings` was granted, always as reliable datagrams within the frame
+limit.
+
 ## Capabilities
 
 Capabilities are a list of entries, each:
@@ -414,9 +425,10 @@ Capabilities are a list of entries, each:
 | `0x09` | `commands` | none | The client may ask for the commands the player may use, with their help ([commands](commands.md)). | Chat commands and `?help` only. |
 | `0x0A` | `personal_packs` | list of u8 scope ids, in preference order: `0x01` all | The client may run the player's own packs in this zone, within the granted scope ([personal packs](pack-format.md#personal-packs)). | The player's own packs stay off in this zone. |
 | `0x0B` | `pack_list` | none | `CAPS_ACK` lists no packs; the whole list follows in [`PACK_LIST`](#pack_list-s2c-0x17) frames, so a zone may offer any number of packs. | `CAPS_ACK` lists the packs that fit in one frame. |
+| `0x0C` | `pack_settings` | none | The zone sends each pack's settings for the player's arena, and the player's packs may ask to change them ([pack settings](pack-settings.md)). | Packs run on their own defaults. |
 
 `ext_protocol` is a field of `CAPS` and `CAPS_ACK` rather than a capability
-entry. Ids `0x0C`–`0xFF` are reserved for later versions; `0x00` is never
+entry. Ids `0x0D`–`0xFF` are reserved for later versions; `0x00` is never
 used. Encoders SHOULD write entries in ascending `cap_id` order; decoders MUST
 accept any order. How each feature behaves is defined by its own page; this
 page only negotiates it.
@@ -554,7 +566,8 @@ Vectors use these operations. Bytes are hex, as in
   `{ "msg", "pack_idx", "long", "body" }`, where `msg` is the lower-case name
   (`"caps"`, `"caps_ack"`, `"pack_want"`, `"pack_blob"`, `"pack_unavailable"`,
   `"compressed"`, `"data"`, `"tile_layer"`, `"ship_visual"`, `"cmd_list_req"`,
-  `"cmd_list"`, `"cmd_list_changed"`, `"pack_list"`) and `body` is:
+  `"cmd_list"`, `"cmd_list_changed"`, `"pack_list"`, `"settings"`,
+  `"settings_set"`, `"settings_result"`) and `body` is:
   - `caps`: `{ "ext_protocol", "api_version", "caps", "packs" }`
   - `caps_ack`: `{ "ext_protocol", "caps", "packs" }`, each pack also with
     `"required"` (boolean) and `"pack_idx"`
@@ -565,6 +578,7 @@ Vectors use these operations. Bytes are hex, as in
   - `data`: `{ "data_hex" }`
   - `tile_layer`: `{ "body_hex" }`
   - `cmd_list_req`, `cmd_list`, `cmd_list_changed`: `{ "body_hex" }`
+  - `settings`, `settings_set`, `settings_result`: `{ "body_hex" }`
   - `pack_list`: `{ "total", "packs" }`, each pack as in `caps_ack`
   - `ship_visual`: `{ "pid", "radius_px", "ship_kind", "sprite_id",
     "sheet_pack_idx" }`, with `sprite_id` and `sheet_pack_idx` `null` when
@@ -634,6 +648,11 @@ Vectors use these operations. Bytes are hex, as in
   exactly as without the grant.
 
 ## Changes
+
+- **0.9.0** — Assigns capability `0x0C` to `pack_settings`, and msg `0x18`,
+  `0x19` and `0x1A` to `SETTINGS`, `SETTINGS_SET` and `SETTINGS_RESULT`,
+  defined in [pack settings](pack-settings.md). Sessions without the grant
+  are unchanged.
 
 - **0.8.1** — Clarifies that a client drops `DATA` or `SHIP_VISUAL` that
   names a `pack_idx` not yet listed in `PACK_LIST`. Prose only: the wire

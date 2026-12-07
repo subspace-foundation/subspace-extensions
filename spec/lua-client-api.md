@@ -1,7 +1,7 @@
 ---
 id: lua-client-api
 title: Lua client pack API
-version: 0.8.0
+version: 0.9.0
 status: draft
 ops: [run]
 errors: []
@@ -47,6 +47,8 @@ with its own budget. All are optional.
 | `on_kill(ev)` | A player in the arena was killed. | [kill event](#game-events) |
 | `on_chat(ev)` | A chat message the player can see. | [chat event](#game-events) |
 | `on_commands()` | What `oss.commands()` returns changed. | |
+| `on_settings()` | What [`oss.settings()` or `oss.can_configure()`](#pack-settings) returns changed. | |
+| `on_configured(ok, reason)` | The zone answered the pack's [`oss.configure`](#pack-settings). | `true`, or `false` and a reason |
 
 An error in `on_load` is reported, and the pack keeps running; a failure in
 the main chunk means the pack never starts. On [reload](lua-sandbox.md#reload)
@@ -86,6 +88,9 @@ its listed values, is a runtime error.
 | `oss.read(asset)` | The text of one of the pack's [data files](#reading-the-packs-files), or `nil`. |
 | `oss.save(key, value)` | `true` if saved, `false` if over the size cap. |
 | `oss.load(key)` | The saved value, or `nil`. |
+| `oss.settings()` | The zone's [settings](#pack-settings) for this pack in this arena, or `nil`. |
+| `oss.can_configure()` | Whether the zone lets this player change them. |
+| `oss.configure(changes)` | `true` if the change was sent, or `false` and a reason. |
 
 A wrong argument type is a runtime error in every function. Client scripts
 have no `server`, `on` or `store` globals; `oss.save` and `oss.load` are
@@ -491,6 +496,64 @@ name, so a new version of the pack keeps the data.
 - The player can see each pack's size and clear its data in the client's
   pack list. The zone never sees the store unless the pack sends it.
 
+## Pack settings
+
+A zone keeps settings for each pack in each arena, which its staff change in
+game and every player running the pack in that arena receives
+([pack settings](pack-settings.md)). A race keeps its gates there, a game its
+ring, a shop its stock. Saved data is the player's own; settings are the
+zone's, the same for everyone in the arena.
+
+- `oss.settings()` returns a table of key to value, both strings, copied: the
+  settings the client holds for this pack in this arena. An empty table means
+  the zone keeps settings but has none for this pack here. `nil` means the
+  client holds none: outside an arena, before the zone's settings arrive
+  after entering, or in a zone (or a client) without settings. A pack that
+  gets `nil` runs on its own defaults and waits for `on_settings`.
+- `oss.can_configure()` returns `true` while the zone says this player may
+  change this pack's settings in this arena, otherwise `false`. Use it to
+  offer a setup mode; the zone checks every change itself.
+- `oss.configure(changes)` asks the zone to change the settings. `changes` is
+  a table of key to a string, which sets the key, or `false` or `""`, which
+  deletes it; keys not named stay as they are, and all the changes are made
+  together or not at all. It returns `true` when the request was sent, or
+  `false` and the first of these reasons that applies, sending nothing:
+  - `"unavailable"`: `oss.settings()` is `nil`;
+  - `"denied"`: `oss.can_configure()` is `false`;
+  - `"busy"`: an earlier `oss.configure` of this pack has no answer yet;
+  - `"invalid"`: `changes` is empty, or a key breaks the
+    [key rule](pack-settings.md#limits) (1–32 bytes of `a`–`z`, `0`–`9`,
+    `.`, `_`, `-`);
+  - `"too_large"`: a value is over 8192 bytes, or the settings after the
+    change would have more than 64 keys or more than 16384 bytes of keys and
+    values.
+
+  A `changes` that is not a table, a key that is not a string, or a value
+  that is not a string or `false`, is a runtime error. The change is made
+  against the settings the client holds: if another change reached the zone
+  first, the zone refuses this one as `"stale"`.
+- `on_configured(ok, reason)` is called once for each request sent: with
+  `true` when the zone made the change, or `false` and the reason: `"denied"`,
+  `"stale"`, `"too_large"`, `"invalid"`, `"unavailable"`, `"busy"`, or
+  `"timeout"` when no answer came within 10 seconds of host time. Leaving the
+  arena ends the wait with `"unavailable"`. After a change is made, the new
+  settings arrive first: `on_settings` is called before `on_configured(true)`.
+  A change that changes nothing (every value already set, every deleted key
+  already absent) is `true` with no new settings. `"stale"` means another
+  change reached the zone first, and the settings it made have already
+  arrived: `oss.settings()` holds them, so a pack can look again and retry.
+- `on_settings()` is called when settings from the zone have arrived and
+  what `oss.settings()` or `oss.can_configure()` returns has changed. It is
+  not called on leaving the arena, where the settings are dropped
+  (`on_arena_leave` tells the pack).
+
+Values are written by the zone's staff through any version of the pack, so a
+pack checks what it reads and skips what it cannot use. Put a format version
+in what you write ([versions](pack-settings.md#versions)).
+
+A client that predates this section has no `oss.settings`: a pack meant to
+run there checks `if oss.settings then` before using it.
+
 ## Lifecycle
 
 A pack starts when it is loaded (on connect, or after download) and stops when
@@ -564,6 +627,7 @@ The [`run`](lua-sandbox.md#operations) operation with `profile` `"client"`.
 | `menu_keys_taken` | Optional: letters other packs hold as menu keys. Absent means none. |
 | `letter_menu_key` | Optional, default `true`: whether the client allows the pack a letter as its menu key. |
 | `glyph_width` | Optional, default 8: the test host's font is this many units wide for every character, so `text_width` is it times the number of characters. |
+| `settings` | Optional: the [pack settings](#pack-settings) the client holds at start, `{ "revision", "entries", "can_configure" }` with `entries` an object of key to value. Absent or `null` means none held. |
 
 The load step runs the main chunk, then `on_load`, then `on_arena_enter` with
 `arena_name` when that is not `null` ([starting inside an arena](#hooks)); its
@@ -579,6 +643,9 @@ besides `print`:
   `"line"` (`x1, y1, x2, y2, color`), and `null` for absent options.
   `text_width` and `from_world` draw nothing and give no effect.
 - `{ "chat_input": { "text" } }`
+- `{ "configure": { "base", "changes" } }` when `oss.configure` sends a
+  request: the revision held, and an object of key to the new value, or
+  `null` for a delete (`false` and `""` alike).
 - `{ "capture_keys": {} }` when `oss.capture_keys` takes the capture, and
   `{ "release_keys": {} }` when the capture ends by `oss.release_keys`,
   `oss.chat_input` or the `release` game step. A call that changes nothing
@@ -620,6 +687,17 @@ effects.
   (absent means `"client"`). If the pack held it, the host ends it and calls
   `on_ui_event` with the `release` event (during which `oss.chat_input` is
   allowed for `"esc"` and `"typing"`); otherwise nothing is delivered.
+- `{ "game": "settings", "data": { "settings" } }`: settings from the zone
+  arrived, `settings` in the shape of the host's `settings`, or `null` when
+  the client drops them (leaving the arena). The host holds them from then
+  on. If they are not `null` and differ from what it held (revision,
+  entries or `can_configure`), it calls `on_settings`. If they are `null`
+  and a request is waiting, it ends the wait and calls
+  `on_configured(false, "unavailable")`. Otherwise nothing is delivered.
+- `{ "game": "configured", "data": { "status" } }`: the zone answered the
+  request waiting, `status` being `"ok"` or a reason, or `"timeout"`. With a
+  request waiting, the host calls `on_configured` (`true`, or `false` and
+  the reason) and allows a new request; otherwise nothing is delivered.
 - `{ "game": "chat", "data": { "kind", "from", "text" } }`. `kind` is any of
   the client's message kinds: `"public"`, `"team"`, `"freq"`, `"arena"`,
   `"private"`, `"remote"`, `"channel"` or `"moderator"`. `from` is a player
@@ -658,6 +736,9 @@ effects.
   spell a whole path to a line, which says that line instead. A pack that
   does not hand them back can eat the start of a message that begins with
   its letter; the player sees the menu open and can turn its letter off.
+- Pack settings come from the zone and are the same for every player in the
+  arena. A pack cannot change them for anyone unless the zone, checking each
+  request, lets this player change them.
 - `oss.read` reads only the pack's own data files, which the player's client
   already downloaded and checked.
 - Send and sound quotas, and the drawing cap, bound what a runaway script can
@@ -665,6 +746,7 @@ effects.
 
 ## Changes
 
+- **0.9.0**: [pack settings](#pack-settings): `oss.settings`, `oss.can_configure`, `oss.configure`, the `on_settings` and `on_configured` hooks, the host's `settings`, the `configure` effect and the `settings` and `configured` game steps.
 - **0.8.0**: [reading the pack's files](#reading-the-packs-files): `oss.read(asset)` and the host's `files`; [menu keys and key capture](#menu-keys-and-key-capture): `oss.bind_menu_key` (one letter per pack, only for packs the player chose), `oss.capture_keys`, `oss.release_keys`, the `release` event and its `reason` (a key that types ends a capture), the host's `menu_keys_taken` and `letter_menu_key`, the `capture_keys` and `release_keys` effects and the `release` game step; `oss.chat_input` ends a capture.
 - **0.7.0**: [selecting a ship](#selecting-a-ship): `oss.selected()` and the `select` event, the host's `selected` and the `select` game step; [the chat line](#the-chat-line): `oss.chat_input(text)` and its effect.
 - **0.6.0**: [commands](#commands): `oss.commands()` and the `on_commands` hook, the host's `commands` and the `commands` game step.
