@@ -1,7 +1,7 @@
 ---
 id: pack-format
 title: Pack format, zone declaration, download and cache
-version: 0.2.0
+version: 0.3.0
 status: draft
 ops: [validate_manifest, validate_archive, content_hash, parse_packs_setting, personal_packs]
 errors: []
@@ -57,11 +57,16 @@ list for its top-level folder (`file_type`):
 | Folder | Extensions |
 |---|---|
 | `scripts/` | `lua` |
-| `sounds/` | `wav`, `wa2` |
+| `sounds/` | `wav`, `wa2`, `ogg` |
 | `assets/` | `png`, `bmp`, `bm2`, `wav`, `wa2`, `json`, `txt` |
 
 Native code, executables and archives inside the pack are never allowed. Later
 versions of this page may add extensions.
+
+An `ogg` file is Ogg Vorbis audio, for music and long sounds that would be too
+large as WAV. It is for script API 2: in a pack whose `api_version` is 1 it is
+`needs_api_2` (see [Archive checks](#archive-checks)), so an API 1 pack still
+loads on a client that knows only WAV.
 
 ### Paths
 
@@ -91,6 +96,7 @@ not bytes.
 | `min_ext_protocol` | no | integer | 1–255. Default 1. |
 | `requires` | no | list of text | Pack ids this pack needs. At most 32, not its own id. Default `[]`. |
 | `conflicts` | no | list of text | Pack ids it cannot run beside. At most 32, not its own id. Default `[]`. |
+| `cosmetic` | no | boolean | `true` if the pack only changes how players look; see [Cosmetic packs](#cosmetic-packs). Default `false`. |
 | `[files]` | in archives | table | Pack path → lower-case hex SHA-256; see [Files and hashes](#files-and-hashes). |
 
 Fields this page does not define are ignored, so later versions can add them.
@@ -120,6 +126,29 @@ license = "MIT"
 "sounds/clip2.wav" = "2c38a492492775ea68e4f3b70f761f664bb995e3870d82d21f14247d3f0af87c"
 "sounds/clip3.wav" = "45a898eca997314f690c10e116a6311e416d7431f861ad777beadbb84f9d1fab"
 ```
+
+### Cosmetic packs
+
+A pack with `cosmetic = true` only changes how players look (name effects,
+ship looks) and nothing that affects play or what the player can read. So
+that a player can always see the plain game:
+
+- A client MUST give the player a "Show cosmetics" option, on by default.
+  With it off, no cosmetic pack runs and every ship is drawn with its
+  standard look.
+- A cosmetic pack is always optional. A zone that lists one under `Required`
+  is treated as listing it under `Optional`: a client that lacks it, or
+  turns it off, still enters the arena.
+- The player can turn each cosmetic pack off on its own, as any optional
+  pack.
+
+`cosmetic` is the pack's own claim, and nothing checks it. It gives a pack
+no extra trust: a cosmetic pack is sandboxed like any other, and the flag
+only lets the player turn it off. A cosmetic pack SHOULD NOT use the game
+state that script API 2 adds ([lua-client-api](lua-client-api.md#game-state-api-2)),
+and a client MAY warn the player when one does.
+
+A client that does not know the field ignores it, as any unknown field.
 
 ### Compatibility gates
 
@@ -165,7 +194,7 @@ beside them.
 Placeholders: `{f}` is the field name (`requires entry` or `conflicts entry`
 for one item of those lists, `each of authors` for one author); `{v}` is the
 offending value as written; `{t}` is `text`, `a whole number`, `a list of text`
-or `a table`; `{lo}`, `{hi}`, `{n}` and `{s}` are decimal numbers. A wrong type
+`a table` or `true or false`; `{lo}`, `{hi}`, `{n}` and `{s}` are decimal numbers. A wrong type
 in `[files]` (a table expected) reports `where` as `files`.
 
 ## Archive checks
@@ -192,8 +221,10 @@ loading a downloaded or local pack.
 8. The manifest, as in [Manifest fields](#manifest-fields); its codes and
    messages are reported unchanged. A manifest that is not UTF-8 is
    `toml_syntax`.
-9. [Files and hashes](#files-and-hashes).
-10. The entry script exists: `missing_entry`.
+9. With `api_version` 1, each `ogg` file, in the zip directory's order:
+   `needs_api_2`.
+10. [Files and hashes](#files-and-hashes).
+11. The entry script exists: `missing_entry`.
 
 | Code | Message |
 |---|---|
@@ -210,6 +241,7 @@ loading a downloaded or local pack.
 | `too_large_unpacked` | The pack unpacks to {n} bytes; packs may unpack to at most 16 MiB (16777216 bytes). |
 | `missing_manifest` | The pack has no manifest.toml at its root. |
 | `corrupt` | {p} is damaged: its contents do not match the zip directory. |
+| `needs_api_2` | {p} is Ogg Vorbis audio, which needs api_version 2 or later. |
 | `missing_files_table` | manifest.toml has no [files] table; run the pack tool to fill it. |
 | `file_not_listed` | {p} is in the pack but not listed in [files]. |
 | `file_missing` | {p} is listed in [files] but missing from the pack. |
@@ -244,7 +276,39 @@ report no `where` (`null`).
 | One script | 256 KiB (262 144 bytes), declared size | `script_too_large` |
 | Unpacked total | 16 MiB (16 777 216 bytes), declared sizes | `too_large_unpacked` |
 
-Images and sounds are also bound by the limits of the decoders that load them.
+### Sound limits
+
+The archive checks see only a file's path, type and size. What a sound
+decodes to is bounded when a client loads or plays it, for WAV and Ogg Vorbis
+alike, in `sounds/` and `assets/`:
+
+| Limit | Value |
+|---|---|
+| Channels | 1 or 2 |
+| Sample rate | 8 000 to 48 000 Hz |
+| WAV samples | 8- or 16-bit PCM |
+| One sound, decoded | 10 seconds, and at most 1 920 000 bytes as 16-bit PCM (10 seconds of 48 kHz stereo) |
+| A pack's decoded sounds held at once | 16 MiB (16 777 216 bytes) as 16-bit PCM |
+| Music decoded ahead of what is playing | 1 second |
+
+- A client MUST read a sound's channels and sample rate from its header
+  before decoding any of it, and MUST refuse a sound outside them. A refused
+  sound plays nothing.
+- A sound played as a sound (not as music) MUST either be refused at load
+  when it decodes to more than 10 seconds, or be decoded as it plays and
+  stopped at 10 seconds. A client MAY decode any sound as it plays.
+- A decoder MUST stop as soon as its output passes the limit, so a file that
+  lies about its length costs no more than the limit to find out.
+- A sound that would take a pack's decoded sounds past 16 MiB is not held
+  decoded: the client decodes it as it plays, or it plays nothing.
+- Music is never decoded whole. A client MUST hold at most 1 second of a
+  track decoded ahead of what is playing, so a track of any length costs
+  memory for one second and decoding at the speed it plays. A track whose
+  decoding falls behind its playing SHOULD be stopped.
+
+Images are bound only by the decoders that load them in this version. A
+client SHOULD refuse an image wider or taller than 4096 pixels before
+decoding it. A later version will make an image limit normative.
 
 ## Files and hashes
 
@@ -324,7 +388,8 @@ arena, the server validates each listed archive with the
 [archive checks](#archive-checks), requires its manifest's `pack_id` and
 `version` to match the entry, and computes its archive hash. A required pack
 that fails stops the arena from loading, with the message in the server log;
-an optional one is left out of the list.
+an optional one is left out of the list. A required pack whose manifest says
+`cosmetic = true` is offered as optional ([cosmetic packs](#cosmetic-packs)).
 
 ## Download and cache
 
@@ -478,6 +543,15 @@ result that says it is invalid. So this page defines no error codes.
   a valid pack can never write outside its own directory, on any file system.
 - `[files]` makes every file accountable: nothing can be added to a pack
   without changing the manifest.
+- Sounds are decoded by the client from an untrusted pack. The
+  [sound limits](#sound-limits) bound the channels, rate, length and memory
+  of every decoded sound, and music is streamed with a bounded decode-ahead,
+  so a small file cannot unpack into a large one. A file that cannot be
+  decoded plays nothing. A client SHOULD use decoders written in a
+  memory-safe language. Images are not yet bound by this page beyond their
+  decoders.
+- A player can always turn off cosmetic packs, so a zone cannot use one to
+  force looks on players who do not want them.
 - Signing is not in this version. A later version may add a signature over the
   content hash.
 - Personal packs come from the player's own disk, but are checked and
@@ -487,6 +561,23 @@ result that says it is invalid. So this page defines no error codes.
 
 ## Changes
 
+- **0.3.0** — Adds `ogg` (Ogg Vorbis) under `sounds/` for packs with
+  `api_version` 2 or later, and the `needs_api_2` archive code for one in an
+  API 1 pack. Adds the `cosmetic` manifest field and
+  [cosmetic packs](#cosmetic-packs): a "Show cosmetics" option, and a
+  cosmetic pack is always optional; the flag is self-declared. Adds
+  [sound limits](#sound-limits) for WAV and Ogg Vorbis, the same for every
+  pack: channels, sample rate, 10 seconds per sound, 16 MiB of decoded sound
+  per pack, and 1 second of music decoded ahead. Adds `true or false` to the
+  `wrong_type` message's types.
+
+  **Consumers.** `validate_manifest` and `validate_archive` results now
+  include `cosmetic`. A harness MUST emit it. When comparing with results
+  written before 0.3.0, which lack the member, a missing `cosmetic` compares
+  as `false`. A server that loads a cosmetic pack listed under `Required`
+  offers it as optional. Follow-ups: subspace-foundation/oss-client#200
+  (validation and vectors) and subspace-foundation/oss-server#93 (cosmetic
+  packs under `Required`).
 - **0.2.0** — Adds [personal packs](#personal-packs): packs the player adds
   to their own client. They run offline, and in a zone only while it grants
   the `personal_packs` capability. Adds the `personal_packs` operation.
