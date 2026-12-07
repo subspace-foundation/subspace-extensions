@@ -151,7 +151,7 @@ frames (360 × 1440).
 
 A roll image uses its sheet's frame size: it MUST be exactly
 `10 × frame_width` pixels wide and `40 × frame_height` high, and a sheet with a
-roll image MUST have frames no larger than 128 × 128 pixels. A roll image that
+roll image MUST have frames no larger than 64 × 64 pixels. A roll image that
 breaks a rule, or whose path breaks the `asset` rules, is not used: the sheet
 stays valid and its ship is drawn level. Clients that do not draw roll frames
 ignore `roll_asset`.
@@ -239,8 +239,8 @@ nose turned 90° clockwise (pointing right) the target is step 5, right 45°;
   ignores `SHIP_VISUAL` gains nothing against the server.
 - Ship sheet and roll images are untrusted pack content: a client checks their
   dimensions before allocating frames, and the size limits above bound the
-  memory one sheet can take. The 128-pixel frame limit for roll images keeps a
-  roll image to at most 1280 × 5120 pixels.
+  memory one sheet can take. The 64-pixel frame limit for roll images keeps a
+  roll image to at most 640 × 2560 pixels.
 
 ## Changes
 

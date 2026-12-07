@@ -946,21 +946,21 @@
             "width": 1280,
             "height": 2560
           },
-          "assets/graphics/mid.png": {
-            "width": 1290,
-            "height": 516
-          },
-          "assets/graphics/mid-roll.png": {
-            "width": 1290,
-            "height": 5160
-          },
           "assets/graphics/max.png": {
-            "width": 1280,
-            "height": 512
+            "width": 640,
+            "height": 256
           },
           "assets/graphics/max-roll.png": {
-            "width": 1280,
-            "height": 5120
+            "width": 640,
+            "height": 2560
+          },
+          "assets/graphics/mid.png": {
+            "width": 650,
+            "height": 260
+          },
+          "assets/graphics/mid-roll.png": {
+            "width": 650,
+            "height": 2600
           }
         }
       },
@@ -987,10 +987,10 @@
         "sheets": [
           {
             "id": 2,
-            "asset": "assets/graphics/wide.png",
-            "frame_width": 128,
-            "frame_height": 64,
-            "roll_asset": "assets/graphics/wide-roll.png"
+            "asset": "assets/graphics/flat.png",
+            "frame_width": 64,
+            "frame_height": 32,
+            "roll_asset": "assets/graphics/flat-roll.png"
           }
         ],
         "images": {
@@ -1030,21 +1030,29 @@
             "width": 1280,
             "height": 2560
           },
-          "assets/graphics/mid.png": {
-            "width": 1290,
-            "height": 516
-          },
-          "assets/graphics/mid-roll.png": {
-            "width": 1290,
-            "height": 5160
-          },
           "assets/graphics/max.png": {
-            "width": 1280,
-            "height": 512
+            "width": 640,
+            "height": 256
           },
           "assets/graphics/max-roll.png": {
-            "width": 1280,
-            "height": 5120
+            "width": 640,
+            "height": 2560
+          },
+          "assets/graphics/mid.png": {
+            "width": 650,
+            "height": 260
+          },
+          "assets/graphics/mid-roll.png": {
+            "width": 650,
+            "height": 2600
+          },
+          "assets/graphics/flat.png": {
+            "width": 640,
+            "height": 128
+          },
+          "assets/graphics/flat-roll.png": {
+            "width": 640,
+            "height": 1280
           }
         }
       },
@@ -1053,8 +1061,8 @@
           "valid": [
             {
               "id": 2,
-              "frame_width": 128,
-              "frame_height": 64,
+              "frame_width": 64,
+              "frame_height": 32,
               "roll": true
             }
           ],
@@ -1064,7 +1072,7 @@
     },
     {
       "id": "sheets-roll-max-frames",
-      "description": "Frames of exactly 128 x 128 pixels may have a roll image (1280 x 5120).",
+      "description": "Frames of exactly 64 x 64 pixels may have a roll image (640 x 2560).",
       "section": "roll-images",
       "op": "load_sheets",
       "input": {
@@ -1112,21 +1120,21 @@
             "width": 1280,
             "height": 2560
           },
-          "assets/graphics/mid.png": {
-            "width": 1290,
-            "height": 516
-          },
-          "assets/graphics/mid-roll.png": {
-            "width": 1290,
-            "height": 5160
-          },
           "assets/graphics/max.png": {
-            "width": 1280,
-            "height": 512
+            "width": 640,
+            "height": 256
           },
           "assets/graphics/max-roll.png": {
-            "width": 1280,
-            "height": 5120
+            "width": 640,
+            "height": 2560
+          },
+          "assets/graphics/mid.png": {
+            "width": 650,
+            "height": 260
+          },
+          "assets/graphics/mid-roll.png": {
+            "width": 650,
+            "height": 2600
           }
         }
       },
@@ -1135,8 +1143,8 @@
           "valid": [
             {
               "id": 3,
-              "frame_width": 128,
-              "frame_height": 128,
+              "frame_width": 64,
+              "frame_height": 64,
               "roll": true
             }
           ],
@@ -1146,7 +1154,7 @@
     },
     {
       "id": "sheets-roll-frames-too-large",
-      "description": "Frames over 128 pixels may not have a roll image: the sheet is used, drawn level.",
+      "description": "Frames over 64 pixels may not have a roll image: the sheet is used, drawn level.",
       "section": "roll-images",
       "op": "load_sheets",
       "input": {
@@ -1194,21 +1202,21 @@
             "width": 1280,
             "height": 2560
           },
-          "assets/graphics/mid.png": {
-            "width": 1290,
-            "height": 516
-          },
-          "assets/graphics/mid-roll.png": {
-            "width": 1290,
-            "height": 5160
-          },
           "assets/graphics/max.png": {
-            "width": 1280,
-            "height": 512
+            "width": 640,
+            "height": 256
           },
           "assets/graphics/max-roll.png": {
-            "width": 1280,
-            "height": 5120
+            "width": 640,
+            "height": 2560
+          },
+          "assets/graphics/mid.png": {
+            "width": 650,
+            "height": 260
+          },
+          "assets/graphics/mid-roll.png": {
+            "width": 650,
+            "height": 2600
           }
         }
       },
@@ -1217,8 +1225,8 @@
           "valid": [
             {
               "id": 4,
-              "frame_width": 129,
-              "frame_height": 129,
+              "frame_width": 65,
+              "frame_height": 65,
               "roll": false
             }
           ],
@@ -1276,21 +1284,21 @@
             "width": 1280,
             "height": 2560
           },
-          "assets/graphics/mid.png": {
-            "width": 1290,
-            "height": 516
-          },
-          "assets/graphics/mid-roll.png": {
-            "width": 1290,
-            "height": 5160
-          },
           "assets/graphics/max.png": {
-            "width": 1280,
-            "height": 512
+            "width": 640,
+            "height": 256
           },
           "assets/graphics/max-roll.png": {
-            "width": 1280,
-            "height": 5120
+            "width": 640,
+            "height": 2560
+          },
+          "assets/graphics/mid.png": {
+            "width": 650,
+            "height": 260
+          },
+          "assets/graphics/mid-roll.png": {
+            "width": 650,
+            "height": 2600
           }
         }
       },
@@ -1360,21 +1368,21 @@
             "width": 1280,
             "height": 2560
           },
-          "assets/graphics/mid.png": {
-            "width": 1290,
-            "height": 516
-          },
-          "assets/graphics/mid-roll.png": {
-            "width": 1290,
-            "height": 5160
-          },
           "assets/graphics/max.png": {
-            "width": 1280,
-            "height": 512
+            "width": 640,
+            "height": 256
           },
           "assets/graphics/max-roll.png": {
-            "width": 1280,
-            "height": 5120
+            "width": 640,
+            "height": 2560
+          },
+          "assets/graphics/mid.png": {
+            "width": 650,
+            "height": 260
+          },
+          "assets/graphics/mid-roll.png": {
+            "width": 650,
+            "height": 2600
           }
         }
       },
@@ -1442,21 +1450,21 @@
             "width": 1280,
             "height": 2560
           },
-          "assets/graphics/mid.png": {
-            "width": 1290,
-            "height": 516
-          },
-          "assets/graphics/mid-roll.png": {
-            "width": 1290,
-            "height": 5160
-          },
           "assets/graphics/max.png": {
-            "width": 1280,
-            "height": 512
+            "width": 640,
+            "height": 256
           },
           "assets/graphics/max-roll.png": {
-            "width": 1280,
-            "height": 5120
+            "width": 640,
+            "height": 2560
+          },
+          "assets/graphics/mid.png": {
+            "width": 650,
+            "height": 260
+          },
+          "assets/graphics/mid-roll.png": {
+            "width": 650,
+            "height": 2600
           }
         }
       },
@@ -1524,21 +1532,21 @@
             "width": 1280,
             "height": 2560
           },
-          "assets/graphics/mid.png": {
-            "width": 1290,
-            "height": 516
-          },
-          "assets/graphics/mid-roll.png": {
-            "width": 1290,
-            "height": 5160
-          },
           "assets/graphics/max.png": {
-            "width": 1280,
-            "height": 512
+            "width": 640,
+            "height": 256
           },
           "assets/graphics/max-roll.png": {
-            "width": 1280,
-            "height": 5120
+            "width": 640,
+            "height": 2560
+          },
+          "assets/graphics/mid.png": {
+            "width": 650,
+            "height": 260
+          },
+          "assets/graphics/mid-roll.png": {
+            "width": 650,
+            "height": 2600
           }
         }
       },
@@ -1606,21 +1614,21 @@
             "width": 1280,
             "height": 2560
           },
-          "assets/graphics/mid.png": {
-            "width": 1290,
-            "height": 516
-          },
-          "assets/graphics/mid-roll.png": {
-            "width": 1290,
-            "height": 5160
-          },
           "assets/graphics/max.png": {
-            "width": 1280,
-            "height": 512
+            "width": 640,
+            "height": 256
           },
           "assets/graphics/max-roll.png": {
-            "width": 1280,
-            "height": 5120
+            "width": 640,
+            "height": 2560
+          },
+          "assets/graphics/mid.png": {
+            "width": 650,
+            "height": 260
+          },
+          "assets/graphics/mid-roll.png": {
+            "width": 650,
+            "height": 2600
           }
         }
       },
@@ -1688,21 +1696,21 @@
             "width": 1280,
             "height": 2560
           },
-          "assets/graphics/mid.png": {
-            "width": 1290,
-            "height": 516
-          },
-          "assets/graphics/mid-roll.png": {
-            "width": 1290,
-            "height": 5160
-          },
           "assets/graphics/max.png": {
-            "width": 1280,
-            "height": 512
+            "width": 640,
+            "height": 256
           },
           "assets/graphics/max-roll.png": {
-            "width": 1280,
-            "height": 5120
+            "width": 640,
+            "height": 2560
+          },
+          "assets/graphics/mid.png": {
+            "width": 650,
+            "height": 260
+          },
+          "assets/graphics/mid-roll.png": {
+            "width": 650,
+            "height": 2600
           }
         }
       },
@@ -1769,21 +1777,21 @@
             "width": 1280,
             "height": 2560
           },
-          "assets/graphics/mid.png": {
-            "width": 1290,
-            "height": 516
-          },
-          "assets/graphics/mid-roll.png": {
-            "width": 1290,
-            "height": 5160
-          },
           "assets/graphics/max.png": {
-            "width": 1280,
-            "height": 512
+            "width": 640,
+            "height": 256
           },
           "assets/graphics/max-roll.png": {
-            "width": 1280,
-            "height": 5120
+            "width": 640,
+            "height": 2560
+          },
+          "assets/graphics/mid.png": {
+            "width": 650,
+            "height": 260
+          },
+          "assets/graphics/mid-roll.png": {
+            "width": 650,
+            "height": 2600
           }
         }
       },
