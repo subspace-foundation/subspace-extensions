@@ -156,7 +156,7 @@ arena who holds the pack.
 
 ### `HUD_MARKER` (S2C, 0x04)
 
-Since 0.2.0. A marker on the map: an object such as a cart, a zone such as
+Since 0.2.0. A marker on the map: an object such as a beacon, a zone such as
 a hill, or a waypoint. A client keeps up to 16 markers, one for each `id`;
 a `HUD_MARKER` replaces the marker with its `id`, or removes it.
 
@@ -169,7 +169,7 @@ a `HUD_MARKER` replaces the marker with its `id`, or removes it.
 | 5 | 2 | u16 | `x` | World pixels, 0–16383. |
 | 7 | 2 | u16 | `y` | World pixels, 0–16383. |
 | 9 | 1 | u8 | `state` | 0 `idle`, 1 `moving`, 2 `contested`, 3 `returning`. Above 3 is `malformed`. |
-| 10 | 2 | u16 | `radius` | Pixels around it that count (the area that moves a cart, the size of a zone), 0–16383; 0 for none. |
+| 10 | 2 | u16 | `radius` | Pixels around it that count (the area that moves a beacon, the size of a zone), 0–16383; 0 for none. |
 
 It is `malformed` when `x`, `y` or `radius` is above 16383. A `remove`
 removes marker `id`; its other fields are ignored, and a server sends them
@@ -188,7 +188,7 @@ as `freq` `0xFFFF` and the rest 0.
 
 ### `HUD_TRACK` (S2C, 0x05)
 
-Since 0.2.0. Progress along a route, such as the path an escorted cart
+Since 0.2.0. Progress along a route, such as the route an escorted beacon
 follows, with its stops. There is at most one track; a `HUD_TRACK` replaces
 it, or removes it.
 

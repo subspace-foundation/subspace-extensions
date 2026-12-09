@@ -23,7 +23,7 @@ settings and a [HUD](#hud). Version 0.4.0 adds a
 [module manifest](#module-manifest) whose typed settings a setup wizard can
 fill in, the map's [named regions](#map-regions), the `flag.win` event,
 sounds on arena messages, and HUD [markers and a track](#hud) for objectives
-such as an escorted cart. Later versions add events and actions; existing
+such as an escorted beacon. Later versions add events and actions; existing
 ones keep their meaning.
 
 ## Compatibility
@@ -437,7 +437,7 @@ id = "escort"
 name = "Escort"
 version = "0.1.0"
 api = "0.4.0"
-summary = "Push the cart to the end of the track before time runs out."
+summary = "Escort the beacon along its route before time runs out."
 hud = "foundation.escort-hud"
 
 [[setting]]
@@ -452,10 +452,10 @@ max = 3600
 default = 300
 
 [[setting]]
-key = "CartPath"
+key = "BeaconRoute"
 type = "path"
-label = "Cart path"
-help = "The tiles the cart moves through, start to end."
+label = "Beacon route"
+help = "The tiles the beacon travels through, start to end."
 group = "Map"
 ```
 
