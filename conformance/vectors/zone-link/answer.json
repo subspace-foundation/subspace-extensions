@@ -1,7 +1,7 @@
 {
   "$schema": "../../schema/vectors.schema.json",
   "spec": "zone-link",
-  "spec_version": "0.1.0",
+  "spec_version": "0.3.0",
   "description": "A zone's answer to one request.",
   "cases": [
     {
@@ -162,7 +162,14 @@
               "list_arenas",
               "get_settings",
               "get_map",
-              "list_files"
+              "list_files",
+              "list_features",
+              "check_feature",
+              "install_feature",
+              "configure_feature",
+              "update_feature",
+              "remove_feature",
+              "feature_log"
             ],
             "scopes": [
               "read"
@@ -4051,7 +4058,14 @@
               "list_arenas",
               "get_settings",
               "get_map",
-              "list_files"
+              "list_files",
+              "list_features",
+              "check_feature",
+              "install_feature",
+              "configure_feature",
+              "update_feature",
+              "remove_feature",
+              "feature_log"
             ],
             "scopes": [
               "read"

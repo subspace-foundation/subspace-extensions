@@ -1,7 +1,7 @@
 ---
 id: extension-packet
 title: Extension packet and capability handshake
-version: 0.9.0
+version: 0.10.0
 status: draft
 ops: [decode, encode, check_ack, transport_limits, assemble_pack_list]
 errors: [truncated, wrong_type, unknown_proto, unknown_msg, length_mismatch, oversize, bad_pack_idx, malformed, not_offered]
@@ -159,6 +159,7 @@ page.
 | `0x18` | `SETTINGS` | S2C | yes | [SETTINGS and the rest](#settings-s2c-0x18-settings_set-c2s-0x19-settings_result-s2c-0x1a), body in [pack settings](pack-settings.md) (draft) |
 | `0x19` | `SETTINGS_SET` | C2S | yes | the same |
 | `0x1A` | `SETTINGS_RESULT` | S2C | yes | the same |
+| `0x1B` | `PACK_LIST_ADD` | S2C | yes | [PACK_LIST_ADD](#pack_list_add-s2c-0x1b) |
 
 A message sent in the wrong direction is ignored.
 
@@ -394,6 +395,50 @@ names it, as for any `pack_idx` not assigned in the session (see
 [`pack_idx`](#pack_idx)). A server following this page never sends either
 before the list, so this only guards against a broken or hostile one.
 
+### `PACK_LIST_ADD` (S2C, 0x1B)
+
+Since 0.10.0. A **catalogue update**: packs the zone added to its list during
+the session, for a client granted `pack_list`. Without it, a pack added while
+a player is online reaches them only at their next login.
+
+| Size | Type | Field | Meaning |
+|---|---|---|---|
+| 1 | u8 | `count` | Number of entries, 1–255; 0 is `malformed`. |
+| … | | packs | `count` entries as in `PACK_LIST`: a [pack entry](#pack-entry), `u8 pack_flags` and `u16 pack_idx`, with the same rules. `pack_idx` MUST be unique within the frame, otherwise `malformed`. |
+
+How the server sends it:
+
+- Only to a client it granted `pack_list`, and only after the last
+  `PACK_LIST` frame of that session's list. A client that did not offer
+  `pack_list` (a Continuum client, or any client without the extension)
+  never receives it, and its session is unchanged.
+- As reliable datagrams within the session's frame limit, never in a sized
+  transfer, for the reason given under `PACK_LIST`; as many frames as the
+  new entries need.
+- Each new pack gets a `pack_idx` not yet assigned in the session. An index
+  is never reused in a session, so a newer version of a pack already listed
+  is a new entry with a new index.
+- Before any frame that names the new `pack_idx`, and before the player can
+  enter an arena that requires the pack.
+
+A pack the zone takes off its list during a session is not announced: its
+`pack_idx` stays assigned, the server stops naming it, and an arena stops
+requiring it.
+
+```
+40 01 1b 00 ff ff 3a 00          header: PACK_LIST_ADD, control, len 58
+01                               1 entry
+0f 6578616d706c652e7061636b2d3033 01 00 00 00 03 00 03 × 32   "example.pack-03" 1.0.3
+02 02 00                         optional, pack_idx 2
+```
+
+The client adds the entries to its list as for `PACK_LIST`. A
+`PACK_LIST_ADD` before the list is complete, or one whose `pack_idx` is
+already in the list, is `malformed` and dropped whole. A client ignores it
+when it was not granted `pack_list`. As in `CAPS_ACK`, a client fetches a
+new required pack it lacks with `PACK_WANT` before entering an arena that
+requires it.
+
 ### `SETTINGS` (S2C, 0x18), `SETTINGS_SET` (C2S, 0x19), `SETTINGS_RESULT` (S2C, 0x1A)
 
 [Pack settings](pack-settings.md): the zone's settings for each pack in the
@@ -567,7 +612,7 @@ Vectors use these operations. Bytes are hex, as in
   (`"caps"`, `"caps_ack"`, `"pack_want"`, `"pack_blob"`, `"pack_unavailable"`,
   `"compressed"`, `"data"`, `"tile_layer"`, `"ship_visual"`, `"cmd_list_req"`,
   `"cmd_list"`, `"cmd_list_changed"`, `"pack_list"`, `"settings"`,
-  `"settings_set"`, `"settings_result"`) and `body` is:
+  `"settings_set"`, `"settings_result"`, `"pack_list_add"`) and `body` is:
   - `caps`: `{ "ext_protocol", "api_version", "caps", "packs" }`
   - `caps_ack`: `{ "ext_protocol", "caps", "packs" }`, each pack also with
     `"required"` (boolean) and `"pack_idx"`
@@ -580,6 +625,7 @@ Vectors use these operations. Bytes are hex, as in
   - `cmd_list_req`, `cmd_list`, `cmd_list_changed`: `{ "body_hex" }`
   - `settings`, `settings_set`, `settings_result`: `{ "body_hex" }`
   - `pack_list`: `{ "total", "packs" }`, each pack as in `caps_ack`
+  - `pack_list_add`: `{ "packs" }`, each pack as in `caps_ack`
   - `ship_visual`: `{ "pid", "radius_px", "ship_kind", "sprite_id",
     "sheet_pack_idx" }`, with `sprite_id` and `sheet_pack_idx` `null` when
     absent
@@ -609,11 +655,13 @@ Vectors use these operations. Bytes are hex, as in
   `PACK_LIST` frames a client received after a `CAPS_ACK` granting
   `pack_list`, in order, each as a datagram with frame limit `max_frame`
   (default 480). Decodes each frame (its errors apply; a frame other than
-  `PACK_LIST` is `malformed`) and adds it to the list as
-  [Assembling the list](#assembling-the-list) says. The first error is the
+  `PACK_LIST` or `PACK_LIST_ADD` is `malformed`) and adds it to the list as
+  [Assembling the list](#assembling-the-list) and
+  [PACK_LIST_ADD](#pack_list_add-s2c-0x1b) say. The first error is the
   result. Otherwise the result is `{ "complete", "total", "packs" }`: whether
-  the list holds `total` entries, the total, and the entries in arrival
-  order, each as in `caps_ack`.
+  the `PACK_LIST` frames brought the list to `total` entries, that total,
+  and every entry in arrival order, those of `PACK_LIST_ADD` included, each
+  as in `caps_ack`.
 
 ## Errors
 
@@ -648,6 +696,13 @@ Vectors use these operations. Bytes are hex, as in
   exactly as without the grant.
 
 ## Changes
+
+- **0.10.0** — Assigns msg `0x1B` to `PACK_LIST_ADD`, a catalogue update for
+  clients granted `pack_list`, so packs a zone adds during a session (for
+  example by installing a [feature](zone-link.md#feature-operations)) reach
+  players already online. `assemble_pack_list` accepts it. Sessions without
+  the grant, and Continuum clients, are unchanged. The decode vector for an
+  unassigned msg now uses `0x1C`.
 
 - **0.9.0** — Assigns capability `0x0C` to `pack_settings`, and msg `0x18`,
   `0x19` and `0x1A` to `SETTINGS`, `SETTINGS_SET` and `SETTINGS_RESULT`,

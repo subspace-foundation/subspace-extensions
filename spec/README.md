@@ -7,7 +7,7 @@ directory of conformance vectors, `conformance/vectors/<page id>/`.
 
 | Page | Version | Status | Vectors |
 |---|---|---|---|
-| [Extension packet and capability handshake](extension-packet.md) | 0.9.0 | draft | [extension-packet](../conformance/vectors/extension-packet/) |
+| [Extension packet and capability handshake](extension-packet.md) | 0.10.0 | draft | [extension-packet](../conformance/vectors/extension-packet/) |
 | [Voice Menu DATA messages](voice-menu.md) | 0.2.0 | draft | [voice-menu](../conformance/vectors/voice-menu/) |
 | [Lua sandbox](lua-sandbox.md) | 0.2.0 | draft | [lua-sandbox](../conformance/vectors/lua-sandbox/) |
 | [Lua client pack API](lua-client-api.md) | 0.14.0 | draft | [lua-client-api](../conformance/vectors/lua-client-api/) |
@@ -23,7 +23,7 @@ directory of conformance vectors, `conformance/vectors/<page id>/`.
 | [Command discovery](commands.md) | 0.1.0 | draft | [commands](../conformance/vectors/commands/) |
 | [Matchmaking DATA messages](matchmaking.md) | 0.1.0 | draft | [matchmaking](../conformance/vectors/matchmaking/) |
 | [Player card DATA messages](player-card.md) | 0.1.0 | draft | [player-card](../conformance/vectors/player-card/) |
-| [Zone link](zone-link.md) | 0.1.0 | draft | [zone-link](../conformance/vectors/zone-link/) |
+| [Zone link](zone-link.md) | 0.3.0 | draft | [zone-link](../conformance/vectors/zone-link/) |
 | [Hill DATA messages](hill.md) | 0.1.0 | draft | [hill](../conformance/vectors/hill/) |
 | [Bots DATA messages](bots.md) | 0.1.0 | draft | [bots](../conformance/vectors/bots/) |
 | [Pack settings](pack-settings.md) | 0.1.0 | draft | [pack-settings](../conformance/vectors/pack-settings/) |
