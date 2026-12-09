@@ -142,6 +142,50 @@
       ]
     },
     {
+      "id": "s-plus-order",
+      "description": "S + L: the equation still holds, but S must be less than the group order.",
+      "section": "verifying",
+      "op": "verify_signature",
+      "input": {
+        "archive_file": "feature-bundle/full.feature.zip",
+        "signature": "feature-bundle-signature 1\nkey 5e2e0aa6f5fa6cf91192bf0a45635bfbdc18ab607f28456c63e79ca7aa084601\nsig afa77f78788e92024b88b975149901522e23eec4e962e19e997c7edc0789b403b7da1f75b606d31242bed615d6a1eafc9b486b9bac29e1bf8165527bbe473715\n",
+        "keys": [
+          "5e2e0aa6f5fa6cf91192bf0a45635bfbdc18ab607f28456c63e79ca7aa084601"
+        ]
+      },
+      "expect": {
+        "ok": {
+          "valid": false,
+          "code": "bad_signature",
+          "where": null,
+          "message": "The signature does not match the bundle."
+        }
+      },
+      "tags": [
+        "negative",
+        "security"
+      ]
+    },
+    {
+      "id": "upper-case-trusted-key",
+      "description": "A trusted key written in upper case is the same key.",
+      "section": "verifying",
+      "op": "verify_signature",
+      "input": {
+        "archive_file": "feature-bundle/full.feature.zip",
+        "signature": "feature-bundle-signature 1\nkey 5e2e0aa6f5fa6cf91192bf0a45635bfbdc18ab607f28456c63e79ca7aa084601\nsig afa77f78788e92024b88b975149901522e23eec4e962e19e997c7edc0789b403ca062a189ca3c0ba6b21df72f7a70be89b486b9bac29e1bf8165527bbe473705\n",
+        "keys": [
+          "5E2E0AA6F5FA6CF91192BF0A45635BFBDC18AB607F28456C63E79CA7AA084601"
+        ]
+      },
+      "expect": {
+        "ok": {
+          "valid": true,
+          "key": "5e2e0aa6f5fa6cf91192bf0a45635bfbdc18ab607f28456c63e79ca7aa084601"
+        }
+      }
+    },
+    {
       "id": "upper-hex",
       "description": "Hex in capitals.",
       "section": "signature-file",

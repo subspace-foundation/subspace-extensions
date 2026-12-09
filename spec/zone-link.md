@@ -521,15 +521,20 @@ is ignored, and the zone tells its operator.
   `fetch_failed`. The zone stops reading at 8 MiB.
 - An archive whose SHA-256 is not `sha256` is `hash_mismatch`, and nothing
   in it is read.
+- The zone keeps the bytes it fetched, hashed and verified in memory or in a
+  file only its own user can write, and checks, unpacks and installs exactly
+  those bytes. It never fetches the bundle a second time, and never reads it
+  again from a path another user or process could write.
 
 ### Signatures and keys
 
 A zone installs only bundles signed by a publisher it trusts. It pins the
 publishers' Ed25519 public keys in `[Features] Keys`, a comma-separated list
-of 64-digit hex keys. The default is the Foundation's release key, which the
-server ships in its default configuration; a zone's operator may add keys or
-replace the list. An entry that is not 64 hex digits is ignored, and the
-zone tells its operator.
+of 64-digit hex keys, in upper or lower case (a zone compares them in lower
+case, as the signature file writes them). The default is the Foundation's
+release key, which the server ships in its default configuration; a zone's
+operator may add keys or replace the list. An entry that is not 64 hex
+digits is ignored, and the zone tells its operator.
 
 After the hash, still in `fetching`, the zone [verifies](feature-bundle.md#verifying)
 `signature` against those keys before it reads anything in the archive. Any
@@ -625,18 +630,24 @@ pack that was rolled back is never announced.
 
 Before the transaction, the zone writes a **journal** to stable storage:
 the op, the feature id, the [snapshot](#rollback), and the folders and pack
-archive it is about to add. It flushes the journal before it changes
-anything, and deletes it only when the op has succeeded or been rolled back.
+archive it is about to add. It writes the journal to a temporary file,
+flushes it to disk (`fsync`), renames it into place, and flushes the
+directory, all before it changes anything. It deletes the journal only when
+the op has succeeded or been rolled back.
 
-When the zone starts, it looks for a journal before it loads any module. If
-it finds one, the op did not finish: the zone rolls it back as in
+When the zone starts, it looks for a journal before it loads any module. A
+journal that cannot be read in full (a crash while writing it, before the
+rename) means nothing was changed: the zone deletes it, and any temporary
+journal file, and goes on. If it finds a whole journal, the op did not
+finish: the zone rolls it back as in
 [Rollback](#rollback), deletes the folders and archive the journal names and
 any unpacked folder under its features folder that no installed feature
 uses, writes the result to the [audit log](#audit-log) as
 `rolled_back_at_start`, and deletes the journal. An interrupted op is never
 completed at start: the site did not get `done`, and finds the zone as it
-was before the request. If that rollback fails, the zone starts
-[blocked](#rollback).
+was before the request. If that rollback fails, the zone sets
+[blocked](#rollback). A zone that is already blocked stays blocked, even when
+this rollback succeeds.
 
 ### Rollback
 
@@ -660,8 +671,12 @@ If the rollback itself fails, the zone answers `rollback_failed` with
 journal, and tells its operator. The zone is then **blocked**: every op that
 changes features is refused with `blocked`, until the operator repairs the
 zone and clears the state on the server itself (in ASSS-style servers, a
-command only sysops may use). `list_features` reports `"blocked": true`. The
-link never clears it.
+command only sysops may use). `list_features` reports `"blocked": true`.
+
+`blocked` is stored on its own in stable storage, apart from the journal, so
+it survives restarts, including one whose start-up rollback succeeds. Only
+the operator clears it; neither the link, nor a restart, nor a later
+successful op does.
 
 ### Audit log
 
@@ -927,7 +942,14 @@ it can check for itself.
   bundle, and a breached site can still install, update, configure or remove
   any signed bundle as a bound sysop would, within the zone's sources and
   `[uses]`. Keys are therefore few, kept offline by their publishers, and
-  replaced in `[Features] Keys` when one is lost. The sandbox, the `[uses]`
+  replaced in `[Features] Keys` when one is lost.
+- **Downgrades and revocation.** `update_feature` only moves forward, but a
+  sysop's binding can remove a feature and install an older signed version,
+  bugs and all; a zone's audit log shows it. There is no revocation of a
+  single bundle: to stop trusting what a key signed, the operator removes
+  that key from `[Features] Keys`, which refuses every bundle it signed from
+  then on (installed ones keep running until removed). Publishers who may
+  need to withdraw a version SHOULD sign with a key per release line. The sandbox, the `[uses]`
   limits and the audit log bound what such a bundle can do and show what
   was done.
 - **The site's side.** A site MUST send a feature op that changes features

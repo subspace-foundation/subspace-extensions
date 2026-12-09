@@ -540,7 +540,8 @@ A checker holds a list of **trusted keys**, each a 32-byte public key. It
 verifies a signature in this order, stopping at the first problem:
 
 1. The file follows [Signature file](#signature-file): `bad_signature_file`.
-2. Its `key` is one of the trusted keys, compared as bytes: `untrusted_key`.
+2. Its `key` is one of the trusted keys, compared as bytes (a list of
+   trusted keys may write their hex in either case): `untrusted_key`.
 3. The signature verifies for that key over [the message](#what-is-signed),
    by RFC 8032 section 5.1.7, with `S` less than the group order and the
    equation checked without the cofactor (`[S]B = R + [k]A`):
@@ -634,7 +635,8 @@ installed or updated.
   exactly when `unmet` is empty. The two halves of condition 1 are separate
   kinds, `server_api` first.
 - **`verify_signature`** — input `{ "archive_file", "signature", "keys" }`:
-  the archive, the signature file's text, and the trusted keys in hex.
+  the archive, the signature file's text, and the trusted keys in hex, upper
+  or lower case.
   Result `{ "valid": true, "key" }`, the key that signed it, or `{ "valid":
   false, "code", "where", "message" }` with a [signature](#verifying) code.
 - **`migrate`** — input `{ "feature_toml", "from_version", "settings" }`:
