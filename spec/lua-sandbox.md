@@ -1,7 +1,7 @@
 ---
 id: lua-sandbox
 title: Lua sandbox
-version: 0.2.0
+version: 0.3.0
 status: draft
 ops: [run]
 errors: []
@@ -132,8 +132,35 @@ a call run 5 000 iterations of a simple arithmetic loop, and MUST stop a call
 before 10 000 000 iterations. Work inside library functions called from the
 script (a sort comparator, a metamethod, a `gsub` callback) counts.
 
-A host SHOULD also measure CPU time: more than **20 ms of CPU per script per
-second** of host time is an overrun, like a budget error.
+### Per-second budget
+
+Across all its calls, a script may run about **1 000 000 VM instructions per
+second** of host time; a second over that is an overrun. It is approximate in
+the same way, with fixed margins: a host MUST let a script run 50 000
+iterations of a simple arithmetic loop in every second, spread over any number
+of calls, and MUST count an overrun before 100 000 000 iterations in one
+second.
+
+The budget counts work, not time, so a script gets the same budget on a busy
+or slow machine as on a quiet one. A host that measures time instead of
+counting instructions MUST use the time the script's thread actually ran
+(thread CPU time), never wall-clock time, which includes time the thread spent
+waiting for the operating system and other programs.
+
+### Wall-clock backstop
+
+Instructions do not fully count work done inside library functions, such as a
+long `gsub` or `string.rep`, so a host SHOULD also keep a wall-clock backstop:
+
+- a call still running after about **50 ms** of wall-clock time ends as
+  `budget`;
+- a script whose calls took more than about **200 ms** of wall-clock time in
+  one second of host time has an overrun for that second.
+
+This is a backstop, not the budget. Its limits are set well above what a
+healthy script takes even on a busy host, so that it stops only a script that
+holds its thread for a long time. Vectors do not test it, since they cannot
+control wall-clock time.
 
 ## Memory cap
 
@@ -208,8 +235,9 @@ console or error overlay and MAY rate-limit them.
 
 ## Overruns and disabling
 
-A call that ends in `budget` or `memory`, or a second over the CPU budget, is
-an **overrun**. On the third overrun within 60 seconds of host time, the
+A call that ends in `budget` or `memory`, or a second over the
+[per-second budget](#per-second-budget) or the
+[wall-clock backstop](#wall-clock-backstop), is an **overrun**. On the third overrun within 60 seconds of host time, the
 script is **disabled**: the host calls nothing more in it and drops its
 timers and messages. A client pack that is disabled stops drawing and sending;
 the player keeps flying, and the host tells them which pack stopped and why.
@@ -296,5 +324,9 @@ pattern, timer and API limits are exact.
 
 ## Changes
 
+- **0.3.0**: The per-second budget counts instructions (about 1 000 000 a
+  second) instead of 20 ms of CPU time, which hosts measured in wall-clock
+  time, so busy hosts stopped healthy scripts. Wall-clock time is kept only as
+  a backstop: 50 ms per call and 200 ms per second.
 - **0.2.0**: The `game` step.
 - **0.1.0**: First version.
