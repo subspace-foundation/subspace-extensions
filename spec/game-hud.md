@@ -1,7 +1,7 @@
 ---
 id: game-hud
 title: Game HUD DATA messages
-version: 0.1.0
+version: 0.2.0
 status: draft
 ops: [decode, encode]
 errors: [truncated, unknown_msg, malformed]
@@ -14,7 +14,9 @@ rounds) has state that players want on screen: which phase the game is in,
 the round, a clock, what to do, and the team scores. This page defines the
 bytes a server sends a HUD pack for that, inside
 [`DATA`](extension-packet.md#data-both-0x10) frames on the pack's
-`pack_idx`. It is generic: one HUD pack can show any mode, and a mode written
+`pack_idx`. Version 0.2.0 adds markers on the map (an object to escort, a
+zone to hold, a place to go) and a track that shows progress along a route
+with its stops. It is generic: one HUD pack can show any mode, and a mode written
 as a [server module](lua-server-api.md#hud) sends these messages through
 `hud.*` without building the bytes itself.
 
@@ -44,6 +46,8 @@ message defines are ignored, as in
 | `0x01` | `HUD_STATE` | S2C |
 | `0x02` | `HUD_BANNER` | S2C |
 | `0x03` | `HUD_POINT` | S2C |
+| `0x04` | `HUD_MARKER` | S2C, 0.2.0 |
+| `0x05` | `HUD_TRACK` | S2C, 0.2.0 |
 
 An unknown type is `unknown_msg`: the receiver ignores it. There are no
 client-to-server messages in this version; a server ignores `DATA` from a
@@ -150,6 +154,81 @@ comes in the next `HUD_STATE`.
 A server sends `HUD_BANNER` and `HUD_POINT` at once to every player in the
 arena who holds the pack.
 
+### `HUD_MARKER` (S2C, 0x04)
+
+Since 0.2.0. A marker on the map: an object such as a cart, a zone such as
+a hill, or a waypoint. A client keeps up to 16 markers, one for each `id`;
+a `HUD_MARKER` replaces the marker with its `id`, or removes it.
+
+| Offset | Size | Type | Field | Meaning |
+|---|---|---|---|---|
+| 0 | 1 | u8 | `type` | `0x04` |
+| 1 | 1 | u8 | `id` | 0–15. Above 15 is `malformed`. |
+| 2 | 1 | u8 | `kind` | 0 `remove`, 1 `object`, 2 `zone`, 3 `waypoint`. Above 3 is `malformed`. |
+| 3 | 2 | u16 | `freq` | The team it belongs to, for its colour, or `0xFFFF` for none. |
+| 5 | 2 | u16 | `x` | World pixels, 0–16383. |
+| 7 | 2 | u16 | `y` | World pixels, 0–16383. |
+| 9 | 1 | u8 | `state` | 0 `idle`, 1 `moving`, 2 `contested`, 3 `returning`. Above 3 is `malformed`. |
+| 10 | 2 | u16 | `radius` | Pixels around it that count (the area that moves a cart, the size of a zone), 0–16383; 0 for none. |
+
+It is `malformed` when `x`, `y` or `radius` is above 16383. A `remove`
+removes marker `id`; its other fields are ignored, and a server sends them
+as `freq` `0xFFFF` and the rest 0.
+
+```
+04                HUD_MARKER
+00                id 0
+01                object
+00 00             freq 0
+08 20             x 8200
+08 1f             y 7944
+01                moving
+60 00             radius 96
+```
+
+### `HUD_TRACK` (S2C, 0x05)
+
+Since 0.2.0. Progress along a route, such as the path an escorted cart
+follows, with its stops. There is at most one track; a `HUD_TRACK` replaces
+it, or removes it.
+
+| Offset | Size | Type | Field | Meaning |
+|---|---|---|---|---|
+| 0 | 1 | u8 | `type` | `0x05` |
+| 1 | 2 | u16 | `progress` | How far along, 0 (start) to 65535 (end). |
+| 3 | 2 | u16 | `freq` | The team advancing, or `0xFFFF` for none. |
+| 5 | 1 | u8 | `state` | 0 `idle`, 1 `moving`, 2 `contested`, 3 `returning`, 255 `none`: there is no track. Other values are `malformed`. |
+| 6 | 1 | u8 | `pushers` | How many players are moving it. |
+| 7 | 1 | u8 | `reached` | How many stops have been reached, 0–`stops`. |
+| 8 | 1 | u8 | `stops` | The number of stops, 0–16. |
+| 9 | 2 × `stops` | u16 | positions | Where each stop is, on the scale of `progress`, in increasing order. |
+
+It is `malformed` when `stops` is above 16, `reached` is above `stops`, or
+the positions are not in strictly increasing order. A `none` track removes
+the track; its other fields are ignored, and a server sends them as `freq`
+`0xFFFF`, the rest 0 and no stops.
+
+```
+05                HUD_TRACK
+00 60             progress 24576 (37.5%)
+01 00             freq 1
+01                moving
+03                3 pushers
+01                1 stop reached
+03                3 stops
+00 40 00 80 00 c0 at 16384, 32768, 49152
+```
+
+A server sends `HUD_MARKER` and `HUD_TRACK`:
+
+- when one changes, at most 10 times a second for each marker and for the
+  track, the latest value replacing one not yet sent;
+- and the current markers and track to a player within a second of entering
+  the arena or loading the pack.
+
+Markers and the track belong to the arena's game: a client drops them when
+the player leaves the arena.
+
 ## Client behaviour
 
 A pack SHOULD show the latest `HUD_STATE` in place of anything it shows on
@@ -166,6 +245,11 @@ player leaves the arena.
     `timer` is `null` (bit 0 clear) or `{ "ms", "running", "up" }`;
   - `{ "msg": "banner", "style": "info" | "win" | "alert", "freq", "ms", "text" }`;
   - `{ "msg": "point", "freq", "delta", "pid" }`;
+  - since 0.2.0, `{ "msg": "marker", "id", "kind": "object" | "zone" | "waypoint", "freq", "x", "y", "state", "radius" }`,
+    where `state` is `"idle"`, `"moving"`, `"contested"` or `"returning"`,
+    or `{ "msg": "marker", "id", "kind": "remove" }`;
+  - since 0.2.0, `{ "msg": "track", "progress", "freq", "state", "pushers", "reached", "stops": [ position, ... ] }`,
+    or `{ "msg": "track", "state": "none" }`;
 
   with `null` for a freq or pid of `0xFFFF`.
 - **`encode`**: input `{ "message" }` in the shape `decode` returns; the
@@ -183,14 +267,19 @@ player leaves the arena.
 ## Security considerations
 
 - Every length is bounded: a `HUD_STATE` is at most 123 bytes, a
-  `HUD_BANNER` 71 and a `HUD_POINT` 7, so a client never allocates for a
-  length it was sent.
+  `HUD_BANNER` 71, a `HUD_POINT` 7, a `HUD_MARKER` 12 and a `HUD_TRACK` 41,
+  and a client keeps at most 16 markers and one track, so it never
+  allocates for a length or a count it was sent.
 - Text is shown, never run or parsed for markup. A pack draws it as plain
   text.
-- A pack trusts no message for anything beyond drawing: these messages
-  carry no positions, and the server sends a banner only to the arena it
-  happened in.
+- A pack trusts no message for anything beyond drawing, and the server
+  sends these messages only to the arena they are about.
+- Markers carry positions the server module chooses to show, of objectives
+  rather than players. A module could put a marker on a player; that is its
+  author's choice, as with any `DATA` it sends, and a zone owner installs
+  modules knowingly.
 
 ## Changes
 
+- **0.2.0**: `HUD_MARKER` and `HUD_TRACK`.
 - **0.1.0**: First version.
