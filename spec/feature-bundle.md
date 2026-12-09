@@ -280,8 +280,8 @@ A zone that installs a bundle:
 - MUST give its module no ledger access unless `ledger` is set, and then no
   more than it declares: earnings past `earn_per_player_hour`, spending past
   `spend_per_player_hour` and items past `items_per_player_hour` for a player
-  in any hour, and any item not in `items`, are refused by the ledger, as its
-  own page defines;
+  in any hour, and any item not in `items`, are refused by the ledger, as the
+  [Lua server module API](lua-server-api.md#ledger) defines;
 - with `store = "none"`, MUST make `store.set` a runtime error and
   `store.get` return `nil` for the module;
 - MUST refuse to install it with a scope not in `scope`.
