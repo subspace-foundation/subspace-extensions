@@ -1,10 +1,10 @@
 ---
 id: lua-server-api
 title: Lua server module API
-version: 0.3.0
+version: 0.4.0
 status: draft
-ops: [run]
-errors: []
+ops: [run, parse_settings]
+errors: [bad_manifest, unbound]
 ---
 
 # Lua server module API
@@ -19,7 +19,11 @@ Version 0.1.0 had the events a Voice Menu module needs and the request
 pattern. Version 0.3.0 adds what a **game mode** needs (capture the flag,
 flag hold, king of the hill, lives, rounds): player state, map regions,
 flags and balls, teams, prizes, scores, the zone's own commands, per-arena
-settings and a [HUD](#hud). Later versions add events and actions; existing
+settings and a [HUD](#hud). Version 0.4.0 adds a
+[module manifest](#module-manifest) whose typed settings a setup wizard can
+fill in, the map's [named regions](#map-regions), the `flag.win` event,
+sounds on arena messages, and HUD [markers and a track](#hud) for objectives
+such as an escorted cart. Later versions add events and actions; existing
 ones keep their meaning.
 
 ## Compatibility
@@ -42,7 +46,9 @@ see nothing.
 | `balls` | 0.3.0: `list`, `place` ([Balls](#balls)) |
 | `command` | 0.3.0: `add` ([Commands](#commands)) |
 | `config` | 0.3.0: `get`, `int` ([Settings](#settings)) |
-| `hud` | 0.3.0: `state`, `banner`, `point` ([HUD](#hud)) |
+| `hud` | 0.3.0: `state`, `banner`, `point`; 0.4.0: `marker`, `track` ([HUD](#hud)) |
+| `settings` | 0.4.0: the module's typed settings ([Reading settings](#reading-settings)) |
+| `map` | 0.4.0: `regions`, `region`, `pick`, `contains` ([Map regions](#map-regions)) |
 
 Server scripts have no `oss` global. A module is tied to one pack id, set by
 the zone's configuration; its `DATA` traffic is that pack's.
@@ -71,6 +77,7 @@ the zone's configuration; its `DATA` traffic is that pack's.
 | `ball.fire` | player, ball | 0.3.0, notice |
 | `ball.goal` | player, ball, freq | 0.3.0, notice |
 | `arena.empty` | | 0.3.0, notice |
+| `flag.win` | freq, points | 0.4.0, notice |
 
 A player is the table `{ pid, name, ship, freq }`. Registering an unknown event
 name is a runtime error. Handlers of one event run in registration order,
@@ -137,6 +144,12 @@ module's arena for all of them.
   the server credits it to).
 - `arena.empty`: the last player left the module's arena. The module keeps
   running.
+- `flag.win`: since 0.4.0. A team won the arena's own flag game, the one its
+  configuration gives (not a flag game a module took with `flags.take`, which
+  decides its own wins). `freq` is the winning team and `points` the flag
+  reward the server gave each of its players for the win, 0 if none. It
+  runs after the server has given the reward, and before the flags are
+  reset for the next game.
 
 ### Requests
 
@@ -154,8 +167,11 @@ today.
   at most 472 bytes (more is a `limit` error). At most 100 sends per second of
   host time, counted as for client sends; further sends return `false`.
 - `server.message(pid, text)` sends a private chat message, and
-  `server.arena_message(text)` an arena message. The text is at most 200 bytes;
-  more is a `limit` error.
+  `server.arena_message(text[, sound])` an arena message. The text is at most
+  200 bytes; more is a `limit` error. Since 0.4.0 `sound` is the sound byte
+  classic clients play with the message, an integer 0–255 (0, the default,
+  is none); anything else is a `runtime` error. Which sound each number plays
+  is the client's.
 - `server.players()` returns a copy of the list of players in the arena.
 
 ## Player state
@@ -174,6 +190,30 @@ module's arena:
 - `server.now()` returns host time in milliseconds, the clock timers run
   on.
 - `server.arena()` returns the module's arena name.
+
+## Map regions
+
+Since 0.4.0. A map's named regions are its eLVL `REGN` chunks: each is a set
+of tiles with a name, as `region.enter` reports. `map` reads them; it is not
+an action and does not count against the quota. A tile is 16 × 16 world
+pixels, so tile `tx`, `ty` covers pixels `16 × tx` to `16 × tx + 15`.
+
+- `map.regions()` returns the names of the arena map's regions, sorted
+  bytewise.
+- `map.region(name)` returns `{ left, top, right, bottom, tiles }` for the
+  region: its bounding box in world pixels, `left` and `top` the corner of
+  its top-left tile and `right` and `bottom` one past its bottom-right
+  pixel, and `tiles` how many tiles it has. It returns `nil` for a name the
+  map has no region for.
+- `map.pick(name)` returns the world pixel `x`, `y` (two values) of the
+  centre of one of the region's tiles, `16 × tx + 8`, chosen at random with
+  each tile equally likely, or `nil` for an unknown region. A spawn point a
+  mode warps players to is one use.
+- `map.contains(name, x, y)` returns whether the tile holding the world
+  pixel `x`, `y` belongs to the region; `false` for an unknown region.
+
+`name` is a string and `x`, `y` integers 0–16383; anything else is a
+`runtime` error. Region names are matched exactly, case included.
 
 ## Actions since 0.3.0
 
@@ -285,6 +325,10 @@ are read-only to the module; a change reloads the module.
 - `key` is 1–64 bytes of letters, digits and `_`, and `default` a number;
   anything else is a `runtime` error.
 
+Since 0.4.0 a module with a [manifest](#module-manifest) declares its
+settings there and reads them, checked and typed, from
+[`settings`](#reading-settings).
+
 ### HUD
 
 `hud` sends [game HUD](game-hud.md) messages to every player in the arena
@@ -317,10 +361,47 @@ or `false` over the [action quota](#action-quota).
 - `hud.point(freq, delta[, pid])` sends `HUD_POINT`: `freq` 0–9999, `delta`
   a non-zero integer −32768 to 32767, `pid` 0–65534 or `nil`.
 
+Since 0.4.0, a module can mark objectives on the map and show progress along
+a track. The host keeps the last value of each marker and of the track, and
+sends them as the game HUD page says: on change, at most 10 times a second
+for each marker and for the track (a newer value replaces one not yet sent),
+and to players who enter the arena or load the HUD pack. When the module
+stops, the host removes its markers and track for the players holding the
+pack, as it drops its HUD state.
+
+- `hud.marker(id, t)` sets marker `id` (0–15) and sends `HUD_MARKER`.
+  Fields of `t`:
+
+  | Field | Value | Default |
+  |---|---|---|
+  | `kind` | `"object"`, `"zone"` or `"waypoint"` | `"object"` |
+  | `x`, `y` | world pixels, 0–16383 | required |
+  | `freq` | the team it belongs to, 0–9999, or `nil` | `nil` |
+  | `state` | `"idle"`, `"moving"`, `"contested"` or `"returning"` | `"idle"` |
+  | `radius` | pixels, 0–16383 | 0 |
+
+  `hud.marker(id, nil)` removes the marker. A wrong value is a `runtime`
+  error.
+- `hud.track(t)` sets the track and sends `HUD_TRACK`. Fields of `t`:
+
+  | Field | Value | Default |
+  |---|---|---|
+  | `progress` | how far along, 0–1 | 0 |
+  | `stops` | positions of the stops along the track, each 0–1, in increasing order, at most 16 | `{}` |
+  | `reached` | how many stops have been reached, 0 to the number of stops | 0 |
+  | `pushers` | players moving it, 0–255 | 0 |
+  | `freq` | the team advancing, 0–9999, or `nil` | `nil` |
+  | `state` | as for a marker | `"idle"` |
+
+  `progress` and each stop are sent as `round(value × 65535)`, halves up.
+  `hud.track(nil)` removes the track. More than 16 stops is a `limit`
+  error; any other wrong value a `runtime` error.
+
 ### Action quota
 
 `player.*`, `server.prize_arena`, `score.add`, `flags.place`, `flags.give`,
-`flags.remove`, `balls.place` and `hud.*` share a quota of **100 calls per
+`flags.remove`, `balls.place` and `hud.*` (`hud.marker` and `hud.track`
+included) share a quota of **100 calls per
 second** of host time, counted as for sends. A call over it returns `false`
 and does nothing. `server.send` keeps its own quota.
 
@@ -335,6 +416,141 @@ restarts. Where it is kept is up to the server.
   runtime error.
 - Keys and values together are at most 64 KiB per module; a `set` that would
   exceed that is a `limit` error and changes nothing.
+
+## Module manifest
+
+Since 0.4.0. A module MAY have a manifest, `module.toml`, beside its
+`main.lua`. It names the module and declares its settings with their types,
+so a setup wizard can show a form for them and the server can check the
+values before the module runs. A module without a manifest works as before:
+it reads its settings with `config.get` and `config.int`, and `settings` is
+empty.
+
+The manifest is TOML:
+
+```toml
+id = "escort"
+name = "Escort"
+version = "0.1.0"
+api = "0.4.0"
+summary = "Push the cart to the end of the track before time runs out."
+hud = "foundation.escort-hud"
+
+[[setting]]
+key = "RoundSecs"
+type = "int"
+label = "Round length"
+help = "Seconds attackers have to reach the first checkpoint."
+group = "Timing"
+unit = "seconds"
+min = 60
+max = 3600
+default = 300
+
+[[setting]]
+key = "CartPath"
+type = "path"
+label = "Cart path"
+help = "The tiles the cart moves through, start to end."
+group = "Map"
+```
+
+| Key | Value | Required |
+|---|---|---|
+| `id` | The module's name, as the zone's configuration gives it: 1–32 bytes of lower-case letters, digits, `-` and `_`. | yes |
+| `name` | What a wizard shows, 1–64 bytes. | yes |
+| `version` | The module's own version, `MAJOR.MINOR.PATCH`. | yes |
+| `api` | The version of this page the module is written for, `MAJOR.MINOR.PATCH`. | yes |
+| `summary` | One line on what it does, at most 200 bytes. | no |
+| `pack` | The pack id its `DATA` traffic uses when the zone's configuration names none. | no |
+| `hud` | The [HUD pack](game-hud.md) it is drawn for, when the zone's configuration names none. | no |
+| `setting` | The settings, an array of tables, at most 64. | no |
+
+A server refuses to load a module whose manifest is not valid TOML, breaks a
+rule on this page, has an `id` other than the module's name, or has an `api`
+the server does not implement (a newer minor version, or another major one),
+and says why in its module status. Keys the manifest does not define are
+ignored, so later versions can add some.
+
+### Settings schema
+
+Each `[[setting]]` table declares one setting of the arena's `[<module>]`
+section:
+
+| Key | Value | Default |
+|---|---|---|
+| `key` | The setting's name, 1–64 bytes of letters, digits and `_`. Two settings whose keys differ only in case are not allowed. | required |
+| `type` | One of the [setting types](#setting-types). | required |
+| `label` | What a wizard shows, 1–64 bytes. | required |
+| `help` | A sentence on what it does, at most 200 bytes. | `""` |
+| `group` | The heading a wizard shows it under, at most 32 bytes. | `""` |
+| `default` | The value used when the arena gives none, or one that is not valid, in the TOML form of its type. | see below |
+| `advanced` | A wizard hides it until asked. | `false` |
+| `show_if` | `{ key = "...", equals = ... }`: a wizard shows it only while the setting `key` (another setting of this manifest) has the value `equals`. | none |
+| range keys | As each type allows. | as each type says |
+
+Every setting of a type that is not map-bound MUST have a `default` that is
+a valid value. A map-bound setting may have none; it is then required.
+`advanced` and `show_if` are for the wizard only: the server reads every
+setting the same way whatever they say.
+
+### Setting types
+
+The text form is what the arena's configuration holds, with spaces around
+it and around each separator ignored. The TOML form is that of `default`.
+The value is what [`settings`](#reading-settings) gives the module.
+
+| Type | Text form | TOML form | Value | Range keys |
+|---|---|---|---|---|
+| `int` | an optional `-` and decimal digits | integer | integer | `min`, `max` (default −2147483648 and 2147483647), `unit` |
+| `number` | an optional `-`, decimal digits, and optionally `.` and more digits | integer or float | number | `min`, `max` (default ±1000000000), `unit` |
+| `bool` | `1`, `yes`, `true` or `on`; `0`, `no`, `false` or `off`; any case | boolean | boolean | |
+| `choice` | one of `choices`, any case | string | that choice, as `choices` spells it | `choices`: 1–32 distinct strings of 1–32 bytes, differing in more than case |
+| `text` | any text | string | string | `max`: 1–200 bytes, default 64 |
+| `freq` | decimal digits, 0–9999 | integer | integer | |
+| `region` | a region name | string | the name | |
+| `regions` | region names separated by `,` | array of strings | array of names | `min`, `max`: how many, 1–16, default 1 and 16 |
+| `staged_regions` | stages separated by `;`, each one or more region names separated by `,` | array of arrays of strings | array of stages, each an array of names | `min`, `max`: how many stages, 1–16, default 1 and 16; each stage has 1–8 names |
+| `point` | a tile `tx, ty`, each 0–1023 | `[tx, ty]` | `{ x, y }`, the tile's centre in world pixels | |
+| `path` | tiles separated by `;` | array of `[tx, ty]` | array of `{ x, y }` | `min`, `max`: how many tiles, 2–64, default 2 and 64 |
+| `stops` | point numbers of a path, from 0, separated by `,`, in increasing order | array of integers | array of integers | `path`: the key of a `path` setting, required; `min`, `max`: how many, 0–16, default 0 and 16 |
+
+The map-bound types are `region`, `regions`, `staged_regions`, `point`,
+`path` and `stops`. A value is valid when it has the text form, is within
+the range keys (`min` and `max` inclusive), names only regions the arena's
+map has (none twice in a `regions` value or in one stage), and, for
+`stops`, numbers only points of its path's value. A `text` value is valid
+UTF-8 of at most `max` bytes. A tile's centre is `16 × t + 8` on each axis.
+
+Range keys MUST be in range themselves, `min` at most `max`, and a `default`
+MUST have its type's TOML form and be within the range keys. A
+`show_if.key` MUST name another setting. `unit` is at most 16 bytes. A
+manifest that breaks any of these is refused.
+
+### Reading settings
+
+When the module loads, the server reads each setting in manifest order,
+except that a `stops` setting is read after the path it names:
+
+1. A value in the arena's `[<module>]` section, the key matched without
+   regard to case, is used if valid.
+2. Otherwise, the `default` is used if valid. A value that was there but
+   was not valid gives a warning, `invalid`. A map-bound `default` that
+   names something the map lacks is not valid.
+3. Otherwise (a map-bound setting with no valid value), the module does not
+   load, and the server's module status says which setting.
+
+A key in the section that the manifest does not declare gives a warning,
+`unknown`. The server shows the warnings in its module status, and keeps
+running the module. A missing value with a valid default is not a warning:
+defaults are what settings normally have.
+
+`settings` is a read-only table: `settings[key]` (by the manifest's
+spelling of `key`) is the value, or `nil` for a key the manifest does not
+declare. Assigning to it is a `runtime` error. A table value is a fresh copy
+each time it is read, so changing it changes nothing. Its contents cannot
+be listed with `pairs`; a module reads the keys it declared. `config.get`
+and `config.int` keep working and return the section's raw text.
 
 ## Lifecycle
 
@@ -421,6 +637,68 @@ Since 0.3.0, two more game steps decide delivery:
   with `from` and `args`; otherwise nothing runs. The outcome is that of a
   notice.
 
+### Operations since 0.4.0
+
+`host` may also have:
+
+| Member | Meaning | Default |
+|---|---|---|
+| `manifest` | The text of the module's `module.toml`. | none: no manifest |
+| `regions` | The map's regions: name → array of tiles `[tx, ty]`. | `{}` |
+
+With a `manifest`, the host reads the settings from `config` and `regions`
+as [`parse_settings`](#parse_settings) does before the main chunk runs. If
+they refuse (`bad_manifest` or `unbound`), the module does not load: the
+load outcome is `{ "error": "disabled" }` and every step is that of a module
+that is not running. Otherwise each warning is an effect at the start of the
+load outcome, in the order `parse_settings` lists them:
+`{ "setting_warning": { "key", "problem" } }`. The host's `api` is this
+page's version.
+
+`map.pick` on the test host is random, as on a server; vectors check it on
+one-tile regions or with `map.contains`. Effects of 0.4.0:
+
+- `{ "arena_message": { "text", "sound" } }` for an arena message with a
+  sound other than 0. Without one, the effect is `{ "arena_message": text }`
+  as before.
+- `{ "hud": payload_hex }` for `hud.marker` and `hud.track` too, one for
+  every call, without the rate limit.
+
+One more game step decides delivery:
+
+- `{ "game": "flag_win", "data": { "freq", "points" } }`, the arena's own
+  flag game won. If the module runs the arena's flag game
+  ([`flags.take`](#flags)), the arena has no flag game of its own and
+  nothing runs. Otherwise `flag.win` fires. The outcome is that of a
+  notice.
+
+### parse_settings
+
+**`parse_settings`** reads a module's settings by its manifest, as
+[Reading settings](#reading-settings) says. Input:
+
+| Member | Meaning |
+|---|---|
+| `manifest` | The text of `module.toml`. |
+| `config` | The arena's `[<module>]` section, key → text. Optional, default `{}`. |
+| `regions` | The names of the map's regions. Optional, default `[]`. |
+
+The result is `{ "values": { key: value }, "warnings": [ { "key", "problem" } ] }`,
+with every declared setting in `values` under the manifest's spelling of its
+key, values in the JSON form of the [`run` values](lua-sandbox.md#operations)
+(a point is `{ "x", "y" }`). `warnings` lists `invalid` warnings in manifest
+order, then `unknown` ones, with the key as the section spells it, sorted
+bytewise. The checks of the manifest's top-level keys apply too, except the
+`id` check against the module's name; an `api` above this page's version is
+`bad_manifest`.
+
+### Errors
+
+| Code | Meaning |
+|---|---|
+| `bad_manifest` | The manifest is not valid TOML or breaks a rule of [Module manifest](#module-manifest), [Settings schema](#settings-schema) or [Setting types](#setting-types). |
+| `unbound` | A map-bound setting has no valid value and no valid default. |
+
 ## Security considerations
 
 - Modules are code the zone owner installs; the sandbox still applies, so a
@@ -438,12 +716,25 @@ Since 0.3.0, two more game steps decide delivery:
   flooding players with warps, prizes or HUD messages.
 - Commands a module adds cannot replace the server's own, so a module
   cannot intercept staff commands.
+- A manifest is data: the server parses it without running anything, and
+  every length, count and range in it is bounded, so a wizard can show a
+  form for a module it has not run.
+- Settings are checked before the module runs, so a module gets values of
+  the types it declared, and a map-bound setting that the map cannot satisfy
+  stops the module from loading rather than leaving it to fail later.
 - `server.player` gives a module positions of every player in its arena.
   That is the server's own knowledge; a module sends a client only what its
   author chooses, and a zone owner installs modules knowingly.
 
 ## Changes
 
+- **0.4.0**: The [module manifest](#module-manifest), with typed settings a
+  wizard can fill in, read into [`settings`](#reading-settings);
+  [map regions](#map-regions) through `map.regions`, `map.region`,
+  `map.pick` and `map.contains`; the `flag.win` event and the `flag_win`
+  game step; a sound on `server.arena_message`; `hud.marker` and
+  `hud.track` ([game HUD](game-hud.md) 0.2.0); the `parse_settings`
+  operation.
 - **0.3.0**: Game modes: `player.ship`, `player.freq`, `player.spawn`,
   `region.*`, `flag.*`, `ball.*` and `arena.empty` events;
   [player state](#player-state); [actions](#actions-since-030) for teams,
