@@ -4563,6 +4563,839 @@
           ]
         }
       }
+    },
+    {
+      "id": "wallet-credit-adds-nothing",
+      "description": "A credit that adds nothing returns 0, 0 and changes and records nothing.",
+      "section": "calls",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 0,
+              "freq": 0
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 3,
+              "freq": 1
+            },
+            {
+              "pid": 3,
+              "name": "Spec Three",
+              "ship": 8,
+              "freq": 8025
+            }
+          ],
+          "store": {},
+          "ledger": {
+            "access": {
+              "earn_per_player_hour": 500,
+              "spend_per_player_hour": 200,
+              "items": [
+                "gate-badge",
+                "fuel"
+              ],
+              "items_per_player_hour": 3
+            },
+            "cap": {
+              "money": 300,
+              "exp": 300,
+              "items": 5
+            },
+            "catalog": {
+              "gate-badge": 2,
+              "fuel": 10,
+              "hull-plate": 1
+            },
+            "wallets": {
+              "1": {
+                "money": 4294967295,
+                "exp": 5,
+                "items": {}
+              }
+            }
+          }
+        },
+        "source": "local m, e = wallet.credit(1, { money = 10 }, 'r', { kind = 'kill' })\nreturn m, e, wallet.get(1)"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [
+              0,
+              0,
+              4294967295,
+              5
+            ],
+            "effects": []
+          },
+          "steps": []
+        }
+      }
+    },
+    {
+      "id": "wallet-integral-float",
+      "description": "A float with no fractional part is an integer.",
+      "section": "calls",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 0,
+              "freq": 0
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 3,
+              "freq": 1
+            },
+            {
+              "pid": 3,
+              "name": "Spec Three",
+              "ship": 8,
+              "freq": 8025
+            }
+          ],
+          "store": {},
+          "ledger": {
+            "access": {
+              "earn_per_player_hour": 500,
+              "spend_per_player_hour": 200,
+              "items": [
+                "gate-badge",
+                "fuel"
+              ],
+              "items_per_player_hour": 3
+            },
+            "cap": {
+              "money": 300,
+              "exp": 300,
+              "items": 5
+            },
+            "catalog": {
+              "gate-badge": 2,
+              "fuel": 10,
+              "hull-plate": 1
+            },
+            "wallets": {
+              "1": {
+                "money": 100,
+                "exp": 5,
+                "items": {
+                  "0": {
+                    "fuel": 4
+                  }
+                }
+              },
+              "2": {
+                "money": 0,
+                "exp": 0,
+                "items": {}
+              },
+              "3": {
+                "money": 50,
+                "exp": 0,
+                "items": {}
+              }
+            }
+          }
+        },
+        "source": "return wallet.credit(1, { money = 2.0 }, 'r')"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [
+              2,
+              0
+            ],
+            "effects": [
+              {
+                "wallet": {
+                  "pid": 1,
+                  "money": 2,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              }
+            ]
+          },
+          "steps": []
+        }
+      }
+    },
+    {
+      "id": "wallet-fractional",
+      "description": "A fractional amount is a runtime error.",
+      "section": "calls",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 0,
+              "freq": 0
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 3,
+              "freq": 1
+            },
+            {
+              "pid": 3,
+              "name": "Spec Three",
+              "ship": 8,
+              "freq": 8025
+            }
+          ],
+          "store": {},
+          "ledger": {
+            "access": {
+              "earn_per_player_hour": 500,
+              "spend_per_player_hour": 200,
+              "items": [
+                "gate-badge",
+                "fuel"
+              ],
+              "items_per_player_hour": 3
+            },
+            "cap": {
+              "money": 300,
+              "exp": 300,
+              "items": 5
+            },
+            "catalog": {
+              "gate-badge": 2,
+              "fuel": 10,
+              "hull-plate": 1
+            },
+            "wallets": {
+              "1": {
+                "money": 100,
+                "exp": 5,
+                "items": {
+                  "0": {
+                    "fuel": 4
+                  }
+                }
+              },
+              "2": {
+                "money": 0,
+                "exp": 0,
+                "items": {}
+              },
+              "3": {
+                "money": 50,
+                "exp": 0,
+                "items": {}
+              }
+            }
+          }
+        },
+        "source": "wallet.credit(1, { money = 2.5 }, 'r')"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "error": "runtime"
+          },
+          "steps": []
+        }
+      }
+    },
+    {
+      "id": "wallet-earn-zero",
+      "description": "With earn_per_player_hour 0 a credit is not_allowed.",
+      "section": "access-and-limits",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 0,
+              "freq": 0
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 3,
+              "freq": 1
+            },
+            {
+              "pid": 3,
+              "name": "Spec Three",
+              "ship": 8,
+              "freq": 8025
+            }
+          ],
+          "store": {},
+          "ledger": {
+            "access": {
+              "earn_per_player_hour": 0,
+              "spend_per_player_hour": 200,
+              "items": [
+                "gate-badge",
+                "fuel"
+              ],
+              "items_per_player_hour": 3
+            },
+            "cap": {
+              "money": 300,
+              "exp": 300,
+              "items": 5
+            },
+            "catalog": {
+              "gate-badge": 2,
+              "fuel": 10,
+              "hull-plate": 1
+            },
+            "wallets": {
+              "1": {
+                "money": 100,
+                "exp": 5,
+                "items": {
+                  "0": {
+                    "fuel": 4
+                  }
+                }
+              },
+              "2": {
+                "money": 0,
+                "exp": 0,
+                "items": {}
+              },
+              "3": {
+                "money": 50,
+                "exp": 0,
+                "items": {}
+              }
+            }
+          }
+        },
+        "source": "return wallet.credit(1, { money = 1 }, 'r')"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [
+              null,
+              "not_allowed"
+            ],
+            "effects": []
+          },
+          "steps": []
+        }
+      }
+    },
+    {
+      "id": "items-give-zero",
+      "description": "With items_per_player_hour 0 a give is not_allowed; a take still works.",
+      "section": "access-and-limits",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 0,
+              "freq": 0
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 3,
+              "freq": 1
+            },
+            {
+              "pid": 3,
+              "name": "Spec Three",
+              "ship": 8,
+              "freq": 8025
+            }
+          ],
+          "store": {},
+          "ledger": {
+            "access": {
+              "earn_per_player_hour": 500,
+              "spend_per_player_hour": 200,
+              "items": [
+                "gate-badge",
+                "fuel"
+              ],
+              "items_per_player_hour": 0
+            },
+            "cap": {
+              "money": 300,
+              "exp": 300,
+              "items": 5
+            },
+            "catalog": {
+              "gate-badge": 2,
+              "fuel": 10,
+              "hull-plate": 1
+            },
+            "wallets": {
+              "1": {
+                "money": 100,
+                "exp": 5,
+                "items": {
+                  "0": {
+                    "fuel": 4
+                  }
+                }
+              },
+              "2": {
+                "money": 0,
+                "exp": 0,
+                "items": {}
+              },
+              "3": {
+                "money": 50,
+                "exp": 0,
+                "items": {}
+              }
+            }
+          }
+        },
+        "source": "local n, c = items.give(1, 'fuel', 1, 'r')\nreturn n, c, items.take(1, 'fuel', 1, 'r')"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [
+              null,
+              "not_allowed",
+              3
+            ],
+            "effects": [
+              {
+                "item": {
+                  "pid": 1,
+                  "key": "fuel",
+                  "ship": 0,
+                  "delta": -1,
+                  "count": 3,
+                  "reason": "r"
+                }
+              }
+            ]
+          },
+          "steps": []
+        }
+      }
+    },
+    {
+      "id": "ledger-busy",
+      "description": "Twenty changing calls per 1000 ms; refusals don't count, and the window rolls.",
+      "section": "access-and-limits",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 0,
+              "freq": 0
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 3,
+              "freq": 1
+            },
+            {
+              "pid": 3,
+              "name": "Spec Three",
+              "ship": 8,
+              "freq": 8025
+            }
+          ],
+          "store": {},
+          "ledger": {
+            "access": {
+              "earn_per_player_hour": 1000000,
+              "spend_per_player_hour": 200,
+              "items": [
+                "gate-badge",
+                "fuel"
+              ],
+              "items_per_player_hour": 3
+            },
+            "cap": {
+              "money": 300,
+              "exp": 300,
+              "items": 5
+            },
+            "catalog": {
+              "gate-badge": 2,
+              "fuel": 10,
+              "hull-plate": 1
+            },
+            "wallets": {
+              "1": {
+                "money": 100,
+                "exp": 5,
+                "items": {
+                  "0": {
+                    "fuel": 4
+                  }
+                }
+              },
+              "2": {
+                "money": 0,
+                "exp": 0,
+                "items": {}
+              },
+              "3": {
+                "money": 50,
+                "exp": 0,
+                "items": {}
+              }
+            }
+          }
+        },
+        "source": "for i = 1, 25 do wallet.debit(1, { money = 1000 }, 'r') end\nfor i = 1, 20 do wallet.credit(1, { money = 1 }, 'r') end\nfunction f() return wallet.credit(1, { money = 1 }, 'r') end\nreturn f()",
+        "steps": [
+          {
+            "call": "f",
+            "args": [],
+            "at_ms": 999
+          },
+          {
+            "call": "f",
+            "args": [],
+            "at_ms": 1000
+          }
+        ]
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [
+              null,
+              "busy"
+            ],
+            "effects": [
+              {
+                "wallet": {
+                  "pid": 1,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 1,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 1,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 1,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 1,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 1,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 1,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 1,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 1,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 1,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 1,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 1,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 1,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 1,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 1,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 1,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 1,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 1,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 1,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 1,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              }
+            ]
+          },
+          "steps": [
+            {
+              "values": [
+                null,
+                "busy"
+              ],
+              "effects": []
+            },
+            {
+              "values": [
+                1,
+                0
+              ],
+              "effects": [
+                {
+                  "wallet": {
+                    "pid": 1,
+                    "money": 1,
+                    "exp": 0,
+                    "reason": "r",
+                    "notice": null
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "pstore-replace-at-cap",
+      "description": "Replacing a value counts only the new one.",
+      "section": "per-player-data",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 0,
+              "freq": 0
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 3,
+              "freq": 1
+            },
+            {
+              "pid": 3,
+              "name": "Spec Three",
+              "ship": 8,
+              "freq": 8025
+            }
+          ],
+          "store": {},
+          "ledger": {
+            "access": {
+              "earn_per_player_hour": 500,
+              "spend_per_player_hour": 200,
+              "items": [
+                "gate-badge",
+                "fuel"
+              ],
+              "items_per_player_hour": 3
+            },
+            "cap": {
+              "money": 300,
+              "exp": 300,
+              "items": 5
+            },
+            "catalog": {
+              "gate-badge": 2,
+              "fuel": 10,
+              "hull-plate": 1
+            },
+            "wallets": {
+              "1": {
+                "money": 100,
+                "exp": 5,
+                "items": {
+                  "0": {
+                    "fuel": 4
+                  }
+                }
+              },
+              "2": {
+                "money": 0,
+                "exp": 0,
+                "items": {}
+              },
+              "3": {
+                "money": 50,
+                "exp": 0,
+                "items": {}
+              }
+            }
+          }
+        },
+        "source": "pstore.set(1, 'k', string.rep('v', 4095))\npstore.set(1, 'k', string.rep('w', 4095))\nreturn pstore.get(1, 'k'):sub(1, 1), #pstore.get(1, 'k')"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [
+              "w",
+              4095
+            ],
+            "effects": []
+          },
+          "steps": []
+        }
+      }
     }
   ]
 }
