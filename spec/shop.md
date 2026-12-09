@@ -1,7 +1,7 @@
 ---
 id: shop
 title: Shop DATA messages
-version: 0.1.1
+version: 0.2.0
 status: draft
 ops: [decode, encode, handle]
 errors: [truncated, unknown_msg, malformed]
@@ -37,6 +37,11 @@ these messages under another id.
   radius) reaches its owner in the ordinary per-player settings packet, S2C
   `0x0F`, as it would without a pack. A changed radius or sprite reaches
   everyone else through [`SHIP_VISUAL`](ship-visual.md).
+- Since 0.2.0 a server may add the player's experience to `INVENTORY` and send
+  `REWARD`. Both are additions a 0.1 pack already ignores (bytes after a
+  message's fields, and an unknown type), so a server sends them to every pack
+  holder without asking which version the pack speaks. A pack that speaks 0.2
+  shows exp only when `INVENTORY` carries it.
 
 ## Payload
 
@@ -54,6 +59,7 @@ fields a message defines are ignored, as in
 | `0x12` | `INVENTORY` | S2C |
 | `0x13` | `RESULT` | S2C |
 | `0x14` | `COOLDOWN` | S2C |
+| `0x15` | `REWARD` | S2C (since 0.2.0) |
 
 An unknown type is `unknown_msg`: the receiver ignores it. A message received
 in the wrong direction is ignored.
@@ -150,13 +156,22 @@ a sized transfer. A `CATALOG` payload MUST NOT exceed 256 KiB.
 | 5 | 1 | u8 | `ship` | The hull this inventory is for, 0–7, or 8 when spectating. Above 8 is `malformed`. |
 | 6 | 2 | u16 | `item_count` | Number of entries. Must be 0 when `ship` is 8, otherwise `malformed`. |
 | 8 | 4 × n | | items | { `u16 item_id` 1–65535, `u16 count` 1–65535 }, ascending `item_id`. |
+| 8 + 4n | 4 | u32 | `exp` | Optional, since 0.2.0: the player's experience. |
 
 Items are held per hull: each of a player's eight ships has its own inventory,
 and `INVENTORY` shows the one for the ship the player is flying. An item id
 listed twice, out of order, or with `count` 0 is `malformed`.
 
+`exp` is present when at least 4 bytes follow the items; a payload that ends
+right after the items has no `exp` (a server that keeps none, or one older than
+0.2.0), and 1 to 3 bytes after the items are `truncated`. Like money, exp is
+zone-wide and the same in every hull. A server that keeps exp SHOULD send it in
+every `INVENTORY`.
+
 ```
 12 e8 03 00 00 01 01 00 03 00 01 00    money 1000, ship 1, item 3 × 1
+12 e8 03 00 00 01 01 00 03 00 01 00 2c 01 00 00
+                                       the same, with exp 300
 ```
 
 ### `RESULT` (S2C, 0x13)
@@ -204,6 +219,40 @@ on; its wording is the server's choice.
 The pack counts `remaining` down locally to draw the cooldown. It is a display
 only: the server decides when a use is allowed.
 
+### `REWARD` (S2C, 0x15)
+
+Since 0.2.0. Tells the player why their money or exp just changed, so the
+pack can show it ("+50 kill").
+
+| Offset | Size | Type | Field | Meaning |
+|---|---|---|---|---|
+| 0 | 1 | u8 | `type` | `0x15` |
+| 1 | 4 | i32 | `money_delta` | How much the money changed. |
+| 5 | 4 | i32 | `exp_delta` | How much the exp changed. |
+| 9 | 1 | u8 | `reason` | Below. |
+| 10 | 1 + n | str8 | `text` | 0–64 bytes. More is `malformed`. |
+
+`money_delta` and `exp_delta` are the change actually made, after any limit
+the server applies, and either may be negative (a penalty, or staff taking
+money away). Both 0 is `malformed`: a change of nothing is not sent.
+
+| Reason | Name | Meaning |
+|---|---|---|
+| 0 | `other` | None of the below, or not given. |
+| 1 | `kill` | The player killed a ship. |
+| 2 | `play_time` | Time spent playing. |
+| 3 | `objective` | A game objective: a flag game, a goal, a round won. |
+| 4 | `staff` | Staff changed the money or exp by hand. |
+
+Other reason values are reported as is and shown as `other`. `text` is
+optional detail the pack MAY show beside the amounts, such as the name of the
+ship killed; its wording is the server's choice. A pack shows a `REWARD` as a
+notice and takes the totals from `INVENTORY`, never by adding the deltas up.
+
+```
+15 32 00 00 00 0a 00 00 00 01 00    +50 money, +10 exp, kill, no text
+```
+
 ## Server behaviour
 
 ### When the server sends
@@ -213,8 +262,11 @@ only: the server decides when a use is allowed.
   down.
 - When the catalogue changes: `CATALOG` to every such player in the arena.
 - After a ship change: `INVENTORY` for the new hull, and its cooldowns.
-- When money or the inventory changes for any other reason (a reward, an
-  item expiring): `INVENTORY`.
+- When money, exp or the inventory changes for any other reason (a reward, an
+  item expiring): `INVENTORY`. Since 0.2.0, when the change is to money or exp
+  and the server can say why, it MAY send `REWARD` to that player first, then
+  `INVENTORY`. Requests (`BUY`, `SELL`, `USE`) are answered by `RESULT` and
+  never send `REWARD`.
 - After every `BUY`, `SELL` and `USE`: the messages the
   [request rules](#request-rules) list, in that order. After a successful
   `BUY` or `SELL` that changes the ship's settings, the server then sends the
@@ -273,7 +325,7 @@ carry over a ship change.
 
 - **`decode`** — input `{ "payload_hex" }`, the `DATA` payload. The result has
   `"msg"` (`"catalog_req"`, `"buy"`, `"sell"`, `"use"`, `"catalog"`,
-  `"inventory"`, `"result"`, `"cooldown"`) and the message's fields under
+  `"inventory"`, `"result"`, `"cooldown"`, `"reward"`) and the message's fields under
   their names in the tables above:
   - `buy`, `sell`: `req`, `item_id`, `count`; `use`: `req`, `item_id`.
   - `catalog`: `catalog_id`, `categories` as a list of
@@ -282,16 +334,18 @@ carry over a ship change.
     "max_count", "usable", "consumed", "cooldown", "props" }`, with `ships` a
     list of ship numbers ascending, `usable` and `consumed` booleans, and
     `props` a list of `{ "key", "delta" }`. Lists keep the wire order.
-  - `inventory`: `money`, `ship`, `items` as a list of `{ "item_id", "count" }`.
+  - `inventory`: `money`, `ship`, `items` as a list of `{ "item_id", "count" }`,
+    and `exp` only when the payload carries it.
   - `result`: `req`, `action` (`"buy"`, `"sell"`, `"use"`), `status` (the
     number), `item_id`, `message`.
   - `cooldown`: `item_id`, `remaining`.
+  - `reward`: `money_delta`, `exp_delta`, `reason` (the number), `text`.
 - **`encode`** — input `{ "message" }` in the shape `decode` returns; the
   result is `{ "payload_hex" }`. Encoding refuses what decoding would refuse.
 - **`handle`** — the request rules. Input
   `{ "catalog", "player", "allowed_here", "now", "request" }`: `catalog` in the
   shape `decode` returns; `player` is `{ "money", "ship", "items",
-  "cooldowns" }`, with `items` the current hull's inventory as in `INVENTORY`
+  "cooldowns" }` and, since 0.2.0, optionally `exp`, with `items` the current hull's inventory as in `INVENTORY`
   and `cooldowns` a list of `{ "item_id", "ready_at" }` (absolute ticks);
   `allowed_here` says whether buying and selling are allowed where the player
   is; `now` is the time in ticks; `request` is a `buy`, `sell` or `use`
@@ -300,7 +354,8 @@ carry over a ship change.
   in the same shape (`items` ascending by `item_id`; `cooldowns` ascending by
   `item_id`, only those with `ready_at` after `now`), and `send`, the list of
   messages the server sends in order, each in the shape `decode` returns,
-  with `message` `""` in `RESULT`.
+  with `message` `""` in `RESULT`. When `player` has `exp`, it is unchanged
+  and every `INVENTORY` in `send` carries it.
 
 ## Errors
 
@@ -321,11 +376,15 @@ carry over a ship change.
   wrap around.
 - A server SHOULD rate-limit requests per player, and MUST NOT send one
   player's inventory or money to another.
+- A server sends `REWARD` and exp only to the player they concern.
 - Strings from the server are shown to players as plain text, never
   interpreted as markup or commands.
 
 ## Changes
 
+- **0.2.0** — Optional `exp` at the end of `INVENTORY`, and the `REWARD`
+  message (money and exp deltas with a reason), so a pack can show a player's
+  exp and why their money changed. Both are ignored by 0.1 packs.
 - **0.1.1** — Vector fix: `encode-result-unknown-status` expected one 0x00 after the
   empty message that `RESULT` does not have. No change to the format.
 - **0.1.0** — First version.
