@@ -188,7 +188,7 @@ as `freq` `0xFFFF` and the rest 0.
 
 ### `HUD_TRACK` (S2C, 0x05)
 
-Since 0.2.0. Progress along a route, such as the route an escorted beacon
+Since 0.2.0. Progress along a path, such as the route an escorted beacon
 follows, with its stops. There is at most one track; a `HUD_TRACK` replaces
 it, or removes it.
 
