@@ -1,7 +1,7 @@
 {
   "$schema": "../../schema/vectors.schema.json",
   "spec": "shop",
-  "spec_version": "0.2.0",
+  "spec_version": "0.2.1",
   "description": "Since 0.2.0: exp in INVENTORY and the REWARD message.",
   "cases": [
     {
@@ -402,6 +402,21 @@
       },
       "expect": {
         "error": "malformed"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "decode-reward-type-only",
+      "description": "The REWARD type byte alone.",
+      "section": "reward-s2c-0x15",
+      "op": "decode",
+      "input": {
+        "payload_hex": "15"
+      },
+      "expect": {
+        "error": "truncated"
       },
       "tags": [
         "negative"
