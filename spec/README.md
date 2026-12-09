@@ -29,6 +29,7 @@ directory of conformance vectors, `conformance/vectors/<page id>/`.
 | [Pack settings](pack-settings.md) | 0.1.0 | draft | [pack-settings](../conformance/vectors/pack-settings/) |
 | [Name effects DATA messages](name-effects.md) | 0.1.0 | draft | [name-effects](../conformance/vectors/name-effects/) |
 | [Game HUD DATA messages](game-hud.md) | 0.2.0 | draft | [game-hud](../conformance/vectors/game-hud/) |
+| [Feature bundles](feature-bundle.md) | 0.1.0 | draft | [feature-bundle](../conformance/vectors/feature-bundle/) |
 
 Add a row to the table when a page merges.
 
