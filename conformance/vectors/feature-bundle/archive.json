@@ -224,6 +224,28 @@
       }
     },
     {
+      "id": "too-large",
+      "description": "An archive one byte over 8 MiB, made by appending zero bytes.",
+      "section": "limits",
+      "op": "check_feature",
+      "input": {
+        "archive_file": "feature-bundle/full.feature.zip",
+        "append_zeros": 8386283
+      },
+      "expect": {
+        "ok": {
+          "valid": false,
+          "code": "too_large",
+          "where": null,
+          "message": "The bundle is 8388609 bytes; bundles may be at most 8 MiB (8388608 bytes)."
+        }
+      },
+      "tags": [
+        "negative",
+        "security"
+      ]
+    },
+    {
       "id": "not-a-zip",
       "description": "Plain text is not a bundle.",
       "section": "archive-problems",
@@ -445,6 +467,67 @@
       },
       "tags": [
         "negative"
+      ]
+    },
+    {
+      "id": "pack-too-large",
+      "description": "An embedded pack one byte over 4 MiB.",
+      "section": "limits",
+      "op": "check_feature",
+      "input": {
+        "archive_file": "feature-bundle/pack-too-large.feature.zip"
+      },
+      "expect": {
+        "ok": {
+          "valid": false,
+          "code": "file_too_large",
+          "where": "pack/example.beacon-hud-0.2.0.zip",
+          "message": "pack/example.beacon-hud-0.2.0.zip is 4194305 bytes; it may be at most 4194304 bytes."
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "media-too-large",
+      "description": "A picture one byte over 1 MiB.",
+      "section": "limits",
+      "op": "check_feature",
+      "input": {
+        "archive_file": "feature-bundle/media-too-large.feature.zip"
+      },
+      "expect": {
+        "ok": {
+          "valid": false,
+          "code": "file_too_large",
+          "where": "media/shot.png",
+          "message": "media/shot.png is 1048577 bytes; it may be at most 1048576 bytes."
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "manifest-too-large",
+      "description": "A feature.toml over 64 KiB.",
+      "section": "limits",
+      "op": "check_feature",
+      "input": {
+        "archive_file": "feature-bundle/manifest-too-large.feature.zip"
+      },
+      "expect": {
+        "ok": {
+          "valid": false,
+          "code": "file_too_large",
+          "where": "feature.toml",
+          "message": "feature.toml is 65917 bytes; it may be at most 65536 bytes."
+        }
+      },
+      "tags": [
+        "negative",
+        "security"
       ]
     },
     {

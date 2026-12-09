@@ -96,6 +96,7 @@ capitals. A path that breaks a rule is `unsafe_path`.
 | Files | 512 | `too_many_files` |
 | One script in `server/` | 256 KiB (262 144 bytes), declared size | `script_too_large` |
 | The pack archive | 4 MiB (4 194 304 bytes), declared size | `file_too_large` |
+| `feature.toml`, `server/module.toml` | 64 KiB (65 536 bytes) each, declared size | `file_too_large` |
 | `README.md`, `CHANGELOG.md` | 64 KiB (65 536 bytes) each, declared size | `file_too_large` |
 | One file in `media/` | 1 MiB (1 048 576 bytes), declared size | `file_too_large` |
 | Files in `media/` | 16 | `too_many_files` |
@@ -126,7 +127,7 @@ server = ["ledger>=1"]
 features = []
 
 [uses]
-ledger = { earn_per_player_hour = 500, spend = false, items = [] }
+ledger = { earn_per_player_hour = 500, items = ["gate-badge"], items_per_player_hour = 3 }
 store = "module"
 scope = ["arena"]
 
@@ -149,7 +150,11 @@ scope = ["arena"]
 | `[uses]` | no | table | See [Uses](#uses). |
 | `[migrate]` | no | table | See [Migrate](#migrate). |
 
-Fields this page does not define are ignored, so later versions can add them.
+Top-level fields this page does not define are ignored, so later versions can
+add them. Inside `pack` and `[requires]` an unknown key is `unknown_key`, and
+inside `[uses]` it is `bad_uses`: those tables decide what a zone checks and
+allows, so a key a reader does not understand must not be passed over as if it
+were met.
 In an archive, `module` is set exactly when `server/` holds files
 (`module_missing`, `module_undeclared`), and `pack` is set exactly when
 `pack/` holds files (`pack_missing`, `pack_undeclared`).
@@ -173,6 +178,30 @@ The module's version is the bundle's: `server/module.toml`'s `version` MUST
 equal `version` (`version_mismatch`). The module has no identity apart from
 its bundle.
 
+### Module identity
+
+The module's `id` in `server/module.toml` is where the zone keeps its
+[settings](lua-server-api.md#reading-settings) and its
+[saved data](lua-server-api.md#saved-data). A module that took another
+module's id would read and write that module's data, so:
+
+- A zone MUST refuse to install a bundle whose module id is already used by a
+  module of another feature, or by a module the zone runs without a feature,
+  native modules included (`module_taken` in
+  [Resolving](#resolving-against-a-zone)).
+- An update MUST keep the module id of the installed version, and a bundle
+  whose installed version had a module MUST still have one (`module_changed`).
+
+### Data on update and removal
+
+- Updating a feature MUST NOT change the module's saved data or any ledger
+  balance or item. `[migrate]` changes settings only: it renames and drops
+  setting keys, and nothing else.
+- Removing a feature stops its module and removes its settings. It MUST NOT
+  change ledger balances or items. The zone keeps the module's saved data
+  under its module id, so reinstalling the feature finds it; deleting that
+  data is a separate act of the zone's owner, outside this page.
+
 ### Requires
 
 | Key | Type | Rule |
@@ -184,6 +213,10 @@ its bundle.
 
 `client_api` is for catalogues: a zone does not run the pack, so it does not
 check it. A client checks the pack's own `api_version` when it loads it.
+
+Any other key in `[requires]` is `unknown_key`. Within `[requires]`, keys are
+checked in the order of the table above, then unknown keys in byte order; the
+same holds for `pack`.
 
 #### Version ranges
 
@@ -226,23 +259,29 @@ label.
 |---|---|---|
 | `ledger` | table | The module's use of the zone's ledger, if any. Allowed only when `[requires] server` names `ledger` (`ledger_not_required`). |
 | `ledger.earn_per_player_hour` | integer | 0–1000000: the most the module may give one player in one hour. Default 0. |
-| `ledger.spend` | boolean | Whether the module may take from players. Default `false`. |
+| `ledger.spend_per_player_hour` | integer | 0–1000000: the most the module may take from one player in one hour. Default 0: it may not take. |
 | `ledger.items` | list of text | Item ids the module may give or take, each 1–32 of `a`–`z`, `0`–`9`, `_`, `-`. At most 32. Default `[]`. |
+| `ledger.items_per_player_hour` | integer | 0–1000: the most items, counted one by one over all of `items`, the module may give one player in one hour. Default 0. |
 | `store` | text | `"none"` or `"module"`: whether the module keeps [saved data](lua-server-api.md#saved-data). Default `"none"`. |
 | `scope` | list of text | Where it may be installed: one or both of `"zone"` (every arena, including new ones) and `"arena"` (chosen arenas), no repeats. Default `["zone", "arena"]`. |
 
-A key or value that breaks a rule is `bad_uses`, and so is a key `[uses]` or
-`ledger` does not define: unlike other fields, an unknown use is refused,
-because a zone cannot enforce a limit it does not know. Values are checked in
-the order of the table, then unknown keys in byte order; `scope` may not be
-empty.
+A value of the wrong type is `wrong_type`, as for every field. A value of the
+right type that breaks a rule is `bad_uses`, and so is a key `[uses]` or
+`ledger` does not define: an unknown use is refused, because a zone cannot
+enforce a limit it does not know. Values are checked in the order of the
+table, then unknown keys in byte order; `scope` may not be empty.
+
+An **hour** here is any 60 minutes: a cap holds over every window of 3600
+seconds, not per clock hour, so a module cannot pay twice across the turn of
+an hour. Amounts are in the ledger's own unit, as its page defines.
 
 A zone that installs a bundle:
 
 - MUST give its module no ledger access unless `ledger` is set, and then no
-  more than it declares: earnings past `earn_per_player_hour` for a player in
-  any hour, any spending when `spend` is `false`, and any item not in `items`
-  are refused by the ledger, as its own page defines;
+  more than it declares: earnings past `earn_per_player_hour`, spending past
+  `spend_per_player_hour` and items past `items_per_player_hour` for a player
+  in any hour, and any item not in `items`, are refused by the ledger, as its
+  own page defines;
 - with `store = "none"`, MUST make `store.set` a runtime error and
   `store.get` return `nil` for the module;
 - MUST refuse to install it with a scope not in `scope`.
@@ -267,17 +306,27 @@ member, a bad key, a key renamed to itself, or a version above `version` is
 this bundle's version `N` applies, in increasing version order, every entry
 whose version `V` has `I < V ≤ N`. For each entry, in this order:
 
-1. Each `rename` pair, in byte order of the old key: a setting whose key
-   matches the old key without regard to case is renamed to the new key, keeping its value. If a
-   setting with the new key (any case) is already there, it is kept and the
-   old one is dropped instead; that is a `conflict`.
-2. Each `drop` key: a setting whose key matches it without regard to case is
-   removed.
+1. Each `rename` pair, in byte order of the old key. The settings whose keys
+   match the old key without regard to case are taken in byte order of their
+   keys. If no setting matches the new key (in any case), the first is
+   renamed to the new key, keeping its value. Every other match is dropped
+   and is a `conflict`: when a setting with the new key is already there it
+   is kept and all the matches are conflicts, and when a section spells the
+   old key more than one way (`RoundTime` and `roundtime`) only the first is
+   renamed.
+2. Each `drop` key: every setting whose key matches it without regard to case
+   is removed, in byte order of their keys.
 
 A zone applies this to each arena's section, then checks the result against
 the new module's settings as [Reading settings](lua-server-api.md#reading-settings)
 says. Settings the new manifest does not declare give their usual `unknown`
 warnings.
+
+A zone MUST write the updated settings and the new installed version together,
+in one step that either happens whole or not at all. Then an update that is
+interrupted leaves the old version and the old settings, and is run again from
+the same `I`; it never runs a second time from an `I` the settings have
+already moved past.
 
 ## Checking a bundle
 
@@ -293,7 +342,8 @@ Publishers' tools, catalogues and zones all apply the same checks.
    [path rules](#paths) (`unsafe_path`), duplicates (`duplicate_path`), the
    [layout](#archive-layout) (`unexpected_path`), [file types](#file-types)
    (`file_type`), and the [limits](#limits) for one file (`script_too_large`,
-   `file_too_large`). A directory entry is checked for the first five only.
+   `file_too_large`). A directory entry is checked for the first five only,
+   with its trailing `/` removed for the path rules.
    The pack format's [zip rules](pack-format.md#zip-rules) apply unchanged.
 5. More than 16 files in `media/`: `too_many_files`.
 6. The declared uncompressed sizes add up to more than 16 MiB:
@@ -318,9 +368,13 @@ Publishers' tools, catalogues and zones all apply the same checks.
        equal (`module_pack_mismatch`).
 12. With a pack:
     1. the archive's SHA-256 equals `pack.sha256` (`pack_hash`);
-    2. the archive passes the pack format's [archive checks](pack-format.md#archive-checks),
-       with the checker's script API and extension protocol set to the
-       highest it knows (`pack_invalid`);
+    2. the archive passes the pack format's [archive checks](pack-format.md#archive-checks)
+       (`pack_invalid`). The pack format's
+       [compatibility gates](pack-format.md#compatibility-gates)
+       (`api_unsupported`, `protocol_unsupported`) are not applied: they
+       depend on the client reading the pack, which `[requires] client_api`
+       describes, so a zone, a catalogue and a publisher's tool give the same
+       result for the same bundle;
     3. its manifest's `pack_id`, `version` and `cosmetic` equal `pack.id`,
        `pack.version` and `pack.cosmetic` (`pack_mismatch`).
 
@@ -410,6 +464,7 @@ keys.
 | `invalid_version` | {f} "{v}" is not a version like "1.0.0" (each part at most 65535). |
 | `bad_length` | {f} must be {lo} to {hi} characters long. |
 | `too_many` | {f} may list at most {n} entries. |
+| `unknown_key` | {f} has no key "{v}". |
 | `bad_homepage` | homepage must be a web address starting with https:// or http://. |
 | `bad_module` | module must be "server/". |
 | `bad_sha256` | pack.sha256 must be a 64-character lowercase SHA-256. |
@@ -425,7 +480,8 @@ Placeholders: `{f}` is the field's dotted name (`pack.id`, `requires.server_api`
 `requires.server entry` for one item of that list, `each of authors` for one
 author); `{v}` is the offending value as written; `{t}` is `text`, `a whole
 number`, `a list of text`, `a table` or `true or false`; `{lo}`, `{hi}`, `{n}`
-are decimal numbers. `where` is the field's dotted name without ` entry` or
+are decimal numbers. For `unknown_key`, `{f}` is `pack` or `requires` and
+`{v}` the key. `where` is the field's dotted name without ` entry` or
 `each of ` (`requires.server`, `authors`), or `migrate` for `bad_migrate`.
 For `bad_requires`, `{s}` is `a module` or `a pack`; `missing_field` covers
 `requires.server_api` missing from a bundle with a module. For `bad_uses`,
@@ -458,11 +514,14 @@ A bundle can run in the zone, in a scope, when all of these hold:
    `[requires] server_api`, and the zone implements the module's `api` by the
    rule in [Module manifest](lua-server-api.md#module-manifest) (same major,
    minor no newer).
-2. **`capability`**: each `[requires] server` entry is satisfied: the zone has
+2. **`module_taken`**, **`module_changed`**: the [module identity](#module-identity)
+   rules hold. A zone lists every module it runs by id, with the feature that
+   installed it, or none.
+3. **`capability`**: each `[requires] server` entry is satisfied: the zone has
    the capability, at the version given or newer.
-3. **`feature`**: each `[requires] features` entry is satisfied: the feature
+4. **`feature`**: each `[requires] features` entry is satisfied: the feature
    is installed, at a version in the range.
-4. **`scope`**: the scope asked for is in `[uses] scope`.
+5. **`scope`**: the scope asked for is in `[uses] scope`.
 
 A zone MUST refuse to install a bundle that does not resolve, and MUST NOT
 start its module. A catalogue SHOULD list a bundle a zone cannot run with its
@@ -480,10 +539,13 @@ installed or updated.
   [table](#manifest-fields) with defaults filled in: `null` for absent
   `homepage`, `module` and `pack`; `requires` with `server_api` and
   `client_api` (`null` when absent), `server` and `features`; `uses` with
-  `ledger` (`null` when absent, else all three members), `store` and
+  `ledger` (`null` when absent, else all four members), `store` and
   `scope`; `migrate` as a table of version → `{ "rename", "drop" }` with
   both members (`{}` and `[]` when absent); `pack` with `cosmetic`.
-- **`check_feature`** — input `{ "archive_file" }`. Result `{ "valid": true,
+- **`check_feature`** — input `{ "archive_file" }`, and optionally
+  `"append_zeros"`: a number of zero bytes the harness appends to the file's
+  bytes before checking, so a vector can describe an archive over 8 MiB
+  without the repository holding one. Result `{ "valid": true,
   "archive_sha256_hex", "feature", "module", "pack" }`, where `feature` is as
   for `parse_feature`, `module` is `{ "id", "version", "api" }` from
   `server/module.toml` or `null`, and `pack` is `{ "path",
@@ -491,18 +553,26 @@ installed or updated.
   `null`; or the invalid shape. For `module_invalid` and `pack_invalid` the
   invalid result also has `"inner"`: the inner problem's code, `bad_manifest`
   or a pack format code.
-- **`resolve`** — input `{ "feature_toml", "module_api", "zone", "scope" }`.
-  `feature_toml` is a valid manifest's text; `module_api` is the module's
-  `api` (`null` without a module); `zone` is `{ "server_api", "capabilities":
-  { name: version }, "features": { id: version } }`; `scope` is `"zone"` or
+- **`resolve`** — input `{ "feature_toml", "module_id", "module_api", "zone",
+  "scope" }`. `feature_toml` is a valid manifest's text; `module_id` and
+  `module_api` are the module's `id` and `api` (`null` without a module);
+  `zone` is `{ "server_api", "capabilities": { name: version }, "features":
+  { id: version }, "modules": { module id: feature id or null } }`, where
+  `features` holds the installed version of each feature, this one included
+  when this is an update; `scope` is `"zone"` or
   `"arena"`. Result `{ "runnable", "unmet" }`: `unmet` lists every condition
   that does not hold, in the order of [Resolving](#resolving-against-a-zone)
   and then of the entries, each `{ "kind", "name", "need", "have" }`. `kind`
-  is `server_api`, `module_api`, `capability`, `feature` or `scope`. `name`
-  is the capability or feature, or `null`. `need` is the requirement as
+  is `server_api`, `module_api`, `module_taken`, `module_changed`,
+  `capability`, `feature` or `scope`. `name` is the capability or feature,
+  the module id for `module_taken`, or `null`. `need` is the requirement as
   written (for `module_api`, the module's `api`; for `scope`, the scope
-  asked for), and `have` is the zone's value as text, or `null` when it has
-  none (for `scope`, the allowed scopes joined by `,`). `runnable` is `true`
+  asked for; for `module_taken`, this feature's id; for `module_changed`,
+  the installed module id, one entry per installed module id in byte order),
+  and `have` is the zone's value as text, or `null` when it has none (for
+  `scope`, the allowed scopes joined by `,`; for `module_taken`, the feature
+  that owns the id, or `null` for a module without a feature; for
+  `module_changed`, this bundle's module id or `null`). `runnable` is `true`
   exactly when `unmet` is empty. The two halves of condition 1 are separate
   kinds, `server_api` first.
 - **`migrate`** — input `{ "feature_toml", "from_version", "settings" }`:
@@ -541,6 +611,15 @@ result that says it is invalid. So this page defines no error codes.
   install another bundle, so one bundle cannot pull in others on its own.
 - `[migrate]` only renames and drops keys in the feature's own section; it
   cannot write a value, or touch another module's settings.
+- Nothing in a bundle decides who may install it, or where. Only a zone's
+  owner installs a feature, through the [zone link](zone-link.md); the
+  install request, not the bundle, says whether its pack is Required or
+  Optional for players, and public arenas follow the pack format's
+  [zone declaration](pack-format.md#zone-declaration) rule for that. A bundle can only narrow what it is allowed, through `[uses] scope`.
+- A module id is the key to a module's settings and saved data, so a bundle
+  cannot take an id another module uses, and an update cannot change it
+  ([Module identity](#module-identity)). Updates and removal never touch
+  saved data or ledger balances.
 - Signing is not in this version. A catalogue pins a bundle by the SHA-256 of
   its archive, and a zone refuses a bundle whose hash is not the one it was
   asked to install.

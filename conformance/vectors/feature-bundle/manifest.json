@@ -10,7 +10,7 @@
       "section": "manifest-fields",
       "op": "parse_feature",
       "input": {
-        "feature_toml": "id = \"example.beacon-run\"\nversion = \"0.2.0\"\nname = \"Beacon run\"\nsummary = \"Carry the beacon through every gate before time runs out.\"\nlicense = \"MIT\"\nauthors = [\"Zone Team\"]\nhomepage = \"https://example.org/beacon\"\nmodule = \"server/\"\npack = { id = \"example.beacon-hud\", version = \"0.2.0\", sha256 = \"abababababababababababababababababababababababababababababababab\" }\n\n[requires]\nserver_api = \">=0.4, <1\"\nclient_api = \">=0.14\"\nserver = [\"ledger>=1\", \"voice\"]\nfeatures = [\"example.shop>=1.0\"]\n\n[uses]\nledger = { earn_per_player_hour = 500, items = [\"gate-badge\"] }\nstore = \"module\"\nscope = [\"arena\"]\n\n[migrate]\n\"0.2.0\" = { rename = { RoundTime = \"RoundSecs\" }, drop = [\"OldMode\"] }\n\"0.1.1\" = { drop = [\"Legacy\"] }\n"
+        "feature_toml": "id = \"example.beacon-run\"\nversion = \"0.2.0\"\nname = \"Beacon run\"\nsummary = \"Carry the beacon through every gate before time runs out.\"\nlicense = \"MIT\"\nauthors = [\"Zone Team\"]\nhomepage = \"https://example.org/beacon\"\nmodule = \"server/\"\npack = { id = \"example.beacon-hud\", version = \"0.2.0\", sha256 = \"abababababababababababababababababababababababababababababababab\" }\n\n[requires]\nserver_api = \">=0.4, <1\"\nclient_api = \">=0.14\"\nserver = [\"ledger>=1\", \"voice\"]\nfeatures = [\"example.shop>=1.0\"]\n\n[uses]\nledger = { earn_per_player_hour = 500, spend_per_player_hour = 200, items = [\"gate-badge\"], items_per_player_hour = 3 }\nstore = \"module\"\nscope = [\"arena\"]\n\n[migrate]\n\"0.2.0\" = { rename = { RoundTime = \"RoundSecs\" }, drop = [\"OldMode\"] }\n\"0.1.1\" = { drop = [\"Legacy\"] }\n"
       },
       "expect": {
         "ok": {
@@ -46,10 +46,11 @@
             "uses": {
               "ledger": {
                 "earn_per_player_hour": 500,
-                "spend": false,
+                "spend_per_player_hour": 200,
                 "items": [
                   "gate-badge"
-                ]
+                ],
+                "items_per_player_hour": 3
               },
               "store": "module",
               "scope": [
@@ -764,6 +765,128 @@
       ]
     },
     {
+      "id": "unknown-requires-key",
+      "description": "An unknown key in [requires] is refused, not ignored.",
+      "section": "requires",
+      "op": "parse_feature",
+      "input": {
+        "feature_toml": "id = \"example.beacon-run\"\nversion = \"0.2.0\"\nname = \"Beacon run\"\nsummary = \"Carry the beacon through every gate before time runs out.\"\nlicense = \"MIT\"\nmodule = \"server/\"\n\n[requires]\nserver_api = \">=0.4\"\nzone_api = \">=1\"\n"
+      },
+      "expect": {
+        "ok": {
+          "valid": false,
+          "code": "unknown_key",
+          "where": "requires",
+          "message": "requires has no key \"zone_api\"."
+        }
+      },
+      "tags": [
+        "negative",
+        "security"
+      ]
+    },
+    {
+      "id": "unknown-pack-key",
+      "description": "An unknown key in pack is refused, not ignored.",
+      "section": "the-pack",
+      "op": "parse_feature",
+      "input": {
+        "feature_toml": "id = \"example.beacon-run\"\nversion = \"0.2.0\"\nname = \"Beacon run\"\nsummary = \"Carry the beacon through every gate before time runs out.\"\nlicense = \"MIT\"\npack = { id = \"example.beacon-hud\", version = \"0.2.0\", sha256 = \"abababababababababababababababababababababababababababababababab\", required = true }\n\n[requires]\nserver = [\"voice\"]\n"
+      },
+      "expect": {
+        "ok": {
+          "valid": false,
+          "code": "unknown_key",
+          "where": "pack",
+          "message": "pack has no key \"required\"."
+        }
+      },
+      "tags": [
+        "negative",
+        "security"
+      ]
+    },
+    {
+      "id": "spend-too-high",
+      "description": "A spending cap above a million.",
+      "section": "uses",
+      "op": "parse_feature",
+      "input": {
+        "feature_toml": "id = \"example.beacon-run\"\nversion = \"0.2.0\"\nname = \"Beacon run\"\nsummary = \"Carry the beacon through every gate before time runs out.\"\nlicense = \"MIT\"\nmodule = \"server/\"\n\n[requires]\nserver_api = \">=0.4\"\nserver = [\"ledger>=1\"]\n\n[uses]\nledger = { spend_per_player_hour = 1000001 }\n"
+      },
+      "expect": {
+        "ok": {
+          "valid": false,
+          "code": "bad_uses",
+          "where": "uses.ledger.spend_per_player_hour",
+          "message": "uses.ledger.spend_per_player_hour \"1000001\" is not allowed in [uses]."
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "items-cap-too-high",
+      "description": "An item cap above a thousand.",
+      "section": "uses",
+      "op": "parse_feature",
+      "input": {
+        "feature_toml": "id = \"example.beacon-run\"\nversion = \"0.2.0\"\nname = \"Beacon run\"\nsummary = \"Carry the beacon through every gate before time runs out.\"\nlicense = \"MIT\"\nmodule = \"server/\"\n\n[requires]\nserver_api = \">=0.4\"\nserver = [\"ledger>=1\"]\n\n[uses]\nledger = { items = [\"gate-badge\"], items_per_player_hour = 1001 }\n"
+      },
+      "expect": {
+        "ok": {
+          "valid": false,
+          "code": "bad_uses",
+          "where": "uses.ledger.items_per_player_hour",
+          "message": "uses.ledger.items_per_player_hour \"1001\" is not allowed in [uses]."
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "spend-boolean",
+      "description": "The old boolean spend is an unknown ledger key.",
+      "section": "uses",
+      "op": "parse_feature",
+      "input": {
+        "feature_toml": "id = \"example.beacon-run\"\nversion = \"0.2.0\"\nname = \"Beacon run\"\nsummary = \"Carry the beacon through every gate before time runs out.\"\nlicense = \"MIT\"\nmodule = \"server/\"\n\n[requires]\nserver_api = \">=0.4\"\nserver = [\"ledger>=1\"]\n\n[uses]\nledger = { spend = true }\n"
+      },
+      "expect": {
+        "ok": {
+          "valid": false,
+          "code": "bad_uses",
+          "where": "uses.ledger",
+          "message": "uses.ledger \"spend\" is not allowed in [uses]."
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "uses-wrong-type",
+      "description": "A [uses] value of the wrong type is wrong_type.",
+      "section": "uses",
+      "op": "parse_feature",
+      "input": {
+        "feature_toml": "id = \"example.beacon-run\"\nversion = \"0.2.0\"\nname = \"Beacon run\"\nsummary = \"Carry the beacon through every gate before time runs out.\"\nlicense = \"MIT\"\nmodule = \"server/\"\n\n[requires]\nserver_api = \">=0.4\"\n\n[uses]\nstore = 1\n"
+      },
+      "expect": {
+        "ok": {
+          "valid": false,
+          "code": "wrong_type",
+          "where": "uses.store",
+          "message": "uses.store must be text."
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
       "id": "ledger-not-required",
       "description": "A ledger use without the ledger capability.",
       "section": "uses",
@@ -1018,6 +1141,46 @@
           "code": "bad_migrate",
           "where": "migrate",
           "message": "[migrate] \"next\" is not a valid entry: it is not a version like \"1.0.0\"."
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "migrate-too-many-drops",
+      "description": "A migration with 65 drops.",
+      "section": "migrate",
+      "op": "parse_feature",
+      "input": {
+        "feature_toml": "id = \"example.beacon-run\"\nversion = \"0.2.0\"\nname = \"Beacon run\"\nsummary = \"Carry the beacon through every gate before time runs out.\"\nlicense = \"MIT\"\nmodule = \"server/\"\n\n[requires]\nserver_api = \">=0.4\"\n\n[migrate]\n\"0.2.0\" = { drop = [\"K0\", \"K1\", \"K2\", \"K3\", \"K4\", \"K5\", \"K6\", \"K7\", \"K8\", \"K9\", \"K10\", \"K11\", \"K12\", \"K13\", \"K14\", \"K15\", \"K16\", \"K17\", \"K18\", \"K19\", \"K20\", \"K21\", \"K22\", \"K23\", \"K24\", \"K25\", \"K26\", \"K27\", \"K28\", \"K29\", \"K30\", \"K31\", \"K32\", \"K33\", \"K34\", \"K35\", \"K36\", \"K37\", \"K38\", \"K39\", \"K40\", \"K41\", \"K42\", \"K43\", \"K44\", \"K45\", \"K46\", \"K47\", \"K48\", \"K49\", \"K50\", \"K51\", \"K52\", \"K53\", \"K54\", \"K55\", \"K56\", \"K57\", \"K58\", \"K59\", \"K60\", \"K61\", \"K62\", \"K63\", \"K64\"] }\n"
+      },
+      "expect": {
+        "ok": {
+          "valid": false,
+          "code": "bad_migrate",
+          "where": "migrate",
+          "message": "[migrate] \"0.2.0\" is not a valid entry: it has more than 64 renames or 64 drops."
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "migrate-too-many-renames",
+      "description": "A migration with 65 renames.",
+      "section": "migrate",
+      "op": "parse_feature",
+      "input": {
+        "feature_toml": "id = \"example.beacon-run\"\nversion = \"0.2.0\"\nname = \"Beacon run\"\nsummary = \"Carry the beacon through every gate before time runs out.\"\nlicense = \"MIT\"\nmodule = \"server/\"\n\n[requires]\nserver_api = \">=0.4\"\n\n[migrate]\n\"0.2.0\" = { rename = { A0 = \"B0\", A1 = \"B1\", A2 = \"B2\", A3 = \"B3\", A4 = \"B4\", A5 = \"B5\", A6 = \"B6\", A7 = \"B7\", A8 = \"B8\", A9 = \"B9\", A10 = \"B10\", A11 = \"B11\", A12 = \"B12\", A13 = \"B13\", A14 = \"B14\", A15 = \"B15\", A16 = \"B16\", A17 = \"B17\", A18 = \"B18\", A19 = \"B19\", A20 = \"B20\", A21 = \"B21\", A22 = \"B22\", A23 = \"B23\", A24 = \"B24\", A25 = \"B25\", A26 = \"B26\", A27 = \"B27\", A28 = \"B28\", A29 = \"B29\", A30 = \"B30\", A31 = \"B31\", A32 = \"B32\", A33 = \"B33\", A34 = \"B34\", A35 = \"B35\", A36 = \"B36\", A37 = \"B37\", A38 = \"B38\", A39 = \"B39\", A40 = \"B40\", A41 = \"B41\", A42 = \"B42\", A43 = \"B43\", A44 = \"B44\", A45 = \"B45\", A46 = \"B46\", A47 = \"B47\", A48 = \"B48\", A49 = \"B49\", A50 = \"B50\", A51 = \"B51\", A52 = \"B52\", A53 = \"B53\", A54 = \"B54\", A55 = \"B55\", A56 = \"B56\", A57 = \"B57\", A58 = \"B58\", A59 = \"B59\", A60 = \"B60\", A61 = \"B61\", A62 = \"B62\", A63 = \"B63\", A64 = \"B64\" } }\n"
+      },
+      "expect": {
+        "ok": {
+          "valid": false,
+          "code": "bad_migrate",
+          "where": "migrate",
+          "message": "[migrate] \"0.2.0\" is not a valid entry: it has more than 64 renames or 64 drops."
         }
       },
       "tags": [
