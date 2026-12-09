@@ -3389,7 +3389,7 @@
             }
           }
         },
-        "source": "local a = items.give(1, 'fuel', 2, 'r')\nitems.take(1, 'fuel', 6, 'r')\nlocal b, c = items.give(1, 'gate-badge', 2, 'r')\nlocal d = items.give(1, 'gate-badge', 1, 'r')\nreturn a, b, c, d"
+        "source": "local a = items.give(1, 'fuel', 2, 'r')\nitems.take(1, 'fuel', 5, 'r')\nlocal b, c = items.give(1, 'gate-badge', 2, 'r')\nlocal d = items.give(1, 'gate-badge', 1, 'r')\nreturn a, b, c, d"
       },
       "expect": {
         "ok": {
@@ -3416,8 +3416,8 @@
                   "pid": 1,
                   "key": "fuel",
                   "ship": 0,
-                  "delta": -6,
-                  "count": 0,
+                  "delta": -5,
+                  "count": 1,
                   "reason": "r"
                 }
               },
