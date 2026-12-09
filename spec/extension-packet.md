@@ -420,6 +420,8 @@ How the server sends it:
   is a new entry with a new index.
 - Before any frame that names the new `pack_idx`, and before the player can
   enter an arena that requires the pack.
+- Only for a pack that is on the zone's list for good: after the change that
+  added it has succeeded, never for one that may still be rolled back.
 
 A pack the zone takes off its list during a session is not announced: its
 `pack_idx` stays assigned, the server stops naming it, and an arena stops
