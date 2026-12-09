@@ -1,7 +1,7 @@
 ---
 id: lua-server-api
 title: Lua server module API
-version: 0.4.0
+version: 0.5.0
 status: draft
 ops: [run, parse_settings]
 errors: [bad_manifest, unbound]
@@ -23,8 +23,10 @@ settings and a [HUD](#hud). Version 0.4.0 adds a
 [module manifest](#module-manifest) whose typed settings a setup wizard can
 fill in, the map's [named regions](#map-regions), the `flag.win` event,
 sounds on arena messages, and HUD [markers and a track](#hud) for objectives
-such as an escorted beacon. Later versions add events and actions; existing
-ones keep their meaning.
+such as an escorted beacon. Version 0.5.0 lets a module pay, charge and give
+items through the zone's native [ledger](#ledger), within limits the zone
+sets, and keep [per-player data](#per-player-data). Later versions add events
+and actions; existing ones keep their meaning.
 
 ## Compatibility
 
@@ -49,6 +51,9 @@ see nothing.
 | `hud` | 0.3.0: `state`, `banner`, `point`; 0.4.0: `marker`, `track` ([HUD](#hud)) |
 | `settings` | 0.4.0: the module's typed settings ([Reading settings](#reading-settings)) |
 | `map` | 0.4.0: `regions`, `region`, `pick`, `contains` ([Map regions](#map-regions)) |
+| `wallet` | 0.5.0: `get`, `credit`, `debit` ([Ledger](#ledger)) |
+| `items` | 0.5.0: `count`, `give`, `take` ([Ledger](#ledger)) |
+| `pstore` | 0.5.0: `get`, `set` ([Per-player data](#per-player-data)) |
 
 Server scripts have no `oss` global. A module is tied to one pack id, set by
 the zone's configuration; its `DATA` traffic is that pack's.
@@ -421,6 +426,149 @@ restarts. Where it is kept is up to the server.
 - Keys and values together are at most 64 KiB per module; a `set` that would
   exceed that is a `limit` error and changes nothing.
 
+## Ledger
+
+Since 0.5.0. The zone's **ledger** keeps, for each player name:
+
+- **money** and **experience**, each a whole number from 0 to 4294967295;
+- an **item count** for each item in each of the player's ship hulls 0–7.
+
+The ledger is native to the server. A module never writes a balance: it asks
+the ledger to credit, debit, give or take, and the ledger decides, records
+the change and tells the player. Each call that changes something is one
+record (a ledger row) holding the module's id, the `reason` the module gave
+and the amounts as applied. It is stored before the call returns, all of it
+or none.
+
+The zone's catalogue names each item with a **key**: 1–32 of `a`–`z`,
+`0`–`9`, `_` and `-`, as a [feature bundle](feature-bundle.md#uses) lists
+it. Each item has a limit on how many one hull may hold, at most 65535.
+
+A server that has the ledger reports the native capability `ledger`,
+version 1, for [feature bundles](feature-bundle.md#capability-requirements)
+that require it.
+
+### Access and limits
+
+A module has no ledger access unless the zone gives it some. A module
+installed from a feature bundle gets exactly what its
+[`[uses] ledger`](feature-bundle.md#uses) declares. For a module installed
+another way, the zone's configuration sets the same four values. Without
+access, every call below answers `not_allowed`.
+
+| Limit | Set by | Holds |
+|---|---|---|
+| `earn_per_player_hour` | the module's access | Money credited to one player by this module in any hour, and separately experience credited: 500 means up to 500 money and up to 500 experience. 0: the module may not credit. |
+| `spend_per_player_hour` | the module's access | Money debited from one player by this module in any hour, and separately experience debited. 0: the module may not debit. |
+| `items` | the module's access | The item keys the module may give, take or count. |
+| `items_per_player_hour` | the module's access | Items given to one player by this module in any hour, counted one by one over all its keys. 0: the module may not give. Taking is not counted. |
+| per-call cap | the zone | The most money, the most experience, and the most items one call may move. |
+
+Windows are rolling: at host time `t` (in milliseconds), a change made at
+time `a` counts when `t − 3600000 < a ≤ t`, so a module can't pay twice
+across the turn of an hour. They are kept per module and player name, and
+are taken from the ledger rows themselves (each row holds the module, the
+player, the time and the amounts), so they hold across the module's reloads,
+the player's reconnects and the server's restarts. A call is checked against
+what it would apply, and **a call that would break any limit is refused
+whole**: it changes nothing, writes no row and counts nothing.
+
+A limit of 0 means the module may not do that at all: crediting with
+`earn_per_player_hour` 0, debiting with `spend_per_player_hour` 0 and giving
+with `items_per_player_hour` 0 are `not_allowed`, before any other check.
+
+Besides the hourly limits, a module's calls that **change** something share a
+limit of **20 per 1000 ms** of host time (any 1000 ms, counted as the hourly
+windows are). A call over it is `busy` and changes nothing. Refusals,
+`wallet.get` and `items.count` don't count, and don't use the storage: the
+ledger answers them from what it holds, without a transaction.
+
+### Calls
+
+A player is named by `pid`, and must be in the module's arena. Amounts,
+counts and `ship` are integers: a Lua integer, or a float with no fractional
+part (`2.0` is 2, `2.5` is a `runtime` error). A wrong argument type, an amount out of range, or a `reason` that
+isn't a string of 1–64 bytes is a `runtime` error. A refusal is not an error:
+the call returns `nil` and a code from [Ledger codes](#ledger-codes).
+
+- **`wallet.get(pid)`** returns `money, exp`.
+- **`wallet.credit(pid, amounts, reason[, notice])`** adds to money and
+  experience. `amounts` is a table `{ money = m, exp = e }`. Each is 0 to
+  4294967295 and defaults to 0, and at least one must be more than 0. A
+  balance stops at 4294967295. The call returns the money and experience
+  actually added, which may be less than asked; the limits count those. A
+  credit that adds nothing at all (both balances already at 4294967295)
+  returns `0, 0`, changes nothing, writes no row and sends nothing.
+- **`wallet.debit(pid, amounts, reason[, notice])`** takes from money and
+  experience, with `amounts` as for `credit`. A player who has less than
+  either amount is `short`, and nothing is taken. It returns the amounts
+  taken, which are the amounts asked.
+- **`items.count(pid, key[, ship])`** returns how many of `key` the hull
+  holds.
+- **`items.give(pid, key, count, reason[, ship])`** adds `count` (1–65535) of
+  `key` to the hull and returns its new count. More than the item's most is
+  `full`, and nothing is given.
+- **`items.take(pid, key, count, reason[, ship])`** removes `count` (1–65535)
+  and returns the new count. Fewer than `count` held is `short`, and nothing
+  is taken.
+
+`ship` is a hull, 0–7. Without it, the call uses the player's current ship,
+and a spectator is `wrong_ship`.
+
+`notice` is optional: `{ kind = k, text = t }`. `k` is one of `"other"`,
+`"kill"`, `"play_time"`, `"objective"` and `"staff"`, and defaults to
+`"other"`. `t` is a string of 0–64 bytes and defaults to `""`. Anything else is
+a `runtime` error. With a notice, a player holding the [shop](shop.md) pack
+is sent `REWARD` with the change as applied and the matching reason before
+the `INVENTORY`. Without one, only the `INVENTORY` is sent. Every change sends
+the holder an `INVENTORY` that carries the new totals; a classic client is told
+nothing.
+
+The ledger calls are not game actions: they don't count against the
+[action quota](#action-quota). The hourly limits and the 20-per-second limit
+above bound them instead.
+
+### Ledger codes
+
+A call checks in this order and answers with the first that applies:
+
+| Code | Meaning |
+|---|---|
+| `not_allowed` | The module has no ledger access, `key` is not one of its `items`, or the call needs a limit that is 0 ([Access and limits](#access-and-limits)). |
+| `not_here` | The ledger doesn't run in the module's arena. |
+| `no_wallet` | `pid` is not a player in the arena with a wallet (not logged in yet, or gone). |
+| `unknown_item` | `key` is not in the zone's catalogue. |
+| `wrong_ship` | No `ship` was given and the player is spectating. |
+| `cap` | The call moves more than the zone's per-call cap. |
+| `short` | A debit or take of more than the player has. |
+| `full` | A give past the item's most per hull. |
+| `rate` | The call would take the player past an hourly limit. |
+| `busy` | The module has made 20 changing calls in the last 1000 ms. |
+| `failed` | The change could not be stored. Nothing changed. |
+
+`wallet.get` and `items.count` change nothing and are checked only up to
+`wrong_ship`.
+
+## Per-player data
+
+Since 0.5.0. `pstore` keeps small strings for each player, per module, across
+arenas, reloads, reconnects and restarts. It is keyed by player name, so a
+streak or a chosen look follows the player anywhere the module runs.
+
+- `pstore.get(pid, key)` returns the string stored under `key` for that
+  player, or `nil`.
+- `pstore.set(pid, key, value)` stores a string; `nil` deletes.
+- `pid` must be a player in the module's arena; anything else is a `runtime`
+  error. Keys are strings of 1–64 bytes and values are strings; anything else
+  is a `runtime` error.
+- Keys and values together are at most **4 KiB per player per module**,
+  checked on the total the `set` would leave: replacing a value counts only
+  the new one. A `set` that would leave more is a `limit` error and changes
+  nothing.
+- A module installed from a feature bundle with
+  [`store = "none"`](feature-bundle.md#uses) has no saved data: `pstore.set`
+  is a `runtime` error and `pstore.get` returns `nil`, as for `store`.
+
 ## Module manifest
 
 Since 0.4.0. A module MAY have a manifest, `module.toml`, beside its
@@ -685,6 +833,40 @@ One more game step decides delivery:
   nothing runs. Otherwise `flag.win` fires. The outcome is that of a
   notice.
 
+### Operations since 0.5.0
+
+`host` may also have:
+
+| Member | Meaning | Default |
+|---|---|---|
+| `ledger` | The test ledger, below. | none: the module has no ledger access |
+| `pstore` | Per-player data at start: player name → key → string. | `{}` |
+| `store_mode` | `"module"` or `"none"`, as a bundle's `[uses] store`. | `"module"` |
+
+`ledger` has:
+
+| Member | Meaning | Default |
+|---|---|---|
+| `access` | The module's access: `earn_per_player_hour`, `spend_per_player_hour`, `items`, `items_per_player_hour`, as in a bundle's `[uses] ledger`. | `null`: no access |
+| `cap` | The per-call cap: `money`, `exp`, `items`. | 1000000, 1000000, 1000 |
+| `catalog` | Item key → the most a hull holds. | `{}` |
+| `wallets` | pid (as text) → `{ money, exp, items }`, `items` being hull (as text) → key → count. A player without an entry has no wallet. | `{}` |
+| `here` | The ledger runs in the module's arena. | `true` |
+| `fail` | Every change fails to store. | `false` |
+
+The test ledger applies its changes, so later calls see them, and records
+each as an effect:
+
+- `{ "wallet": { "pid", "money", "exp", "reason", "notice" } }`: `money` and
+  `exp` are the change as applied, negative for a debit, and `notice` is
+  `{ "kind", "text" }` or `null`.
+- `{ "item": { "pid", "key", "ship", "delta", "count", "reason" } }`: `delta`
+  is negative for a take, and `count` is the new count.
+
+Limits use host time (`at_ms`): a change made at `a` counts at `t` when
+`t − 3600000 < a ≤ t` for the hourly limits, and `t − 1000 < a ≤ t` for the
+20-per-second limit.
+
 ### parse_settings
 
 **`parse_settings`** reads a module's settings by its manifest, as
@@ -736,12 +918,30 @@ implement, by the rule in [Module manifest](#module-manifest), is
 - Settings are checked before the module runs, so a module gets values of
   the types it declared, and a map-bound setting that the map cannot satisfy
   stops the module from loading rather than leaving it to fail later.
+- A module never writes a balance. The ledger applies its calls within the
+  module's declared access, a per-call cap and rolling hourly limits per
+  player, and records each change with the module's id and reason, so a
+  buggy or hostile module can move only what the zone allowed it, and every
+  move can be traced to it. A refused call changes nothing.
+- `items.take` has no hourly limit in this version: a module listed for an
+  item can take any number of it from a player, within the per-call cap and
+  the 20-per-second limit. A later version may add one. Zones should list
+  items in a module's access only if it should be able to take them.
+- `pstore` is bounded per player and per module, and reaches only players in
+  the module's arena; a module can't read another module's data.
 - `server.player` gives a module positions of every player in its arena.
   That is the server's own knowledge; a module sends a client only what its
   author chooses, and a zone owner installs modules knowingly.
 
 ## Changes
 
+- **0.5.0**: The [ledger](#ledger): `wallet.get`, `wallet.credit`,
+  `wallet.debit`, `items.count`, `items.give` and `items.take`, with the
+  module's access, per-call caps, rolling hourly limits and
+  [codes](#ledger-codes), and the native capability `ledger` 1;
+  [per-player data](#per-player-data) through `pstore`; the test host's
+  `ledger`, `pstore` and `store_mode` members and the `wallet` and `item`
+  effects.
 - **0.4.0**: The [module manifest](#module-manifest), with typed settings a
   wizard can fill in, read into [`settings`](#reading-settings);
   [map regions](#map-regions) through `map.regions`, `map.region`,
