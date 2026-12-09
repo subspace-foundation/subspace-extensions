@@ -1,7 +1,7 @@
 ---
 id: shop
 title: Shop DATA messages
-version: 0.2.0
+version: 0.2.1
 status: draft
 ops: [decode, encode, handle]
 errors: [truncated, unknown_msg, malformed]
@@ -382,6 +382,9 @@ carry over a ship change.
 
 ## Changes
 
+- **0.2.1** — Vector fix: `decode-unknown-type-s2c` still expected type 0x15 to be
+  `unknown_msg`, which 0.2.0 made `REWARD`; it now uses 0x1f, and
+  `decode-reward-type-only` covers a lone 0x15 (`truncated`). No change to the format.
 - **0.2.0** — Optional `exp` at the end of `INVENTORY`, and the `REWARD`
   message (money and exp deltas with a reason), so a pack can show a player's
   exp and why their money changed. Both are ignored by 0.1 packs.
