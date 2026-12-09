@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.1.0
+version: 0.2.0
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer]
 errors: [malformed, oversize, unknown_type]
@@ -16,10 +16,13 @@ requests down it, and the zone answers each one after checking it against its
 own staff groups. The zone opens no port, never stores a password for the site,
 and can unlink at any time.
 
-Zone servers implement the zone end; a site implements the other. This version
-offers **read-only** operations: the zone's arenas, an arena's settings, its map
-and its level files. Writing settings, maps, level files and packs comes in
-later versions, under scopes a zone switches on itself.
+Zone servers implement the zone end; a site implements the other. The
+**read** operations show the zone's arenas, an arena's settings, its map and
+its level files. Since 0.2.0 the **feature** operations let a zone's sysop
+install, configure, update and remove [feature bundles](feature-bundle.md)
+from the site: the zone fetches and checks each bundle itself, and nothing
+changes unless every check passes. Each group of operations is under a scope
+the zone switches on itself.
 
 Its conformance vectors are in
 [`conformance/vectors/zone-link/`](../conformance/vectors/zone-link/).
@@ -45,7 +48,8 @@ frame member, an op or a scope does not.
   because that player typed a code in the zone (see [Binding a
   player](#binding-a-player)). The site never names a player any other way.
 - **Scope:** a group of operations. A zone lists the scopes it allows in its
-  own configuration. This version defines one scope, `read`.
+  own configuration. This version defines two scopes, `read` and `features`.
+- **Feature:** a [feature bundle](feature-bundle.md) installed in the zone.
 
 ## Transport
 
@@ -190,6 +194,20 @@ order.
 
 Exactly one of `ok` and `error` is present.
 
+### `progress` (Z2S)
+
+Since 0.2.0. How far an [`install_feature`](#install_feature) or
+[`update_feature`](#update_feature) request has got, sent before its `res`.
+
+| Member | Type | Meaning |
+|---|---|---|
+| `id` | identifier | As in the `req`. |
+| `stage` | string | `fetching`, `checking`, `installing` or `starting`: the [stage](#stages) the zone has begun. |
+
+The zone sends one `progress` frame as it begins each stage, in that order,
+and none after the `res`. A `stage` other than these four is `malformed`. A site that does not know the frame ignores it, as
+any unknown frame.
+
 ### `revoked` (S2Z)
 
 The site no longer accepts this zone. The zone discards its zone id, secret and
@@ -307,27 +325,60 @@ applies:
 3. **`unknown_binding`:** the zone has no binding with that id.
 4. **`bad_request`:** `args` are missing or wrong for the op.
 5. **`not_found`:** the arena the op names does not exist.
-6. **`forbidden`:** the binding's player may not do this (below).
-7. **`busy`:** the zone already has 8 requests from this connection in
-   progress.
+6. **`bad_request`:** for feature ops, `pack_required` with an arena that is
+   [public](#arguments).
+7. **`forbidden`:** the binding's player may not do this (below).
+8. **`busy`:** the zone already has 8 requests from this connection in
+   progress, or the op [changes features](#feature-operations) and another
+   op that changes features is in progress in the zone, from any connection.
+9. For feature ops only: `blocked`, when the op changes features and the zone
+   is [blocked](#rollback) after a failed rollback; then the state the op
+   needs: `not_installed`, `already_installed`, `not_newer`, `not_placed`,
+   `in_use` (each op says which).
 
 The player of a binding may use an op that names an arena when their group has
 `zonelink_zone` globally, or when their group **in that arena** has
 `zonelink_arena`. A player's group in an arena is the one the zone's staff list
 gives that name for that arena, or else their global group, the way the zone
-decides groups for players who enter it. Ops that name no arena need only a
-binding.
+decides groups for players who enter it. Read ops that name no arena need
+only a binding. [Feature ops](#who-may-change-features) have their own rule,
+which ignores arena groups, whether or not the op names an arena.
 
 The zone looks the name up when the request arrives; nothing about rights is
 remembered from earlier. Removing someone from a staff group takes effect on
 their next request.
 
-`zonelink_zone`, `zonelink_arena` and `zonelink_link` are ordinary
-capabilities: a zone grants them in its group definitions like any other.
+`zonelink_zone`, `zonelink_arena`, `zonelink_link` and `zonelink_features` are
+ordinary capabilities: a zone grants them in its group definitions like any
+other.
+
+### Who may change features
+
+Feature ops are in scope `features`. A zone that does not list `features` in
+its scopes refuses every one of them with `scope_denied`, so a zone linked for
+reading can never be changed through the link. The scope is off unless the
+zone's operator switches it on (in ASSS-style servers, `[ZoneLink] Scopes =
+read, features`).
+
+The player of a binding may use a feature op when their **global** group has
+`zonelink_features`. A zone SHOULD give it only to sysops, and MUST NOT give
+it to any group by default except the sysop group. The read-only feature ops,
+`list_features` and `feature_log`, are also allowed when the player's
+**global** group has `zonelink_zone`. A group's capabilities in one arena
+(`zonelink_arena`, and `zonelink_zone` or `zonelink_features` given in an
+arena, included) never allow a feature op: a feature puts code on the zone's
+server, whatever arenas it runs in.
+
+`[Features] OwnerMay` names what arena owners may do with features. This
+version defines one value, `none`, the default: nothing. `listed` and `any`
+are reserved for a later version, and a zone implementing this version treats
+them as `none`. A zone that finds any other value also treats it as `none`
+and tells its operator.
 
 ## Operations
 
-All five are in scope `read`. An **arena name** argument is a string of 1–15
+The five operations below are in scope `read`; the
+[feature operations](#feature-operations) are in scope `features`. An **arena name** argument is a string of 1–15
 characters from `A`–`Z`, `a`–`z` and `0`–`9`, compared without regard to case
 and written in results in lower case. Anything else is `bad_request`, so an
 arena name can never be a path. An arena **exists** when the zone has a
@@ -396,6 +447,357 @@ setting lists them, each `{"name", "size", "sha256"}`. `name` is the file's
 name without any folder; `size` and `sha256` are `null` when the file is
 missing.
 
+## Feature operations
+
+Since 0.2.0. Seven operations work on features. `install_feature`,
+`update_feature`, `configure_feature` (without `preview`) and
+`remove_feature` **change features**; the others change nothing.
+
+The zone does every step itself: the site names a bundle and its hash, and
+the zone fetches it, checks it and applies it. The site never writes a file
+in the zone.
+
+### Arguments
+
+The feature ops use these arguments. Anything else that is wrong is
+`bad_request`.
+
+| Argument | Rule |
+|---|---|
+| `id` | A feature id, as `id` in [feature.toml](feature-bundle.md#manifest-fields). |
+| `version` | A version, `major.minor.patch`, as in feature.toml. |
+| `url` | A string of at most 2048 characters: the bundle's address. |
+| `sha256` | 64 lower-case hex digits: the SHA-256 of the bundle archive. |
+| `signature` | The text of the bundle's [signature file](feature-bundle.md#signature-file), at most 512 characters. |
+| `scope` | `"zone"` (every arena) or `"arena"` (the arenas in `arenas`). |
+| `arenas` | With scope `"arena"`, 1–64 [arena names](#operations), no repeats; otherwise absent. |
+| `settings` | An object of setting key → text, at most 128 keys, each value at most 1024 characters. Two keys that differ only in case are `bad_request`. In `configure_feature` and `update_feature` a value may also be `null`: remove that key. |
+| `pack_required` | Boolean, default `false`: whether the bundle's pack is listed as Required rather than Optional. |
+| `target` | `"zone"` or an arena name: whose settings `configure_feature` changes. |
+| `preview` | Boolean, default `false`. |
+| `delete_data` | Boolean, default `false`. |
+| `confirm` | A string; with `delete_data` it MUST equal `id`. |
+| `arena` | An arena name. |
+
+A named arena that does not exist is `not_found`. `pack_required` is allowed
+only with scope `"arena"` (`bad_request`), and only when none of those arenas
+is public (in ASSS-style servers, an arena whose name is all digits): that
+last check comes after `not_found`, and is also `bad_request`. A link never makes a public arena require a pack: the pack
+format asks public arenas to [leave Required
+empty](pack-format.md#zone-declaration), and an automated install keeps to
+that.
+
+### Sources
+
+The zone fetches bundles only from the origins in its configuration,
+`[Features] Sources`: a comma-separated list of origins, each `https://`
+followed by a host name and optionally `:` and a port. The default is the
+Foundation site, `https://subspacefoundation.com`.
+
+A URL's **origin** is `https://`, its host and its port, where:
+
+- the URL is absolute and its scheme is `https`;
+- it has no user name or password (no `@` before the host);
+- the host is a DNS name, not an IP address in any form, and does not end
+  in `.`;
+- the host is compared after IDNA processing
+  ([UTS #46](https://www.unicode.org/reports/tr46/), non-transitional, to
+  A-labels) and in lower case, so `Bücher.example` and
+  `xn--bcher-kva.example` are the same host;
+- port 443 is left out, written or not.
+
+The same rules apply to the entries of `Sources`; an entry that breaks them
+is ignored, and the zone tells its operator.
+
+- A `url` without an origin, or whose origin is not on the list, is
+  `source_denied`. The zone sends nothing to it.
+- The zone validates the server's TLS certificate against the system's
+  trusted roots, for the host name, and fails on any certificate error
+  (`fetch_failed`). It never offers an option to skip validation.
+- The zone follows at most 5 redirects, and only to origins on the list;
+  any other redirect is `fetch_failed`.
+- A response that is not status 200, does not arrive within 60 seconds, or
+  is longer than 8 MiB (the [bundle limit](feature-bundle.md#limits)) is
+  `fetch_failed`. The zone stops reading at 8 MiB.
+- An archive whose SHA-256 is not `sha256` is `hash_mismatch`, and nothing
+  in it is read.
+- The zone keeps the bytes it fetched, hashed and verified in memory or in a
+  file only its own user can write, and checks, unpacks and installs exactly
+  those bytes. It never fetches the bundle a second time, and never reads it
+  again from a path another user or process could write.
+
+### Signatures and keys
+
+A zone installs only bundles signed by a publisher it trusts. It pins the
+publishers' Ed25519 public keys in `[Features] Keys`, a comma-separated list
+of 64-digit hex keys, in upper or lower case (a zone compares them in lower
+case, as the signature file writes them). The default is the Foundation's
+release key, which the server ships in its default configuration; a zone's
+operator may add keys or replace the list. An entry that is not 64 hex
+digits is ignored, and the zone tells its operator.
+
+After the hash, still in `fetching`, the zone [verifies](feature-bundle.md#verifying)
+`signature` against those keys before it reads anything in the archive. Any
+problem is `signature_rejected`, with the feature bundle code in `check`.
+
+So a site that has been broken into can offer only bundles that a trusted
+publisher signed, fetched from the zone's own sources; it cannot build a
+bundle and have a zone install it, whichever sysop's binding it uses.
+
+### Stages
+
+`install_feature` and `update_feature` go through four stages, sending
+[`progress`](#progress-z2s) as each begins. `check_feature` runs the first
+two and stops. Each problem stops the op at once.
+
+1. **`fetching`**: [Sources](#sources): `source_denied`, `fetch_failed`,
+   `hash_mismatch`; then [the signature](#signatures-and-keys):
+   `signature_rejected`.
+2. **`checking`**, changing nothing:
+   1. the bundle's [checks](feature-bundle.md#checking-a-bundle):
+      `invalid_bundle`;
+   2. its `id` and `version` equal the request's: `bundle_mismatch`;
+   3. it [resolves](feature-bundle.md#resolving-against-a-zone) against the
+      zone, for the scope asked: `unmet`;
+   4. the settings, as [Settings](#settings) says: `bad_settings`;
+   5. with a module, for each arena it will run in, its main chunk compiles
+      and runs in a **throwaway host**: one with the arena's map and the
+      settings it will have, that delivers no events and sends nothing to
+      anyone. A compile error, an error in the main chunk or an overrun is
+      `load_failed`.
+3. **`installing`**: the [config transaction](#applying).
+4. **`starting`**: the module reloads in every target arena that is running,
+   and the zone waits until each reports that it is running, for at most 10
+   seconds. A load error, or no answer in 10 seconds, is `start_failed`,
+   and the zone [rolls back](#rollback). Target arenas that are not running
+   were loaded in a throwaway host at `checking`, and count as started.
+
+A bundle without a module skips 2.5 and has nothing to start.
+
+### Settings
+
+`settings` are checked against the module's
+[settings schema](lua-server-api.md#settings-schema), as
+[Reading settings](lua-server-api.md#reading-settings) reads them, but
+stricter: a link refuses what a hand-edited file would only warn about. The
+values checked for an arena are the zone's settings for the feature with
+that arena's own on top, key by key. Problems are listed in this order:
+
+1. Each key that the schema does not declare (`unknown`), in byte order,
+   with `arena` `null`.
+2. For each arena the feature runs in, in name order, each declared setting
+   in manifest order: a value that is there but not valid (`invalid`), or a
+   map-bound setting with no valid value and no valid default (`unbound`).
+
+Any problem is `bad_settings`, and the error object lists all of them, each
+`{"arena", "key", "problem"}`, `key` as the request or the schema spells it.
+A bundle without a module takes no settings: any key is `unknown`.
+
+### Applying
+
+The zone applies a change in one **config transaction**: it writes every
+line below, or none, and the zone's server reloads modules from the result
+without restarting.
+
+- The bundle is unpacked into a folder of its own per id and version (in
+  ASSS-style servers, `features/<id>/<version>/`). An update unpacks
+  beside the old version's folder.
+- The pack archive is copied, unchanged, into the zone's pack folder as
+  `<pack_id>-<version>.zip`, and the pack is listed for every arena the
+  feature runs in (for scope `"zone"`, in the zone's defaults and in every
+  arena that sets its own list), as Required when `pack_required` and
+  Optional otherwise.
+- The module is named for every arena it runs in (in ASSS-style servers, in
+  `[Lua] Modules`), and its settings are written to the arena's
+  `[<module id>]` section, or for scope `"zone"` to that section in the
+  zone's defaults.
+- The feature's record (id, version, hash, scope, arenas, pack, and its
+  [`[uses]`](feature-bundle.md#uses), which the zone enforces from the
+  record) and, for an update, the [migrated](feature-bundle.md#migrate)
+  settings are written in the same transaction, so the installed version and
+  the settings never disagree. This is the single step the feature bundle
+  page asks for when [updating](feature-bundle.md#migrate).
+
+A pack archive that sessions may still fetch is not deleted until the zone
+restarts.
+
+Only after the op has succeeded, its [journal](#journal) is deleted and its
+`res` is sent, does the zone tell players already in the zone of a new pack,
+with a [catalogue update](extension-packet.md#pack_list_add-s2c-0x1b). A
+pack that was rolled back is never announced.
+
+### Journal
+
+Before the transaction, the zone writes a **journal** to stable storage:
+the op, the feature id, the [snapshot](#rollback), and the folders and pack
+archive it is about to add. It writes the journal to a temporary file,
+flushes it to disk (`fsync`), renames it into place, and flushes the
+directory, all before it changes anything. It deletes the journal only when
+the op has succeeded or been rolled back.
+
+When the zone starts, it looks for a journal before it loads any module. A
+journal that cannot be read in full (a crash while writing it, before the
+rename) means nothing was changed: the zone deletes it, and any temporary
+journal file, and goes on. If it finds a whole journal, the op did not
+finish: the zone rolls it back as in
+[Rollback](#rollback), deletes the folders and archive the journal names and
+any unpacked folder under its features folder that no installed feature
+uses, writes the result to the [audit log](#audit-log) as
+`rolled_back_at_start`, and deletes the journal. An interrupted op is never
+completed at start: the site did not get `done`, and finds the zone as it
+was before the request. If that rollback fails, the zone sets
+[blocked](#rollback). A zone that is already blocked stays blocked, even when
+this rollback succeeds.
+
+### Rollback
+
+Before the transaction the zone takes a **snapshot**: every line it will
+change, as it was, and which folders it will add. When `installing` or
+`starting` fails, the zone:
+
+1. restores every line of the snapshot, in one transaction;
+2. reloads the modules of the target arenas from the restored lines, so an
+   update's old version runs again and a new install's module stops;
+3. deletes the folders and the pack archive it added;
+4. answers the error with `rolled_back: true`.
+
+After a rollback the zone's configuration, files and running modules are
+what they were before the request, except for the audit log. During an
+update the old version keeps running until the new one has started in every
+target arena.
+
+If the rollback itself fails, the zone answers `rollback_failed` with
+`rolled_back: false`, stops the feature's module in every arena, keeps the
+journal, and tells its operator. The zone is then **blocked**: every op that
+changes features is refused with `blocked`, until the operator repairs the
+zone and clears the state on the server itself (in ASSS-style servers, a
+command only sysops may use). `list_features` reports `"blocked": true`.
+
+`blocked` is stored on its own in stable storage, apart from the journal, so
+it survives restarts, including one whose start-up rollback succeeds. Only
+the operator clears it; neither the link, nor a restart, nor a later
+successful op does.
+
+### Audit log
+
+A zone keeps a local log of every op that changes features and passed
+[Authorizing a request](#authorizing-a-request): the time; the binding and
+its player's name; the op; the feature id; the version before and after;
+the bundle's SHA-256; and the result, `done` or the error code. A zone
+never deletes it through the link.
+
+### Errors of the feature ops
+
+The `error` of a feature op's `res` is an [error object](#error-objects) with
+these members besides `code` and `message`:
+
+| Member | When | Meaning |
+|---|---|---|
+| `stage` | ops that change features, and `check_feature` | The [stage](#stages) that failed, or `null` for an error before the stages. |
+| `rolled_back` | ops that change features | `true` when the zone [rolled back](#rollback) changes it had made, `false` when it had made none. |
+| `arena` | `start_failed`, `load_failed`, `rollback_failed` | The arena it failed in. |
+| `check` | `invalid_bundle`, `signature_rejected` | The bundle problem: `{"code", "where", "message"}` from [Checking a bundle](feature-bundle.md#checking-a-bundle) or [Verifying](feature-bundle.md#verifying). |
+| `unmet` | `unmet` | The unmet conditions, as [`resolve`](feature-bundle.md#operations) lists them. |
+| `settings` | `bad_settings` | The [setting problems](#settings). |
+| `by` | `in_use` | The ids of installed features that require this one, in byte order. |
+
+`configure_feature` reports a settings problem at stage `checking` and a
+failed restart at `starting`; `remove_feature` has no stages, and its errors
+have `stage` `null`.
+
+### `list_features`
+
+No arguments. Result `{"features": [...], "blocked": <boolean>}`: whether
+the zone is [blocked](#rollback), and the features sorted by id, each:
+
+| Member | Meaning |
+|---|---|
+| `id`, `version`, `sha256` | The installed bundle. |
+| `name` | Its `name`. |
+| `module` | Its module's id, or `null`. |
+| `pack` | `{"id", "version", "sha256", "required"}`, or `null`. |
+| `scope`, `arenas` | Where it runs; `arenas` is `[]` for scope `"zone"`. |
+| `uses` | Its `[uses]`, as [`parse_feature`](feature-bundle.md#operations) gives it: what the zone lets it do. |
+| `settings` | `{target: {key: text}}`: `"zone"` and arena names, each with the keys set there, sorted. |
+| `status` | For each arena it runs in, in name order, `{"arena", "state", "error"}`: `state` is `running`, `stopped` (the arena is not running) or `failed` (it is running and the module is not), and `error` the module status's last error or `null`. |
+
+### `check_feature`
+
+Arguments: `id`, `version`, `url`, `sha256`, `signature`, `scope`,
+`arenas`, `settings`, `pack_required`, as for `install_feature`. A dry run: the zone
+runs the `fetching` and `checking` stages and changes nothing. Result
+`{"installable": true, "problem": null}`, or `{"installable": false,
+"problem": <error object>}` with the error `install_feature` would give from
+those stages. Errors before the stages (`already_installed` and the rest)
+are answered as errors.
+
+### `install_feature`
+
+Arguments: `id`, `version`, `url`, `sha256`, `signature`, `scope`,
+`arenas` (with scope `"arena"`), `settings` (default `{}`),
+`pack_required`. The id MUST NOT be
+installed (`already_installed`). The settings are written for `"zone"` or for
+each arena. The zone goes through the [stages](#stages) and answers
+`{"feature": <entry>}`, the feature as `list_features` shows it, or an error.
+
+### `configure_feature`
+
+Arguments: `id`, `target`, `settings`, `preview`. The feature MUST be
+installed (`not_installed`). `target` is `"zone"` for a feature with scope
+`"zone"`, or an arena it runs in (`not_placed` otherwise). The new settings
+are the target's settings with `settings` applied, a `null` removing the key;
+they are checked as in [Settings](#settings), for the arenas the target
+covers (`bad_settings`).
+
+Result `{"changes": [...]}`, each `{"key", "old", "new"}` with text or
+`null`, for every key whose text would change, in byte order. With
+`preview`, nothing changes and nothing is logged. Without it, the zone
+applies the settings in a config transaction, reloads the module in the
+running arenas the target covers and waits as in `starting`; on a failure it
+[rolls back](#rollback) and answers `start_failed`. The result then also has
+`"feature"`, the new entry.
+
+### `update_feature`
+
+Arguments: `id`, `version`, `url`, `sha256`, `signature`, and optionally
+`settings`, with
+`null` allowed, applied to every target after migrating. The feature MUST
+be installed (`not_installed`), and `version` MUST be newer than the
+installed one (`not_newer`). Scope, arenas and `pack_required` stay as
+installed.
+
+The zone goes through the [stages](#stages). At `checking`, the bundle
+resolves as an update (its module id MUST be the installed one), and each
+target's settings are [migrated](feature-bundle.md#migrate) from the
+installed version and then checked. The module's saved data and any ledger
+balances are not touched. Result `{"feature": <entry>, "migrated":
+{target: {"renamed", "dropped", "conflicts"}}}`, each target as `migrate`
+reports it.
+
+### `remove_feature`
+
+Arguments: `id`, `delete_data`, `confirm`. The feature MUST be installed
+(`not_installed`), and no other installed feature may require it in
+`[requires] features` (`in_use`). `delete_data` without `confirm` equal to
+`id` is `bad_request`, so deleting data is never a single slip.
+
+The zone removes, in one config transaction, the module from every arena,
+its settings, the pack from every list, and the feature's record, then
+reloads the modules. The folder is deleted and the pack archive kept until
+restart. With `delete_data`, the module's [saved
+data](lua-server-api.md#saved-data) is then deleted too; without it, the
+data stays under the module id, so installing the feature again finds it.
+Ledger balances and items are never touched. Result `{"removed": <id>,
+"data_deleted": <boolean>}`.
+
+### `feature_log`
+
+Arguments: `id`, and optionally `arena`. The feature MUST be installed
+(`not_installed`); `arena` MUST be one it runs in (`not_placed`). Result
+`{"lines": [...]}`: the last at most 200 lines its module wrote to the
+zone's log and its load errors, oldest first, each `{"arena", "level",
+"text"}`, `level` `info`, `warn` or `error`, `text` at most 300 characters.
+
 ## Errors
 
 Errors in `res` and the handshake, carried in [error objects](#error-objects):
@@ -415,6 +817,23 @@ Errors in `res` and the handshake, carried in [error objects](#error-objects):
 | `unauthorized` | The proof is wrong, or the zone id is unknown. |
 | `unknown_code` | No such code. |
 | `expired_code` | The code was used or has expired. |
+| `not_installed` | No such feature is installed. Since 0.2.0. |
+| `already_installed` | The feature is already installed; use `update_feature`. |
+| `not_newer` | The update's version is not newer than the installed one. |
+| `not_placed` | The feature does not run in that arena, or `"zone"` for a feature with scope `"arena"`. |
+| `in_use` | Other installed features require this one. |
+| `source_denied` | The URL is not on `[Features] Sources`. |
+| `fetch_failed` | The bundle could not be fetched. |
+| `hash_mismatch` | The fetched archive's SHA-256 is not the request's. |
+| `signature_rejected` | The bundle is not signed by a key the zone trusts. |
+| `invalid_bundle` | The bundle fails its checks. |
+| `bundle_mismatch` | The bundle's id or version is not the request's. |
+| `unmet` | The bundle does not resolve against the zone. |
+| `bad_settings` | The settings do not fit the module's schema. |
+| `load_failed` | The module failed in a throwaway host. |
+| `start_failed` | The module did not start in a running arena; the change was rolled back. |
+| `rollback_failed` | A rollback failed; the zone is now blocked. |
+| `blocked` | The zone is blocked after a failed rollback until its operator clears it. |
 
 Errors the [harness operations](#harness-operations) report, as the
 conformance vectors expect them:
@@ -450,9 +869,39 @@ The vectors drive four pure functions, so a harness needs no network.
   - `in_flight`: requests already in progress (0 when absent);
   - `request`: a `req` frame.
 
-  Result: the `res` frame. `ops` in `zone_info` is the five ops of this page.
-  The `message` of an error object is free text, so the harness writes it as
-  `""` and the vectors compare codes only.
+  Result: the `res` frame. `ops` in `zone_info` is the twelve ops of this
+  page, in the order they appear here. The `message` of an error object is
+  free text, so the harness writes it as `""` and the vectors compare codes
+  only, with the other members of [feature errors](#errors-of-the-feature-ops).
+
+  For a [feature op](#feature-operations) the input also has:
+  - `server`: `{"server_api", "capabilities": {name: version}}`;
+  - `sources`: the zone's `[Features] Sources` (default the Foundation site);
+  - `keys`: the zone's `[Features] Keys`, in hex;
+  - `installed`: the installed features, each `{"bundle_file", "scope",
+    "arenas", "settings", "pack_required", "status_errors": {arena: text},
+    "log": [lines]}`, the last two optional;
+  - `modules`: module id → `null`, for modules the zone runs without a
+    feature (default `{}`);
+  - `fetch`: url → `{"archive_file"}` or `{"status": <integer>}`; a url not
+    in it is not reachable;
+  - `load_errors`: bundle SHA-256 → {arena: text}, the throwaway host's
+    errors; `start_errors`: bundle SHA-256 → {arena: text}, a running arena's
+    load errors; `"timeout"` as the text means no answer in 10 seconds;
+  - `changing`: whether an op that changes features is in progress
+    (default `false`); `blocked`: whether the zone is blocked (default
+    `false`); `rollback_fails`: whether a rollback in this op fails
+    (default `false`);
+  - each arena may have `public` (default `false`) and `regions` (default
+    `[]`).
+
+  The result is then `{"frames": [...], "after": {"features", "blocked",
+  "audit"}}`: the
+  `progress` frames and the `res` frame the zone sends, in order, and then
+  `features` and `blocked` as `list_features` would answer, and `audit`, the [audit
+  log](#audit-log) entries the op wrote, each `{"binding", "name", "op",
+  "id", "from", "to", "sha256", "result"}` (`from` and `to` versions or
+  `null`; `name` in lower case).
 
 ## Security considerations
 
@@ -475,6 +924,63 @@ it can check for itself.
   time and MAY answer `busy` sooner.
 - **Audit.** A zone SHOULD log every request with the binding's player name,
   the op and the arena, and every link, unlink, bind and unbind.
+- **Features put code on the server.** Only a binding whose player's global
+  group has `zonelink_features` (sysops) may change features, only in a zone
+  that switched on the `features` scope, and never from arena rights. A
+  bundle cannot widen any of this: who may install it, where, and whether
+  its pack is Required are decided by the zone and the request, not by the
+  bundle.
+- **The zone fetches, and trusts publishers, not the site.** Bundles come
+  only from `[Features] Sources` over validated TLS, pinned by the request's
+  SHA-256, and must be signed by a key in `[Features] Keys`; they then pass
+  every check of the [feature bundle](feature-bundle.md) page and a
+  throwaway load before anything changes. A site cannot write a file in a
+  zone, and a site that was broken into cannot install a bundle no trusted
+  publisher signed.
+- **What is still trusted.** A zone trusts its publishers' keys: a stolen
+  publisher key, or a signed bundle with a bug, gets as far as any signed
+  bundle, and a breached site can still install, update, configure or remove
+  any signed bundle as a bound sysop would, within the zone's sources and
+  `[uses]`. Keys are therefore few, kept offline by their publishers, and
+  replaced in `[Features] Keys` when one is lost.
+- **Downgrades and revocation.** `update_feature` only moves forward, but a
+  sysop's binding can remove a feature and install an older signed version,
+  bugs and all; a zone's audit log shows it. There is no revocation of a
+  single bundle: to stop trusting what a key signed, the operator removes
+  that key from `[Features] Keys`, which refuses every bundle it signed from
+  then on (installed ones keep running until removed). Publishers who may
+  need to withdraw a version SHOULD sign with a key per release line. The sandbox, the `[uses]`
+  limits and the audit log bound what such a bundle can do and show what
+  was done.
+- **The site's side.** A site MUST send a feature op that changes features
+  only for an authenticated session of the account bound to the sysop, from
+  a request protected against cross-site request forgery, and SHOULD ask the
+  person to authenticate again shortly before it, as for any dangerous
+  action on an account. A site SHOULD show the bundle's publisher key and
+  `[uses]` before an install.
+- **All or nothing.** Every change is one config transaction with a
+  snapshot and a journal; a module that does not start puts everything back,
+  a crash mid-change is rolled back at the next start, and a failed rollback
+  blocks further changes until the operator looks. Saved data
+  and ledger balances are never changed by an install, update or rollback,
+  and deleting saved data needs `delete_data` with the feature id typed
+  again.
+- **Accountable.** Every change is in the zone's own audit log, with the
+  player who asked, whatever the site keeps.
 - **Settings leave the zone.** `get_settings` sends the arena's configuration
   to the site. A zone keeps secrets (passwords, tokens) out of arena
   configuration, or denies those keys too.
+
+## Changes
+
+- **0.2.0** — Adds the scope `features`, the capability
+  `zonelink_features`, `[Features] Sources`, `Keys` and `OwnerMay`, bundle
+  signatures, the journal, the
+  [feature operations](#feature-operations) (`list_features`,
+  `check_feature`, `install_feature`, `configure_feature`,
+  `update_feature`, `remove_feature`, `feature_log`), the `progress` frame,
+  their errors, and their cases for `answer`. Read operations, frames and
+  the protocol version are unchanged; a site that knows only 0.1.0 sees the
+  new ops in `hello` and ignores them.
+- **0.1.0** — First version: claim, proof, bindings and the read
+  operations.

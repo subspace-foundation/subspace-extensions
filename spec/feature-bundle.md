@@ -1,9 +1,9 @@
 ---
 id: feature-bundle
 title: Feature bundles
-version: 0.1.0
+version: 0.2.0
 status: draft
-ops: [parse_feature, check_feature, resolve, migrate]
+ops: [parse_feature, check_feature, resolve, migrate, verify_signature]
 errors: []
 ---
 
@@ -498,6 +498,65 @@ is the table (`uses` or `uses.ledger`) and `{v}` the key. For `bad_migrate`,
 - `it is not a version like "1.0.0".`
 - `it has more than 64 renames or 64 drops.`
 
+## Signatures
+
+Since 0.2.0. A publisher signs a bundle with an Ed25519 key
+([RFC 8032](https://www.rfc-editor.org/rfc/rfc8032)), so a zone can tell a
+bundle from a publisher it trusts from one anyone could have built. The
+signature is **detached**: a small text file published beside the archive,
+named `<id>-<version>.feature.sig`, so signing never changes the archive or
+its hash.
+
+### Signature file
+
+The file is UTF-8, at most 512 bytes, and is exactly these three lines, each
+ending in a line feed, with nothing before, between or after them:
+
+```
+feature-bundle-signature 1
+key <public key>
+sig <signature>
+```
+
+`<public key>` is the publisher's 32-byte Ed25519 public key and
+`<signature>` the 64-byte signature, both in lower-case hex (64 and 128
+digits). Anything else is `bad_signature_file`.
+
+### What is signed
+
+The signed message is the UTF-8 bytes of
+
+```
+feature-bundle/1 sign\n<archive sha256>\n
+```
+
+where `<archive sha256>` is the archive's SHA-256 in 64 lower-case hex
+digits. Signing the hash rather than the contents means the signature is
+checked **before** anything in the archive is read.
+
+### Verifying
+
+A checker holds a list of **trusted keys**, each a 32-byte public key. It
+verifies a signature in this order, stopping at the first problem:
+
+1. The file follows [Signature file](#signature-file): `bad_signature_file`.
+2. Its `key` is one of the trusted keys, compared as bytes (a list of
+   trusted keys may write their hex in either case): `untrusted_key`.
+3. The signature verifies for that key over [the message](#what-is-signed),
+   by RFC 8032 section 5.1.7, with `S` less than the group order and the
+   equation checked without the cofactor (`[S]B = R + [k]A`):
+   `bad_signature`.
+
+| Code | Message |
+|---|---|
+| `bad_signature_file` | The signature file is not a feature bundle signature. |
+| `untrusted_key` | The bundle is signed with a key that is not trusted here. |
+| `bad_signature` | The signature does not match the bundle. |
+
+These problems report `where` as `null`. Which keys to trust is the
+checker's choice: a zone pins them in its own configuration (see the
+[zone link](zone-link.md#signatures-and-keys)).
+
 ## Resolving against a zone
 
 **Resolving** decides whether a zone can run a bundle, and if not, every
@@ -575,6 +634,11 @@ installed or updated.
   `module_changed`, this bundle's module id or `null`). `runnable` is `true`
   exactly when `unmet` is empty. The two halves of condition 1 are separate
   kinds, `server_api` first.
+- **`verify_signature`** — input `{ "archive_file", "signature", "keys" }`:
+  the archive, the signature file's text, and the trusted keys in hex, upper
+  or lower case.
+  Result `{ "valid": true, "key" }`, the key that signed it, or `{ "valid":
+  false, "code", "where", "message" }` with a [signature](#verifying) code.
 - **`migrate`** — input `{ "feature_toml", "from_version", "settings" }`:
   a valid manifest's text, the installed version, and one arena's section,
   key → text. Result `{ "settings", "renamed", "dropped", "conflicts" }`: the
@@ -620,10 +684,19 @@ result that says it is invalid. So this page defines no error codes.
   cannot take an id another module uses, and an update cannot change it
   ([Module identity](#module-identity)). Updates and removal never touch
   saved data or ledger balances.
-- Signing is not in this version. A catalogue pins a bundle by the SHA-256 of
-  its archive, and a zone refuses a bundle whose hash is not the one it was
-  asked to install.
+- A catalogue pins a bundle by the SHA-256 of its archive, and a zone
+  refuses a bundle whose hash is not the one it was asked to install. Since
+  0.2.0 a bundle also carries a [signature](#signatures): a checker that
+  trusts only its publishers' keys refuses a bundle anyone else built, even
+  one served with a matching hash by a catalogue that was broken into. A
+  signature says who published a bundle, not that it is safe: the checks
+  above and the sandbox still apply to every signed bundle.
+- Signatures cover the archive's hash, which covers every byte of it,
+  `feature.toml` and the embedded pack included.
 
 ## Changes
 
+- **0.2.0** — Adds [signatures](#signatures): a detached Ed25519 signature
+  file over the archive's hash, the `verify_signature` operation and its
+  three codes. Archives and their checks are unchanged.
 - **0.1.0** — First version.
