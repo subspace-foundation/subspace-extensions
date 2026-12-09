@@ -148,8 +148,9 @@ module's arena for all of them.
   configuration gives (not a flag game a module took with `flags.take`, which
   decides its own wins). `freq` is the winning team and `points` the flag
   reward the server gave each of its players for the win, 0 if none. It
-  runs after the server has given the reward, and before the flags are
-  reset for the next game.
+  runs after the server has given the reward and taken the flags off the
+  map; `flags.list()` shows them as the next game starts them. A reset with
+  no winner (a staff command, say) is not a win and fires nothing.
 
 ### Requests
 
