@@ -149,8 +149,9 @@ module's arena for all of them.
   decides its own wins). `freq` is the winning team and `points` the flag
   reward the server gave each of its players for the win, 0 if none. It
   runs after the server has given the reward and taken the flags off the
-  map; `flags.list()` shows them as the next game starts them. A reset with
-  no winner (a staff command, say) is not a win and fires nothing.
+  map: they stay off it until the flag game places them for the next game.
+  A reset with no winner (a staff command, say) is not a win and fires
+  nothing.
 
 ### Requests
 
@@ -395,7 +396,9 @@ pack, as it drops its HUD state.
   | `state` | as for a marker | `"idle"` |
 
   `progress` and each stop are sent as `round(value × 65535)`, halves up.
-  `hud.track(nil)` removes the track. More than 16 stops is a `limit`
+  The rounded stops MUST still be in strictly increasing order: two stops
+  that round to the same position (0.5 and 0.500001, say) are a `runtime`
+  error. `hud.track(nil)` removes the track. More than 16 stops is a `limit`
   error; any other wrong value a `runtime` error.
 
 ### Action quota
@@ -464,13 +467,18 @@ group = "Map"
 | `api` | The version of this page the module is written for, `MAJOR.MINOR.PATCH`. | yes |
 | `summary` | One line on what it does, at most 200 bytes. | no |
 | `pack` | The pack id its `DATA` traffic uses when the zone's configuration names none. | no |
-| `hud` | The [HUD pack](game-hud.md) it is drawn for, when the zone's configuration names none. | no |
+| `hud` | The id of the [HUD pack](game-hud.md) it is drawn for, when the zone's configuration names none. | no |
 | `setting` | The settings, an array of tables, at most 64. | no |
+
+`pack` and `hud` are pack ids as the [pack format](pack-format.md#manifest-fields)
+has them: 1–64 bytes of lower-case letters, digits, `.`, `_` and `-`.
 
 A server refuses to load a module whose manifest is not valid TOML, breaks a
 rule on this page, has an `id` other than the module's name, or has an `api`
-the server does not implement (a newer minor version, or another major one),
-and says why in its module status. Keys the manifest does not define are
+the server does not implement, and says why in its module status. A server
+implements an `api` with its own major version and a minor version no newer
+than its own; the patch version does not matter. A server implementing
+0.4.0 takes 0.3.0, 0.4.0 and 0.4.1, and refuses 0.5.0 and 1.0.0. Keys the manifest does not define are
 ignored, so later versions can add some.
 
 ### Settings schema
@@ -525,7 +533,9 @@ UTF-8 of at most `max` bytes. A tile's centre is `16 × t + 8` on each axis.
 
 Range keys MUST be in range themselves, `min` at most `max`, and a `default`
 MUST have its type's TOML form and be within the range keys. A
-`show_if.key` MUST name another setting. `unit` is at most 16 bytes. A
+`show_if.key` MUST name another setting, and `show_if.equals` MUST have
+the TOML form of that setting's type (and, for a type that is not
+map-bound, be within its range keys). `unit` is at most 16 bytes. A
 manifest that breaks any of these is refused.
 
 ### Reading settings
@@ -542,7 +552,9 @@ except that a `stops` setting is read after the path it names:
    load, and the server's module status says which setting.
 
 A key in the section that the manifest does not declare gives a warning,
-`unknown`. The server shows the warnings in its module status, and keeps
+`unknown`. If the section spells a declared key more than one way (`N` and
+`n`), the spelling that sorts first bytewise is read, and each other
+spelling gives an `unknown` warning. The server shows the warnings in its module status, and keeps
 running the module. A missing value with a valid default is not a warning:
 defaults are what settings normally have.
 
@@ -690,7 +702,8 @@ key, values in the JSON form of the [`run` values](lua-sandbox.md#operations)
 (a point is `{ "x", "y" }`). `warnings` lists `invalid` warnings in manifest
 order, then `unknown` ones, with the key as the section spells it, sorted
 bytewise. The checks of the manifest's top-level keys apply too, except the
-`id` check against the module's name; an `api` above this page's version is
+`id` check against the module's name; an `api` this page's version does not
+implement, by the rule in [Module manifest](#module-manifest), is
 `bad_manifest`.
 
 ### Errors
