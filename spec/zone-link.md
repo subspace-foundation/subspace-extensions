@@ -1,9 +1,9 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.2.0
+version: 0.2.1
 status: draft
-ops: [parse_frame, normalize_code, auth_proof, answer]
+ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts]
 errors: [malformed, oversize, unknown_type]
 ---
 
@@ -399,6 +399,27 @@ No arguments. Result:
 | `ops` | As in `hello`. |
 | `scopes` | As in `hello`. |
 | `players` | Players connected now. |
+
+When the zone allows the scope `features`, the result also has what a site
+needs to [resolve](feature-bundle.md#resolving-against-a-zone) a catalogue's
+bundles against the zone before it offers them:
+
+| Member | Meaning |
+|---|---|
+| `server_api` | The version of the [Lua server module API](lua-server-api.md) the zone implements, `major.minor.patch` (no leading zeros, each part at most 65535). |
+| `capabilities` | Each native capability the zone has: name → version. A name is 1–32 of `a`–`z`, `0`–`9`, `_` and `-`, as in a [capability requirement](feature-bundle.md#capability-requirements); a version is a whole number from 1 to 65535. |
+| `modules` | Every module the zone runs, in any arena: module id → the id of the installed feature whose module it is, or `null` for a module of the zone's own. A module id is as in the [module manifest](lua-server-api.md#module-manifest); a feature id as in [feature.toml](feature-bundle.md#manifest-fields). |
+
+These are the `zone` input of feature-bundle's `resolve`, with `features`
+from `list_features`. A zone without the scope `features` leaves all three
+out.
+
+A site reads them as `zone_facts` does: all three present and valid, or none.
+A site MUST NOT guess what a zone can run: a zone that leaves them out (one
+that knows only 0.2.0, say), or sends them partly or malformed, is one that
+does not report it, and a catalogue says so rather than mark bundles
+runnable or not. The zone still resolves every bundle itself when it is
+installed.
 
 ### `list_arenas`
 
@@ -845,7 +866,7 @@ conformance vectors expect them:
 
 ## Harness operations
 
-The vectors drive four pure functions, so a harness needs no network.
+The vectors drive five pure functions, so a harness needs no network.
 
 - **`parse_frame`**: input `{"text": <string>, "max_bytes": <integer, optional>}`.
   Parse one frame as a receiver would, with a limit of `max_bytes` (4 194 304
@@ -856,6 +877,13 @@ The vectors drive four pure functions, so a harness needs no network.
   form>}`. Error `malformed`.
 - **`auth_proof`**: input `{"secret": <64 hex>, "zone_id": <string>, "nonce":
   <string>}`. Result `{"proof": <64 hex>}`.
+- **`zone_facts`**: what a site reads from a `zone_info` result to resolve
+  bundles. Input `{"info": <the result object>}`. Result `{"reported": true,
+  "server_api", "capabilities", "modules"}` when all three members are present
+  and valid by [`zone_info`](#zone_info)'s rules, or `{"reported": false}`
+  when none is present. One or two of them present, or any of them invalid,
+  is the error `malformed`, which a site treats as not reported. Other
+  members are not looked at.
 - **`answer`**: a zone's answer to one `req`. Input:
   - `zone`: `{"name", "software", "players", "arenas": [...]}`; each arena
     `{"name", "live", "players", "settings": [{"section", "key", "value"}],
@@ -870,7 +898,11 @@ The vectors drive four pure functions, so a harness needs no network.
   - `request`: a `req` frame.
 
   Result: the `res` frame. `ops` in `zone_info` is the twelve ops of this
-  page, in the order they appear here. The `message` of an error object is
+  page, in the order they appear here. A `zone_info` case whose `scopes`
+  include `features` also has the feature op inputs `server`, `installed`
+  and `modules` below, from which the zone reports `server_api`,
+  `capabilities` and `modules` (each installed feature's module, and the
+  `modules` input). The `message` of an error object is
   free text, so the harness writes it as `""` and the vectors compare codes
   only, with the other members of [feature errors](#errors-of-the-feature-ops).
 
@@ -973,6 +1005,11 @@ it can check for itself.
 
 ## Changes
 
+- **0.2.1** — With the scope `features`, `zone_info` also reports
+  `server_api`, `capabilities` and `modules`, so a site can resolve a
+  catalogue against the zone; the harness op `zone_facts`. Additive: a site
+  that knows only 0.2.0 ignores the members, and one that knows 0.2.1 treats a
+  zone that leaves them out as not reporting them.
 - **0.2.0** — Adds the scope `features`, the capability
   `zonelink_features`, `[Features] Sources`, `Keys` and `OwnerMay`, bundle
   signatures, the journal, the
