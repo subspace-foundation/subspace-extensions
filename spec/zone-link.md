@@ -794,7 +794,8 @@ installed one (`not_newer`). Scope, arenas and `pack_required` stay as
 installed.
 
 The zone goes through the [stages](#stages). At `checking`, the bundle
-resolves as an update (its module id MUST be the installed one), and each
+resolves as an update (when the installed version has a module, the
+bundle's module id MUST be that one), and each
 target's settings are [migrated](feature-bundle.md#migrate) from the
 installed version and then checked. The module's saved data and any ledger
 balances are not touched. Result `{"feature": <entry>, "migrated":
@@ -1016,8 +1017,11 @@ it can check for itself.
   0.3.0's [pack-only bundles](feature-bundle.md#pack-only-bundles) are: their
   `starting` stage ends at once, `list_features` reports each arena
   `running` or `stopped` by the arena, and `feature_log` has no lines. Says
-  how an update replaces the installed pack in the lists. Vectors for
-  installing, configuring, updating and removing a pack-only feature.
+  how an update replaces the installed pack in the lists, and that an update
+  keeps the installed module id only when the installed version has a
+  module. The text only changes: the new vectors, for installing, checking,
+  configuring, updating and removing a pack-only feature, need a reader of
+  feature-bundle 0.3.0, as a zone that takes pack-only features is.
 - **0.2.1** — With the scope `features`, `zone_info` also reports
   `server_api`, `capabilities` and `modules`, so a site can resolve a
   catalogue against the zone; the harness op `zone_facts`. Additive: a site

@@ -203,8 +203,10 @@ module's id would read and write that module's data, so:
   module of another feature, or by a module the zone runs without a feature,
   native modules included (`module_taken` in
   [Resolving](#resolving-against-a-zone)).
-- An update MUST keep the module id of the installed version, and a bundle
-  whose installed version had a module MUST still have one (`module_changed`).
+- When the installed version has a module, an update MUST keep its module id,
+  and MUST still have a module (`module_changed`). When it has none (a
+  [pack-only bundle](#pack-only-bundles)), there is no id to keep: an update
+  that adds a module is checked as an install is, for `module_taken`.
 
 ### Data on update and removal
 
