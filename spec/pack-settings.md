@@ -1,7 +1,7 @@
 ---
 id: pack-settings
 title: Pack settings
-version: 0.1.0
+version: 0.2.0
 status: draft
 ops: [decode, encode, decode_entries, split, assemble, apply_write]
 errors: [truncated, malformed]
@@ -78,6 +78,33 @@ reading the old one, or write the new format under new keys.
 
 A server refuses a write that would break a limit (`too_large`, `invalid`).
 A receiver treats a `SETTINGS` that breaks one as `malformed`.
+
+### Zone keys
+
+Since 0.2.0. Keys that start with `feature.` are the zone's. The zone
+writes them itself, to tell a pack what a zone's staff or an arena's owner
+chose for it: in this version, `feature.layout`, the [layout](pack-format.md#layouts)
+picked through a feature's [pack choices](feature-bundle.md#pack-choices),
+written and deleted as the zone link's [Pack choices in the
+store](zone-link.md#pack-choices-in-the-store) says. They are ordinary
+entries: in the same list, counted in the same limits, and sent in
+`SETTINGS` to every player who runs the pack.
+
+- **No player writes them.** A `SETTINGS_SET` whose changes name a key that
+  starts with `feature.`, to set it or to delete it, is `denied`, from any
+  player, the zone's staff included, and changes nothing, not even the
+  pack's other keys in it.
+- **Room.** A zone writes at most one zone key per pack choice, each at most
+  46 bytes of key and value (`feature.layout` and an id of at most 32
+  bytes). A server keeps room for them: when a pack's feature has pack
+  choices, a player's write is `too_large` if its result, with 1 key and 46
+  bytes more for each of those choices whose key is not yet set, would break
+  a limit. The zone's own write then always fits.
+- **Reading them.** A pack reads `feature.layout` as any key, through
+  [`oss.settings()`](lua-client-api.md#pack-settings). A pack that offers
+  layouts draws the one it names, and its first layout, its default, when
+  the key is absent, is not one of its layout ids, or the client was not
+  granted `pack_settings`. It never fails on the value.
 
 ## Entries
 
@@ -306,8 +333,9 @@ A status above 6 is `malformed`.
   MUST NOT trust anything the client says about its rights.
 - **Order of checks.** A server checks a completed write in this order and
   answers the first that fails: `denied`, `stale` (the epoch is not the
-  player's current one), `invalid` (the list), `stale` (`base` is not the
-  current revision), `too_large`. `busy` and `unavailable` may come first,
+  player's current one), `invalid` (the list), since 0.2.0 `denied` (a
+  [zone key](#zone-keys) in the list), `stale` (`base` is not the current
+  revision), `too_large`. `busy` and `unavailable` may come first,
   before the write is examined. The `apply_write` operation checks these.
 - **Checking early.** A server SHOULD check the first chunk of a write (offset
   0) for `denied` and for the epoch before keeping anything, and if either
@@ -374,10 +402,13 @@ A status above 6 is `malformed`.
   not assigned is dropped), each as `decode` returns its first chunk without
   `total`, `offset` and `chunk_hex` but with `entries`; and whether a list is
   still being assembled after the last body.
-- **`apply_write`** — input `{ "settings", "write", "may_write", "epoch" }`:
-  `settings` is `{ "revision", "entries" }`, the store; `write` is
-  `{ "epoch", "base", "list_hex" }`, a completed changes list; `may_write`
-  whether the writer may write, and `epoch` the writer's current stay. The
+- **`apply_write`** — input `{ "settings", "write", "may_write", "epoch",
+  "choices"? }`: `settings` is `{ "revision", "entries" }`, the store;
+  `write` is `{ "epoch", "base", "list_hex" }`, a completed changes list;
+  `may_write` whether the writer may write, and `epoch` the writer's current
+  stay. Since 0.2.0, `choices` lists the pack choice keys of the pack's
+  feature (`["layout"]`), for the [room](#zone-keys) kept for them; absent,
+  `[]`. The
   result is `{ "status", "revision", "entries" }`: the
   [first check](#how-a-server-keeps-the-store) that fails, or `ok`, with the
   store after it.
@@ -393,6 +424,11 @@ A status above 6 is `malformed`.
 
 - Every write is checked by the server, against its own idea of the player's
   rights. `can_write` only shapes a pack's menus.
+- [Zone keys](#zone-keys) are written only by the zone, through the ops
+  that change a feature, and every player's write to one is refused. So a
+  player who may write a pack's settings cannot change what a zone's staff
+  or an arena's owner chose for it. A zone key's value is checked by the
+  zone before it is written, and is still untrusted to the pack.
 - Values are opaque to the server and untrusted to the client. A pack
   validates what it reads, as it would a file from the network; the client
   API hands them over as plain strings.
@@ -410,4 +446,11 @@ A status above 6 is `malformed`.
 
 ## Changes
 
+- **0.2.0**: Adds [zone keys](#zone-keys): the `feature.` prefix is the
+  zone's, which writes `feature.layout` for a feature's layout choice. A
+  `SETTINGS_SET` naming one is `denied`, after `invalid` in the order of
+  checks. A server keeps room for them, and `apply_write` takes `choices`.
+  What a pack reads when the key is absent or unknown. Messages, entries and
+  limits are unchanged. A server of 0.1.0 stores no zone keys, and a pack
+  there draws its default layout.
 - **0.1.0**: First version.
