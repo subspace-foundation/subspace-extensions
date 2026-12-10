@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.8.0
+version: 0.9.0
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link]
 errors: [malformed, oversize, unknown_type]
@@ -744,7 +744,43 @@ that arena's own on top, key by key. Problems are listed in this order:
 
 Any problem is `bad_settings`, and the error object lists all of them, each
 `{"arena", "key", "problem"}`, `key` as the request or the schema spells it.
-A bundle without a module takes no settings: any key is `unknown`.
+A bundle without a module takes no settings: any key is `unknown`, except
+its pack choices.
+
+**Pack choices.** Since 0.9.0. A bundle's [pack
+choices](feature-bundle.md#pack-choices) are settings like the module's, in
+a bundle with or without a module: a key that names one, without regard to
+case, is declared. Each is checked after the module's settings in step 2,
+in byte order of the keys, and listed, set and removed as they are. A
+`layout` value that is not the id of one of the bundle's pack's
+[layouts](pack-format.md#layouts), compared exactly, is `invalid`. Unset,
+the pack uses its default. The zone passes each arena's value to the pack as
+[Pack choices in the store](#pack-choices-in-the-store) says.
+
+### Pack choices in the store
+
+Since 0.9.0. The zone tells a feature's pack its choices through the
+[pack settings](pack-settings.md) store, with no new message. For each arena
+the feature runs in, it writes the arena's value of each pack choice (the
+zone's value with the arena's own on top) as the key `feature.<key>`
+(`feature.layout`) in that arena's store for the pack's `pack_id`, and
+deletes the key when the choice is unset there. It does so in
+`install_feature`, `configure_feature`, `update_feature` and the [owner
+feature ops](#owner-features), as part of the op's [config
+transaction](#applying): the store writes are lines of its
+[snapshot](#rollback) and covered by its [journal](#journal), and a rollback
+puts each key back as it was. `remove_feature` and `remove_arena_feature`
+delete the keys from the arenas the feature leaves, in the same transaction.
+An update whose pack has a new `pack_id` writes the new pack's store and
+deletes the keys from the old one's.
+
+Each write is made as [the store](pack-settings.md#how-a-server-keeps-the-store)
+makes any: it changes the revision only when it changes a key, is saved
+before the op answers, and is sent to the players in the arena who run the
+pack. Restoring a key in a rollback is a write too, so a revision never goes
+back. The keys are the zone's own: no player can write them, as
+pack-settings' [zone keys](pack-settings.md#zone-keys) says, so only these
+ops change a pack choice.
 
 ### Applying
 
@@ -877,7 +913,7 @@ the zone is [blocked](#rollback), and the features sorted by id, each:
 | `pack` | `{"id", "version", "sha256", "required"}`, or `null`. |
 | `scope`, `arenas` | Where it runs; `arenas` is `[]` for scope `"zone"`. |
 | `uses` | Its `[uses]`, as [`parse_feature`](feature-bundle.md#operations) gives it: what the zone lets it do. |
-| `settings` | `{target: {key: text}}`: `"zone"` and arena names, each with the keys set there, sorted. |
+| `settings` | `{target: {key: text}}`: `"zone"` and arena names, each with the keys set there, sorted, [pack choices](#settings) included. |
 | `status` | For each arena it runs in, in name order, `{"arena", "state", "error"}`: `state` is `running`, `stopped` (the arena is not running) or `failed` (it is running and the module is not), and `error` the module status's last error or `null`. A feature without a module is `running` in each arena that is running and `stopped` in the others, with `error` `null`. |
 
 ### `check_feature`
@@ -934,6 +970,15 @@ balances are not touched. Result `{"feature": <entry>, "migrated":
 {target: {"renamed", "dropped", "conflicts"}}}`, each target as `migrate`
 reports it.
 
+Since 0.9.0, after migrating and before checking, a pack choice whose value
+in a target is not a layout of the new version's pack is removed from that
+target, which stays a target, so its arenas fall back to the pack's default instead of failing the
+update. The key is listed in that target's `dropped`, after the keys
+`migrate` dropped, and the zone adds to the feature's log, for each arena
+of the target the feature runs in, in name order, the `warn` line
+`layout "<value>" is not in <pack_id> <version>; using the default.`, with
+the removed value and the new pack.
+
 ### `remove_feature`
 
 Arguments: `id`, `delete_data`, `confirm`. The feature MUST be installed
@@ -957,7 +1002,9 @@ Arguments: `id`, and optionally `arena`. The feature MUST be installed
 `{"lines": [...]}`: the last at most 200 lines its module wrote to the
 zone's log and its load errors, oldest first, each `{"arena", "level",
 "text"}`, `level` `info`, `warn` or `error`, `text` at most 300 characters.
-A feature without a module has no lines: `{"lines": []}`.
+Since 0.9.0 they include the lines the zone writes for the feature itself,
+such as the [update fallback](#update_feature) of a pack choice. A feature
+without a module has only those.
 
 ## Arena ownership
 
@@ -1677,13 +1724,15 @@ and in `set_arena_feature_settings` a value may also be `null`. Two keys
 that differ only in case are `bad_request`. They are checked as
 [Settings](#settings) says, for the one arena, with these problems first:
 
-1. each key the module's schema does not declare (`unknown`), in byte
-   order;
-2. each key of `settings` that the schema declares and `[owner] settings`
-   does not name (`not_owner`), in byte order;
+1. each key the module's schema does not declare and that is not a [pack
+   choice](#settings) (`unknown`), in byte order;
+2. each other key of `settings` that `[owner] settings` does not name
+   (`not_owner`), in byte order;
 
 and then a value an owner gives is `invalid` when it is outside the limits
-`[owner]` gives it, as well as when the schema refuses it. Any problem is
+`[owner]` gives it, as well as when the schema refuses it: for a pack
+choice, a value that is not one of `[owner]`'s `choices`, as well as one
+that is not a layout of the pack. Any problem is
 `bad_settings`, listed as Settings lists them.
 
 A `region` setting that `[owner]` names takes, besides the name of a region
@@ -1710,7 +1759,7 @@ owner features:
 | `name` | Its `name`. |
 | `module` | Its module's id, or `null`. |
 | `pack` | `{"id", "version", "sha256", "required"}`, or `null`; `required` is how the arena lists it, always `false`. |
-| `settings` | `{key: text}`: the arena's own settings for the feature, sorted, whoever set them. |
+| `settings` | `{key: text}`: the arena's own settings for the feature, sorted, whoever set them, pack choices included. |
 | `state`, `error` | As in the feature's `status` for this arena in [`list_features`](#list_features). |
 
 #### `install_arena_feature`
@@ -2088,12 +2137,17 @@ The vectors drive seven pure functions, so a harness needs no network.
     `[]`).
 
   The result is then `{"frames": [...], "after": {"features", "blocked",
-  "audit"}}`: the
+  "audit"}}`, with `stores` too since 0.9.0 when a feature installed before
+  or after the op has [pack choices](#settings): the
   `progress` frames and the `res` frame the zone sends, in order, and then
   `features` and `blocked` as `list_features` would answer, and `audit`, the [audit
   log](#audit-log) entries the op wrote, each `{"binding", "name", "op",
   "id", "from", "to", "sha256", "result"}` (`from` and `to` versions or
-  `null`; `name` in lower case).
+  `null`; `name` in lower case). `stores` is `{arena: {pack_id: {key:
+  value}}}`: the `feature.` keys in every arena's
+  [stores](#pack-choices-in-the-store) after the op, listing only the arenas
+  and packs that have one. Before the op, the stores hold the keys that the
+  `installed` features' settings give.
 
   A feature op case may also have `owner_may` (`"none"` when absent) and
   `owner_list` (`[]` when absent), the zone's [`OwnerMay` and
@@ -2161,8 +2215,8 @@ The vectors drive seven pure functions, so a harness needs no network.
   owner feature of, in the order first installed (default `[]`); and an
   arena's `regions` are its map's. The result is `{"frames": [...],
   "after": {"records", "events", "features", "blocked", "audit",
-  "content"}}`: the `progress`, `res` and `arena_event` frames in order,
-  then each member as above. `arena_content` cases may have `installed`
+  "content"}}`, with `stores` as for the feature ops: the `progress`, `res`
+  and `arena_event` frames in order, then each member as above. `arena_content` cases may have `installed`
   too.
 
   A [bot op](#bots) case has the inputs of the arena ops, with `policy`'s
@@ -2289,6 +2343,21 @@ it can check for itself.
   configuration, or denies those keys too.
 
 ## Changes
+
+- **0.9.0** — [Pack choices](#settings) from feature-bundle 0.5.0 are
+  settings of a feature, under the rules of [Settings](#settings) and
+  [owner feature settings](#owner-feature-settings): `unknown`, `not_owner`,
+  `invalid` for a value that is not a layout of the pack, arena values over
+  zone values, and the ops' `WritesPerMinute` limit, journal and rollback.
+  The zone passes them to the pack as `feature.<key>` keys of the [pack
+  settings](pack-settings.md) store ([Pack choices in the
+  store](#pack-choices-in-the-store)); pack-settings 0.2.0 reserves the
+  prefix. In `update_feature`, a stored layout the new pack lacks falls
+  back to the default: it is listed in `dropped` and logged, and
+  `feature_log` now includes the zone's own lines. `list_features` and
+  `arena_content` show the values among the settings. The harness adds
+  `stores`. Vectors in `pack-choices.json`. A 0.8 zone refuses a pack
+  choice as `unknown`.
 
 - **0.8.0** — [Owner pack ids](#owner-pack-ids): pack ids that start with
   `owner.` are kept for owner packs. An owner pack's id starts with
