@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.13.0
+version: 0.14.0
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link]
 errors: [malformed, oversize, unknown_type]
@@ -545,7 +545,7 @@ zone's [arena policy](#policy) as a site shows it to players:
 | `owner_may` | `"none"` or `"listed"`: what [`OwnerMay`](#who-may-change-features) is in effect. |
 | `owner_list` | With `"listed"`, the ids on `OwnerList` in byte order; otherwise `[]`. |
 | `owner_writes` | Since 0.4.0. The kinds of [owner write](#owner-policy) the zone allows, each once, in the order `settings`, `map`, `files`, `pack`, `bots`. |
-| `owner_settings` | Since 0.4.0. The owner settings, in `OwnerSettings` order, each `{"section", "key", "type"}` as [`arena_content`](#arena_content) gives them. |
+| `owner_settings` | Since 0.4.0. The owner settings, in `OwnerSettings` order, each `{"section", "key", "type"}` as [`arena_content`](#arena_content) gives them, with `label`, `help` and `group` since 0.14.0 when the operator [sets them](#owner-setting-text). |
 | `writes_per_minute`, `map_max_bytes`, `files_max`, `file_max_bytes` | Since 0.4.0. As in the owner policy. |
 | `features_max` | Since 0.5.0. As in the owner policy. |
 | `comods_max` | Since 0.10.0. `CoModsMax`, as in the policy. |
@@ -1204,6 +1204,7 @@ owner, or staff in one arena, gives no right over other arenas' records.
 | `after` | A whole number from 0, default 0. |
 | `with_changes` | Boolean, default `false`. Since 0.4.0. |
 | `changes` | For `set_arena_settings`: as [that op](#set_arena_settings) says. Each change has exactly the three members. |
+| `dry_run` | Boolean, default `false`. Since 0.14.0, for [`set_arena_settings`](#set_arena_settings). |
 | `file` | A [file name](#files). |
 | `url` | A string of at most 2048 characters, or `null` where [`set_arena_pack`](#set_arena_pack) allows it. |
 | `sha256` | 64 lower-case hex digits. |
@@ -1403,19 +1404,25 @@ way the zone tells its operator. Entries are compared without regard to case.
 Each entry of `OwnerSettings` is a section, `:`, a key, a space, and a type:
 
 - `int <min> <max>`: the value is a whole number from `min` to `max`;
-- `text <max>`: the value is text of at most `max` characters.
+- `text <max>`: the value is text of at most `max` characters;
+- `bool`: since 0.14.0, the value is `0` (off) or `1` (on);
+- `choice <options>`: since 0.14.0, the value is one of the options,
+  written as one word with `|` between options, such as `choice 0|1|2`.
 
-For example, `OwnerSettings = Misc:GreetMessage text 120, Ship1:InitialSpeed int 0 5000`.
+For example, `OwnerSettings = Misc:GreetMessage text 120, Ship1:InitialSpeed int 0 5000, Flag:FlagDropOnDeath bool, Soccer:Mode choice 0|1|2|3`.
 Spaces around an entry and between its words are ignored; there is at least
 one between the key and the type and between the type's words, and none
-around the `:`. `int` and `text` are written in lower case, and a text `max`
-as an [int value](#values) is.
+around the `:` or a `|`. `int`, `text`, `bool` and `choice` are written in
+lower case, and a text `max` as an [int value](#values) is.
 
 - A **section** or **key** is 1–64 characters from `A`–`Z`, `a`–`z`, `0`–`9`,
   `_` and `-`, compared without regard to case.
 - `min` and `max` are written as an [int value](#values) is, from
   −2147483648 to 2147483647, with `min` at most `max`; a text `max` is from 1
   to 1024.
+- A `choice` has 2–32 options, each 1–64 characters from `A`–`Z`, `a`–`z`,
+  `0`–`9`, `_`, `-` and `.`, and no option twice. Options are compared
+  exactly, case included, and kept in the order written.
 - An entry that breaks these rules, one for a [denied
   setting](#get_settings), one in section `Packs`, and one whose section and
   key are those of an earlier entry, are ignored, and the zone tells its
@@ -1427,6 +1434,35 @@ an operator lists only what they would let any owner set: a greeting, say,
 or a ship's speed, but not a setting that shapes the zone beyond the arena,
 gives a player rights, or turns a check off.
 
+#### Owner setting text
+
+Since 0.14.0 the operator may give an owner setting words for players: a
+**label** to show in place of its section and key, **help** that says what
+it does, and a **group** that sites gather settings under (such as Teams,
+Scoring or Time). They are keys of their own section (in ASSS-style
+servers, `[OwnerSettingText]`), each the setting's section, `.`, its key,
+`.`, and one of `Label`, `Help` or `Group`:
+
+```ini
+[OwnerSettingText]
+Ship1.InitialSpeed.Label = Starting speed
+Ship1.InitialSpeed.Help = How fast a Warbird moves when it spawns, in pixels per 10 seconds.
+Ship1.InitialSpeed.Group = Ships
+```
+
+- Keys are compared without regard to case; spaces around a value are
+  ignored.
+- A label is 1–40 characters, help 1–300 and a group 1–32, none of them a
+  control character.
+- A key for a setting that is not an owner setting, a key whose last part
+  is not one of the three words, and a value that breaks these rules are
+  ignored, and the zone tells its operator.
+
+A setting without them has none of the three; a site shows its section and
+key, and puts it with the settings that have no group. Sites show groups in
+the order their first setting comes in `OwnerSettings`. The words change
+nothing in what an owner may set.
+
 #### Values
 
 A value in `set_arena_settings` is a string or `null`. A string is checked
@@ -1435,7 +1471,9 @@ against its owner setting's type:
 - **int:** an optional `-`, then `0` or a digit `1`–`9` followed by digits,
   nothing else (so no `+`, spaces or leading zeros, and `-0` is not one),
   whose number is from `min` to `max`;
-- **text:** at most `max` characters, none of them a control character.
+- **text:** at most `max` characters, none of them a control character;
+- **bool:** exactly `0` or `1`;
+- **choice:** exactly one of the options, case included.
 
 `null` removes the setting from the arena's own configuration, so whatever
 its template or the zone's defaults give applies again. It needs no check.
@@ -1559,6 +1597,36 @@ given, each `{"section", "key", "value"}`, with the section and key as
 `OwnerSettings` writes them. The event's `change` is `{"what": "settings",
 "settings": <the same list>}`.
 
+##### Dry run
+
+Since 0.14.0, with `dry_run` `true` the zone says what the changes would do
+and changes nothing, so a site can show an owner the difference before they
+save. It checks the arguments, who may use the op and the record's state as
+for a write (step 1 of [Carrying out a write](#carrying-out-a-write)), but
+not `WritesPerMinute`: a dry run is not begun, not counted, and appends no
+event. Then, rather than stop at the first change that fails, it checks
+every change:
+
+- a change whose section and key are not an owner setting is refused with
+  `forbidden`;
+- one whose value fails its type is refused with `bad_value`.
+
+Result `{"arena": <name>, "dry_run": true, "changes": [...], "refused":
+[...]}`:
+
+- `changes`: each change that would be accepted and whose value differs
+  from the arena's own value, in the order given, `{"section", "key",
+  "from", "to"}`: the section and key as `OwnerSettings` writes them,
+  `from` the arena's own value or `null` when its configuration has none,
+  and `to` the change's value. A change to the value it already has is left
+  out.
+- `refused`: each refused change, in the order given, `{"section", "key",
+  "code"}`, with the section and key as the change wrote them.
+
+So a write of the same changes would succeed, given the same state and
+limits, exactly when `refused` is empty. A dry run with `dry_run` `false`
+is a write, as before.
+
 #### `set_arena_map`
 
 Arguments: `name`, `file` (a file name ending `.lvl`), `url`, `sha256`, and
@@ -1676,7 +1744,7 @@ Arguments: `name`. Result:
 | Member | Meaning |
 |---|---|
 | `arena` | The name. |
-| `settings` | Each owner setting, in `OwnerSettings` order, `{"section", "key", "type", "value"}`: `type` `{"type": "int", "min", "max"}` or `{"type": "text", "max"}`, and `value` the arena's own value or `null` when its configuration has none. |
+| `settings` | Each owner setting, in `OwnerSettings` order, `{"section", "key", "type", "value"}`: `type` `{"type": "int", "min", "max"}`, `{"type": "text", "max"}`, or since 0.14.0 `{"type": "bool"}` or `{"type": "choice", "options": [...]}` (the options in the order written), and `value` the arena's own value or `null` when its configuration has none. Since 0.14.0 a setting also has `label`, `help` and `group`, each only when the operator [sets it](#owner-setting-text). |
 | `map` | `{"name", "size", "sha256"}` of the arena's map file, or `null`. |
 | `pending_map` | The same for a pending map, or `null`. |
 | `files` | The owner files, as `add_arena_file` gives them. |
@@ -2309,7 +2377,9 @@ The vectors drive seven pure functions, so a harness needs no network.
   For an [owner write](#owner-writes) and `arena_content`, the input may
   also have:
   - in `policy`, `owner_writes` and `owner_settings` as the configuration's
-    text (default `""`), `writes_per_minute`, `map_max_bytes`, `files_max`
+    text (default `""`), since 0.14.0 `owner_setting_text`, the [owner
+    setting text](#owner-setting-text) section's keys → values as the
+    configuration's text (default `{}`), `writes_per_minute`, `map_max_bytes`, `files_max`
     and `file_max_bytes` (the defaults when absent), and `sources`, a list of
     origins (the Foundation site when absent);
   - on each arena, `owner_files`, a list of `{"name", "data_hex"}` (default
@@ -2495,6 +2565,18 @@ it can check for itself.
   configuration, or denies those keys too.
 
 ## Changes
+
+- **0.14.0** — Owner settings carry what an editor needs. Two more
+  [types](#owner-settings), `bool` (`0` or `1`) and `choice` with its
+  options; an operator may give each owner setting a `label`, `help` and a
+  `group` ([owner setting text](#owner-setting-text)), which `zone_info`'s
+  `owner_settings` and `arena_content`'s `settings` report when set; and
+  `set_arena_settings` takes `dry_run`, which [checks every
+  change](#dry-run) and answers the difference and the refused rows,
+  changing nothing and counting nothing. A 0.13 zone ignores a `bool` or
+  `choice` entry as it ignores any broken one, sends none of the three
+  members, and refuses `dry_run` as `bad_request`. (`with_changes` stays
+  `arena_log`'s.) New vectors in `owner-settings`.
 
 - **0.13.0** — A `staged_regions` setting that `[owner]` names
   (feature-bundle 0.6.0) takes [rectangles](#owner-feature-settings) as
