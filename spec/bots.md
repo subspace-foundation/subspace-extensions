@@ -1,7 +1,7 @@
 ---
 id: bots
 title: Bots DATA messages
-version: 0.3.0
+version: 0.4.0
 status: draft
 ops: [decode, encode, check_name, who_plays, room]
 errors: [truncated, unknown_msg, malformed, too_many, bad_name]
@@ -44,6 +44,10 @@ client that holds the server's pack always does.
 reader ignores the bytes after the fields it knows, and a 0.2.0 message,
 which has none, reads as the arena's default skill (and, in `SET_REQ`, as no
 change to it).
+
+0.4.0 adds a bot's [senses](#senses) the same way: an optional byte after
+`skill` in `ADD_REQ` and `SET_REQ`, and in `LIST` two bits of `flags`, which
+0.3.0 ignores, and an optional bit for each bot after the skills.
 
 ## Payload
 
@@ -104,6 +108,20 @@ higher level plays better, but never by knowing more than a player in its
 place would. A server MAY hold an arena's bots to a highest level it allows
 (see [the server's rules](#the-servers-rules)).
 
+<a id="senses"></a>**Senses.** A bot's `senses` are how fast and how far it
+takes in the arena, apart from its skill: 1 `human`, a player's senses (it
+learns what happens a little late, reacts to something new after a
+moment, and sees about a screen around it, so it can be snuck up on), or
+2 `machine`, the bot at its fastest (nothing added to the time the zone's
+updates take to reach it, no reaction time, and every ship the zone sends
+it), or 0 `default`, the arena's own, which the server sets. More than 2 is
+`malformed`. Either way a bot never knows what a client in its place would
+not be sent or would not show: no cloaked enemy, no stealthed enemy off
+its screen, and nothing the zone does not send. The values behind each are
+the server's choice. A server MAY not allow `machine` in an arena (see
+[the server's rules](#the-servers-rules)). Any skill comes with either
+senses.
+
 **Waypoints and regions.** A waypoint is a tile, `x` and `y` each 0–1023 (u16;
 more is `malformed`). A `patrol` bot has 1 to 16 waypoints, in the order it
 flies them; with one, it holds that tile. A `guard` bot names one region of
@@ -139,9 +157,12 @@ the pack does not poll.
 | | | | `route` | Only for `patrol`: a u8 `count`, 1–16 (0, or more than 16, is `malformed`), then `count` waypoints, each u16 `x` and u16 `y`. |
 | | | | `region` | Only for `guard`: a u8 length, 1–32 (0, or more than 32, is `malformed`), then the region's name. |
 | | 1 | u8 | `skill` | Optional (0.3.0): the bot's [skill](#skill), 0–4. A payload that ends before it asks for 0, the arena's default. |
+| | 1 | u8 | `senses` | Optional (0.4.0): the bot's [senses](#senses), 0–2. A payload that ends before it asks for 0, the arena's default. |
 
 The route or region follows the name directly. The other behaviours have
-neither. `skill` comes last, after the route or region if there is one.
+neither. `skill` comes after the route or region if there is one, and
+`senses` after `skill`: to give senses, a pack gives a skill too (0 for the
+arena's default).
 
 ```
 02 03 02 01 00 05 07 53 70 61 72 72 6f 77
@@ -156,6 +177,9 @@ neither. `skill` comes last, after the route or region if there is one.
                picks the name, region "base"
 02 03 02 01 00 05 07 53 70 61 72 72 6f 77 03
                ADD_REQ, Spider, roam, team 1, priority 5, "Sparrow", hard
+02 03 02 01 00 05 07 53 70 61 72 72 6f 77 03 02
+               ADD_REQ, Spider, roam, team 1, priority 5, "Sparrow", hard,
+               machine senses
 ```
 
 ### `REMOVE_REQ` (C2S, 0x03)
@@ -192,10 +216,12 @@ Removes every bot in the requester's arena.
 | 2+`len` | 2 | u16 | `team` | Its new team, 0–9999. |
 | 4+`len` | 1 | u8 | `priority` | Its new priority, 1–9. |
 | 5+`len` | 1 | u8 | `skill` | Optional (0.3.0): its new [skill](#skill), 0–4. A payload that ends before it leaves the skill as it is. |
+| 6+`len` | 1 | u8 | `senses` | Optional (0.4.0): its new [senses](#senses), 0–2. A payload that ends before it leaves the senses as they are. |
 
 Sets team and priority; to change one, a pack sends the other as `LIST` has
 it. With `skill`, it sets that too; 0 puts the bot back on the arena's
-default. Ship, behaviour, route and region stay as added; to change them, a
+default. `senses` likewise, after `skill`: a pack that changes only a bot's
+senses sends its skill as `LIST` has it. Ship, behaviour, route and region stay as added; to change them, a
 pack removes the bot and adds it again.
 
 ```
@@ -203,6 +229,8 @@ pack removes the bot and adds it again.
                SET_REQ, "Sparrow", team 2, priority 8
 05 07 53 70 61 72 72 6f 77 02 00 08 04
                SET_REQ, "Sparrow", team 2, priority 8, expert
+05 07 53 70 61 72 72 6f 77 02 00 08 04 01
+               SET_REQ, "Sparrow", team 2, priority 8, expert, human senses
 ```
 
 ### `MATCH_REQ` (C2S, 0x06)
@@ -222,13 +250,14 @@ pack removes the bot and adds it again.
 | Offset | Size | Type | Field | Meaning |
 |---|---|---|---|---|
 | 0 | 1 | u8 | `type` | `0x10` |
-| 1 | 1 | u8 | `flags` | Bit 0 (`manage`): the receiver may add and remove bots here. Other bits are 0 in this version and ignored when read. |
+| 1 | 1 | u8 | `flags` | Bit 0 (`manage`): the receiver may add and remove bots here. Bit 1 (0.4.0, `machine_default`): the arena's default [senses](#senses) are `machine`; 0, `human`. Bit 2 (0.4.0, `no_machine`): the arena does not allow `machine` senses. A server never sets both bits 1 and 2; a reader takes them as they are. Other bits are 0 in this version and ignored when read. |
 | 2 | 1 | u8 | `max` | The most bots this arena takes now, 0–16: the arena's own limit, or fewer when the zone's total leaves less room (see [Limits](#limits)). More is `malformed`. |
 | 3 | 1 | u8 | `count` | The bots that follow, 0–16. More is `too_many`. |
 | 4 | … | | `bots` | `count` entries, below. |
 | | 1 | u8 | `matches` | The match sizes that follow, 0–8. More is `too_many`. |
 | | … | | | `matches` entries, each u16 `team` (0–9999) and u8 `size` (1–16; anything else is `malformed`), in increasing order of team; a team twice, or out of order, is `malformed`. |
 | | … | | `skills` | Optional (0.3.0): each bot's [skill](#skill), two to a byte, `count` / 2 bytes rounded up. The first bot's is the low four bits of the first byte, the second's the high four, the third's the low four bits of the next byte, and so on; when `count` is odd the last byte's high four bits are 0 and ignored. Each is 0–4; more is `malformed`. With no bytes after the match sizes, or when `count` is 0, there are none and every bot shows as `default`; with some, but fewer than `count` / 2 rounded up, the payload is `truncated`. |
+| | 2 | u16 | `machine` | Optional (0.4.0), only after the skills: a bit for each bot, the first bot's bit 0, the second's bit 1, and so on: 1 when the bot has `machine` [senses](#senses) now, whether asked for or the arena's default; 0, `human`. Bits from `count` up are 0 and ignored. When `count` is 0, or there are no skills or no bytes after them, there is none and no bot's senses are shown; with one byte after the skills, the payload is `truncated`. |
 
 Each bot entry:
 
@@ -244,11 +273,14 @@ Each bot entry:
 
 Entries come in the order the bots were added. Routes and regions are not
 listed. At most 16 entries of at most 27 bytes each after the 4-byte head,
-8 match sizes of 3 bytes each after the count byte, and 8 bytes of skills
-make at most 469 bytes: with the 8-byte frame header, a `LIST` fits one
-`DATA` frame under the default frame limit of 480 bytes. (So skills are
-four bits each: a byte each would not fit.) A server speaking 0.3.0 always
-sends the skills when `count` is more than 0.
+8 match sizes of 3 bytes each after the count byte, 8 bytes of skills and
+2 of `machine` make at most 471 bytes: with the 8-byte frame header, a
+`LIST` fits one `DATA` frame under the default frame limit of 480 bytes.
+(So skills are four bits each, and senses one bit, the senses the bot has
+rather than those asked for: anything larger would not fit. A pack shows a
+bot that follows the arena's default by its senses now; `flags` says what
+the default is.) A server speaking 0.3.0 always sends the skills when
+`count` is more than 0, and one speaking 0.4.0 the skills and `machine`.
 
 ```
 10 01 08 01 02 03 02 01 00 05 07 53 70 61 72 72 6f 77 00
@@ -260,6 +292,11 @@ sends the skills when `count` is more than 0.
                LIST, manage, max 8, one bot: playing, Spider, roam,
                team 1, priority 5, "Sparrow"; no match sizes; skills:
                Sparrow hard
+10 03 08 01 02 03 02 01 00 05 07 53 70 61 72 72 6f 77 00 03 01 00
+               LIST, manage, the arena's default senses machine, max 8,
+               one bot: playing, Spider, roam, team 1, priority 5,
+               "Sparrow"; no match sizes; skills: Sparrow hard; Sparrow
+               has machine senses
 ```
 
 ### `RESULT` (S2C, 0x11)
@@ -353,13 +390,20 @@ a player who is in an arena and holds the pack:
    bot has. A changed skill takes effect when the bot next starts: the
    server MAY restart a playing bot at once to give it its new skill, as a
    bot that steps aside and comes back.
+   **Senses:** likewise, a bot with senses 0 has the arena's default
+   senses, and follows them if the operator changes them. A server MAY not
+   allow `machine` in an arena: it then answers code 0 and gives the bot
+   `human` in place of `machine` asked for, and the arena's default is
+   `human` whatever the operator set. `LIST` shows the senses the bot has,
+   and changed senses take effect as a changed skill does.
 6. **Removing.** A `REMOVE_REQ` takes the named bot out of the arena and the
    zone (code 0), or answers code 6 if the arena has no bot of that name.
    `REMOVE_ALL_REQ` takes out every bot in the arena and answers code 0. A
    removed bot is gone, waiting or not; the arena's match sizes stay.
 7. **Changing.** A `SET_REQ` for a bot the arena does not have is answered
    with code 6. Otherwise the server gives the bot its new team and priority,
-   and its new skill when the request has one (as for `ADD_REQ`), and
+   and its new skill and senses when the request has them (as for
+   `ADD_REQ`), and
    answers code 0; a playing bot moves to its new team at once, and the
    arena's bots are then placed again as [Making room for
    pilots](#making-room-for-pilots) says.
@@ -476,17 +520,21 @@ region as before.
   - `{ "msg": "add_req", "ship", "behaviour", "team", "priority", "name" }`,
     with `behaviour` its name from the table above and `name` `""` when `len`
     is 0, plus `"route": [[x, y], ...]` for `patrol` or `"region"` for
-    `guard`, and `"skill"` when the payload has it;
+    `guard`, and `"skill"` when the payload has it and `"senses"` when it
+    has that too;
   - `{ "msg": "remove_req", "name" }`;
   - `{ "msg": "remove_all_req" }`;
   - `{ "msg": "set_req", "name", "team", "priority" }`, plus `"skill"` when
-    the payload has it;
+    the payload has it and `"senses"` when it has that too;
   - `{ "msg": "match_req", "team", "size" }`, `size` 0 to remove;
-  - `{ "msg": "list", "manage", "max", "bots": [{ "state", "ship",
-    "behaviour", "team", "priority", "name" }], "matches": [{ "team", "size"
-    }] }`, with `manage` a boolean and `state` `"joining"`, `"playing"`,
-    `"leaving"` or `"waiting"`, and each bot with `"skill"` when the payload
-    has the skills;
+  - `{ "msg": "list", "manage", "max", "senses", "bots": [{ "state",
+    "ship", "behaviour", "team", "priority", "name" }], "matches": [{
+    "team", "size" }] }`, with `manage` a boolean, `senses` `{ "default",
+    "machine" }` from `flags` (`default` `"human"` or `"machine"`, and
+    `machine` a boolean, true when the arena allows `machine`), `state`
+    `"joining"`, `"playing"`, `"leaving"` or `"waiting"`, and each bot with
+    `"skill"` when the payload has the skills and `"senses"`, `"human"` or
+    `"machine"`, when it has `machine`;
   - `{ "msg": "result", "request", "code" }`, plus `"seconds"` when the
     payload has it, with `request` the request's message name
     (`"list_req"`, `"add_req"`, `"remove_req"`, `"remove_all_req"`,
@@ -494,7 +542,12 @@ region as before.
 - **`encode`** — input `{ "message" }` in the shape `decode` returns; the
   result is `{ "payload_hex" }`. A `skill` is written when the message has
   it, and a `list` writes the skills when its bots have them: some bots with
-  `skill` and others without is `malformed`. Encoding refuses a value that decoding would
+  `skill` and others without is `malformed`. `senses` likewise: an
+  `add_req` or `set_req` writes it after the skill, and a `list` writes
+  `machine` when its bots have `senses`; `senses` without `skill`, in a
+  request or a bot, or some bots with `senses` and others without, is
+  `malformed`. A `list` without `senses` writes `flags` bits 1 and 2 as 0,
+  the default `human` with `machine` allowed. Encoding refuses a value that decoding would
   call `malformed` or `too_many`, and writes `seconds` when, and only when,
   the message has it, whatever the code (that a server sends it only with
   code 2 is the server's rule, not the encoding's). It writes 0 for the `flags` bits other than `manage`. An `add_req`
@@ -504,7 +557,8 @@ region as before.
   is `unknown_msg`. Names and regions are counted in characters, which for
   printable ASCII are bytes.
   A `skill` in these shapes is its name: `"default"`, `"easy"`, `"normal"`,
-  `"hard"` or `"expert"`, for 0 to 4.
+  `"hard"` or `"expert"`, for 0 to 4. A request's `senses` is `"default"`,
+  `"human"` or `"machine"`, for 0 to 2.
 - **`check_name`** — input `{ "name" }`; the result is `{ "name" }`, the same
   name, or the error `bad_name`.
 - **`who_plays`** — the placement of [Making room for
@@ -531,7 +585,7 @@ no errors, and no case gives them input outside those ranges.
 - **`truncated`** — the payload ended before a field the message has (but see
   `RESULT`'s optional `seconds`).
 - **`unknown_msg`** — the first byte is not a bots message type.
-- **`malformed`** — a `ship`, `behaviour`, `team`, `priority`, `skill`, `size`,
+- **`malformed`** — a `ship`, `behaviour`, `team`, `priority`, `skill`, `senses`, `size`,
   `state`, `max`, `request`, waypoint, waypoint count, name length or region
   length out of range; a byte in a name or region that is not printable
   ASCII; or `LIST` match sizes out of order or with a team twice.
@@ -568,6 +622,21 @@ no errors, and no case gives them input outside those ranges.
   `LIST` or `RESULT` from a client is ignored.
 
 ## Changes
+
+- **0.4.0**: A bot's [senses](#senses): `default` (the arena's), `human` or
+  `machine`, chosen apart from its skill, so an arena can field the bot at
+  its fastest as well as a human-like one; neither ever knows more than a
+  client is sent and shows. `ADD_REQ` and `SET_REQ` end with an optional
+  `senses` byte after `skill`. `LIST`'s `flags` gain the arena's default
+  senses and whether it allows `machine`, and `LIST` ends with an optional
+  bit for each bot, the senses it has, so the largest `LIST` (471 bytes)
+  still fits one frame. A server MAY not allow `machine` in an arena.
+  Compatible with 0.3.0 both ways, as 0.3.0 was with 0.2.0: a 0.3.0 reader
+  ignores the new bytes and bits, and a 0.3.0 message reads as the default
+  senses (in `SET_REQ`, no change). A byte after a skill, which 0.3.0 ignored, is now
+  the senses: the `decode-add-req-skill-extra` vector puts its extra bytes
+  after one. Every `list` that `decode` returns now
+  has `senses`. Vectors in `messages.json`.
 
 - **0.3.0**: A bot's [skill](#skill): `default` (the arena's level),
   `easy`, `normal`, `hard` or `expert`. `ADD_REQ` and `SET_REQ` end with an
