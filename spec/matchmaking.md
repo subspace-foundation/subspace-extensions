@@ -1,7 +1,7 @@
 ---
 id: matchmaking
 title: Matchmaking DATA messages
-version: 0.1.0
+version: 0.2.0
 status: draft
 ops: [decode, encode]
 errors: [truncated, unknown_msg, malformed]
@@ -16,7 +16,8 @@ and commands. A matchmaking pack on the client shows it instead: the queues
 with their sizes and expected waits, a "match found" panel with each team's
 rating and chance to win, who has not readied, the countdown, a live
 scoreboard, sub offers and each player's rating change at the end, and it
-joins or leaves a queue with one key or click. This page defines the bytes the
+joins or leaves a queue, says the player is ready and manages a premade group
+with one key or click. This page defines the bytes the
 pack and a server's matchmaking module exchange inside
 [`DATA`](extension-packet.md#data-both-0x10) frames on the pack's `pack_idx`.
 Clients (through the pack) and servers both implement it.
@@ -41,6 +42,15 @@ speaks these messages under another id.
   rules.
 - A server that cannot yet tell the earlier phases of a match apart MAY send
   `MATCH_STATE` only with phase `playing`, and `MATCH_END` at the end.
+- Version 0.2.0 adds `READY`, `GROUP` and `GROUP_STATE`, and a `hold` field
+  at the end of `QUEUES`. Every 0.1.0 message keeps its bytes and meaning. A
+  0.1.0 receiver ignores the new types as `unknown_msg`, and the `hold` field
+  as bytes after a message's fields.
+- A 0.2.0 server always sends `hold`. A pack tells the server's version from
+  it: `QUEUES` without `hold` comes from a 0.1.0 server, which ignores
+  `READY` and `GROUP`, so the pack hides its ready and group controls there
+  (players keep the commands). A 0.2.0 server accepts everything a 0.1.0 pack
+  sends.
 
 ## Payload
 
@@ -54,11 +64,14 @@ message defines are ignored, as in
 | `0x02` | `JOIN` | C2S |
 | `0x03` | `LEAVE` | C2S |
 | `0x04` | `SUB_ACCEPT` | C2S |
+| `0x05` | `READY` | C2S |
+| `0x06` | `GROUP` | C2S |
 | `0x11` | `QUEUES` | S2C |
 | `0x12` | `MATCH_STATE` | S2C |
 | `0x13` | `MATCH_END` | S2C |
 | `0x14` | `SUB_OFFER` | S2C |
 | `0x15` | `RESULT` | S2C |
+| `0x16` | `GROUP_STATE` | S2C |
 
 An unknown type is `unknown_msg`: the receiver ignores it. A message received
 in the wrong direction is ignored.
@@ -73,7 +86,8 @@ A **name** is a player name, a `str8` of 1–20 bytes. A **rating** is a u16;
 **Size.** Every payload is at most 472 bytes, the most one `DATA` frame
 carries. A longer payload is `malformed`, and an encoder refuses a message
 that would be longer. The limits below keep most messages inside it: 8 queues
-are at most 466 bytes, and a 4 against 4 `MATCH_STATE` at most 260. A
+are at most 468 bytes with `hold`, a `GROUP_STATE` at most 195, and a 4
+against 4 `MATCH_STATE` at most 260. A
 `MATCH_STATE` with 16 slots, long names and a long `match_type` can pass the
 cap: with 20-byte names and a 16-byte `match_type` it is 476 bytes for two
 teams of eight and 492 for four teams of four. A server shortens names or
@@ -83,7 +97,9 @@ sends fewer slots rather than send it.
 `unknown_msg`. Then a payload over 472 bytes is `malformed`. Then the
 decoder reads the fields in wire order and reports the first failure: a field
 that does not fit in the bytes left is `truncated`, and a value outside its
-range is `malformed`.
+range is `malformed`. A string whose bytes do not fit is `truncated` before
+its length or UTF-8 is checked; a duplicate is `malformed` when its second
+copy is read.
 
 ### `STATUS_REQ` (C2S, 0x01)
 
@@ -120,6 +136,50 @@ player in a group joins and leaves for the whole group, as the commands do.
 
 Takes the open slot a `SUB_OFFER` offered.
 
+### `READY` (C2S, 0x05)
+
+| Offset | Size | Type | Field | Meaning |
+|---|---|---|---|---|
+| 0 | 1 | u8 | `type` | `0x05` |
+| 1 | 2 | u16 | `req` | Returned in `RESULT`. |
+| 3 | 1 | u8 | `ready` | 1 ready, 0 not ready. Other values are `malformed`. |
+
+Says whether the player is ready in their match's ready check, as `?ready`
+does. It sets the state rather than toggling it, so a repeated message
+changes nothing; a server whose match type readies whole teams applies it to
+the player's team. Outside a ready check the server answers `no_match`.
+
+```
+05 09 00 01    READY, req 9, ready
+```
+
+### `GROUP` (C2S, 0x06)
+
+| Offset | Size | Type | Field | Meaning |
+|---|---|---|---|---|
+| 0 | 1 | u8 | `type` | `0x06` |
+| 1 | 2 | u16 | `req` | Returned in `RESULT`. |
+| 3 | 1 | u8 | `op` | Below. Other values are `malformed`. |
+| 4 | 1 + n | str8 | `name` | For `invite`, the player to invite; for `accept` and `decline`, the player who invited. A name, 1–20 bytes. For `leave` and `disband`, 0 bytes. Any other length is `malformed`. |
+
+| Op | Name | Meaning |
+|---|---|---|
+| 1 | `invite` | Invite a player to the sender's group, starting one if the sender has none. |
+| 2 | `accept` | Join the group of the player who invited. |
+| 3 | `decline` | Turn the invite down. |
+| 4 | `leave` | Leave the group. |
+| 5 | `disband` | End the group (its leader only). |
+
+A group queues as one: its members join and leave queues together, and are
+matched onto the same team. Who may invite, how large a group may be and how
+long an invite lasts are the server's rules, the same as for its group
+commands.
+
+```
+06 0a 00 01 04 6c 75 6d 61    GROUP, req 10, invite "luma"
+06 0b 00 04 00                GROUP, req 11, leave
+```
+
 ### `QUEUES` (S2C, 0x11)
 
 | Offset | Size | Type | Field | Meaning |
@@ -140,14 +200,21 @@ Each queue:
 | 1 | u8 | `state` | The receiving player: 0 not in the queue, 1 searching, 2 playing a match from it. Other values are `malformed`. |
 | 2 | u16 | `wait` | Seconds the player has searched, when `state` is 1; otherwise 0. |
 
+After the queues:
+
+| Size | Type | Field | Meaning |
+|---|---|---|---|
+| 2 | u16 | `hold` | Seconds before the receiving player may search again, after leaving a match or failing a ready check; 0 when there is no hold, and `0xFFFF` for 65535 seconds or more. Sent by every 0.2.0 server; absent from a 0.1.0 server's `QUEUES`, which ends after the queues. One byte left after the queues is `truncated`. |
+
+The `hold` counts down on the client between messages, as `wait` counts up.
 A queue name that appears twice is `malformed`. How the server estimates the
 wait (from recent matches, the queue's size, the time of day) is its own
 choice; an estimate is a hint for the player, never a promise.
 
 ```
-11 01 03 32 76 32 00 03 04 00 3c 00 01 0c 00
+11 01 03 32 76 32 00 03 04 00 3c 00 01 0c 00 00 00
     1 queue: "2v2", no description, solo and groups, 4 searching,
-    about 60 s to wait, the player searching for 12 s
+    about 60 s to wait, the player searching for 12 s; no hold
 ```
 
 ### `MATCH_STATE` (S2C, 0x12)
@@ -255,7 +322,7 @@ first player to accept gets the slot; a later one gets `RESULT` `no_slot`.
 |---|---|---|---|---|
 | 0 | 1 | u8 | `type` | `0x15` |
 | 1 | 2 | u16 | `req` | From the request. |
-| 3 | 1 | u8 | `action` | 1 join, 2 leave, 3 sub. Other values are `malformed`. |
+| 3 | 1 | u8 | `action` | 1 join, 2 leave, 3 sub, 4 ready, 5 group. Other values are `malformed`. |
 | 4 | 1 | u8 | `status` | Below. |
 | 5 | 1 + n | str8 | `message` | 0–255 bytes, shown to the player. |
 
@@ -270,6 +337,8 @@ first player to accept gets the slot; a later one gets `RESULT` `no_slot`.
 | 6 | `no_slot` | Sub: the slot was taken or the offer withdrawn. |
 | 7 | `busy` | Too many requests; try again later. |
 | 8 | `refused` | Refused for another reason, given in `message`. |
+| 9 | `no_match` | Ready: the player is not in a match's ready check. |
+| 10 | `not_found` | Group: no such player, or no invite from them. |
 
 Other status values are reported as they are and treated as `refused`. When
 `status` is not 0, `message` SHOULD say why in a sentence the player can act
@@ -277,6 +346,25 @@ on, such as the line the command would have printed.
 
 ```
 15 07 00 01 00 00    RESULT req 7, join, ok, no message
+```
+
+### `GROUP_STATE` (S2C, 0x16)
+
+| Offset | Size | Type | Field | Meaning |
+|---|---|---|---|---|
+| 0 | 1 | u8 | `type` | `0x16` |
+| 1 | 1 | u8 | `member_count` | 0–8: 0 when the player is in no group. More is `malformed`. |
+| 2 | … | | members | `member_count` names, the group's leader first. A name that appears twice is `malformed`. |
+| … | 1 + n | str8 | `invite_from` | The player whose invite to their group is waiting for an answer, a name of 1–20 bytes; 0 bytes when there is none. Longer is `malformed`. |
+| … | 4 | u32 | `invite_ticks` | Ticks until that invite lapses, or `0xFFFFFFFF` when it has no limit or there is no invite. |
+
+The receiving player's group and the invite waiting for them, if any. When
+several are waiting, the server sends the latest; the player sees the others
+in chat.
+
+```
+16 02 04 6c 75 6d 61 04 72 6f 6f 6b 00 ff ff ff ff
+    a group of 2, "luma" leading, with "rook"; no invite waiting
 ```
 
 ## Server behaviour
@@ -291,6 +379,9 @@ as if the player had typed it, and answers with one `RESULT`:
 - `LEAVE`: the command that stops a search, with the queue, or with none for
   every queue.
 - `SUB_ACCEPT`: the command that takes a substitute's slot in that match.
+- `READY`: the command that says the player is ready, such as `?ready`, set
+  to the state the message asks for.
+- `GROUP`: the group command for its `op`, such as `?group invite <name>`.
 
 Whatever rules those commands apply (groups, holds after leaving a match,
 permissions) apply unchanged. The `RESULT` status is the server's reading of
@@ -302,8 +393,8 @@ A server MAY answer a player who sends requests faster than it allows with
 
 ### When the server sends
 
-- After `STATUS_REQ`: `QUEUES`, then `MATCH_STATE` if the player is in a
-  match.
+- After `STATUS_REQ`: `QUEUES`, then `GROUP_STATE`, then `MATCH_STATE` if the
+  player is in a match.
 - When a queue changes (a player joins or leaves, the estimate changes, the
   player's own state or wait changes): `QUEUES` to each player holding the
   pack in the arena. A server MUST NOT send a player more than 2 `QUEUES` a
@@ -317,18 +408,26 @@ A server MAY answer a player who sends requests faster than it allows with
   a ready flag changes. A server SHOULD NOT send more than 4 a second.
 - When the match ends: `MATCH_END` to the same players.
 - When a slot opens for a substitute: `SUB_OFFER`, as above.
+- When the player's group or the invite waiting for them changes, or their
+  hold starts or ends: `GROUP_STATE` or `QUEUES` to that player, at most 2 of
+  each a second as above.
 
 ## Operations
 
 - **`decode`** — input `{ "payload_hex" }`, the `DATA` payload. The result has
-  `"msg"` (`"status_req"`, `"join"`, `"leave"`, `"sub_accept"`, `"queues"`,
-  `"match_state"`, `"match_end"`, `"sub_offer"`, `"result"`) and the
+  `"msg"` (`"status_req"`, `"join"`, `"leave"`, `"sub_accept"`, `"ready"`,
+  `"group"`, `"queues"`, `"match_state"`, `"match_end"`, `"sub_offer"`,
+  `"result"`, `"group_state"`) and the
   message's fields under their names in the tables above:
   - `join`, `leave`: `req`, `queue`; `sub_accept`: `req`, `match_id`.
+  - `ready`: `req`, `ready` (a boolean).
+  - `group`: `req`, `op` (`"invite"`, `"accept"`, `"decline"`, `"leave"`,
+    `"disband"`), `name` (`""` for 0 bytes).
   - `queues`: `queues`, a list of `{ "name", "description", "solo",
     "groups", "queued", "est_wait", "state", "wait" }`, with `solo` and
     `groups` booleans, `est_wait` `null` for `0xFFFF`, and `state`
-    `"none"`, `"searching"` or `"playing"`.
+    `"none"`, `"searching"` or `"playing"`; and `hold`, the seconds, or
+    `null` when the field is absent.
   - `match_state`: `match_id`, `match_type`, `phase` (the name), `ticks_left`
     (`null` for `0xFFFFFFFF`), and `teams`, a list of `{ "freq", "score",
     "rating", "win_pct", "slots" }` with `slots` a list of `{ "name", "ship",
@@ -340,13 +439,17 @@ A server MAY answer a player who sends requests faster than it allows with
     "freq", "change" }`.
   - `sub_offer`: `match_id`, `match_type`, `freq`, `ship` (`null` for 8),
     `expires` (`null` for `0xFFFFFFFF`).
-  - `result`: `req`, `action` (`"join"`, `"leave"`, `"sub"`), `status` (the
-    number), `message`.
+  - `result`: `req`, `action` (`"join"`, `"leave"`, `"sub"`, `"ready"`,
+    `"group"`), `status` (the number), `message`.
+  - `group_state`: `members`, a list of names in wire order; `invite_from`
+    (`null` for 0 bytes); `invite_ticks` (`null` for `0xFFFFFFFF`).
 
   Lists keep the wire order. Reserved bits are not reported.
 - **`encode`** — input `{ "message" }` in the shape `decode` returns; the
-  result is `{ "payload_hex" }`, with reserved bits 0. Encoding refuses what
-  decoding would refuse, a payload over 472 bytes included.
+  result is `{ "payload_hex" }`, with reserved bits 0. A `queues` message
+  with `hold` `null` or missing is encoded without the field, as a 0.1.0
+  server sends it. Encoding refuses what decoding would refuse, a payload
+  over 472 bytes included.
 
 ## Errors
 
@@ -354,7 +457,8 @@ A server MAY answer a player who sends requests faster than it allows with
   field.
 - **`unknown_msg`** — the first byte is not a matchmaking message type.
 - **`malformed`** — a payload over 472 bytes, a value outside the range this
-  page gives, a duplicate queue name or team frequency, or invalid UTF-8.
+  page gives, a duplicate queue name, team frequency or group member, or
+  invalid UTF-8.
 
 ## Security considerations
 
@@ -369,6 +473,19 @@ A server MAY answer a player who sends requests faster than it allows with
   message.
 - `MATCH_STATE` and `MATCH_END` carry only what the zone already announces in
   the arena (names, ships, lives, scores, ratings), and never positions.
-  `QUEUES` tells each player only their own state and wait.
+  `QUEUES` tells each player only their own state, wait and hold, and
+  `GROUP_STATE` only their own group and the invite waiting for them.
+- A `GROUP` invite reaches another player, so a server limits how often a
+  player may invite (answering `busy`) and lets a player turn invites down
+  without answering each one.
 - Names, descriptions and messages are shown as plain text, never interpreted
   as markup or commands.
+
+## Changes
+
+- **0.2.0**: `READY` and `GROUP` from the client, `GROUP_STATE` from the
+  server, and the player's `hold` at the end of `QUEUES`, so a pack can do all
+  that the zone's commands do. `RESULT` gains the `ready` and `group` actions
+  and the `no_match` and `not_found` statuses. Every 0.1.0 message is
+  unchanged on the wire.
+- **0.1.0**: First version.
