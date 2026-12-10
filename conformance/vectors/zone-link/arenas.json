@@ -150957,7 +150957,7 @@
     },
     {
       "id": "ow-frame-changed-what",
-      "description": "A change whose what is not one of the five is malformed.",
+      "description": "A change whose what is not one of the kinds this page defines is malformed.",
       "section": "arena_event-z2s",
       "op": "parse_frame",
       "input": {
