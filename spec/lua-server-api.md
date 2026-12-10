@@ -1,7 +1,7 @@
 ---
 id: lua-server-api
 title: Lua server module API
-version: 0.6.0
+version: 0.7.0
 status: draft
 ops: [run, parse_settings]
 errors: [bad_manifest, unbound]
@@ -26,8 +26,11 @@ sounds on arena messages, and HUD [markers and a track](#hud) for objectives
 such as an escorted beacon. Version 0.5.0 lets a module pay, charge and give
 items through the zone's native [ledger](#ledger), within limits the zone
 sets, and keep [per-player data](#per-player-data). Version 0.6.0 says which
-players are [bots](#bots), and the ledger refuses them. Later versions add
-events and actions; existing ones keep their meaning.
+players are [bots](#bots), and the ledger refuses them. Version 0.7.0 adds
+what a shop needs: [large sends](#large-sends), the catalogue's
+[item numbers](#calls), and [transactions](#transactions) that apply several
+ledger changes all or nothing. Later versions add events and actions;
+existing ones keep their meaning.
 
 ## Compatibility
 
@@ -41,7 +44,7 @@ see nothing.
 | Global | Contents |
 |---|---|
 | `on(event, fn)` | Register `fn` as a handler for `event`. |
-| `server` | `send`, `message`, `arena_message`, `players`, and since 0.3.0 `player`, `now`, `arena`, `prize_arena` |
+| `server` | `send`, `message`, `arena_message`, `players`, and since 0.3.0 `player`, `now`, `arena`, `prize_arena`; 0.7.0: `send_large` ([Large sends](#large-sends)) |
 | `store` | `get`, `set` |
 | `player` | 0.3.0: `set_freq`, `set_ship`, `warp`, `reset`, `prize` ([Teams and prizes](#teams-and-prizes)) |
 | `score` | 0.3.0: `add`, `get` ([Scores](#scores)) |
@@ -53,7 +56,8 @@ see nothing.
 | `settings` | 0.4.0: the module's typed settings ([Reading settings](#reading-settings)) |
 | `map` | 0.4.0: `regions`, `region`, `pick`, `contains` ([Map regions](#map-regions)) |
 | `wallet` | 0.5.0: `get`, `credit`, `debit` ([Ledger](#ledger)) |
-| `items` | 0.5.0: `count`, `give`, `take` ([Ledger](#ledger)) |
+| `items` | 0.5.0: `count`, `give`, `take`; 0.7.0: `info` ([Ledger](#ledger)) |
+| `ledger` | 0.7.0: `transact` ([Transactions](#transactions)) |
 | `pstore` | 0.5.0: `get`, `set` ([Per-player data](#per-player-data)) |
 
 Server scripts have no `oss` global. A module is tied to one pack id, set by
@@ -175,6 +179,8 @@ today.
   holds the pack. The host stamps each player's own `pack_idx`. The payload is
   at most 472 bytes (more is a `limit` error). At most 100 sends per second of
   host time, counted as for client sends; further sends return `false`.
+- Since 0.7.0 `server.send_large(to, payload)` sends a larger payload: see
+  [Large sends](#large-sends).
 - `server.message(pid, text)` sends a private chat message, and
   `server.arena_message(text[, sound])` an arena message. The text is at most
   200 bytes; more is a `limit` error. Since 0.4.0 `sound` is the sound byte
@@ -182,6 +188,30 @@ today.
   is none); anything else is a `runtime` error. Which sound each number plays
   is the client's.
 - `server.players()` returns a copy of the list of players in the arena.
+
+### Large sends
+
+Since 0.7.0. `server.send_large(to, payload)` sends `payload` as `DATA` on
+the module's pack in a sized transfer, for a message larger than a datagram
+holds, such as a shop's `CATALOG`. `to` is as for `server.send`.
+
+- `payload` is a string of 1–262144 bytes (256 KiB). A payload that isn't a
+  string, or is empty, is a `runtime` error; one over 262144 bytes is a
+  `limit` error.
+- Every player it reaches has a budget of **524288 bytes** (512 KiB) of large
+  sends in any 1000 ms of host time, shared by every module in the arena and
+  counted as the ledger's windows are: a send at `a` counts at `t` when
+  `t − 1000 < a ≤ t`. A send that would take any player it reaches past
+  their budget sends nothing to anyone, counts nothing, and returns
+  `false, "busy"`.
+- It counts as one send against `server.send`'s 100 a second; over that, it
+  returns `false, "busy"` too.
+- Otherwise it returns `true`. The payload reaches each player whole, but a
+  sized transfer is not ordered with the reliable packets around it
+  ([extension packet](extension-packet.md)): `DATA` sent after it, by
+  `server.send` or by the host (`INVENTORY` among them), may arrive first,
+  and so may `DATA` sent just before it. A module whose messages depend on
+  order should say so in its own protocol, for example by numbering them.
 
 ## Player state
 
@@ -529,6 +559,13 @@ the call returns `nil` and a code from [Ledger codes](#ledger-codes).
   and returns the new count. Fewer than `count` held is `short`, and nothing
   is taken.
 
+- **`items.info(key)`**, since 0.7.0, returns `{ id = n, most = m }`: the
+  item's number in the zone's catalogue (1–65535, the `item_id` that
+  [shop](shop.md) messages, `INVENTORY` among them, carry) and the most a hull
+  holds. It answers `nil, "not_allowed"` for a key not in the module's
+  `items` (or with no access), and `nil, "unknown_item"` for one not in the
+  catalogue. It changes nothing and needs no player.
+
 `ship` is a hull, 0–7. Without it, the call uses the player's current ship,
 and a spectator is `wrong_ship`.
 
@@ -541,9 +578,78 @@ the `INVENTORY`. Without one, only the `INVENTORY` is sent. Every change sends
 the holder an `INVENTORY` that carries the new totals; a classic client is told
 nothing.
 
+Since 0.7.0 the host sends these when the module's current run ends, not at
+each call. A run is one entry into the module: loading it (the main chunk),
+one event handler, one timer callback, or one command handler, whether it
+returns or raises an error (the changes stay made). Each player its single
+calls and [transactions](#transactions) changed is then sent one `INVENTORY`
+with the totals as they stand, after the `REWARD`s for those changes in the
+order they were made. A pack must not expect an `INVENTORY` per change.
+
 The ledger calls are not game actions: they don't count against the
 [action quota](#action-quota). The hourly limits and the 20-per-second limit
 above bound them instead.
+
+### Transactions
+
+Since 0.7.0. **`ledger.transact(steps, reason[, notice])`** applies several
+ledger changes as one: all of them, or none. Any module can use it, for a
+purchase (money for an item), a sale, or a trade between two players.
+
+`steps` is a list of 1–16 tables, each one change:
+
+| `op` | Fields | As |
+|---|---|---|
+| `"credit"`, `"debit"` | `pid`, `amounts` | `wallet.credit`, `wallet.debit` |
+| `"give"`, `"take"` | `pid`, `key`, `count`, optional `ship` | `items.give`, `items.take` |
+
+Each field is checked as in the single call. `reason` and `notice` are as
+for `wallet.credit`, and apply to every step. A `steps` that isn't such a
+list (empty, more than 16, a wrong `op`, a missing or wrong field) is a
+`runtime` error, before anything is checked.
+
+The call checks the steps in order. Each step is checked as its single call
+would be, codes and order alike, up to `rate`, **against the state the
+earlier steps leave**: a debit after a credit to the same player sees the
+credited money, a give after a take sees the taken items, and a credit at
+the top of the balance adds what the earlier steps left room for.
+
+- **The per-call cap applies per player to the whole transaction.** For each
+  player and each direction (credits, debits, gives, takes), the money, exp
+  and item counts of its steps naming that player, added up, must each be
+  within the cap. The step that takes a sum past it is `cap`. Two credits of
+  300 to one player with a cap of 300 are refused; a credit of 300 and a
+  debit of 300, or a credit of 300 to each of two players, are not.
+- The hourly limits count every step of the transaction, per player and per
+  module: two gives to one player count together.
+- A step that would change nothing (a credit to a full balance) is allowed
+  and changes nothing.
+
+Then the transaction is checked against the 20-per-second limit (`busy`):
+**every step that changes something counts as one changing call**, and a
+transaction that changes nothing counts as one. A transaction that would
+take the module past 20 in the last 1000 ms is `busy`. A step's own refusal
+comes first: a transaction refused at a step is answered with that step's
+code even when it would also be `busy`. Last, it is stored (`failed`).
+
+- **Refused:** nothing changes, no row is written and nothing is counted.
+  A step's refusal returns `nil`, its code and the step's 1-based index.
+  `busy` and `failed` return `nil` and the code.
+- **Applied:** every change is stored in one database transaction, one
+  ledger row per step that changed something, the rows sharing a `txn` id
+  that no other transaction has. The call returns `true`.
+- **Applied, changing nothing:** when no step changes anything, the call
+  returns `true`, counts once against the 20-per-second limit, writes no
+  row, uses no `txn` id and sends nothing.
+
+A transaction's players are told as for the single calls: one `INVENTORY`
+per player changed when the module's run ends, coalesced with the run's
+other changes. With a `notice`, a pack holder is first sent a `REWARD` for
+each `credit` or `debit` step naming them that changed something, in step
+order. Without one, no `REWARD` is sent.
+
+A transaction is not a game action, as for the single calls. The single
+calls keep their meaning.
 
 ### Ledger codes
 
@@ -556,15 +662,16 @@ A call checks in this order and answers with the first that applies:
 | `no_wallet` | `pid` is not a player in the arena with a wallet (not logged in yet, or gone). |
 | `unknown_item` | `key` is not in the zone's catalogue. |
 | `wrong_ship` | No `ship` was given and the player is spectating. |
-| `cap` | The call moves more than the zone's per-call cap. |
+| `cap` | The call moves more than the zone's per-call cap. In a [transaction](#transactions), the steps naming one player, added up per direction, move more than it. |
 | `short` | A debit or take of more than the player has. |
 | `full` | A give past the item's most per hull. |
 | `rate` | The call would take the player past an hourly limit. |
-| `busy` | The module has made 20 changing calls in the last 1000 ms. |
+| `busy` | The module has made 20 changing calls in the last 1000 ms. Each changing step of a [transaction](#transactions) is one. |
 | `failed` | The change could not be stored. Nothing changed. |
 
 `wallet.get` and `items.count` change nothing and are checked only up to
-`wrong_ship`.
+`wrong_ship`. `items.info` is checked only for `not_allowed` and
+`unknown_item`.
 
 ## Per-player data
 
@@ -893,6 +1000,29 @@ the module with `bot` `false`. A ledger call on a pid whose `host.players[]`
 entry has `bot` `true` is `not_allowed`, whether or not the test ledger has a
 wallet for it.
 
+### Operations since 0.7.0
+
+`ledger` may also have **`ids`**: item key → its number in the catalogue,
+what `items.info` returns as `id`. It names every key in `catalog` or is
+absent; a vector with `ids` for only some keys, or for a key not in
+`catalog`, is invalid. Without it, the keys are numbered by their place
+among the catalogue's keys sorted bytewise, from 1.
+
+`server.send_large` records the effect
+`{ "send_large": { "to", "len", "sha256_hex" } }`: `to` as for `send`,
+`len` the payload's length, and `sha256_hex` its SHA-256. The byte budget
+counts, for `to` `"arena"`, every player in `host.players`. A refused send
+records nothing.
+
+A transaction records its changes as the single calls do, in step order,
+each `wallet` and `item` effect with one more member, `txn`: the
+transaction's id. The test host numbers transactions 1, 2, 3 … in the order
+they are applied; one that changes nothing takes no number and records
+nothing. With `ledger.fail`, a transaction answers `nil, "failed"` and
+records nothing. The test host checks the 20-per-second limit as the
+ledger does: each recorded change counts one, and a transaction that
+changed nothing counts one.
+
 ### parse_settings
 
 **`parse_settings`** reads a module's settings by its manifest, as
@@ -955,6 +1085,17 @@ implement, by the rule in [Module manifest](#module-manifest), is
   items in a module's access only if it should be able to take them.
 - A bot can't hold money a module pays: the ledger refuses every call on a
   bot, so a module that counts bot kills by mistake still can't pay a bot.
+- A transaction is all or nothing, so a module can't leave a purchase half
+  done: money taken and no item given, or the reverse. Each step is checked
+  against the module's access and limits as its single call would be, and
+  the rows share a `txn` id, so every part of a trade can be traced.
+- A transaction moves no more than single calls could. The worst case is
+  the same as for single calls: 20 changes a module in any 1000 ms, and in
+  one transaction, per player and per direction, at most one per-call cap of
+  money, of exp and of items. Sixteen steps can reach sixteen players, each
+  within their own cap and hourly limits.
+- `server.send_large` is bounded by size and by a per-player byte budget
+  shared by every module, so modules can't use it to flood a client.
 - `pstore` is bounded per player and per module, and reaches only players in
   the module's arena; a module can't read another module's data.
 - `server.player` gives a module positions of every player in its arena.
@@ -963,6 +1104,15 @@ implement, by the rule in [Module manifest](#module-manifest), is
 
 ## Changes
 
+- **0.7.0**: [Large sends](#large-sends) (`server.send_large`, up to 256
+  KiB, within a per-player budget of 512 KiB a second); `items.info`, the
+  catalogue's item number and most per hull; [transactions](#transactions)
+  (`ledger.transact`): several ledger changes, all or nothing, rows sharing a
+  `txn` id; the per-call cap counts per player over the whole transaction,
+  and each changing step counts against the 20 a second. `INVENTORY` is sent
+  once per player at the end of a module's run. `send_large` is not ordered
+  with other `DATA`. The test host's `ledger.ids`, the `send_large` effect,
+  and `txn` on a transaction's effects.
 - **0.6.0**: [Bots](#bots): `bot` on every player table (events,
   `server.players`, `server.player`), and the ledger answering
   `not_allowed` for a bot; the test host's `players[].bot` and `bot` in
