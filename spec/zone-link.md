@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.14.0
+version: 0.15.0
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link]
 errors: [malformed, oversize, unknown_type]
@@ -757,8 +757,12 @@ a bundle with or without a module: a key that names one, without regard to
 case, is declared. Each is checked after the module's settings in step 2,
 in byte order of the keys, and listed, set and removed as they are. A
 `layout` value that is not the id of one of the bundle's pack's
-[layouts](pack-format.md#layouts), compared exactly, is `invalid`. Unset,
-the pack uses its default. The zone passes each arena's value to the pack as
+[layouts](pack-format.md#layouts), compared exactly, is `invalid`. Since
+0.15.0 a `point` or `path` pack choice (feature-bundle 0.7.0) is checked as
+a `point` or `path` setting with the entry's `min` and `max`: a value is
+`invalid` when it does not have the text form or has too few or too many
+tiles. It names no region, so the arena's map does not change whether it
+is valid. Unset, the pack uses its default, or its own place. The zone passes each arena's value to the pack as
 [Pack choices in the store](#pack-choices-in-the-store) says.
 
 ### Pack choices in the store
@@ -768,7 +772,11 @@ Since 0.9.0. The zone tells a feature's pack its choices through the
 the feature runs in, it writes the arena's value of each pack choice (the
 zone's value with the arena's own on top) as the key `feature.<key>`
 (`feature.layout`) in that arena's store for the pack's `pack_id`, and
-deletes the key when the choice is unset there. It does so in
+deletes the key when the choice is unset there. A layout is written as it
+is; since 0.15.0 a `point` or `path` value is written in the store's form,
+`tx,ty` tiles separated by `;` with no spaces or leading zeros
+([zone keys](pack-settings.md#zone-keys)), whatever spacing it was set
+with. It does so in
 `install_feature`, `configure_feature`, `update_feature` and the [owner
 feature ops](#owner-features), as part of the op's [config
 transaction](#applying): the store writes are lines of its
@@ -981,7 +989,12 @@ update. The key is listed in that target's `dropped`, after the keys
 `migrate` dropped, and the zone adds to the feature's log, for each arena
 of the target the feature runs in, in name order, the `warn` line
 `layout "<value>" is not in <pack_id> <version>; using the default.`, with
-the removed value and the new pack.
+the removed value and the new pack. Since 0.15.0 a `point` or `path` pack
+choice is removed the same way when the new version's pack choice of that
+key is not of the same type, or, for a `path`, its value has fewer tiles
+than the new `min` or more than the new `max`; the line is
+`<key> "<value>" does not fit <pack_id> <version>; using the pack's own.`,
+with the key as the new version spells it.
 
 ### `remove_feature`
 
@@ -1896,7 +1909,8 @@ that differ only in case are `bad_request`. They are checked as
 and then a value an owner gives is `invalid` when it is outside the limits
 `[owner]` gives it, as well as when the schema refuses it: for a pack
 choice, a value that is not one of `[owner]`'s `choices`, as well as one
-that is not a layout of the pack. Any problem is
+that is not a layout of the pack; since 0.15.0, for a `path` pack choice,
+one with fewer tiles than `[owner]`'s `min` or more than its `max`. Any problem is
 `bad_settings`, listed as Settings lists them.
 
 A `region` setting that `[owner]` names takes, besides the name of a region
@@ -2566,6 +2580,14 @@ it can check for itself.
 
 ## Changes
 
+- **0.15.0** — A bundle's `point` and `path` [pack choices](#settings)
+  (feature-bundle 0.7.0) are settings like its `layout`: checked as `point`
+  and `path` settings with the entry's range, set by an arena's owner within
+  `[owner]`'s `min` and `max`, and written to the pack's store as
+  `feature.<key>` in the store's form, `tx,ty;tx,ty` ([pack choices in the
+  store](#pack-choices-in-the-store), pack-settings 0.3.0). An update drops
+  one that no longer fits the new version, as it drops a layout the new pack
+  lacks. Frames and ops are unchanged.
 - **0.14.0** — Owner settings carry what an editor needs. Two more
   [types](#owner-settings), `bool` (`0` or `1`) and `choice` with its
   options; an operator may give each owner setting a `label`, `help` and a

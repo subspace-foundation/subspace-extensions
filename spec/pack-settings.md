@@ -1,7 +1,7 @@
 ---
 id: pack-settings
 title: Pack settings
-version: 0.2.0
+version: 0.3.0
 status: draft
 ops: [decode, encode, decode_entries, split, assemble, apply_write]
 errors: [truncated, malformed]
@@ -83,10 +83,18 @@ A receiver treats a `SETTINGS` that breaks one as `malformed`.
 
 Since 0.2.0. Keys that start with `feature.` are the zone's. The zone
 writes them itself, to tell a pack what a zone's staff or an arena's owner
-chose for it: in this version, `feature.layout`, the [layout](pack-format.md#layouts)
-picked through a feature's [pack choices](feature-bundle.md#pack-choices),
-written and deleted as the zone link's [Pack choices in the
-store](zone-link.md#pack-choices-in-the-store) says. They are ordinary
+chose for it through a feature's [pack choices](feature-bundle.md#pack-choices),
+one key for each, `feature.<key>`, written and deleted as the zone link's
+[Pack choices in the store](zone-link.md#pack-choices-in-the-store) says:
+
+| Pack choice | Key | Value |
+|---|---|---|
+| `layout` | `feature.layout` | The [layout](pack-format.md#layouts)'s id, 1–32 bytes. |
+| `point` (since 0.3.0) | `feature.<key>` | `tx,ty`: the tile, two decimal numbers 0–1023 with no leading zeros, no spaces. At most 9 bytes. |
+| `path` (since 0.3.0) | `feature.<key>` | The tiles in order, each `tx,ty` as for a point, separated by `;`, no spaces; between the choice's `min` and `max` of them. At most `10 × max − 1` bytes. |
+
+The zone writes exactly that form, whatever spacing the value it was given
+had: `feature.gates` = `10,20;30,40;30,90`. They are ordinary
 entries: in the same list, counted in the same limits, and sent in
 `SETTINGS` to every player who runs the pack.
 
@@ -94,17 +102,24 @@ entries: in the same list, counted in the same limits, and sent in
   starts with `feature.`, to set it or to delete it, is `denied`, from any
   player, the zone's staff included, and changes nothing, not even the
   pack's other keys in it.
-- **Room.** A zone writes at most one zone key per pack choice, each at most
-  46 bytes of key and value (`feature.layout` and an id of at most 32
-  bytes). A server keeps room for them: when a pack's feature has pack
-  choices, a player's write is `too_large` if its result, with 1 key and 46
-  bytes more for each of those choices whose key is not yet set, would break
-  a limit. The zone's own write then always fits.
+- **Room.** A zone writes at most one zone key per pack choice, of at most
+  its **room**: the key's length (`feature.` and the choice's key) and its
+  longest value (32 for a layout, 9 for a point, `10 × max − 1` for a
+  path). `feature.layout` has room 46. A server keeps room for them: when a
+  pack's feature has pack choices, a player's write is `too_large` if its
+  result, with 1 key and the choice's room more for each of those choices
+  whose key is not yet set, would break a limit. The zone's own write then
+  always fits. A feature's at most 8 choices have at most 5368 bytes of room
+  (8 paths of 64 tiles under 24-byte keys).
 - **Reading them.** A pack reads `feature.layout` as any key, through
   [`oss.settings()`](lua-client-api.md#pack-settings). A pack that offers
   layouts draws the one it names, and its first layout, its default, when
   the key is absent, is not one of its layout ids, or the client was not
-  granted `pack_settings`. It never fails on the value.
+  granted `pack_settings`. It never fails on the value. A pack reads a
+  `point` or `path` choice the same way: absent, or not in the form above,
+  it uses its own place (a course of its own, say), and it never fails on
+  the value. A tile `t` is the world pixels `16 × t` to `16 × t + 15` on
+  each axis, its centre `16 × t + 8`.
 
 ## Entries
 
@@ -408,7 +423,9 @@ A status above 6 is `malformed`.
   `may_write` whether the writer may write, and `epoch` the writer's current
   stay. Since 0.2.0, `choices` lists the pack choice keys of the pack's
   feature (`["layout"]`), for the [room](#zone-keys) kept for them; absent,
-  `[]`. The
+  `[]`. Since 0.3.0 an item may instead be `{ "key", "type", "max"? }` for a
+  `point` or `path` choice (`max` the path's, default 64); a text item is a
+  `layout` choice. The
   result is `{ "status", "revision", "entries" }`: the
   [first check](#how-a-server-keeps-the-store) that fails, or `ok`, with the
   store after it.
@@ -445,6 +462,15 @@ A status above 6 is `malformed`.
   a write carries the epoch of the stay it was made in.
 
 ## Changes
+
+- **0.3.0**: [Zone keys](#zone-keys) for a feature's `point` and `path`
+  pack choices (feature-bundle 0.7.0): `feature.<key>`, the tiles as
+  `tx,ty` separated by `;`, no spaces. Each choice keeps its own
+  [room](#zone-keys), its key's length and its longest value, in place of
+  a flat 46 bytes; `feature.layout`'s is still 46. `apply_write`'s
+  `choices` may name a `point` or `path` choice. A pack reads one as any
+  key and uses its own place when it is absent or not in the form.
+  Messages, entries and the store are unchanged.
 
 - **0.2.0**: Adds [zone keys](#zone-keys): the `feature.` prefix is the
   zone's, which writes `feature.layout` for a feature's layout choice. A

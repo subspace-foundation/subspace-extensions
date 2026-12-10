@@ -1,7 +1,7 @@
 ---
 id: feature-bundle
 title: Feature bundles
-version: 0.6.0
+version: 0.7.0
 status: draft
 ops: [parse_feature, check_feature, resolve, migrate, verify_signature]
 errors: []
@@ -267,27 +267,51 @@ type = "choice"
 from = "layouts"
 ```
 
-`[pack_settings]` is a table from a key to an entry. This version defines
-one key and one kind of entry:
+Since 0.7.0 a pack choice may also be a place on the arena's map: a point,
+or a path of tiles, that the pack draws or reads (a race's gates, its start
+and finish lines). An arena's owner places it on their own map as they
+place a module's map-bound settings, and the pack reads it from the store:
 
-| Key | Entry | Meaning |
+```toml
+[pack_settings.gates]
+type = "path"
+min = 2
+max = 32
+
+[pack_settings.start]
+type = "point"
+```
+
+`[pack_settings]` is a table from a key to an entry, at most 8 entries. A
+key is 1–24 of `a`–`z`, `0`–`9` and `_`, beginning with a letter, so that
+`feature.<key>` is a [pack settings key](pack-settings.md#limits). This
+version defines three kinds of entry:
+
+| Entry | Keys | Meaning |
 |---|---|---|
-| `layout` | `{ type = "choice", from = "layouts" }` | One of the ids of the embedded pack's [`[[layout]]`](pack-format.md#layouts). Unset, it is the pack's default, its first layout. |
+| `{ type = "choice", from = "layouts" }` | `layout` only | One of the ids of the embedded pack's [`[[layout]]`](pack-format.md#layouts). Unset, it is the pack's default, its first layout. |
+| `{ type = "point" }` | any but `layout` | Since 0.7.0. A tile of the arena's map, as a [`point`](lua-server-api.md#setting-types) setting. Unset, the pack uses its own. |
+| `{ type = "path", min, max }` | any but `layout` | Since 0.7.0. Tiles of the arena's map in order, as a [`path`](lua-server-api.md#setting-types) setting: `min` and `max` are how many, each optional, 2–64, default 2 and 64, `min` at most `max`. Unset, the pack uses its own. |
 
-Both members are required and no other is allowed. A pack choice is a
-setting of the bundle, alongside the module's settings, if it has any: an
-install or configure request names it by its key, a zone keeps its value as
-for any setting, and the value is always one of the choices, never text the
-zone passes on unchecked. How the zone stores it and tells the pack is for
-the [zone link](zone-link.md) and [pack settings](pack-settings.md) pages.
+`type` is required. A `choice` entry has exactly `type` and `from`, a
+`point` entry only `type`, and a `path` entry `type` and any of `min` and
+`max`. The **map-bound pack choices** are the `point` and `path` ones.
+
+A pack choice is a setting of the bundle, alongside the module's settings,
+if it has any: an install or configure request names it by its key, a zone
+keeps its value as for any setting, and the value is always one of the
+choices, or a place on the map within its range, never text the zone
+passes on unchecked. How the zone stores it and tells the pack is for the
+[zone link](zone-link.md) and [pack settings](pack-settings.md) pages.
 `[migrate]` does not rename or drop a pack choice.
 
 It is checked:
 
-- in the manifest (`bad_pack_settings`): `[pack_settings]` is a table whose
-  keys are the ones above, each entry a table with exactly the members
-  above and their values; and `[pack_settings]` without `pack` is
-  `bad_requires`;
+- in the manifest (`bad_pack_settings`): `[pack_settings]` is a table of at
+  most 8 entries whose keys follow the rule above, each entry a table with
+  the members above and their values, a `choice` only under `layout` and a
+  `point` or `path` under any other key; and `[pack_settings]` without
+  `pack` is `bad_requires`;
 - against the module, when the bundle has one: no module setting has the
   key, compared without regard to case (`pack_setting_clash`);
 - against the pack: an entry with `from = "layouts"` needs the pack to offer
@@ -448,7 +472,7 @@ allows, for an owner only:
 
 | Member | Type | For the types | Rule |
 |---|---|---|---|
-| `min` | integer, or for `number` integer or float | `int`, `number`, `regions`, `staged_regions`, `path`, `stops` | At least the setting's own `min`. |
+| `min` | integer, or for `number` integer or float | `int`, `number`, `regions`, `staged_regions`, `path`, `stops` | At least the setting's own `min`. A `path` [pack choice](#pack-choices) is a `path` here. |
 | `max` | the same | `int`, `number`, `text`, `regions`, `staged_regions`, `path`, `stops` | At most the setting's own `max`. |
 | `choices` | list of text | `choice` | Some of the setting's own `choices`, as it spells them, no repeats. |
 
@@ -473,9 +497,12 @@ module declares, matched without regard to case, or, since 0.5.0, a [pack
 choice](#pack-choices) of the bundle, matched the same way; each member is
 allowed for the setting's type, and within its own range keys (their
 defaults when it gives none); `min` is at most `max`, also when only one is
-given and the other is the setting's own. A pack choice is a `choice` setting whose choices are the
-pack's layout ids: it takes `choices` only, each one of those ids, checked
-once the pack has been (step 13). A bundle without a module has no module
+given and the other is the setting's own. A `layout` pack choice is a
+`choice` setting whose choices are the pack's layout ids: it takes
+`choices` only, each one of those ids, checked once the pack has been
+(step 13). Since 0.7.0 a `point` pack choice is a `point` setting and takes
+no members, and a `path` pack choice is a `path` setting whose own `min`
+and `max` are its entry's: it takes `min` and `max`. A bundle without a module has no module
 settings, so its `[owner] settings` may name only its pack choices.
 
 `[migrate]` does not change `[owner]`: each version names its own owner
@@ -625,7 +652,9 @@ are checked in byte order of their keys and each in the order of
 - `"{c}" is not one of the setting's choices.`, `{c}` as written;
 - since 0.5.0, for a pack choice: `{m} is not allowed for a choice
   setting.` for `min` or `max`, and `"{c}" is not one of the pack's
-  layouts.`, `{c}` as written.
+  layouts.`, `{c}` as written; since 0.7.0, for a `point` or `path` pack
+  choice, the messages above with `{t}` `point` or `path`, the path's own
+  range being its entry's `min` and `max`.
 
 For a bundle without a module, `{k}` is the first key in byte order that is
 not a pack choice, and `{d}` is `the module has no such setting.` For
@@ -704,10 +733,15 @@ table is `bad_pack_settings` with `{f}` `pack_settings` and `{v}`
 and `{v}` its key; a missing or unknown member, with `{v}` the member's
 name; a member of the wrong type or with another value, with `{v}` the value
 as written.
-Keys are checked in byte order, and within an entry `type` before `from`,
-an unknown member last. `where` is `pack_settings`. `[pack_settings]` is
-checked after `[owner]`, and `bad_requires` for one without `pack` before
-its entries.
+Keys are checked in byte order: a key that breaks the key rule, or the
+ninth key, is `{f}` `pack_settings` with `{v}` the key. Within an entry,
+`type` first; then whether the kind fits the key (a `choice` under a key
+other than `layout`, or a `point` or `path` under `layout`), with `{f}`
+`pack_settings` and `{v}` the key; then `from`, or `min` and then `max`
+(a whole number from 2 to 64), then `min` greater than `max`, either given
+or its default, with `{v}` `min`'s value; an unknown member last. `where`
+is `pack_settings`. `[pack_settings]` is checked after `[owner]`, and
+`bad_requires` for one without `pack` before its entries.
 
 ## Signatures
 
@@ -816,7 +850,9 @@ installed or updated.
   both members (`{}` and `[]` when absent); `pack` with `cosmetic`; since
   0.4.0 `owner`, `null` when absent, else `{ "settings" }`, each entry
   keyed as written with the members it gives; since 0.5.0
-  `pack_settings`, `{}` when absent, else key → `{ "type", "from" }`.
+  `pack_settings`, `{}` when absent, else key → `{ "type", "from" }`;
+  since 0.7.0 a `point` entry is `{ "type" }` and a `path` entry `{ "type",
+  "min", "max" }`, with the defaults filled in.
 - **`check_feature`** — input `{ "archive_file" }`, and optionally
   `"append_zeros"`: a number of zero bytes the harness appends to the file's
   bytes before checking, so a vector can describe an archive over 8 MiB
@@ -919,6 +955,17 @@ result that says it is invalid. So this page defines no error codes.
   `feature.toml` and the embedded pack included.
 
 ## Changes
+
+- **0.7.0** — A [pack choice](#pack-choices) may be a place on the map: a
+  `point`, or a `path` with `min` and `max` on how many tiles, under any key
+  but `layout` (1–24 of `a`–`z`, `0`–`9` and `_`, beginning with a letter),
+  at most 8 pack choices. An arena's owner may set one when `[owner]` names
+  it, a `path` narrowed by `min` and `max`. The zone writes its value to the
+  pack's store as `feature.<key>` ([zone link](zone-link.md#pack-choices-in-the-store)
+  from 0.15.0, [pack settings](pack-settings.md#zone-keys) from 0.3.0), so
+  a pack with no module, a time trial say, can take its course from the
+  arena's owner. `parse_feature` gives `{ "type" }` and `{ "type", "min",
+  "max" }` for them. Bundles of 0.6.0 read the same.
 
 - **0.6.0** — A `staged_regions` setting may be an [owner](#owner) setting,
   with `min` and `max` on how many stages, so an owner can set staged spawns
