@@ -70,6 +70,10 @@ which is what an implementation should print when a case fails.
 - **Numbers** are integers unless the page says otherwise. Values that may not
   fit in a double (above 2^53) are written as decimal strings.
 - **Text** is UTF-8.
+- **Newer versions:** a case whose id says `newer-major`, `newer-minor` or
+  `newer-patch` and whose input holds a manifest `api = "x.y.z"` must name a
+  version newer than its page's own in that way. So when a page's version
+  goes up, the validator points at the cases that need a newer version.
 - All other members are defined by the op, in the spec page.
 
 All of it is invented for the test. No real account, zone, address, key or

@@ -40,6 +40,10 @@ FIXTURES_DIR = "conformance/fixtures"
 
 HEX_RE = re.compile(r"^(?:[0-9a-f]{2})*$")
 SEMVER_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
+# A manifest's `api = "x.y.z"` line, in a string of a case's input.
+MANIFEST_API_RE = re.compile(r'^\s*api\s*=\s*"(\d+)\.(\d+)\.(\d+)"', re.MULTILINE)
+# A case id saying its manifest is written for a newer version of the page.
+NEWER_RE = re.compile(r"(?:^|-)newer-(major|minor|patch)(?:-|$)")
 SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "__pycache__"}
 # Files that only mark an otherwise empty directory.
 PLACEHOLDERS = {".gitkeep"}
@@ -274,6 +278,45 @@ def walk_values(value, path=""):
             yield from walk_values(v, f"{path}/{i}")
 
 
+def strings_of(value):
+    """Yield every string in a JSON value, recursively."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for v in value.values():
+            yield from strings_of(v)
+    elif isinstance(value, list):
+        for v in value:
+            yield from strings_of(v)
+
+
+def newer_problem(case: dict, page_version: str) -> str | None:
+    """A case whose id says `newer-major`, `newer-minor` or `newer-patch`
+    and whose input holds a manifest `api = "x.y.z"` must name a version
+    newer than the page's own in that way, so a page bump can't leave the
+    case describing the current version."""
+    m = NEWER_RE.search(case["id"])
+    if m is None:
+        return None
+    part = m.group(1)
+    have = semver(page_version)
+    for text in strings_of(case["input"]):
+        for api in MANIFEST_API_RE.findall(text):
+            want = tuple(int(x) for x in api)
+            newer = {
+                "major": want[0] > have[0],
+                "minor": want[0] == have[0] and want[1] > have[1],
+                "patch": want[:2] == have[:2] and want[2] > have[2],
+            }[part]
+            if not newer:
+                v = ".".join(api)
+                return (
+                    f"says newer-{part}, but its manifest's api {v} is not a newer "
+                    f"{part} version than the page's {page_version}"
+                )
+    return None
+
+
 def check_vector_file(
     root: Path,
     path: Path,
@@ -320,6 +363,9 @@ def check_vector_file(
         err = case["expect"].get("error")
         if err is not None and err not in page.errors:
             problems.add(path, f"{where}: error {err!r} is not in spec/{spec_id}.md 'errors'")
+        stale = newer_problem(case, page.version)
+        if stale is not None:
+            problems.add(path, f"{where}: {stale}")
         section = case.get("section")
         if section is not None and section not in page.anchors:
             problems.add(path, f"{where}: section {section!r} is not a heading in spec/{spec_id}.md")
