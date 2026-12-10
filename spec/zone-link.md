@@ -250,8 +250,10 @@ The site refuses the connection, then closes it.
 ### Error objects
 
 `{"code": "<code>", "message": "<text>"}`: `code` from the lists on this page,
-`message` up to 300 characters for a person to read. A receiver acts on `code`
-only.
+`message` up to 300 characters for a person to read. Some errors add members,
+which their op says: the [feature errors](#errors-of-the-feature-ops), and
+`limit` with `limit_reached`. A receiver acts on `code` and those members, and
+ignores any member it does not know.
 
 ## Handshake
 
@@ -983,7 +985,7 @@ name replaces it.
 | (none) | `request_arena`, mode `approve` | `requested` | `requested` |
 | `requested` | `approve_arena` | `active` | `approved`, `created` |
 | `requested` | `decline_arena` | `declined` | `declined` |
-| `active` | `suspend_arena` | `suspended` | `suspended` |
+| `active`, `archived` | `suspend_arena` | `suspended` | `suspended` |
 | `active` | `archive_arena`, or no one entered it for `ArchiveAfterDays` | `archived` | `archived` |
 | `suspended`, `archived` | `revive_arena` | `active` | `revived` |
 | `active`, `suspended`, `archived` | `transfer_arena` | unchanged | `transferred` |
@@ -1095,12 +1097,15 @@ is `not_found`.
 ### `approve_arena`, `decline_arena`
 
 Arguments: `name`, and for `decline_arena` `reason`. The record MUST be
-`requested` (`wrong_state`). Result `{"arena": <record>}`.
+`requested` (`wrong_state`). For `approve_arena`, the name MUST NOT have
+become [taken](#names) while the request waited, by an arena that exists now
+or by another record (`name_taken`), and staff may then decline it. Result `{"arena": <record>}`.
 
 ### `suspend_arena`
 
-Arguments: `name`, `reason`. The record MUST be `active` (`wrong_state`).
-Result `{"arena": <record>}`.
+Arguments: `name`, `reason`. The record MUST be `active` or `archived`
+(`wrong_state`); suspending an archived arena keeps its owner from reviving
+it. Result `{"arena": <record>}`.
 
 ### `archive_arena`
 
