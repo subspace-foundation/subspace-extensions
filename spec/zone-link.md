@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.15.1
+version: 0.16.0
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link]
 errors: [malformed, oversize, unknown_type]
@@ -400,7 +400,8 @@ applies:
    `unknown_player`, `occupied` (each op says which, in its order). For owner
    writes: as [Carrying out a write](#carrying-out-a-write) says; for owner
    feature ops, as [Owner features](#owner-features) says; for `set_bots`,
-   as [its section](#set_bots) says.
+   as [its section](#set_bots) says; for the control ops, as [Carrying out
+   a control op](#carrying-out-a-control-op) says.
 
 The player of a binding may use a read op that names an arena when their group has
 `zonelink_zone` globally, or when their group **in that arena** has
@@ -549,6 +550,8 @@ zone's [arena policy](#policy) as a site shows it to players:
 | `writes_per_minute`, `map_max_bytes`, `files_max`, `file_max_bytes` | Since 0.4.0. As in the owner policy. |
 | `features_max` | Since 0.5.0. As in the owner policy. |
 | `comods_max` | Since 0.10.0. `CoModsMax`, as in the policy. |
+| `owner_controls` | Since 0.16.0. The kinds of [arena control](#control-policy) the zone allows, each once, in the order `privacy`, `restart`, `messages`. |
+| `invites_max`, `messages_max`, `message_min_secs`, `restarts_per_hour` | Since 0.16.0. As in the [control policy](#control-policy). |
 | `sources` | Since 0.4.0. The origins of `[Arenas] Sources` that the zone uses, in order, each as `https://` and the host, with `:` and the port unless it is 443. |
 
 ### `list_arenas`
@@ -562,6 +565,9 @@ No arguments. Result `{"arenas": [...]}`, sorted by name, each:
 | `players` | Players in it now (0 when not live). |
 | `may_edit` | Whether this binding may use the read ops that name it ([Authorizing a request](#authorizing-a-request)). |
 | `map` | `{"name", "size", "sha256"}` of its map file, or `null` when it has none. |
+
+Since 0.16.0 an arena that is `hidden` or `invite` is listed only to the
+players its [privacy](#controls) says.
 
 Arenas whose names a zone keeps for templates and defaults (in ASSS-style
 servers, folders whose names start with `(`) are not listed.
@@ -1140,7 +1146,7 @@ appended and never changed or deleted through the link. Each event:
 | `seq` | 1 for the zone's first event, then one more for each. |
 | `at` | When, in whole seconds since 1970-01-01 UTC. |
 | `arena` | The record's name. |
-| `kind` | `requested`, `approved`, `declined`, `created`, `suspended`, `archived`, `revived`, `transferred`, or since 0.4.0 `changed`: an [owner write](#owner-writes), since 0.5.0 an [owner feature op](#owner-features), since 0.6.0 a [`set_bots`](#set_bots), or since 0.10.0 a change of [co-moderators](#co-moderators). |
+| `kind` | `requested`, `approved`, `declined`, `created`, `suspended`, `archived`, `revived`, `transferred`, or since 0.4.0 `changed`: an [owner write](#owner-writes), since 0.5.0 an [owner feature op](#owner-features), since 0.6.0 a [`set_bots`](#set_bots), since 0.10.0 a change of [co-moderators](#co-moderators), or since 0.16.0 an [arena control](#arena-controls). |
 | `owner` | The record's owner after the event, in lower case. |
 | `by` | The player whose request caused it, in lower case, or `null` when the zone did it on its own (approving in mode `auto`, `created`, archiving after `ArchiveAfterDays`). |
 | `reason` | For `declined` and `suspended`, the public reason; otherwise `null`. |
@@ -1218,6 +1224,11 @@ owner, or staff in one arena, gives no right over other arenas' records.
 | `with_changes` | Boolean, default `false`. Since 0.4.0. |
 | `changes` | For `set_arena_settings`: as [that op](#set_arena_settings) says. Each change has exactly the three members. |
 | `dry_run` | Boolean, default `false`. Since 0.14.0, for [`set_arena_settings`](#set_arena_settings). |
+| `privacy` | `"open"`, `"invite"` or `"hidden"`. Since 0.16.0, as are the four below. |
+| `invited` | A list of 0–1000 player [names](#frames), none twice compared without regard to case. |
+| `at` | A whole number from 0 to 9007199254740991. |
+| `greeting` | A string of 1–200 characters, none of them a control character, or `null`. |
+| `timed` | A list of 0–16 objects, each with exactly `text`, a string as `greeting` is (not `null`), and `every`, a whole number from 1 to 86400. |
 | `file` | A [file name](#files). |
 | `url` | A string of at most 2048 characters, or `null` where [`set_arena_pack`](#set_arena_pack) allows it. |
 | `sha256` | 64 lower-case hex digits. |
@@ -1314,6 +1325,7 @@ nothing about the arena itself:
 | [`set_arena_settings`](#set_arena_settings) | [`set_arena_map`](#set_arena_map), [`add_arena_file`](#add_arena_file), [`remove_arena_file`](#remove_arena_file), [`set_arena_pack`](#set_arena_pack) |
 | [`set_arena_feature_settings`](#set_arena_feature_settings) | [`install_arena_feature`](#install_arena_feature), [`remove_arena_feature`](#remove_arena_feature) |
 | [`list_bots`](#list_bots), [`set_bots`](#set_bots) | [`revive_arena`](#revive_arena), or any other arena op on the record |
+| Since 0.16.0, [`arena_controls`](#arena_controls), [`restart_arena`](#restart_arena), [`cancel_restart`](#cancel_restart) and [`set_arena_messages`](#set_arena_messages) | [`set_arena_privacy`](#set_arena_privacy) |
 | [`arena_content`](#arena_content), and the read ops [`get_settings`](#get_settings), [`get_map`](#get_map) and [`list_files`](#list_files) for the arena | [`add_arena_comod`](#add_arena_comod), or [`remove_arena_comod`](#remove_arena_comod) for anyone but themselves |
 
 Each op a co-mod may use is allowed to them exactly as to the owner, under
@@ -2040,6 +2052,211 @@ its saved data. It then reloads the arena's modules. The errors have
   `[owner]` names; a version without `[owner]` keeps running in their
   arena, and they may only remove it.
 
+### Arena controls
+
+Since 0.16.0. An arena's owner, its [co-mods](#co-moderators) and staff may
+run the arena from the site, beyond its settings and content: who may enter
+it and whether it is listed (its **privacy**), a **restart** now or at a set
+time, and the arena's **messages**, a greeting and timed arena messages. The
+**control ops** are `arena_controls`, which reads them, and
+`set_arena_privacy`, `restart_arena`, `cancel_restart` and
+`set_arena_messages`, which change them. They are in scope `arenas`, and
+each names an arena with a [record](#records) (`not_found` otherwise, at
+step 5 of [Authorizing a request](#authorizing-a-request)).
+
+#### Control policy
+
+The zone's operator allows them in the same section as the rest of the
+[policy](#policy):
+
+| Key | Default | Meaning |
+|---|---|---|
+| `OwnerControls` | empty | Comma-separated, any of `privacy`, `restart` and `messages`: the kinds of control the zone allows. `privacy` allows `set_arena_privacy`; `restart` allows `restart_arena` and `cancel_restart`; `messages` allows `set_arena_messages`. Empty: none. |
+| `InvitesMax` | `50` | The most players one arena's invite list may hold. |
+| `MessagesMax` | `5` | The most timed messages one arena may have. `0`: none. |
+| `MessageMinSecs` | `300` | The shortest time between two sendings of one timed message, in seconds. |
+| `RestartsPerHour` | `4` | The most `restart_arena` ops the zone begins for one arena in any 3600 seconds. `0`: none. |
+
+`InvitesMax` is a whole number from 0 to 1000, `MessagesMax` from 0 to 16,
+`MessageMinSecs` from 60 to 86400 and `RestartsPerHour` from 0 to 60. A
+value that is not is the default, and an entry of `OwnerControls` that is
+not one of the three words is ignored; either way the zone tells its
+operator. Entries are compared without regard to case.
+
+#### Who may use the control ops
+
+- `arena_controls`: the owner of the arena's record, in any state; its
+  co-mods while it is `active`; and a player whose **global** group has
+  `zonelink_arenas`.
+- `set_arena_privacy`: the owner and a player whose global group has
+  `zonelink_arenas`. A co-mod may not: who may come into the arena is the
+  owner's to decide, as the arena itself is.
+- `restart_arena`, `cancel_restart` and `set_arena_messages`: the owner, its
+  co-mods while the record is `active`, and a player whose global group has
+  `zonelink_arenas`.
+
+Anyone else is `forbidden`, and so is any change op whose kind is not on
+`OwnerControls`, for staff too, as for the [owner writes](#owner-policy).
+Arena groups never allow a control op.
+
+#### Controls
+
+An arena's **controls** are what `arena_controls` answers:
+
+| Member | Meaning |
+|---|---|
+| `arena` | The name. |
+| `privacy` | `open`, `invite` or `hidden`, as below. A new arena is `open`. |
+| `invited` | The invite list: player names in lower case, in the order they were set. It is kept whatever the privacy, and counts only while the arena is `invite`. |
+| `restart_at` | When the arena's next restart is set for, in seconds since 1970-01-01 UTC, or `null` when none is. |
+| `greeting` | The arena's greeting, or `null`. |
+| `timed` | The arena's timed messages, in order, each `{"text", "every"}`. |
+
+The privacy says who may enter the arena and who sees it listed:
+
+- **`open`:** anyone may enter, and the arena is listed as any other.
+- **`hidden`:** anyone may enter, by its name, but the zone leaves it out of
+  the arena lists it shows players, and [`list_arenas`](#list_arenas)
+  leaves it out for anyone but its owner, its co-mods, and players who may
+  use the read ops that name it (its `may_edit`) or whose global group has
+  `zonelink_arenas`. A hidden arena is not a secret: anyone who knows its
+  name gets in.
+- **`invite`:** only its owner, its co-mods, the players on its invite list,
+  and the players the zone's operator lets into every arena (its staff, as
+  the operator decides) may enter. Anyone else who asks to enter is refused
+  and stays where they were, with a message saying the arena is invite only.
+  It is left out of the lists as a hidden arena is, except that its invited
+  players see it in `list_arenas` too.
+
+When an arena becomes `invite`, or a player is taken off its list while it
+is, each player in it who may no longer enter is sent to the zone's default
+arena. Bots in it stay: the owner or staff put them there.
+
+The controls belong to the arena and are kept in every state of its record
+and through [`transfer_arena`](#transfer_arena), except that a record that
+leaves `active` loses its pending restart. A record whose arena does not
+exist yet (one that is `requested`) has the controls of a new arena.
+
+#### Messages
+
+- **The greeting** is sent, as a message only that player sees, to each
+  player who enters the arena, after any greeting the arena's own settings
+  give.
+- **A timed message** is sent as an arena message to every player in the
+  arena, every `every` seconds counted from when `set_arena_messages` set
+  it, while the arena is live and has a player in it. A time that passes
+  with no one there is skipped, not sent later.
+
+A zone sends a message's text as it is, with the zone's usual rules for
+arena messages (its chat filter, say) applied. Messages are not chat from
+the owner: they do not carry the owner's name.
+
+#### Restarting an arena
+
+A restart ends the arena's game and starts it again from its configuration,
+as if the arena had been stopped and created again: scores, flags, balls,
+timers and the state of its modules start over, and every player in it is
+sent into it again, as if they had just entered (the greeting included).
+Its files, settings, features, bots and controls are kept. A zone SHOULD
+tell the players in the arena, with an arena message, 60 seconds before a
+restart set for later, and again as it happens.
+
+A restart set for later takes place at `restart_at`, or as soon after as the
+zone can. An arena that is not live then is not started for it: the restart
+is dropped. Either way `restart_at` becomes `null`.
+
+#### Carrying out a control op
+
+The control ops that change something are carried out one at a time with
+the [arena ops](#log-and-events) and the owner writes, in the order they
+reach the zone. After the checks of [Authorizing a
+request](#authorizing-a-request) up to `busy`, each checks, in this order,
+stopping at the first that fails:
+
+1. the record is `active` (`wrong_state`);
+2. the zone has begun fewer than `WritesPerMinute` owner writes, owner
+   feature ops, `set_bots`, `add_arena_comod` and control ops for the arena
+   within the last 60 seconds (`limit_reached`, `limit` `"per_minute"`),
+   counted as for [owner writes](#carrying-out-a-write): a control op that
+   passes here is begun, from staff too;
+3. what the op itself checks, in the order it says.
+
+A control op that succeeds appends one `changed` event to the [arena
+log](#log-and-events), with `by` the binding's player and `change` as each
+op says; one that changes nothing still succeeds and appends its event. One
+that fails changes nothing and appends nothing. Its result is the arena's
+[controls](#controls) afterwards. When a restart set for later takes place,
+the zone appends a `changed` event of its own, with `by` `null` and
+`change` `{"what": "restarted"}`; a restart that is dropped appends nothing.
+
+#### `arena_controls`
+
+Arguments: `name`. Result: the arena's [controls](#controls).
+`arena_controls` changes nothing and is not counted by `WritesPerMinute`.
+
+#### `set_arena_privacy`
+
+Arguments: `name`, `privacy` (`open`, `invite` or `hidden`), and optionally
+`invited`, a list of player [names](#frames) with none twice (compared
+without regard to case), which replaces the invite list; left out, the list
+is kept. After the two steps of [carrying out a control
+op](#carrying-out-a-control-op), it checks, in this order:
+
+1. each name of `invited`, in order, is one the zone knows, as for
+   [`add_arena_comod`](#add_arena_comod) (`unknown_player`, with `index`,
+   the name's place in `invited` from 0);
+2. `invited` has at most `InvitesMax` names (`limit_reached`, `limit`
+   `"invites"`).
+
+The `change` is `{"what": "privacy", "privacy": <the new privacy>,
+"invited": <how many names the list now holds>}`: the names themselves are
+not in the public log.
+
+#### `restart_arena`
+
+Arguments: `name`, and optionally `at`, a whole number, the time in seconds
+since 1970-01-01 UTC. Without `at` the arena restarts now. After the two
+steps of [carrying out a control op](#carrying-out-a-control-op), it checks,
+in this order:
+
+1. the zone has begun fewer than `RestartsPerHour` `restart_arena` ops for
+   the arena within the last 3600 seconds (`limit_reached`, `limit`
+   `"restarts"`); a `restart_arena` that passes here is begun, from staff
+   too;
+2. with `at`, it is later than now and at most 604800 seconds (seven days)
+   from now (`bad_time`); without it, the arena is live (`not_running`).
+
+Without `at`, the zone restarts the arena, and any restart set for later is
+dropped; the `change` is `{"what": "restarted"}`. With `at`, the restart is
+set for then, in place of any restart set before; the `change` is
+`{"what": "restart", "at": <at>}`.
+
+#### `cancel_restart`
+
+Arguments: `name`. After the two steps of [carrying out a control
+op](#carrying-out-a-control-op), it checks that a restart is set for the
+arena (`no_restart`). The restart is dropped; the `change` is `{"what":
+"restart", "at": null}`.
+
+#### `set_arena_messages`
+
+Arguments: `name`, and at least one of `greeting`, a text or `null` to have
+none, and `timed`, a list of `{"text", "every"}` objects, which replaces the
+arena's timed messages (`[]` for none). A text is 1–200 characters, none of
+them a control character; `every` is a whole number of seconds, at most
+86400. A member left out is kept. After the two steps of [carrying out a
+control op](#carrying-out-a-control-op), it checks, in this order:
+
+1. `timed` has at most `MessagesMax` messages (`limit_reached`, `limit`
+   `"messages"`);
+2. each `every` of `timed`, in order, is at least `MessageMinSecs`
+   (`limit_reached`, `limit` `"message_secs"`, with `index`, the message's
+   place in `timed` from 0).
+
+The `change` is `{"what": "messages", "greeting": <whether the arena now has
+a greeting>, "timed": <how many timed messages it now has>}`. A message's
+time starts again from this op, even for a message that is unchanged.
+
 ### Bots
 
 Since 0.6.0. An arena's owner, and staff, may see and manage the arena's
@@ -2241,7 +2458,7 @@ Errors in `res` and the handshake, carried in [error objects](#error-objects):
 | `blocked` | The zone is blocked after a failed rollback until its operator clears it. |
 | `name_refused` | The name is not a requestable name, or it is reserved. Since 0.3.0. |
 | `name_taken` | The name clashes with an arena or a record. |
-| `limit_reached` | A limit of the policy is reached; `limit` says which, `"per_player"` or `"per_day"`, since 0.4.0 `"per_minute"` or `"files"`, since 0.5.0 `"features"` or `"arenas"`, since 0.6.0 one of the [bots' limits](#set_bots), `"bots"`, `"bots_per_player"` or `"matches"`, or since 0.10.0 `"comods"`. |
+| `limit_reached` | A limit of the policy is reached; `limit` says which, `"per_player"` or `"per_day"`, since 0.4.0 `"per_minute"` or `"files"`, since 0.5.0 `"features"` or `"arenas"`, since 0.6.0 one of the [bots' limits](#set_bots), `"bots"`, `"bots_per_player"` or `"matches"`, since 0.10.0 `"comods"`, or since 0.16.0 one of the [control limits](#arena-controls), `"invites"`, `"messages"`, `"message_secs"` or `"restarts"`. |
 | `wrong_state` | The record is not in a state the op acts on, a transfer names the owner, or since 0.10.0 `add_arena_comod` names the owner or a co-mod. |
 | `unknown_player` | The zone knows no player of that name. |
 | `occupied` | Players are in the arena. |
@@ -2255,12 +2472,14 @@ Errors in `res` and the handshake, carried in [error objects](#error-objects):
 | `owner_route_removed` | An owner sent a feature op; since 0.5.0 owners use the [owner feature ops](#owner-features). |
 | `not_for_owners` | The bundle has no `[owner]` table, so its publisher does not allow owners to install it. |
 | `wrong_version` | The feature is installed at another version or from another archive; an owner arena uses the installed one. |
-| `not_running` | The arena is not live, so it has no bots. Since 0.6.0. |
+| `not_running` | The arena is not live, so it has no bots (since 0.6.0) or, since 0.16.0, cannot restart now. |
 | `bots_off` | The zone allows no bots (its zone-wide limit is 0). |
 | `bad_team` | The team is the spectators'. |
 | `no_such_bot` | The arena has no bot of that name. |
 | `no_such_region` | The arena's map has no region of that name. |
 | `not_comod` | The player is not a co-moderator of the arena. Since 0.10.0. |
+| `bad_time` | A restart's `at` is not in the next seven days. Since 0.16.0. |
+| `no_restart` | No restart is set for the arena. Since 0.16.0. |
 
 Errors the [harness operations](#harness-operations) report, as the
 conformance vectors expect them:
@@ -2313,10 +2532,11 @@ The vectors drive seven pure functions, so a harness needs no network.
   - `in_flight`: requests already in progress (0 when absent);
   - `request`: a `req` frame.
 
-  Result: the `res` frame. `ops` in `zone_info` is the thirty-three ops of
+  Result: the `res` frame. `ops` in `zone_info` is the thirty-eight ops of
   this page other than the [bot ops](#bots), in the order of their
   headings (since 0.10.0 `add_arena_comod` and `remove_arena_comod` follow
-  `transfer_arena`), followed by `list_bots` and `set_bots` when the input has
+  `transfer_arena`, and since 0.16.0 the [control ops](#arena-controls)
+  follow `remove_arena_feature`), followed by `list_bots` and `set_bots` when the input has
   `bots` (below). A `zone_info` case whose `scopes`
   include `features` also has the feature op inputs `server`, `installed`
   and `modules` below, from which the zone reports `server_api`,
@@ -2468,6 +2688,27 @@ The vectors drive seven pure functions, so a harness needs no network.
   answer is an error from steps 1 to 5 of [Authorizing a
   request](#authorizing-a-request).
 
+  Since 0.16.0, a [control op](#arena-controls) case has the inputs of the
+  arena ops, with `policy`'s `writes_per_minute`, `begun` and
+  `arena_changes` as for the owner writes, and also:
+  - in `policy`, `owner_controls` as the configuration's text (default
+    `""`), and `invites_max`, `messages_max`, `message_min_secs` and
+    `restarts_per_hour` (the defaults when absent);
+  - on each arena, `controls`, `{"privacy", "invited", "restart_at",
+    "greeting", "timed"}` as [Controls](#controls) shows them (default those
+    of a new arena); only an arena whose record is `active` may have a
+    `restart_at` other than `null`;
+  - `restarts`: arena name → the times, in seconds since 1970-01-01 UTC, of
+    the `restart_arena` ops the zone has begun for it (default `{}`).
+
+  The result is `{"frames": [...], "after": {"records", "events",
+  "controls"}}`: the `res` and `arena_event` frames in order, the records and
+  events as for the arena ops, and `controls`, what `arena_controls` would
+  answer for the arena afterwards, or `null` when the answer is an error
+  from steps 1 to 5 of [Authorizing a request](#authorizing-a-request). A
+  `list_arenas` case may have `records` and each arena's `controls` too,
+  and a `zone_info` case `policy`'s control members.
+
 ## Security considerations
 
 The link is remote control of a zone, so the zone trusts the site with nothing
@@ -2487,6 +2728,12 @@ it can check for itself.
 - **Bounded work.** Frames are capped at 4 MiB, maps at 2 MiB, requests in
   flight at 8 per connection. A zone does its work for a request in its own
   time and MAY answer `busy` sooner.
+- **Arena controls are bounded.** An owner can restart their arena at most
+  `RestartsPerHour` times an hour and change its controls within
+  `WritesPerMinute`; their messages are arena messages, under the zone's own
+  chat rules, at most one per `MessageMinSecs` each. A `hidden` arena only
+  stays off the lists; it is not access control, which `invite` is. The
+  public log says how many players an arena invites, never who.
 - **Audit.** A zone SHOULD log every request with the binding's player name,
   the op and the arena, and every link, unlink, bind and unbind.
 - **Features put code on the server.** Only a binding whose player's global
@@ -2579,6 +2826,23 @@ it can check for itself.
   configuration, or denies those keys too.
 
 ## Changes
+
+- **0.16.0** — [Arena controls](#arena-controls): an arena's owner, and
+  within limits its co-mods, run the arena from the site. `set_arena_privacy`
+  makes it `open`, `invite` (only the owner, co-mods, an invite list and
+  staff may enter) or `hidden` (left out of the lists); `restart_arena`
+  restarts it now or sets a restart for up to seven days ahead, and
+  `cancel_restart` drops that; `set_arena_messages` sets a greeting and timed
+  arena messages; `arena_controls` reads all of it. The operator allows each
+  kind with `[Arenas] OwnerControls` and bounds them with `InvitesMax`,
+  `MessagesMax`, `MessageMinSecs` and `RestartsPerHour`, which `zone_info`'s
+  `arenas` reports, and every change counts towards `WritesPerMinute` and is
+  a `changed` event. `list_arenas` leaves out hidden and invite-only arenas
+  for players they are not shown to. New codes `bad_time` and `no_restart`,
+  and new `limit_reached` limits. A 0.15 zone does not implement the five
+  ops (`unknown_op`) and reports none of the new `zone_info` members. New
+  vectors in `arena-controls`; the `zone_info` vectors list the new ops and
+  members.
 
 - **0.15.1** — A vector fixed, no change in behaviour: in
   `owner-settings`, `os-dry-run-wrong-state`'s `after.content` is now
