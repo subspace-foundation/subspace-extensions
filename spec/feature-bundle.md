@@ -1,7 +1,7 @@
 ---
 id: feature-bundle
 title: Feature bundles
-version: 0.4.0
+version: 0.5.0
 status: draft
 ops: [parse_feature, check_feature, resolve, migrate, verify_signature]
 errors: []
@@ -164,10 +164,12 @@ scope = ["arena"]
 | `[uses]` | no | table | See [Uses](#uses). |
 | `[migrate]` | no | table | See [Migrate](#migrate). |
 | `[owner]` | no | table | Since 0.4.0. What an arena's owner may do with it; see [Owner](#owner). |
+| `[pack_settings]` | no | table | Since 0.5.0. Choices the zone passes to the bundle's pack; see [Pack choices](#pack-choices). |
 
 Top-level fields this page does not define are ignored, so later versions can
 add them. Inside `pack` and `[requires]` an unknown key is `unknown_key`, and
-inside `[uses]` it is `bad_uses`, and inside `[owner]` `bad_owner`: those tables decide what a zone checks and
+inside `[uses]` it is `bad_uses`, inside `[owner]` `bad_owner`, and inside
+`[pack_settings]` `bad_pack_settings`: those tables decide what a zone checks and
 allows, so a key a reader does not understand must not be passed over as if it
 were met.
 In an archive, `module` is set exactly when `server/` holds files
@@ -229,8 +231,9 @@ does in a zone is only its pack:
 - **Installing** copies the pack into the zone and lists it, for the arenas
   chosen or for the whole zone as `[uses] scope` allows, as Required or
   Optional as the install request says. Nothing runs on the server.
-- **Configuring**: it has no settings. A setting given to it is unknown, as
-  for any bundle without a module.
+- **Configuring**: it has no module settings. A setting given to it is
+  unknown, as for any bundle without a module, unless it is one of its
+  [pack choices](#pack-choices).
 - **Updating** lists the new version's pack in place of the old one, where
   the old one was listed, Required or Optional as before. When the installed
   version has no pack, the new pack is listed as the install asked: Required
@@ -248,6 +251,48 @@ is not allowed without a module (`bad_requires`), and `[uses] ledger` needs
 bundle never has ledger access. `[uses] store` and `[migrate]` change nothing
 for it: there is no module to keep data and no settings to move. `[uses]
 scope` still decides where it may be installed.
+
+### Pack choices
+
+Since 0.5.0. `[pack_settings]` names choices that the zone passes to the
+bundle's pack rather than to a module: a zone's staff, or an arena's owner
+when [`[owner]`](#owner) allows it, picks one of a few values the pack's
+author made, and the pack follows it. The first is the HUD layout: a game
+mode's HUD pack offers ready-made [layouts](pack-format.md#layouts), and a
+zone picks one instead of editing a layout format.
+
+```toml
+[pack_settings.layout]
+type = "choice"
+from = "layouts"
+```
+
+`[pack_settings]` is a table from a key to an entry. This version defines
+one key and one kind of entry:
+
+| Key | Entry | Meaning |
+|---|---|---|
+| `layout` | `{ type = "choice", from = "layouts" }` | One of the ids of the embedded pack's [`[[layout]]`](pack-format.md#layouts). Unset, it is the pack's default, its first layout. |
+
+Both members are required and no other is allowed. A pack choice is a
+setting of the bundle, alongside the module's settings, if it has any: an
+install or configure request names it by its key, a zone keeps its value as
+for any setting, and the value is always one of the choices, never text the
+zone passes on unchecked. How the zone stores it and tells the pack is for
+the [zone link](zone-link.md) and [pack settings](pack-settings.md) pages.
+`[migrate]` does not rename or drop a pack choice.
+
+It is checked:
+
+- in the manifest (`bad_pack_settings`): `[pack_settings]` is a table whose
+  keys are the ones above, each entry a table with exactly the members
+  above and their values; and `[pack_settings]` without `pack` is
+  `bad_requires`;
+- against the module, when the bundle has one: no module setting has the
+  key, compared without regard to case (`pack_setting_clash`);
+- against the pack: an entry with `from = "layouts"` needs the pack to offer
+  layouts, a valid [`[[layout]]`](pack-format.md#layouts)
+  (`no_layouts`). A pack whose `[[layout]]` breaks a rule offers none.
 
 ### Requires
 
@@ -422,12 +467,15 @@ keys, and within one in the order `min`, `max`, `choices`.
 
 Against the module it is checked when the bundle is
 [checked](#checking-a-bundle) (`owner_mismatch`): each key is a setting the
-module declares, matched without regard to case; each member is allowed for
-the setting's type, and within its own range keys (their defaults when it
-gives none); `min` is at most `max`, also when only one is given and the
-other is the setting's own; and the setting is not `staged_regions`. A
-bundle without a module has no settings, so its `[owner] settings` must be
-empty.
+module declares, matched without regard to case, or, since 0.5.0, a [pack
+choice](#pack-choices) of the bundle, matched the same way; each member is
+allowed for the setting's type, and within its own range keys (their
+defaults when it gives none); `min` is at most `max`, also when only one is
+given and the other is the setting's own; and the setting is not
+`staged_regions`. A pack choice is a `choice` setting whose choices are the
+pack's layout ids: it takes `choices` only, each one of those ids, checked
+once the pack has been (step 13). A bundle without a module has no module
+settings, so its `[owner] settings` may name only its pack choices.
 
 `[migrate]` does not change `[owner]`: each version names its own owner
 settings, by its own keys.
@@ -471,9 +519,12 @@ Publishers' tools, catalogues and zones all apply the same checks.
     5. if it has a `pack` key and the bundle has a pack, the two ids are
        equal (`module_pack_mismatch`);
     6. since 0.4.0, `[owner] settings` fit the module's settings, as
-       [Owner](#owner) says (`owner_mismatch`).
-12. Since 0.4.0, without a module, `[owner] settings` is empty
-    (`owner_mismatch`).
+       [Owner](#owner) says (`owner_mismatch`), the entries that name a
+       pack choice aside;
+    7. since 0.5.0, no module setting has the key of a pack choice
+       (`pack_setting_clash`).
+12. Since 0.4.0, without a module, `[owner] settings` names nothing but
+    pack choices (`owner_mismatch`).
 13. With a pack:
     1. the archive's SHA-256 equals `pack.sha256` (`pack_hash`);
     2. the archive passes the pack format's [archive checks](pack-format.md#archive-checks)
@@ -484,7 +535,12 @@ Publishers' tools, catalogues and zones all apply the same checks.
        describes, so a zone, a catalogue and a publisher's tool give the same
        result for the same bundle;
     3. its manifest's `pack_id`, `version` and `cosmetic` equal `pack.id`,
-       `pack.version` and `pack.cosmetic` (`pack_mismatch`).
+       `pack.version` and `pack.cosmetic` (`pack_mismatch`);
+    4. since 0.5.0, for each [pack choice](#pack-choices) with
+       `from = "layouts"`, in byte order of the keys, the pack offers
+       layouts (`no_layouts`);
+    5. since 0.5.0, the `[owner] settings` entries that name a pack choice
+       fit it, as [Owner](#owner) says (`owner_mismatch`).
 
 The order makes a cheap problem show before an expensive one, and the hash
 before anything in the pack is read.
@@ -541,9 +597,11 @@ files in media/; bundles may have at most 16 there." and reports `where` as
 | `api_mismatch` | `server/module.toml` | server/module.toml is written for server API {v}, which [requires] server_api "{s}" does not admit. |
 | `module_pack_mismatch` | `server/module.toml` | server/module.toml sends its data as pack "{v}", but the bundle's pack is "{s}". |
 | `owner_mismatch` | `owner.settings` | [owner] settings "{k}" does not fit the module: {d} |
+| `pack_setting_clash` | `pack_settings` | pack_settings "{k}" has the name of the module setting "{v}". |
 | `pack_hash` | `{p}` | {p} does not match pack.sha256 in feature.toml. |
 | `pack_invalid` | `{p}` | {p} is not a valid pack: {d} |
 | `pack_mismatch` | `{p}` | {p} has {f} "{v}", but feature.toml says "{s}". |
+| `no_layouts` | `pack_settings` | pack_settings "{k}" takes its choices from the pack's layouts, but {p} offers none. |
 
 `{p}` is the pack's path, `pack/<id>-<version>.zip`: for `pack_missing` the
 path `pack` names, for the other pack codes the path in the archive. For
@@ -565,9 +623,15 @@ are checked in byte order of their keys and each in the order of
 - `min is greater than max.`
 - `"{c}" is not one of the setting's choices.`, `{c}` as written;
 - `a staged_regions setting cannot be an owner setting.`
+- since 0.5.0, for a pack choice: `{m} is not allowed for a choice
+  setting.` for `min` or `max`, and `"{c}" is not one of the pack's
+  layouts.`, `{c}` as written.
 
-For a bundle without a module, `{k}` is the first key in byte order and
-`{d}` is `the module has no such setting.`
+For a bundle without a module, `{k}` is the first key in byte order that is
+not a pack choice, and `{d}` is `the module has no such setting.` For
+`pack_setting_clash`, `{k}` is the pack choice's key as `[pack_settings]`
+writes it and `{v}` the module setting's key as the module spells it; for
+`no_layouts`, `{k}` is the key and `{p}` the pack's path.
 
 ### Manifest problems
 
@@ -599,6 +663,7 @@ keys. `[owner]` is checked as [Owner](#owner) orders it.
 | `bad_uses` | {f} "{v}" is not allowed in [uses]. |
 | `bad_migrate` | [migrate] "{v}" is not a valid entry: {d} |
 | `bad_owner` | {f} "{v}" is not allowed in [owner]. |
+| `bad_pack_settings` | {f} "{v}" is not allowed in [pack_settings]. |
 
 Placeholders: `{f}` is the field's dotted name (`pack.id`, `requires.server_api`,
 `requires.server entry` for one item of that list, `each of authors` for one
@@ -630,6 +695,19 @@ offending key, member or list item as written; for more than 64 entries,
 table, with `{v}` the table's own name (`owner`, `settings`), an entry that
 is not a table, with `{f}` `owner.settings` and `{v}` its key, and a member
 of the wrong type, with `{v}` the member. `where` is `owner`.
+
+For `bad_pack_settings`, `{f}` is the table (`pack_settings`, or
+`pack_settings.<key>` for one entry, the key as written) and `{v}` the
+offending key, member or value as written. A `[pack_settings]` that is not a
+table is `bad_pack_settings` with `{f}` `pack_settings` and `{v}`
+`pack_settings`; an entry that is not a table, with `{f}` `pack_settings`
+and `{v}` its key; a missing or unknown member, with `{v}` the member's
+name; a member of the wrong type or with another value, with `{v}` the value
+as written.
+Keys are checked in byte order, and within an entry `type` before `from`,
+an unknown member last. `where` is `pack_settings`. `[pack_settings]` is
+checked after `[owner]`, and `bad_requires` for one without `pack` before
+its entries.
 
 ## Signatures
 
@@ -737,7 +815,8 @@ installed or updated.
   `scope`; `migrate` as a table of version → `{ "rename", "drop" }` with
   both members (`{}` and `[]` when absent); `pack` with `cosmetic`; since
   0.4.0 `owner`, `null` when absent, else `{ "settings" }`, each entry
-  keyed as written with the members it gives.
+  keyed as written with the members it gives; since 0.5.0
+  `pack_settings`, `{}` when absent, else key → `{ "type", "from" }`.
 - **`check_feature`** — input `{ "archive_file" }`, and optionally
   `"append_zeros"`: a number of zero bytes the harness appends to the file's
   bytes before checking, so a vector can describe an archive over 8 MiB
@@ -745,8 +824,9 @@ installed or updated.
   "archive_sha256_hex", "feature", "module", "pack" }`, where `feature` is as
   for `parse_feature`, `module` is `{ "id", "version", "api" }` from
   `server/module.toml` or `null`, and `pack` is `{ "path",
-  "archive_sha256_hex", "content_hash_hex" }` for the embedded pack or
-  `null`; or the invalid shape. For `module_invalid` and `pack_invalid` the
+  "archive_sha256_hex", "content_hash_hex", "layouts" }` for the embedded
+  pack or `null`, `layouts` being the ids of the layouts the pack offers, in
+  order (`[]` for none; since 0.5.0); or the invalid shape. For `module_invalid` and `pack_invalid` the
   invalid result also has `"inner"`: the inner problem's code, `bad_manifest`
   or a pack format code.
 - **`resolve`** — input `{ "feature_toml", "module_id", "module_api", "zone",
@@ -840,6 +920,20 @@ result that says it is invalid. So this page defines no error codes.
 
 ## Changes
 
+- **0.5.0** — Adds [pack choices](#pack-choices): `[pack_settings]`, whose
+  one entry in this version, `layout`, is a choice among the embedded pack's
+  [layouts](pack-format.md#layouts) (pack-format 0.4.0). A pack-only bundle
+  may have them, and `[owner] settings` may name them with `choices` from
+  the pack's layout ids. Adds the codes `bad_pack_settings` (a manifest
+  problem), `pack_setting_clash` (step 11.7) and `no_layouts` (step 13.4),
+  two `owner_mismatch` reasons and step 13.5; step 12 now allows pack
+  choices in `[owner]`. **Consumers.** `parse_feature`'s `feature` has
+  `pack_settings` and `check_feature`'s `pack` has `layouts`: a harness
+  MUST emit them, and when comparing with results written before 0.5.0 a
+  missing `pack_settings` compares as `{}` and a missing `layouts` as `[]`.
+  A 0.4 reader ignores `[pack_settings]` as an unknown top-level field, so a
+  bundle with it installs there without its choices. How a zone delivers a
+  choice is for the zone link (subspace-foundation/subspace-extensions#145).
 - **0.4.0** — Adds the [`[owner]`](#owner) table: whether the owner of an
   owned arena may install the feature, and which of its settings they may
   set, within narrower bounds. The codes `bad_owner` (a manifest problem)
