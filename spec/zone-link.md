@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.15.0
+version: 0.15.1
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link]
 errors: [malformed, oversize, unknown_type]
@@ -2579,6 +2579,10 @@ it can check for itself.
   configuration, or denies those keys too.
 
 ## Changes
+
+- **0.15.1** — A vector fixed, no change in behaviour: in
+  `owner-settings`, `os-dry-run-wrong-state`'s `after.content` is now
+  oldyard's, the arena the case asks about, rather than skyhall's.
 
 - **0.15.0** — A bundle's `point` and `path` [pack choices](#settings)
   (feature-bundle 0.7.0) are settings like its `layout`: checked as `point`
