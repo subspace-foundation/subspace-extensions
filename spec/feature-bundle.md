@@ -1,7 +1,7 @@
 ---
 id: feature-bundle
 title: Feature bundles
-version: 0.3.0
+version: 0.4.0
 status: draft
 ops: [parse_feature, check_feature, resolve, migrate, verify_signature]
 errors: []
@@ -163,10 +163,11 @@ scope = ["arena"]
 | `[requires]` | no | table | See [Requires](#requires). |
 | `[uses]` | no | table | See [Uses](#uses). |
 | `[migrate]` | no | table | See [Migrate](#migrate). |
+| `[owner]` | no | table | Since 0.4.0. What an arena's owner may do with it; see [Owner](#owner). |
 
 Top-level fields this page does not define are ignored, so later versions can
 add them. Inside `pack` and `[requires]` an unknown key is `unknown_key`, and
-inside `[uses]` it is `bad_uses`: those tables decide what a zone checks and
+inside `[uses]` it is `bad_uses`, and inside `[owner]` `bad_owner`: those tables decide what a zone checks and
 allows, so a key a reader does not understand must not be passed over as if it
 were met.
 In an archive, `module` is set exactly when `server/` holds files
@@ -378,6 +379,59 @@ A feature without a module has no settings. Its `[migrate]` entries are still
 checked, and updating applies them to an empty set, so nothing is renamed,
 dropped or in conflict.
 
+### Owner
+
+Since 0.4.0. `[owner]` says that the owner of an [owned
+arena](zone-link.md#arena-ownership) may install the feature in their own
+arena, and which of its settings they may set there. A bundle without it is
+for a zone's staff only: a zone never lets an owner install it, whatever the
+zone's own list of features for owners says. With it, a zone still lets
+owners install it only if its operator lists it ([zone
+link](zone-link.md#owner-features)): `[owner]` is the publisher's consent,
+the operator's list is the zone's.
+
+It has one key:
+
+| Key | Type | Rule |
+|---|---|---|
+| `settings` | table | Setting key → a table of limits, at most 64 entries. The settings an owner may set; every other setting keeps what the zone gives it. Default `{}`: the owner may install the feature and set nothing. |
+
+Each key is a setting key, 1–64 of letters, digits and `_`, and no two
+differ only in case. Each value is a table with any of these members, which
+narrow what the module's [settings schema](lua-server-api.md#settings-schema)
+allows, for an owner only:
+
+| Member | Type | For the types | Rule |
+|---|---|---|---|
+| `min` | integer, or for `number` integer or float | `int`, `number`, `regions`, `path`, `stops` | At least the setting's own `min`. |
+| `max` | the same | `int`, `number`, `text`, `regions`, `path`, `stops` | At most the setting's own `max`. |
+| `choices` | list of text | `choice` | Some of the setting's own `choices`, as it spells them, no repeats. |
+
+An empty table, `{}`, narrows nothing. A `region` setting an owner may set
+takes either the name of a region the arena's map has or a rectangle of
+tiles, as the [zone link](zone-link.md#owner-feature-settings) says; it takes
+no members. A `staged_regions` setting can never be an owner setting.
+
+The manifest alone is checked for the shape (`bad_owner`): `[owner]` is a
+table whose only key is `settings`; `settings` is a table of at most 64
+entries; each key is a setting key and not a second spelling of an earlier
+one; each value is a table whose only members are `min`, `max` and
+`choices`, with `min` and `max` numbers and `choices` a list of 1–32 texts,
+each 1–32 characters, no repeats. Entries are checked in byte order of their
+keys, and within one in the order `min`, `max`, `choices`.
+
+Against the module it is checked when the bundle is
+[checked](#checking-a-bundle) (`owner_mismatch`): each key is a setting the
+module declares, matched without regard to case; each member is allowed for
+the setting's type, and within its own range keys (their defaults when it
+gives none); `min` is at most `max`, also when only one is given and the
+other is the setting's own; and the setting is not `staged_regions`. A
+bundle without a module has no settings, so its `[owner] settings` must be
+empty.
+
+`[migrate]` does not change `[owner]`: each version names its own owner
+settings, by its own keys.
+
 ## Checking a bundle
 
 A bundle archive is checked in this order, stopping at the first problem.
@@ -415,8 +469,12 @@ Publishers' tools, catalogues and zones all apply the same checks.
     3. its `version` equals `version` (`version_mismatch`);
     4. its `api` is in `[requires] server_api` (`api_mismatch`);
     5. if it has a `pack` key and the bundle has a pack, the two ids are
-       equal (`module_pack_mismatch`).
-12. With a pack:
+       equal (`module_pack_mismatch`);
+    6. since 0.4.0, `[owner] settings` fit the module's settings, as
+       [Owner](#owner) says (`owner_mismatch`).
+12. Since 0.4.0, without a module, `[owner] settings` is empty
+    (`owner_mismatch`).
+13. With a pack:
     1. the archive's SHA-256 equals `pack.sha256` (`pack_hash`);
     2. the archive passes the pack format's [archive checks](pack-format.md#archive-checks)
        (`pack_invalid`). The pack format's
@@ -482,6 +540,7 @@ files in media/; bundles may have at most 16 there." and reports `where` as
 | `version_mismatch` | `server/module.toml` | server/module.toml has version "{v}", but the bundle is version "{s}". |
 | `api_mismatch` | `server/module.toml` | server/module.toml is written for server API {v}, which [requires] server_api "{s}" does not admit. |
 | `module_pack_mismatch` | `server/module.toml` | server/module.toml sends its data as pack "{v}", but the bundle's pack is "{s}". |
+| `owner_mismatch` | `owner.settings` | [owner] settings "{k}" does not fit the module: {d} |
 | `pack_hash` | `{p}` | {p} does not match pack.sha256 in feature.toml. |
 | `pack_invalid` | `{p}` | {p} is not a valid pack: {d} |
 | `pack_mismatch` | `{p}` | {p} has {f} "{v}", but feature.toml says "{s}". |
@@ -496,6 +555,20 @@ that differs, in the order `pack_id`, `version`, `cosmetic`: `{f}` is that
 field, `{v}` the pack's value and `{s}` the manifest's, booleans written
 `true` and `false`.
 
+For `owner_mismatch`, `{k}` is the key as `[owner]` writes it, the entries
+are checked in byte order of their keys and each in the order of
+[Owner](#owner), and `{d}` is one of:
+
+- `the module has no such setting.`
+- `{m} is not allowed for a {t} setting.`, `{m}` the member, `{t}` the type;
+- `{m} is outside the setting's own range.`
+- `min is greater than max.`
+- `"{c}" is not one of the setting's choices.`, `{c}` as written;
+- `a staged_regions setting cannot be an owner setting.`
+
+For a bundle without a module, `{k}` is the first key in byte order and
+`{d}` is `the module has no such setting.`
+
 ### Manifest problems
 
 Validation of `feature.toml` stops at the **first** problem, checking fields
@@ -503,7 +576,7 @@ in the order of the [table](#manifest-fields), and within `pack`,
 `[requires]`, `[uses]` and `[migrate]` in the order of their own tables and
 then of their entries. `[migrate]` entries are checked in byte order of their
 keys, and within one entry its keys before its `rename` pairs and `drop`
-keys.
+keys. `[owner]` is checked as [Owner](#owner) orders it.
 
 | Code | Message |
 |---|---|
@@ -525,6 +598,7 @@ keys.
 | `ledger_not_required` | [uses] ledger needs "ledger" in [requires] server. |
 | `bad_uses` | {f} "{v}" is not allowed in [uses]. |
 | `bad_migrate` | [migrate] "{v}" is not a valid entry: {d} |
+| `bad_owner` | {f} "{v}" is not allowed in [owner]. |
 
 Placeholders: `{f}` is the field's dotted name (`pack.id`, `requires.server_api`,
 `requires.server entry` for one item of that list, `each of authors` for one
@@ -547,6 +621,15 @@ is the table (`uses` or `uses.ledger`) and `{v}` the key. For `bad_migrate`,
 - `it has a member other than rename and drop.`
 - `it is not a version like "1.0.0".`
 - `it has more than 64 renames or 64 drops.`
+
+For `bad_owner`, `{f}` is the table (`owner`, `owner.settings`, or
+`owner.settings.<key>` for one entry, the key as written) and `{v}` the
+offending key, member or list item as written; for more than 64 entries,
+`{f}` is `owner.settings` and `{v}` `{}`. A value of the wrong type is
+`bad_owner` too, not `wrong_type`: an `[owner]` or `settings` that is not a
+table, with `{v}` the table's own name (`owner`, `settings`), an entry that
+is not a table, with `{f}` `owner.settings` and `{v}` its key, and a member
+of the wrong type, with `{v}` the member. `where` is `owner`.
 
 ## Signatures
 
@@ -652,7 +735,9 @@ installed or updated.
   `client_api` (`null` when absent), `server` and `features`; `uses` with
   `ledger` (`null` when absent, else all four members), `store` and
   `scope`; `migrate` as a table of version → `{ "rename", "drop" }` with
-  both members (`{}` and `[]` when absent); `pack` with `cosmetic`.
+  both members (`{}` and `[]` when absent); `pack` with `cosmetic`; since
+  0.4.0 `owner`, `null` when absent, else `{ "settings" }`, each entry
+  keyed as written with the members it gives.
 - **`check_feature`** — input `{ "archive_file" }`, and optionally
   `"append_zeros"`: a number of zero bytes the harness appends to the file's
   bytes before checking, so a vector can describe an archive over 8 MiB
@@ -730,6 +815,10 @@ result that says it is invalid. So this page defines no error codes.
   install another bundle, so one bundle cannot pull in others on its own.
 - `[migrate]` only renames and drops keys in the feature's own section; it
   cannot write a value, or touch another module's settings.
+- `[owner]` only narrows: it lets a zone offer the feature to owners, and
+  names the settings they may set, within bounds the module already allows.
+  It cannot make a zone list the feature for owners, which only the zone's
+  operator does, and it gives an owner nothing a sysop could not set.
 - Nothing in a bundle decides who may install it, or where. Only a zone's
   owner installs a feature, through the [zone link](zone-link.md); the
   install request, not the bundle, says whether its pack is Required or
@@ -750,6 +839,15 @@ result that says it is invalid. So this page defines no error codes.
   `feature.toml` and the embedded pack included.
 
 ## Changes
+
+- **0.4.0** — Adds the [`[owner]`](#owner) table: whether the owner of an
+  owned arena may install the feature, and which of its settings they may
+  set, within narrower bounds. The codes `bad_owner` (a manifest problem)
+  and `owner_mismatch` (checked against the module as step 11.6, and as
+  step 12 for a bundle without a module; pack checks are now step 13), and
+  `owner` in `parse_feature`'s `feature`, `null` when absent. Additive: a
+  0.3 reader ignores `[owner]` as an unknown top-level field, so a bundle
+  with it installs there as before, for staff only.
 
 - **0.3.0** — Adds [pack-only bundles](#pack-only-bundles): a pack with no
   module and no native capability is now a valid bundle, a client-only
