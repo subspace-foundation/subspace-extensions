@@ -1,7 +1,7 @@
 {
   "$schema": "../../schema/vectors.schema.json",
   "spec": "zone-link",
-  "spec_version": "0.15.0",
+  "spec_version": "0.16.1",
   "description": "Pack choices: a feature's layout as a setting, and the feature.layout key the zone writes to the pack's store.",
   "cases": [
     {
@@ -4024,7 +4024,7 @@
     },
     {
       "id": "map-configure-path",
-      "description": "A path pack choice set for duel, with spaces: kept as given, written to duel's store as feature.gates in the store's form.",
+      "description": "A path pack choice set for duel, with spaces inside it: kept as given, written to duel's store as feature.gates in the store's form.",
       "section": "pack-choices-in-the-store",
       "op": "answer",
       "input": {
@@ -4139,7 +4139,7 @@
             "id": "example.course-race",
             "target": "duel",
             "settings": {
-              "gates": " 10 , 20 ; 30,40;30 ,90 "
+              "gates": "10 , 20 ; 30,40;30 ,90"
             }
           }
         }
@@ -4155,7 +4155,7 @@
                   {
                     "key": "gates",
                     "old": null,
-                    "new": " 10 , 20 ; 30,40;30 ,90 "
+                    "new": "10 , 20 ; 30,40;30 ,90"
                   }
                 ],
                 "feature": {
@@ -4185,7 +4185,7 @@
                       "layout": "classic"
                     },
                     "duel": {
-                      "gates": " 10 , 20 ; 30,40;30 ,90 "
+                      "gates": "10 , 20 ; 30,40;30 ,90"
                     }
                   },
                   "status": [
@@ -4238,7 +4238,7 @@
                     "layout": "classic"
                   },
                   "duel": {
-                    "gates": " 10 , 20 ; 30,40;30 ,90 "
+                    "gates": "10 , 20 ; 30,40;30 ,90"
                   }
                 },
                 "status": [

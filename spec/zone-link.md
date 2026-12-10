@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.16.0
+version: 0.16.1
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link]
 errors: [malformed, oversize, unknown_type]
@@ -2826,6 +2826,11 @@ it can check for itself.
   configuration, or denies those keys too.
 
 ## Changes
+
+- **0.16.1** — A vector fixed, no change in behaviour: in `pack-choices`,
+  `map-configure-path`'s value has its spaces inside it, not at either end,
+  so the case does not ask a zone to keep a setting value with spaces
+  around it, which a zone that keeps settings in config lines cannot.
 
 - **0.16.0** — [Arena controls](#arena-controls): an arena's owner, and
   within limits its co-mods, run the arena from the site. `set_arena_privacy`
