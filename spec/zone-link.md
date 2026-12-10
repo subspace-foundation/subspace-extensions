@@ -1,9 +1,9 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.3.0
+version: 0.3.1
 status: draft
-ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts]
+ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up]
 errors: [malformed, oversize, unknown_type]
 ---
 
@@ -136,6 +136,7 @@ The site accepted the proof. The connection is ready.
 | Member | Type | Meaning |
 |---|---|---|
 | `zone_id` | identifier | The zone's id, as in `hello`. |
+| `arena_after` | integer | Optional, since 0.3.1. The highest `seq` of the zone's [arena log](#log-and-events) the site holds, 0 for none: the zone then [catches the site up](#catching-up). A JSON number written without a fraction or exponent, from 0 to 9007199254740991 (2^53 − 1); anything else, `14.0` and `1e1` included, is `malformed`. |
 
 ### `bind` (Z2S)
 
@@ -222,6 +223,7 @@ Sent only on a ready connection.
 | Member | Type | Meaning |
 |---|---|---|
 | `event` | object | The [event](#log-and-events), with all its members. |
+| `record` | object | Since 0.3.1. The [record](#records) that has the event's arena name when the zone sends the frame, with all its members: after a declined record is [replaced](#records), the new one. A zone implementing 0.3.1 always sends it; one implementing 0.3.0 leaves it out. |
 
 `event` is `malformed` unless it has every member the event table lists,
 each of its type and range: `seq` an integer from 1; `at` an integer from 0;
@@ -229,8 +231,18 @@ each of its type and range: `seq` an integer from 1; `at` an integer from 0;
 a player name; `by` a player name or `null`; `reason` a string of 1–120
 characters or `null`. Player names here are 1–24 characters, as in
 `bind`, with no upper-case letter `A`–`Z`. Whether `reason` is `null` is not
-checked against `kind`. A site that does not know the frame
-ignores it, as any unknown frame.
+checked against `kind`.
+
+`record`, when present, is `malformed` unless it has every member the
+records table lists, each of its type and range: `name` a requestable name
+equal to the event's `arena`; `owner` a player name as above; `state` one of
+the five states; `template` a requestable name; `pitch` a string of 1–120
+characters, none of them a control character; `reason` a string of 1–120
+characters or `null`. Whether `reason` is `null` is not checked against
+`state`, nor `owner` against the event's `owner`. A frame without `record`
+is not malformed. A site that
+does not know the frame ignores it, as any unknown frame, and one that knows
+only 0.3.0 ignores `record`.
 
 ### `revoked` (S2Z)
 
@@ -1029,6 +1041,31 @@ Arena ops wait their turn rather than being refused; they count towards the
 ready connection; and for an event it caused on its own, as it happens. A
 site SHOULD show the log to players as it is, reasons included.
 
+Each frame's `record` is the arena's record when the zone sends it, so the
+frames of one op all carry the record as the op left it, and a site keeps
+an arena's pitch, state and reason from the frames alone.
+
+### Catching up
+
+Since 0.3.1. A site that was not connected misses the events of that time.
+When a site's [`ready`](#ready-s2z) has `arena_after`, the zone sends, on
+that connection, an `arena_event` for each event whose `seq` is greater than
+`arena_after`, oldest first, at most the first 2000, before any other
+`arena_event` on it. Each frame's `event` is the event as the log holds it.
+Other frames, such as an op's `res`, may come between them: only the order
+of the `arena_event` frames is fixed. An event that happens meanwhile is sent after them,
+once: the zone never sends one event twice on a connection. Each frame's
+`record` is the arena's record when it is sent, as for any other, so a
+caught-up frame may show a later state than its event left.
+
+A site cannot tell from the frames alone where the catching up ends. One
+that gets 2000 frames with `seq` above its `arena_after` before any newer
+event may be further behind: it reads the rest with
+[`arena_log`](#arena_log), `after` its highest `seq`, which may repeat
+events it has; a site keeps each `seq` once. A `ready` without
+`arena_after` asks for nothing, as in 0.3.0. With `arena_after` at or past
+the zone's last `seq` the zone sends no caught-up frame.
+
 ### Who may use the arena ops
 
 `request_arena`, `arena_status`, `list_my_arenas` and `arena_log` need only
@@ -1191,7 +1228,7 @@ conformance vectors expect them:
 
 ## Harness operations
 
-The vectors drive five pure functions, so a harness needs no network.
+The vectors drive six pure functions, so a harness needs no network.
 
 - **`parse_frame`**: input `{"text": <string>, "max_bytes": <integer, optional>}`.
   Parse one frame as a receiver would, with a limit of `max_bytes` (4 194 304
@@ -1202,6 +1239,11 @@ The vectors drive five pure functions, so a harness needs no network.
   form>}`. Error `malformed`.
 - **`auth_proof`**: input `{"secret": <64 hex>, "zone_id": <string>, "nonce":
   <string>}`. Result `{"proof": <64 hex>}`.
+- **`catch_up`**: what a zone sends after a `ready`. Input `{"ready": <the
+  ready frame's text>, "records": [...], "log": [...]}`, the records and log
+  as for `answer`. Result `{"frames": [...]}`: the `arena_event` frames the
+  zone [catches up](#catching-up) with, in order (`[]` when the frame has no
+  `arena_after`). A `ready` that `parse_frame` would refuse is that error.
 - **`zone_facts`**: what a site reads from a `zone_info` result to resolve
   bundles. Input `{"info": <the result object>}`. Result `{"reported": true,
   "server_api", "capabilities", "modules"}` when all three members are present
@@ -1283,8 +1325,9 @@ The vectors drive five pure functions, so a harness needs no network.
   (so `"any"` reports `"none"`), whether or not `scopes` include `features`. An arena is occupied when its `players` is above 0.
 
   An op the zone does not implement, the [owner writes](#owner-writes)
-  included, is answered with the `res` frame alone. The result of an arena
-  op is `{"frames": [...], "after": {"records",
+  included, is answered with the `res` frame alone. Each `arena_event`
+  frame has `record`, as [0.3.1](#log-and-events) sends it. The result of
+  an arena op is `{"frames": [...], "after": {"records",
   "events"}}`: the `res` frame and the `arena_event` frames the zone sends
   on that connection, in order; the zone's records afterwards, sorted by
   name; and the events the op appended, oldest first (`[]` for an op that
@@ -1371,6 +1414,12 @@ it can check for itself.
 
 ## Changes
 
+- **0.3.1** — `arena_event` carries `record`, the arena's record when the
+  frame is sent, outside `event`, so the public log is unchanged. `ready`
+  carries the optional `arena_after`, and the zone [catches the site
+  up](#catching-up) with up to 2000 missed events before any new one. The
+  harness op `catch_up`. Additive: a 0.3.0 site ignores `record` and sends no
+  `arena_after`, and a 0.3.0 zone ignores `arena_after`.
 - **0.3.0** — Arena ownership: the scope `arenas` and the capability
   `zonelink_arenas`; the [policy](#policy) and its report in `zone_info`;
   requestable names; records and their states; the public arena log and the
