@@ -1,7 +1,7 @@
 ---
 id: lua-server-api
 title: Lua server module API
-version: 0.5.0
+version: 0.6.0
 status: draft
 ops: [run, parse_settings]
 errors: [bad_manifest, unbound]
@@ -25,8 +25,9 @@ fill in, the map's [named regions](#map-regions), the `flag.win` event,
 sounds on arena messages, and HUD [markers and a track](#hud) for objectives
 such as an escorted beacon. Version 0.5.0 lets a module pay, charge and give
 items through the zone's native [ledger](#ledger), within limits the zone
-sets, and keep [per-player data](#per-player-data). Later versions add events
-and actions; existing ones keep their meaning.
+sets, and keep [per-player data](#per-player-data). Version 0.6.0 says which
+players are [bots](#bots), and the ledger refuses them. Later versions add
+events and actions; existing ones keep their meaning.
 
 ## Compatibility
 
@@ -84,7 +85,8 @@ the zone's configuration; its `DATA` traffic is that pack's.
 | `arena.empty` | | 0.3.0, notice |
 | `flag.win` | freq, points | 0.4.0, notice |
 
-A player is the table `{ pid, name, ship, freq }`. Registering an unknown event
+A player is the table `{ pid, name, ship, freq }`, and since 0.6.0 it also has
+`bot` ([Bots](#bots)). Registering an unknown event
 name is a runtime error. Handlers of one event run in registration order,
 each as its own call with its own budget. A handler error is reported and the
 remaining handlers still run.
@@ -94,8 +96,8 @@ module's pack. `module.unload` runs before the module is replaced by a reload
 or stopped.
 
 `player.kill` runs after the server has recorded a kill in the module's
-arena. `killer` and `killed` are player tables (`{ pid, name, ship, freq }`, as
-for every event) and may be the same player.
+arena. `killer` and `killed` are player tables (`{ pid, name, ship, freq }`,
+and `bot` since 0.6.0, as for every event) and may be the same player.
 `bounty` is what the kill was worth, and `flags` is how many flags passed to
 the killer.
 
@@ -193,10 +195,25 @@ module's arena:
 | `x`, `y` | The last position the server has, in world pixels (0–16383). |
 | `alive` | `true` while in a ship and not dead. A spectator is not alive. |
 | `flags` | How many flags the player carries. |
+| `bot` | Since 0.6.0, as in events ([Bots](#bots)). |
 
 - `server.now()` returns host time in milliseconds, the clock timers run
   on.
 - `server.arena()` returns the module's arena name.
+
+## Bots
+
+Since 0.6.0. Every player table a module gets, in events, from
+`server.players()` and from `server.player(pid)`, has **`bot`**: `true` for
+a player the zone itself drives (a bot or another fake player), `false`
+for a player on a client. A player's `bot` doesn't change while they are in
+the arena.
+
+A module that rewards kills or counts players can leave bots out: a kill of
+a bot, or a minimum number of players, needn't count them. The
+[ledger](#ledger) refuses bots itself: every call on a bot is
+`not_allowed`, so a module can't pay, charge or give items to one, whatever
+its access.
 
 ## Map regions
 
@@ -534,7 +551,7 @@ A call checks in this order and answers with the first that applies:
 
 | Code | Meaning |
 |---|---|
-| `not_allowed` | The module has no ledger access, `key` is not one of its `items`, or the call needs a limit that is 0 ([Access and limits](#access-and-limits)). |
+| `not_allowed` | The module has no ledger access, `key` is not one of its `items`, the call needs a limit that is 0 ([Access and limits](#access-and-limits)), or, since 0.6.0, `pid` is a [bot](#bots) in the arena. |
 | `not_here` | The ledger doesn't run in the module's arena. |
 | `no_wallet` | `pid` is not a player in the arena with a wallet (not logged in yet, or gone). |
 | `unknown_item` | `key` is not in the zone's catalogue. |
@@ -867,6 +884,15 @@ Limits use host time (`at_ms`): a change made at `a` counts at `t` when
 `t − 3600000 < a ≤ t` for the hourly limits, and `t − 1000 < a ≤ t` for the
 20-per-second limit.
 
+### Operations since 0.6.0
+
+`host.players[]` may have **`bot`**, default `false`: what `server.players()`,
+`server.player` and the ledger see. A player table in an `event` step's
+`args` or a `game` step's `data` may have `bot` too; one without it reaches
+the module with `bot` `false`. A ledger call on a pid whose `host.players[]`
+entry has `bot` `true` is `not_allowed`, whether or not the test ledger has a
+wallet for it.
+
 ### parse_settings
 
 **`parse_settings`** reads a module's settings by its manifest, as
@@ -927,6 +953,8 @@ implement, by the rule in [Module manifest](#module-manifest), is
   item can take any number of it from a player, within the per-call cap and
   the 20-per-second limit. A later version may add one. Zones should list
   items in a module's access only if it should be able to take them.
+- A bot can't hold money a module pays: the ledger refuses every call on a
+  bot, so a module that counts bot kills by mistake still can't pay a bot.
 - `pstore` is bounded per player and per module, and reaches only players in
   the module's arena; a module can't read another module's data.
 - `server.player` gives a module positions of every player in its arena.
@@ -935,6 +963,10 @@ implement, by the rule in [Module manifest](#module-manifest), is
 
 ## Changes
 
+- **0.6.0**: [Bots](#bots): `bot` on every player table (events,
+  `server.players`, `server.player`), and the ledger answering
+  `not_allowed` for a bot; the test host's `players[].bot` and `bot` in
+  event and game step players.
 - **0.5.0**: The [ledger](#ledger): `wallet.get`, `wallet.credit`,
   `wallet.debit`, `items.count`, `items.give` and `items.take`, with the
   module's access, per-call caps, rolling hourly limits and
