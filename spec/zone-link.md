@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.2.2
+version: 0.3.0
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts]
 errors: [malformed, oversize, unknown_type]
@@ -21,8 +21,10 @@ Zone servers implement the zone end; a site implements the other. The
 its level files. Since 0.2.0 the **feature** operations let a zone's sysop
 install, configure, update and remove [feature bundles](feature-bundle.md)
 from the site: the zone fetches and checks each bundle itself, and nothing
-changes unless every check passes. Each group of operations is under a scope
-the zone switches on itself.
+changes unless every check passes. Since 0.3.0 the **arena** operations let
+players ask for an arena of their own and staff decide, with every decision in
+a public log; an arena's owner may then add the features the zone lists for
+owners. Each group of operations is under a scope the zone switches on itself.
 
 Its conformance vectors are in
 [`conformance/vectors/zone-link/`](../conformance/vectors/zone-link/).
@@ -48,8 +50,12 @@ frame member, an op or a scope does not.
   because that player typed a code in the zone (see [Binding a
   player](#binding-a-player)). The site never names a player any other way.
 - **Scope:** a group of operations. A zone lists the scopes it allows in its
-  own configuration. This version defines two scopes, `read` and `features`.
+  own configuration. This version defines three scopes, `read`, `features`
+  and `arenas`.
 - **Feature:** a [feature bundle](feature-bundle.md) installed in the zone.
+- **Owned arena:** an arena a player asked for through the zone's [arena
+  ownership](#arena-ownership) rules. Its **owner** is that player, as the
+  zone's record of it names them.
 
 ## Transport
 
@@ -208,6 +214,24 @@ The zone sends one `progress` frame as it begins each stage, in that order,
 and none after the `res`. A `stage` other than these four is `malformed`. A site that does not know the frame ignores it, as
 any unknown frame.
 
+### `arena_event` (Z2S)
+
+Since 0.3.0. Something changed in the zone's [arena log](#log-and-events).
+Sent only on a ready connection.
+
+| Member | Type | Meaning |
+|---|---|---|
+| `event` | object | The [event](#log-and-events), with all its members. |
+
+`event` is `malformed` unless it has every member the event table lists,
+each of its type and range: `seq` an integer from 1; `at` an integer from 0;
+`arena` a [requestable name](#names); `kind` one of the eight kinds; `owner`
+a player name; `by` a player name or `null`; `reason` a string of 1–120
+characters or `null`. Player names here are 1–24 characters, as in
+`bind`, with no upper-case letter `A`–`Z`. Whether `reason` is `null` is not
+checked against `kind`. A site that does not know the frame
+ignores it, as any unknown frame.
+
 ### `revoked` (S2Z)
 
 The site no longer accepts this zone. The zone discards its zone id, secret and
@@ -324,32 +348,38 @@ applies:
 2. **`scope_denied`:** `op` belongs to a scope the zone does not allow.
 3. **`unknown_binding`:** the zone has no binding with that id.
 4. **`bad_request`:** `args` are missing or wrong for the op.
-5. **`not_found`:** the arena the op names does not exist.
+5. **`not_found`:** the arena the op names does not exist. For the [arena
+   ops](#arena-ownership), the arena the op names has no
+   [record](#records); `request_arena` names a new arena and skips this
+   step.
 6. **`bad_request`:** for feature ops, `pack_required` with an arena that is
    [public](#arguments).
 7. **`forbidden`:** the binding's player may not do this (below).
 8. **`busy`:** the zone already has 8 requests from this connection in
    progress, or the op [changes features](#feature-operations) and another
    op that changes features is in progress in the zone, from any connection.
-9. For feature ops only: `blocked`, when the op changes features and the zone
+9. For feature ops: `blocked`, when the op changes features and the zone
    is [blocked](#rollback) after a failed rollback; then the state the op
    needs: `not_installed`, `already_installed`, `not_newer`, `not_placed`,
-   `in_use` (each op says which).
+   `in_use` (each op says which). For arena ops: the state the op needs:
+   `name_refused`, `name_taken`, `limit_reached`, `wrong_state`,
+   `unknown_player`, `occupied` (each op says which, in its order).
 
-The player of a binding may use an op that names an arena when their group has
+The player of a binding may use a read op that names an arena when their group has
 `zonelink_zone` globally, or when their group **in that arena** has
 `zonelink_arena`. A player's group in an arena is the one the zone's staff list
 gives that name for that arena, or else their global group, the way the zone
 decides groups for players who enter it. Read ops that name no arena need
 only a binding. [Feature ops](#who-may-change-features) have their own rule,
-which ignores arena groups, whether or not the op names an arena.
+which ignores arena groups, whether or not the op names an arena, and so do
+the [arena ops](#who-may-use-the-arena-ops).
 
 The zone looks the name up when the request arrives; nothing about rights is
 remembered from earlier. Removing someone from a staff group takes effect on
 their next request.
 
-`zonelink_zone`, `zonelink_arena`, `zonelink_link` and `zonelink_features` are
-ordinary capabilities: a zone grants them in its group definitions like any
+`zonelink_zone`, `zonelink_arena`, `zonelink_link`, `zonelink_features` and
+`zonelink_arenas` are ordinary capabilities: a zone grants them in its group definitions like any
 other.
 
 ### Who may change features
@@ -369,18 +399,54 @@ it to any group by default except the sysop group. The read-only feature ops,
 arena, included) never allow a feature op: a feature puts code on the zone's
 server, whatever arenas it runs in.
 
-`[Features] OwnerMay` names what arena owners may do with features. This
-version defines one value, `none`, the default: nothing. `listed` and `any`
-are reserved for a later version, and a zone implementing this version treats
-them as `none`. A zone that finds any other value also treats it as `none`
-and tells its operator.
+`[Features] OwnerMay` names what the owners of [owned
+arenas](#arena-ownership) may do with features. This version defines two
+values:
+
+- **`none`**, the default: nothing.
+- **`listed`** (since 0.3.0): an owner may add, change and remove the
+  features on the zone's list, in their own arena only. The list is
+  `[Features] OwnerList`, a comma-separated list of feature ids, empty by
+  default; an entry that is not a feature id is ignored, and the zone tells
+  its operator.
+
+`any` is reserved for a later version, and a zone implementing this version
+treats it as `none`. A zone that finds any other value also treats it as
+`none` and tells its operator.
+
+With `listed`, a player who owns an arena whose [record](#records) is
+`active` (an arena of theirs, below) may also use these feature ops, besides
+what their global group allows, when the feature's `id` is on `OwnerList`:
+
+- `check_feature` and `install_feature`, with scope `"arena"` and `arenas`
+  naming exactly one arena, an arena of theirs;
+- `update_feature` and `remove_feature`, for an installed feature whose
+  scope is `"arena"` and whose `arenas` are exactly one arena of theirs;
+- `configure_feature`, for such an installed feature, with `target` that
+  arena;
+- `feature_log`, for such an installed feature, with no `arena` or with
+  `arena` that arena;
+- `list_features`, whose result is the same as for any other player who
+  may use it.
+
+Any other feature op from an owner, one for a feature that is not on
+`OwnerList`, and one for a feature that is not installed (other than
+`check_feature` and `install_feature`) is `forbidden`. Arena group
+capabilities still never allow a feature op: an owner's right comes from
+the zone's record, and only for features the zone's operator listed. Every
+other check (sources, keys, signatures, settings and the stages) is the same
+as for a sysop, and the audit log records an owner's ops like any other. An
+operator SHOULD list only features whose [`[uses]`](feature-bundle.md#uses)
+they would accept in any owner's arena.
 
 ## Operations
 
 The five operations below are in scope `read`; the
-[feature operations](#feature-operations) are in scope `features`. An **arena name** argument is a string of 1–15
-characters from `A`–`Z`, `a`–`z` and `0`–`9`, compared without regard to case
-and written in results in lower case. Anything else is `bad_request`, so an
+[feature operations](#feature-operations) are in scope `features`, and the
+[arena operations](#arena-ownership) in scope `arenas`. An **arena name**
+argument is a string of 1–15 characters from `A`–`Z`, `a`–`z`, `0`–`9` and,
+since 0.3.0, `-`, compared without regard to case and written in results in
+lower case. Anything else is `bad_request`, so an
 arena name can never be a path. An arena **exists** when the zone has a
 configuration folder for it or it is running now.
 
@@ -421,6 +487,17 @@ does not report it, and a catalogue says so rather than mark bundles
 runnable or not. The zone still resolves every bundle itself when it is
 installed.
 
+When the zone allows the scope `arenas`, the result also has `arenas`, the
+zone's [arena policy](#policy) as a site shows it to players:
+
+| Member | Meaning |
+|---|---|
+| `mode` | `"auto"` or `"approve"`. |
+| `per_player`, `per_day`, `archive_after_days` | As in the policy. |
+| `templates` | The template names, the default first. |
+| `owner_may` | `"none"` or `"listed"`: what [`OwnerMay`](#who-may-change-features) is in effect. |
+| `owner_list` | With `"listed"`, the ids on `OwnerList` in byte order; otherwise `[]`. |
+
 ### `list_arenas`
 
 No arguments. Result `{"arenas": [...]}`, sorted by name, each:
@@ -430,7 +507,7 @@ No arguments. Result `{"arenas": [...]}`, sorted by name, each:
 | `name` | The arena's name, lower case. |
 | `live` | Whether it is running now. |
 | `players` | Players in it now (0 when not live). |
-| `may_edit` | Whether this binding passes the arena check for it. |
+| `may_edit` | Whether this binding may use the read ops that name it ([Authorizing a request](#authorizing-a-request)). |
 | `map` | `{"name", "size", "sha256"}` of its map file, or `null` when it has none. |
 
 Arenas whose names a zone keeps for templates and defaults (in ASSS-style
@@ -827,6 +904,235 @@ zone's log and its load errors, oldest first, each `{"arena", "level",
 "text"}`, `level` `info`, `warn` or `error`, `text` at most 300 characters.
 A feature without a module has no lines: `{"lines": []}`.
 
+## Arena ownership
+
+Since 0.3.0. The arena operations let a player ask for an arena of their
+own, let staff decide, and keep every decision in a public log. They are in
+scope `arenas`, which is off unless the zone's operator switches it on (in
+ASSS-style servers, `[ZoneLink] Scopes = read, arenas`). A zone that does
+not allow it refuses each of them with `scope_denied`.
+
+Ownership is per arena: a player owns one arena, never the zone, and an
+owner's rights stop at its edge.
+
+### Policy
+
+The zone's operator sets the policy in its configuration (in ASSS-style
+servers, the section `[Arenas]`):
+
+| Key | Default | Meaning |
+|---|---|---|
+| `Mode` | `auto` | `auto`: a request that passes every check is approved at once. `approve`: it waits for staff. Any other value is `approve`, and the zone tells its operator. |
+| `PerPlayer` | `1` | The most [records](#records) one player may own, counting every record that is not `declined`. |
+| `PerDay` | `5` | The most requests the zone accepts in any 24 hours, from all players together. |
+| `Templates` | `default` | Comma-separated template names, each a [requestable name](#names). A template is an arena configuration that the zone copies to make a new arena. The first is the default. |
+| `ArchiveAfterDays` | `30` | An active owned arena that no player has entered for this many days is [archived](#states). `0`: never. |
+| `Reserved` | empty | Comma-separated names nobody may request, besides the [built-in ones](#names). |
+
+`PerPlayer`, `PerDay` and `ArchiveAfterDays` are whole numbers from 0 to
+65535; a value that is not is the default, and the zone tells its operator.
+`PerPlayer` or `PerDay` `0` means no one may request an arena. An entry of
+`Templates` or `Reserved` that is not a requestable name is ignored, and the
+zone tells its operator.
+
+### Names
+
+A **requestable name** is an [arena name](#operations), in lower case, that
+also:
+
+- starts with a letter, `a`–`z`;
+- does not end in a digit, because servers that group arenas by base name
+  (the name without its trailing digits) would join it to other arenas;
+- does not end in `-`, and has no `--`.
+
+Its **skeleton** is what is left after these steps, in order: the trailing
+digits are removed; every `-` is removed; then `0` becomes `o`, `1` and `i`
+become `l`, and `5` becomes `s`. Two names whose skeletons are equal could be
+taken for each other.
+
+A name is **reserved** when its skeleton equals the skeleton of a built-in
+name (`admin`, `help`, `mod`, `pub`, `public`, `staff`, `sysop`, `zone`) or
+of a name in `Reserved`. A name is **taken** when its skeleton equals the
+skeleton of an arena that [exists](#operations), or of the name of a record
+that is not `declined`. So `p-ub` and `adm1n` are reserved; `d-uel` is
+taken once `duel` exists or is owned, and `duel` is taken while an arena
+`duel7` exists; `duelx` is neither.
+
+### Records
+
+The zone keeps one **record** for each owned arena, by name, in stable
+storage:
+
+| Member | Meaning |
+|---|---|
+| `name` | The arena's name, a requestable name. |
+| `owner` | The owner's player name, in lower case. |
+| `state` | `requested`, `active`, `declined`, `suspended` or `archived`. |
+| `template` | The template it was made from. |
+| `pitch` | The owner's one-line description, 1–120 characters. |
+| `reason` | The public reason of the last `decline_arena` or `suspend_arena` while it is `declined` or `suspended`, otherwise `null`. |
+
+A record that is `declined` frees its name: a later `request_arena` for that
+name replaces it.
+
+### States
+
+| From | Op or cause | To | Events |
+|---|---|---|---|
+| (none) | `request_arena`, mode `auto` | `active` | `requested`, `approved`, `created` |
+| (none) | `request_arena`, mode `approve` | `requested` | `requested` |
+| `requested` | `approve_arena` | `active` | `approved`, `created` |
+| `requested` | `decline_arena` | `declined` | `declined` |
+| `active` | `suspend_arena` | `suspended` | `suspended` |
+| `active` | `archive_arena`, or no one entered it for `ArchiveAfterDays` | `archived` | `archived` |
+| `suspended`, `archived` | `revive_arena` | `active` | `revived` |
+| `active`, `suspended`, `archived` | `transfer_arena` | unchanged | `transferred` |
+
+- **`created`:** the zone copies the record's template to the new arena's
+  configuration, so the arena exists from then on.
+- **`active`:** players may enter the arena, and the zone gives its owner
+  the group **`arenaowner`** in that arena only, unless the zone's staff
+  list already gives them a group there (what that group may do is then the
+  operator's own choice, as for any staff entry). The zone's operator decides what
+  `arenaowner` may do, except that it MUST NOT have `zonelink_features` or
+  `zonelink_arenas`. In every other state the owner has no group from the
+  record.
+- **`suspended`** and **`archived`:** the arena does not run and no one may
+  enter it; players in it when it is suspended are sent to the zone's
+  default arena. Its files and configuration are kept.
+- The zone archives on its own only an arena no player is in, and
+  `archive_arena` on an arena with players in it is `occupied`.
+
+### Log and events
+
+The **arena log** is public: every change of a record is one event,
+appended and never changed or deleted through the link. Each event:
+
+| Member | Meaning |
+|---|---|
+| `seq` | 1 for the zone's first event, then one more for each. |
+| `at` | When, in whole seconds since 1970-01-01 UTC. |
+| `arena` | The record's name. |
+| `kind` | `requested`, `approved`, `declined`, `created`, `suspended`, `archived`, `revived` or `transferred`. |
+| `owner` | The record's owner after the event, in lower case. |
+| `by` | The player whose request caused it, in lower case, or `null` when the zone did it on its own (approving in mode `auto`, `created`, archiving after `ArchiveAfterDays`). |
+| `reason` | For `declined` and `suspended`, the public reason; otherwise `null`. |
+
+The zone carries out arena ops that change records one at a time, in the
+order they arrive, so each sees the records and log the one before it left.
+Arena ops wait their turn rather than being refused; they count towards the
+8 requests in progress like any other. One op's events have the same `at` and follow each other in the order the
+[states](#states) table lists them. After the op's `res`, the zone sends an
+[`arena_event`](#arena_event-z2s) for each of them, in `seq` order, on every
+ready connection; and for an event it caused on its own, as it happens. A
+site SHOULD show the log to players as it is, reasons included.
+
+### Who may use the arena ops
+
+`request_arena`, `arena_status`, `list_my_arenas` and `arena_log` need only
+a binding: any player bound in the zone may ask. The zone binds only
+players who logged in to it, so a request always comes from an account the
+zone checked.
+
+`approve_arena`, `decline_arena`, `suspend_arena`, `archive_arena` and
+`transfer_arena` need `zonelink_arenas` in the player's **global** group.
+`revive_arena` needs the same, except that the owner of an `archived` record
+may revive their own arena; the owner of a record in any other state, without
+`zonelink_arenas`, is `forbidden`. Arena groups never allow a staff op: being an
+owner, or staff in one arena, gives no right over other arenas' records.
+
+### Arguments of the arena ops
+
+| Argument | Rule |
+|---|---|
+| `name` | An [arena name](#operations); the zone writes it in lower case. |
+| `pitch` | A string of 1–120 characters, none of them a control character. |
+| `template` | A string; MUST be one of the zone's templates. |
+| `reason` | A string of 1–120 characters, none of them a control character: shown to players in the log. |
+| `to` | A player [name](#frames). |
+| `after` | A whole number from 0, default 0. |
+
+Anything else wrong is `bad_request`, including an argument the op does not
+take.
+
+### `request_arena`
+
+Arguments: `name`, `pitch`, and optionally `template` (the default
+template when absent). A template the zone does not have, and any request
+when the policy has no templates, is `bad_request`, at step 4 of
+[Authorizing a request](#authorizing-a-request). Then the zone checks, in
+this order:
+
+1. `name` is a requestable name and not reserved (`name_refused`);
+2. it is not taken (`name_taken`);
+3. the player owns fewer than `PerPlayer` records that are not `declined`,
+   and fewer than `PerDay` `requested` events have `at` within the last 24
+   hours, that is greater than now minus 86 400 (`limit_reached`, with
+   `limit` `"per_player"` or `"per_day"`, the first that applies). A request
+   that was later declined still counts towards `PerDay`, though its record
+   no longer counts towards `PerPlayer`.
+
+Then it makes the record, owned by the binding's player, and goes on as the
+[states](#states) table says for its mode. Result `{"arena": <record>}`.
+
+### `arena_status`
+
+Arguments: `name`. Result `{"arena": <record>}`.
+
+### `list_my_arenas`
+
+No arguments. Result `{"arenas": [...]}`: every record the binding's player
+owns, `declined` ones included, sorted by name.
+
+### `arena_log`
+
+Arguments: optionally `name`, and `after`. Result `{"events": [...]}`: the
+events with `seq` greater than `after`, and with `name` only that arena's,
+oldest first, at most the first 200. A name's events include those of
+earlier records that had the name and were declined. With `name`, a name that has no record
+is `not_found`.
+
+### `approve_arena`, `decline_arena`
+
+Arguments: `name`, and for `decline_arena` `reason`. The record MUST be
+`requested` (`wrong_state`). Result `{"arena": <record>}`.
+
+### `suspend_arena`
+
+Arguments: `name`, `reason`. The record MUST be `active` (`wrong_state`).
+Result `{"arena": <record>}`.
+
+### `archive_arena`
+
+Arguments: `name`. The record MUST be `active` (`wrong_state`), and no
+player may be in the arena (`occupied`). Result `{"arena": <record>}`.
+
+### `revive_arena`
+
+Arguments: `name`. The record MUST be `suspended` or `archived`
+(`wrong_state`). Result `{"arena": <record>}`.
+
+### `transfer_arena`
+
+Arguments: `name`, `to`. The zone checks, in this order: the record is
+`active`, `suspended` or `archived`, and `to` is not its owner
+(`wrong_state`); the zone knows a player called `to`, compared without
+regard to case, that is one who has logged in to it (`unknown_player`); and
+`to` owns fewer than `PerPlayer` records that are not `declined`
+(`limit_reached`, `limit` `"per_player"`). The record's `owner` becomes `to`
+in lower case, and in an active arena the group moves with it. Result
+`{"arena": <record>}`.
+
+### Owner writes
+
+These op names are reserved for an owner changing their own arena, and are
+specified in a later version: `set_arena_settings`, `set_arena_map`,
+`add_arena_file`, `remove_arena_file`. A zone implementing this version does
+not list them in `ops` and answers them `unknown_op`. What an owner may put
+in their arena by any means is cosmetic content only (art, sounds, the HUD's
+layout); an owner adds game rules only through the features the zone lists
+for owners, as [`OwnerMay`](#who-may-change-features) says.
+
 ## Errors
 
 Errors in `res` and the handshake, carried in [error objects](#error-objects):
@@ -863,6 +1169,12 @@ Errors in `res` and the handshake, carried in [error objects](#error-objects):
 | `start_failed` | The module did not start in a running arena; the change was rolled back. |
 | `rollback_failed` | A rollback failed; the zone is now blocked. |
 | `blocked` | The zone is blocked after a failed rollback until its operator clears it. |
+| `name_refused` | The name is not a requestable name, or it is reserved. Since 0.3.0. |
+| `name_taken` | The name clashes with an arena or a record. |
+| `limit_reached` | A request limit of the policy is reached; `limit` says which, `"per_player"` or `"per_day"`. |
+| `wrong_state` | The record is not in a state the op acts on, or a transfer names the owner. |
+| `unknown_player` | The zone knows no player of that name. |
+| `occupied` | Players are in the arena. |
 
 Errors the [harness operations](#harness-operations) report, as the
 conformance vectors expect them:
@@ -905,8 +1217,9 @@ The vectors drive five pure functions, so a harness needs no network.
   - `in_flight`: requests already in progress (0 when absent);
   - `request`: a `req` frame.
 
-  Result: the `res` frame. `ops` in `zone_info` is the twelve ops of this
-  page, in the order they appear here. A `zone_info` case whose `scopes`
+  Result: the `res` frame. `ops` in `zone_info` is the twenty-two ops of
+  this page, in the order of their headings (the reserved [owner
+  writes](#owner-writes) are not among them). A `zone_info` case whose `scopes`
   include `features` also has the feature op inputs `server`, `installed`
   and `modules` below, from which the zone reports `server_api`,
   `capabilities` and `modules` (each installed feature's module, and the
@@ -942,6 +1255,35 @@ The vectors drive five pure functions, so a harness needs no network.
   log](#audit-log) entries the op wrote, each `{"binding", "name", "op",
   "id", "from", "to", "sha256", "result"}` (`from` and `to` versions or
   `null`; `name` in lower case).
+
+  A feature op case may also have `owner_may` (`"none"` when absent) and
+  `owner_list` (`[]` when absent), the zone's [`OwnerMay` and
+  `OwnerList`](#who-may-change-features), and `records`, below.
+
+  For an [arena op](#arena-ownership), and for `zone_info` when `scopes`
+  include `arenas`, the input also has:
+  - `policy`: `{"mode", "per_player", "per_day", "templates",
+    "archive_after_days", "reserved"}`, each member optional with the
+    [policy](#policy)'s default (`templates` `["default"]`, `reserved`
+    `[]`);
+  - `records`: the zone's records, as [Records](#records) shows them
+    (default `[]`);
+  - `log`: the arena log's events, oldest first (default `[]`);
+  - `known`: the player names the zone knows, in lower case (default `[]`;
+    every name in `bindings` and `records` is known too);
+  - `now`: the time, in seconds since 1970-01-01 UTC.
+
+  `zone_info`'s `arenas` member then comes from `policy`, `owner_may` and
+  `owner_list`, read as the zone reads `[Features] OwnerMay` and `OwnerList`
+  (so `"any"` reports `"none"`), whether or not `scopes` include `features`. An arena is occupied when its `players` is above 0.
+
+  An op the zone does not implement, the [owner writes](#owner-writes)
+  included, is answered with the `res` frame alone. The result of an arena
+  op is `{"frames": [...], "after": {"records",
+  "events"}}`: the `res` frame and the `arena_event` frames the zone sends
+  on that connection, in order; the zone's records afterwards, sorted by
+  name; and the events the op appended, oldest first (`[]` for an op that
+  changed nothing or failed).
 
 ## Security considerations
 
@@ -1007,11 +1349,35 @@ it can check for itself.
   again.
 - **Accountable.** Every change is in the zone's own audit log, with the
   player who asked, whatever the site keeps.
+- **Arenas for players, within limits.** Any bound player may ask for an
+  arena, so the policy bounds what that costs: one record per player and a
+  few requests a day for the zone by default, names checked against
+  reserved and look-alike names, and staff able to suspend at once and see
+  everything in the log. An owner's group works in their arena only and
+  never carries `zonelink_features` or `zonelink_arenas`; an owner can put
+  code on the server only through features the operator listed, by the same
+  checks as a sysop.
+- **The log is public.** Pitches, owners, decisions and reasons are shown
+  to everyone, so a site SHOULD tell a player so before they request, and
+  staff SHOULD write reasons fit to be read by the player.
 - **Settings leave the zone.** `get_settings` sends the arena's configuration
   to the site. A zone keeps secrets (passwords, tokens) out of arena
   configuration, or denies those keys too.
 
 ## Changes
+
+- **0.3.0** — Arena ownership: the scope `arenas` and the capability
+  `zonelink_arenas`; the [policy](#policy) and its report in `zone_info`;
+  requestable names; records and their states; the public arena log and the
+  `arena_event` frame; the ops `request_arena`, `arena_status`,
+  `list_my_arenas`, `arena_log`, `approve_arena`, `decline_arena`,
+  `suspend_arena`, `archive_arena`, `revive_arena` and `transfer_arena`;
+  their errors; the reserved owner-write op names. `[Features] OwnerMay =
+  listed` and `[Features] OwnerList`. Arena names may contain `-`. A site
+  that knows only 0.2 ignores the new ops in `hello`, the `arenas` member of
+  `zone_info` and the new frame; a zone that does not allow `arenas` behaves
+  as before. The reasons are recorded in oss-server's decision record
+  [0002](https://github.com/subspace-foundation/oss-server/blob/main/docs/adr/0002-arena-ownership.md).
 
 - **0.2.2** — Clarifies features without a module, which feature-bundle
   0.3.0's [pack-only bundles](feature-bundle.md#pack-only-bundles) are: their
