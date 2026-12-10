@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.14.0
+version: 0.14.1
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link]
 errors: [malformed, oversize, unknown_type]
@@ -2565,6 +2565,10 @@ it can check for itself.
   configuration, or denies those keys too.
 
 ## Changes
+
+- **0.14.1** — A vector fixed, no change in behaviour: in
+  `owner-settings`, `os-dry-run-wrong-state`'s `after.content` is now
+  oldyard's, the arena the case asks about, rather than skyhall's.
 
 - **0.14.0** — Owner settings carry what an editor needs. Two more
   [types](#owner-settings), `bool` (`0` or `1`) and `choice` with its

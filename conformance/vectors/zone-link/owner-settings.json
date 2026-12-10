@@ -10286,7 +10286,7 @@
             ],
             "events": [],
             "content": {
-              "arena": "skyhall",
+              "arena": "oldyard",
               "settings": [
                 {
                   "section": "Misc",
@@ -10336,19 +10336,9 @@
                   "value": null
                 }
               ],
-              "map": {
-                "name": "sky.lvl",
-                "size": 12,
-                "sha256": "512dc88032cf9fdd48390f5c7e50e94437f902ba1aadc78b62a513a8517ea05e"
-              },
+              "map": null,
               "pending_map": null,
-              "files": [
-                {
-                  "name": "owner.lvz",
-                  "size": 57,
-                  "sha256": "8bc2b19200220799b3e3e59fb2d398aca6a123638e04b7361bcf73545b18f4c7"
-                }
-              ],
+              "files": [],
               "pack": null,
               "features": []
             }
