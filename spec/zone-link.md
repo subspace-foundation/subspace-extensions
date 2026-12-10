@@ -632,7 +632,8 @@ without restarting.
   Optional otherwise. An update lists the new version's pack in place of the
   installed version's, in the same lists and as Required or Optional as
   before, and takes the installed pack off them when the new version has
-  none.
+  none. When the installed version has no pack, the new one is listed as
+  `pack_required` was given at install.
 - The module is named for every arena it runs in (in ASSS-style servers, in
   `[Lua] Modules`), and its settings are written to the arena's
   `[<module id>]` section, or for scope `"zone"` to that section in the

@@ -229,10 +229,12 @@ does in a zone is only its pack:
 - **Configuring**: it has no settings. A setting given to it is unknown, as
   for any bundle without a module.
 - **Updating** lists the new version's pack in place of the old one, where
-  the old one was listed, Required or Optional as before. A pack that did not
+  the old one was listed, Required or Optional as before. When the installed
+  version has no pack, the new pack is listed as the install asked: Required
+  if it was installed with its pack Required, Optional otherwise. A pack that did not
   change keeps its hash, so clients that hold it download nothing. An update
-  to a version with a module is allowed, under the
-  [module identity](#module-identity) rules; an update of a feature whose
+  to a version with a module is allowed: there is no installed module id to
+  keep, so only `module_taken` can stop it; an update of a feature whose
   installed version has a module to a pack-only version is `module_changed`.
 - **Removing** takes the pack off every list it was on. There is no saved
   data and no ledger use to keep.
@@ -331,8 +333,7 @@ A zone that installs a bundle:
 ### Migrate
 
 `[migrate]` says how settings move when a zone updates the feature from an
-older version. A bundle without a module has no settings, so its entries are
-checked but move nothing. Each key is a version (`major.minor.patch`), the version that
+older version. Each key is a version (`major.minor.patch`), the version that
 made the change, at most this bundle's `version`. Each value is a table with:
 
 | Key | Type | Rule |
@@ -370,6 +371,10 @@ in one step that either happens whole or not at all. Then an update that is
 interrupted leaves the old version and the old settings, and is run again from
 the same `I`; it never runs a second time from an `I` the settings have
 already moved past.
+
+A feature without a module has no settings. Its `[migrate]` entries are still
+checked, and updating applies them to an empty set, so nothing is renamed,
+dropped or in conflict.
 
 ## Checking a bundle
 
