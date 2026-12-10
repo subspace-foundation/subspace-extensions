@@ -973,6 +973,697 @@
       }
     },
     {
+      "id": "send-large-send-quota",
+      "description": "A large send counts as one against server.send's 100 a second.",
+      "section": "large-sends",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 0,
+              "freq": 0
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 3,
+              "freq": 1
+            },
+            {
+              "pid": 3,
+              "name": "Spec Three",
+              "ship": 8,
+              "freq": 8025
+            }
+          ],
+          "store": {},
+          "ledger": {
+            "access": {
+              "earn_per_player_hour": 500,
+              "spend_per_player_hour": 200,
+              "items": [
+                "gate-badge",
+                "fuel"
+              ],
+              "items_per_player_hour": 3
+            },
+            "cap": {
+              "money": 300,
+              "exp": 300,
+              "items": 5
+            },
+            "catalog": {
+              "gate-badge": 2,
+              "fuel": 10,
+              "hull-plate": 1
+            },
+            "wallets": {
+              "1": {
+                "money": 100,
+                "exp": 5,
+                "items": {
+                  "0": {
+                    "fuel": 4
+                  }
+                }
+              },
+              "2": {
+                "money": 0,
+                "exp": 0,
+                "items": {}
+              },
+              "3": {
+                "money": 50,
+                "exp": 0,
+                "items": {}
+              }
+            }
+          }
+        },
+        "source": "for i = 1, 99 do server.send(1, 'x') end\nlocal a = server.send_large(1, 'a')\nlocal b, c = server.send_large(1, 'a')\nreturn a, b, c, server.send(1, 'x')"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [
+              true,
+              false,
+              "busy",
+              false
+            ],
+            "effects": [
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send": {
+                  "to": 1,
+                  "payload_hex": "78"
+                }
+              },
+              {
+                "send_large": {
+                  "to": 1,
+                  "len": 1,
+                  "sha256_hex": "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb"
+                }
+              }
+            ]
+          },
+          "steps": []
+        }
+      }
+    },
+    {
       "id": "items-info",
       "description": "items.info gives the item's number and most per hull; without ids, keys are numbered in bytewise order.",
       "section": "calls",
@@ -2419,8 +3110,8 @@
       }
     },
     {
-      "id": "transact-cap-per-step",
-      "description": "The per-call cap applies to each step, not the sum.",
+      "id": "transact-cap-sum",
+      "description": "The cap counts a player's steps together: the step that crosses it is cap.",
       "section": "transactions",
       "op": "run",
       "input": {
@@ -2490,7 +3181,271 @@
             }
           }
         },
-        "source": "return ledger.transact({ { op = 'credit', pid = 1, amounts = { money = 300 } },\n  { op = 'credit', pid = 1, amounts = { money = 200 } } }, 'r')"
+        "source": "return ledger.transact({ { op = 'credit', pid = 1, amounts = { money = 200 } },\n  { op = 'credit', pid = 1, amounts = { money = 101 } } }, 'r')"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [
+              null,
+              "cap",
+              2
+            ],
+            "effects": []
+          },
+          "steps": []
+        }
+      }
+    },
+    {
+      "id": "transact-cap-exp-sum",
+      "description": "Exp is summed on its own.",
+      "section": "transactions",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 0,
+              "freq": 0
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 3,
+              "freq": 1
+            },
+            {
+              "pid": 3,
+              "name": "Spec Three",
+              "ship": 8,
+              "freq": 8025
+            }
+          ],
+          "store": {},
+          "ledger": {
+            "access": {
+              "earn_per_player_hour": 1000000,
+              "spend_per_player_hour": 200,
+              "items": [
+                "gate-badge",
+                "fuel"
+              ],
+              "items_per_player_hour": 3
+            },
+            "cap": {
+              "money": 300,
+              "exp": 300,
+              "items": 5
+            },
+            "catalog": {
+              "gate-badge": 2,
+              "fuel": 10,
+              "hull-plate": 1
+            },
+            "wallets": {
+              "1": {
+                "money": 100,
+                "exp": 5,
+                "items": {
+                  "0": {
+                    "fuel": 4
+                  }
+                }
+              },
+              "2": {
+                "money": 0,
+                "exp": 0,
+                "items": {}
+              },
+              "3": {
+                "money": 50,
+                "exp": 0,
+                "items": {}
+              }
+            }
+          }
+        },
+        "source": "return ledger.transact({ { op = 'credit', pid = 1, amounts = { money = 300, exp = 200 } },\n  { op = 'credit', pid = 1, amounts = { exp = 100 } }, { op = 'credit', pid = 1, amounts = { exp = 1 } } }, 'r')"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [
+              null,
+              "cap",
+              3
+            ],
+            "effects": []
+          },
+          "steps": []
+        }
+      }
+    },
+    {
+      "id": "transact-cap-items-sum",
+      "description": "Item counts are summed per player and direction.",
+      "section": "transactions",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 0,
+              "freq": 0
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 3,
+              "freq": 1
+            },
+            {
+              "pid": 3,
+              "name": "Spec Three",
+              "ship": 8,
+              "freq": 8025
+            }
+          ],
+          "store": {},
+          "ledger": {
+            "access": {
+              "earn_per_player_hour": 500,
+              "spend_per_player_hour": 200,
+              "items": [
+                "gate-badge",
+                "fuel"
+              ],
+              "items_per_player_hour": 100
+            },
+            "cap": {
+              "money": 300,
+              "exp": 300,
+              "items": 5
+            },
+            "catalog": {
+              "gate-badge": 2,
+              "fuel": 10,
+              "hull-plate": 1
+            },
+            "wallets": {
+              "1": {
+                "money": 100,
+                "exp": 5,
+                "items": {
+                  "0": {
+                    "fuel": 4
+                  }
+                }
+              },
+              "2": {
+                "money": 0,
+                "exp": 0,
+                "items": {}
+              },
+              "3": {
+                "money": 50,
+                "exp": 0,
+                "items": {}
+              }
+            }
+          }
+        },
+        "source": "return ledger.transact({ { op = 'give', pid = 2, key = 'fuel', count = 3 },\n  { op = 'give', pid = 2, key = 'gate-badge', count = 1 }, { op = 'give', pid = 2, key = 'fuel', count = 2 } }, 'r')"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [
+              null,
+              "cap",
+              3
+            ],
+            "effects": []
+          },
+          "steps": []
+        }
+      }
+    },
+    {
+      "id": "transact-cap-directions",
+      "description": "Credits and debits are summed apart.",
+      "section": "transactions",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 0,
+              "freq": 0
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 3,
+              "freq": 1
+            },
+            {
+              "pid": 3,
+              "name": "Spec Three",
+              "ship": 8,
+              "freq": 8025
+            }
+          ],
+          "store": {},
+          "ledger": {
+            "access": {
+              "earn_per_player_hour": 1000000,
+              "spend_per_player_hour": 1000000,
+              "items": [
+                "gate-badge",
+                "fuel"
+              ],
+              "items_per_player_hour": 3
+            },
+            "cap": {
+              "money": 300,
+              "exp": 300,
+              "items": 5
+            },
+            "catalog": {
+              "gate-badge": 2,
+              "fuel": 10,
+              "hull-plate": 1
+            },
+            "wallets": {
+              "1": {
+                "money": 100,
+                "exp": 5,
+                "items": {
+                  "0": {
+                    "fuel": 4
+                  }
+                }
+              },
+              "2": {
+                "money": 0,
+                "exp": 0,
+                "items": {}
+              },
+              "3": {
+                "money": 50,
+                "exp": 0,
+                "items": {}
+              }
+            }
+          }
+        },
+        "source": "return ledger.transact({ { op = 'credit', pid = 1, amounts = { money = 300 } },\n  { op = 'debit', pid = 1, amounts = { money = 300 } } }, 'r')"
       },
       "expect": {
         "ok": {
@@ -2512,7 +3467,114 @@
               {
                 "wallet": {
                   "pid": 1,
-                  "money": 200,
+                  "money": -300,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null,
+                  "txn": 1
+                }
+              }
+            ]
+          },
+          "steps": []
+        }
+      }
+    },
+    {
+      "id": "transact-cap-per-player",
+      "description": "Each player has their own cap in a transaction.",
+      "section": "transactions",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 0,
+              "freq": 0
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 3,
+              "freq": 1
+            },
+            {
+              "pid": 3,
+              "name": "Spec Three",
+              "ship": 8,
+              "freq": 8025
+            }
+          ],
+          "store": {},
+          "ledger": {
+            "access": {
+              "earn_per_player_hour": 500,
+              "spend_per_player_hour": 200,
+              "items": [
+                "gate-badge",
+                "fuel"
+              ],
+              "items_per_player_hour": 3
+            },
+            "cap": {
+              "money": 300,
+              "exp": 300,
+              "items": 5
+            },
+            "catalog": {
+              "gate-badge": 2,
+              "fuel": 10,
+              "hull-plate": 1
+            },
+            "wallets": {
+              "1": {
+                "money": 100,
+                "exp": 5,
+                "items": {
+                  "0": {
+                    "fuel": 4
+                  }
+                }
+              },
+              "2": {
+                "money": 0,
+                "exp": 0,
+                "items": {}
+              },
+              "3": {
+                "money": 50,
+                "exp": 0,
+                "items": {}
+              }
+            }
+          }
+        },
+        "source": "return ledger.transact({ { op = 'credit', pid = 1, amounts = { money = 300 } },\n  { op = 'credit', pid = 2, amounts = { money = 300 } } }, 'r')"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [
+              true
+            ],
+            "effects": [
+              {
+                "wallet": {
+                  "pid": 1,
+                  "money": 300,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null,
+                  "txn": 1
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 2,
+                  "money": 300,
                   "exp": 0,
                   "reason": "r",
                   "notice": null,
@@ -3250,7 +4312,7 @@
     },
     {
       "id": "transact-busy",
-      "description": "A transaction is one changing call against the 20 a second; over it, busy with no index.",
+      "description": "Each changing step counts against the 20 a second; over it, busy with no index, and nothing counts.",
       "section": "transactions",
       "op": "run",
       "input": {
@@ -3320,26 +4382,19 @@
             }
           }
         },
-        "source": "for i = 1, 19 do wallet.credit(1, { money = 1 }, 'r') end\nlocal t = ledger.transact({ { op = 'credit', pid = 1, amounts = { money = 1 } },\n  { op = 'credit', pid = 1, amounts = { money = 1 } } }, 't')\nlocal r, c = ledger.transact({ { op = 'credit', pid = 1, amounts = { money = 1 } } }, 't')\nreturn t, r, c"
+        "source": "for i = 1, 18 do wallet.credit(1, { money = 1 }, 'r') end\nlocal two = { { op = 'credit', pid = 1, amounts = { money = 1 } }, { op = 'credit', pid = 1, amounts = { money = 1 } } }\nlocal a, b = ledger.transact({ two[1], two[2], { op = 'credit', pid = 1, amounts = { money = 1 } } }, 't')\nlocal t = ledger.transact(two, 't')\nlocal r, c = ledger.transact({ two[1] }, 't')\nreturn a, b, t, r, c"
       },
       "expect": {
         "ok": {
           "load": {
             "values": [
+              null,
+              "busy",
               true,
               null,
               "busy"
             ],
             "effects": [
-              {
-                "wallet": {
-                  "pid": 1,
-                  "money": 1,
-                  "exp": 0,
-                  "reason": "r",
-                  "notice": null
-                }
-              },
               {
                 "wallet": {
                   "pid": 1,
@@ -3529,6 +4584,704 @@
       }
     },
     {
+      "id": "transact-busy-step-wins",
+      "description": "A step's own refusal comes before busy.",
+      "section": "transactions",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 0,
+              "freq": 0
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 3,
+              "freq": 1
+            },
+            {
+              "pid": 3,
+              "name": "Spec Three",
+              "ship": 8,
+              "freq": 8025
+            }
+          ],
+          "store": {},
+          "ledger": {
+            "access": {
+              "earn_per_player_hour": 1000000,
+              "spend_per_player_hour": 200,
+              "items": [
+                "gate-badge",
+                "fuel"
+              ],
+              "items_per_player_hour": 3
+            },
+            "cap": {
+              "money": 300,
+              "exp": 300,
+              "items": 5
+            },
+            "catalog": {
+              "gate-badge": 2,
+              "fuel": 10,
+              "hull-plate": 1
+            },
+            "wallets": {
+              "1": {
+                "money": 100,
+                "exp": 5,
+                "items": {
+                  "0": {
+                    "fuel": 4
+                  }
+                }
+              },
+              "2": {
+                "money": 0,
+                "exp": 0,
+                "items": {}
+              },
+              "3": {
+                "money": 50,
+                "exp": 0,
+                "items": {}
+              }
+            }
+          }
+        },
+        "source": "for i = 1, 20 do wallet.credit(1, { money = 1 }, 'r') end\nreturn ledger.transact({ { op = 'debit', pid = 2, amounts = { money = 5 } } }, 't')"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [
+              null,
+              "short",
+              1
+            ],
+            "effects": [
+              {
+                "wallet": {
+                  "pid": 1,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 1,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 1,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 1,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 1,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 1,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 1,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 1,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 1,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 1,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 1,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 1,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 1,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 1,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 1,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 1,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 1,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 1,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 1,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 1,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              }
+            ]
+          },
+          "steps": []
+        }
+      }
+    },
+    {
+      "id": "transact-not-allowed-key",
+      "description": "A step with a key outside the module's items is not_allowed at that step.",
+      "section": "transactions",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 0,
+              "freq": 0
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 3,
+              "freq": 1
+            },
+            {
+              "pid": 3,
+              "name": "Spec Three",
+              "ship": 8,
+              "freq": 8025
+            }
+          ],
+          "store": {},
+          "ledger": {
+            "access": {
+              "earn_per_player_hour": 500,
+              "spend_per_player_hour": 200,
+              "items": [
+                "gate-badge",
+                "fuel"
+              ],
+              "items_per_player_hour": 3
+            },
+            "cap": {
+              "money": 300,
+              "exp": 300,
+              "items": 5
+            },
+            "catalog": {
+              "gate-badge": 2,
+              "fuel": 10,
+              "hull-plate": 1
+            },
+            "wallets": {
+              "1": {
+                "money": 100,
+                "exp": 5,
+                "items": {
+                  "0": {
+                    "fuel": 4
+                  }
+                }
+              },
+              "2": {
+                "money": 0,
+                "exp": 0,
+                "items": {}
+              },
+              "3": {
+                "money": 50,
+                "exp": 0,
+                "items": {}
+              }
+            }
+          }
+        },
+        "source": "return ledger.transact({ { op = 'debit', pid = 1, amounts = { money = 5 } },\n  { op = 'give', pid = 1, key = 'hull-plate', count = 1 } }, 'buy')"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [
+              null,
+              "not_allowed",
+              2
+            ],
+            "effects": []
+          },
+          "steps": []
+        }
+      }
+    },
+    {
+      "id": "transact-zero-limit",
+      "description": "A step needing a limit that is 0 is not_allowed at that step.",
+      "section": "transactions",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 0,
+              "freq": 0
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 3,
+              "freq": 1
+            },
+            {
+              "pid": 3,
+              "name": "Spec Three",
+              "ship": 8,
+              "freq": 8025
+            }
+          ],
+          "store": {},
+          "ledger": {
+            "access": {
+              "earn_per_player_hour": 500,
+              "spend_per_player_hour": 0,
+              "items": [
+                "gate-badge",
+                "fuel"
+              ],
+              "items_per_player_hour": 3
+            },
+            "cap": {
+              "money": 300,
+              "exp": 300,
+              "items": 5
+            },
+            "catalog": {
+              "gate-badge": 2,
+              "fuel": 10,
+              "hull-plate": 1
+            },
+            "wallets": {
+              "1": {
+                "money": 100,
+                "exp": 5,
+                "items": {
+                  "0": {
+                    "fuel": 4
+                  }
+                }
+              },
+              "2": {
+                "money": 0,
+                "exp": 0,
+                "items": {}
+              },
+              "3": {
+                "money": 50,
+                "exp": 0,
+                "items": {}
+              }
+            }
+          }
+        },
+        "source": "return ledger.transact({ { op = 'give', pid = 1, key = 'fuel', count = 1 },\n  { op = 'debit', pid = 1, amounts = { money = 5 } } }, 'buy')"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [
+              null,
+              "not_allowed",
+              2
+            ],
+            "effects": []
+          },
+          "steps": []
+        }
+      }
+    },
+    {
+      "id": "transact-all-no-op",
+      "description": "A transaction that changes nothing returns true, records nothing, takes no txn and counts once for busy.",
+      "section": "transactions",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 0,
+              "freq": 0
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 3,
+              "freq": 1
+            },
+            {
+              "pid": 3,
+              "name": "Spec Three",
+              "ship": 8,
+              "freq": 8025
+            }
+          ],
+          "store": {},
+          "ledger": {
+            "access": {
+              "earn_per_player_hour": 1000000,
+              "spend_per_player_hour": 200,
+              "items": [
+                "gate-badge",
+                "fuel"
+              ],
+              "items_per_player_hour": 3
+            },
+            "cap": {
+              "money": 300,
+              "exp": 300,
+              "items": 5
+            },
+            "catalog": {
+              "gate-badge": 2,
+              "fuel": 10,
+              "hull-plate": 1
+            },
+            "wallets": {
+              "1": {
+                "money": 4294967295,
+                "exp": 5,
+                "items": {}
+              },
+              "2": {
+                "money": 0,
+                "exp": 0,
+                "items": {}
+              }
+            }
+          }
+        },
+        "source": "for i = 1, 18 do wallet.credit(2, { money = 1 }, 'r') end\nlocal n = ledger.transact({ { op = 'credit', pid = 1, amounts = { money = 1 } }, { op = 'credit', pid = 1, amounts = { money = 1 } } }, 'n')\nlocal t = ledger.transact({ { op = 'credit', pid = 2, amounts = { money = 1 } } }, 't')\nlocal r, c = ledger.transact({ { op = 'credit', pid = 2, amounts = { money = 1 } } }, 't')\nreturn n, t, r, c"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [
+              true,
+              true,
+              null,
+              "busy"
+            ],
+            "effects": [
+              {
+                "wallet": {
+                  "pid": 2,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 2,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 2,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 2,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 2,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 2,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 2,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 2,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 2,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 2,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 2,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 2,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 2,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 2,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 2,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 2,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 2,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 2,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "r",
+                  "notice": null
+                }
+              },
+              {
+                "wallet": {
+                  "pid": 2,
+                  "money": 1,
+                  "exp": 0,
+                  "reason": "t",
+                  "notice": null,
+                  "txn": 1
+                }
+              }
+            ]
+          },
+          "steps": []
+        }
+      }
+    },
+    {
       "id": "transact-nothing-step",
       "description": "A step that changes nothing is allowed and writes no row.",
       "section": "transactions",
@@ -3581,6 +5334,11 @@
               "1": {
                 "money": 4294967295,
                 "exp": 5,
+                "items": {}
+              },
+              "2": {
+                "money": 0,
+                "exp": 0,
                 "items": {}
               }
             }
