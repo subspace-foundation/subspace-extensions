@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.3.1
+version: 0.4.0
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up]
 errors: [malformed, oversize, unknown_type]
@@ -24,7 +24,8 @@ from the site: the zone fetches and checks each bundle itself, and nothing
 changes unless every check passes. Since 0.3.0 the **arena** operations let
 players ask for an arena of their own and staff decide, with every decision in
 a public log; an arena's owner may then add the features the zone lists for
-owners. Each group of operations is under a scope the zone switches on itself.
+owners, and since 0.4.0 change their arena's settings, map, level files and
+cosmetic pack as the zone allows. Each group of operations is under a scope the zone switches on itself.
 
 Its conformance vectors are in
 [`conformance/vectors/zone-link/`](../conformance/vectors/zone-link/).
@@ -137,6 +138,7 @@ The site accepted the proof. The connection is ready.
 |---|---|---|
 | `zone_id` | identifier | The zone's id, as in `hello`. |
 | `arena_after` | integer | Optional, since 0.3.1. The highest `seq` of the zone's [arena log](#log-and-events) the site holds, 0 for none: the zone then [catches the site up](#catching-up). A JSON number written without a fraction or exponent, from 0 to 9007199254740991 (2^53 − 1); anything else, `14.0` and `1e1` included, is `malformed`. |
+| `arena_changes` | boolean | Optional, since 0.4.0, default `false`. Whether the site reads [`changed`](#log-and-events) events: the zone sends them on this connection only when it is `true`. Anything but a boolean is `malformed`. |
 
 ### `bind` (Z2S)
 
@@ -227,11 +229,15 @@ Sent only on a ready connection.
 
 `event` is `malformed` unless it has every member the event table lists,
 each of its type and range: `seq` an integer from 1; `at` an integer from 0;
-`arena` a [requestable name](#names); `kind` one of the eight kinds; `owner`
+`arena` a [requestable name](#names); `kind` one of the nine kinds; `owner`
 a player name; `by` a player name or `null`; `reason` a string of 1–120
 characters or `null`. Player names here are 1–24 characters, as in
 `bind`, with no upper-case letter `A`–`Z`. Whether `reason` is `null` is not
-checked against `kind`.
+checked against `kind`. With `kind` `changed`, `change` is also required, an
+object whose `what` is `settings`, `map`, `file_added`, `file_removed` or
+`pack`; its other members are not checked and are kept as sent, and a site
+shows what it understands of them. With any other kind, `change` is not looked at and is
+left out.
 
 `record`, when present, is `malformed` unless it has every member the
 records table lists, each of its type and range: `name` a requestable name
@@ -363,9 +369,9 @@ applies:
 3. **`unknown_binding`:** the zone has no binding with that id.
 4. **`bad_request`:** `args` are missing or wrong for the op.
 5. **`not_found`:** the arena the op names does not exist. For the [arena
-   ops](#arena-ownership), the arena the op names has no
-   [record](#records); `request_arena` names a new arena and skips this
-   step.
+   ops](#arena-ownership), the owner writes and `arena_content` included,
+   the arena the op names has no [record](#records); `request_arena` names a
+   new arena and skips this step.
 6. **`bad_request`:** for feature ops, `pack_required` with an arena that is
    [public](#arguments).
 7. **`forbidden`:** the binding's player may not do this (below).
@@ -377,7 +383,8 @@ applies:
    needs: `not_installed`, `already_installed`, `not_newer`, `not_placed`,
    `in_use` (each op says which). For arena ops: the state the op needs:
    `name_refused`, `name_taken`, `limit_reached`, `wrong_state`,
-   `unknown_player`, `occupied` (each op says which, in its order).
+   `unknown_player`, `occupied` (each op says which, in its order). For owner
+   writes: as [Carrying out a write](#carrying-out-a-write) says.
 
 The player of a binding may use a read op that names an arena when their group has
 `zonelink_zone` globally, or when their group **in that arena** has
@@ -511,6 +518,10 @@ zone's [arena policy](#policy) as a site shows it to players:
 | `templates` | The template names, the default first. |
 | `owner_may` | `"none"` or `"listed"`: what [`OwnerMay`](#who-may-change-features) is in effect. |
 | `owner_list` | With `"listed"`, the ids on `OwnerList` in byte order; otherwise `[]`. |
+| `owner_writes` | Since 0.4.0. The kinds of [owner write](#owner-policy) the zone allows, each once, in the order `settings`, `map`, `files`, `pack`. |
+| `owner_settings` | Since 0.4.0. The owner settings, in `OwnerSettings` order, each `{"section", "key", "type"}` as [`arena_content`](#arena_content) gives them. |
+| `writes_per_minute`, `map_max_bytes`, `files_max`, `file_max_bytes` | Since 0.4.0. As in the owner policy. |
+| `sources` | Since 0.4.0. The origins of `[Arenas] Sources` that the zone uses, in order, each as `https://` and the host, with `:` and the port unless it is 443. |
 
 ### `list_arenas`
 
@@ -932,7 +943,8 @@ owner's rights stop at its edge.
 ### Policy
 
 The zone's operator sets the policy in its configuration (in ASSS-style
-servers, the section `[Arenas]`):
+servers, the section `[Arenas]`, which also holds the keys of the [owner
+policy](#owner-policy)):
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -1027,10 +1039,11 @@ appended and never changed or deleted through the link. Each event:
 | `seq` | 1 for the zone's first event, then one more for each. |
 | `at` | When, in whole seconds since 1970-01-01 UTC. |
 | `arena` | The record's name. |
-| `kind` | `requested`, `approved`, `declined`, `created`, `suspended`, `archived`, `revived` or `transferred`. |
+| `kind` | `requested`, `approved`, `declined`, `created`, `suspended`, `archived`, `revived`, `transferred`, or since 0.4.0 `changed`: an [owner write](#owner-writes). |
 | `owner` | The record's owner after the event, in lower case. |
 | `by` | The player whose request caused it, in lower case, or `null` when the zone did it on its own (approving in mode `auto`, `created`, archiving after `ArchiveAfterDays`). |
 | `reason` | For `declined` and `suspended`, the public reason; otherwise `null`. |
+| `change` | Only with `kind` `changed`: what the owner write changed, as [each write](#owner-writes) says. Never a file's contents. |
 
 The zone carries out arena ops that change records one at a time, in the
 order they arrive, so each sees the records and log the one before it left.
@@ -1045,13 +1058,21 @@ Each frame's `record` is the arena's record when the zone sends it, so the
 frames of one op all carry the record as the op left it, and a site keeps
 an arena's pitch, state and reason from the frames alone.
 
+**`changed` events.** A site that knows only 0.3 would refuse a ninth kind,
+so the zone sends a `changed` event in an `arena_event` frame, live or
+[catching up](#catching-up), only on a connection whose `ready` had
+`arena_changes` `true`, and [`arena_log`](#arena_log) returns them only when
+asked. The log itself holds them all, numbered like any other event, so a
+site that leaves them out sees gaps in `seq`.
+
 ### Catching up
 
 Since 0.3.1. A site that was not connected misses the events of that time.
 When a site's [`ready`](#ready-s2z) has `arena_after`, the zone sends, on
 that connection, an `arena_event` for each event whose `seq` is greater than
 `arena_after`, oldest first, at most the first 2000, before any other
-`arena_event` on it. Each frame's `event` is the event as the log holds it.
+`arena_event` on it. `changed` events are among them only when the `ready`
+had `arena_changes` `true`; the 2000 counts the frames sent. Each frame's `event` is the event as the log holds it.
 Other frames, such as an op's `res`, may come between them: only the order
 of the `arena_event` frames is fixed. An event that happens meanwhile is sent after them,
 once: the zone never sends one event twice on a connection. Each frame's
@@ -1090,6 +1111,12 @@ owner, or staff in one arena, gives no right over other arenas' records.
 | `reason` | A string of 1–120 characters, none of them a control character: shown to players in the log. |
 | `to` | A player [name](#frames). |
 | `after` | A whole number from 0, default 0. |
+| `with_changes` | Boolean, default `false`. Since 0.4.0. |
+| `changes` | For `set_arena_settings`: as [that op](#set_arena_settings) says. Each change has exactly the three members. |
+| `file` | A [file name](#files). |
+| `url` | A string of at most 2048 characters, or `null` where [`set_arena_pack`](#set_arena_pack) allows it. |
+| `sha256` | 64 lower-case hex digits. |
+| `size` | A whole number from 1 to 9007199254740991 (2^53 − 1). |
 
 Anything else wrong is `bad_request`, including an argument the op does not
 take.
@@ -1125,9 +1152,10 @@ owns, `declined` ones included, sorted by name.
 
 ### `arena_log`
 
-Arguments: optionally `name`, and `after`. Result `{"events": [...]}`: the
-events with `seq` greater than `after`, and with `name` only that arena's,
-oldest first, at most the first 200. A name's events include those of
+Arguments: optionally `name`, `after`, and `with_changes`. Result
+`{"events": [...]}`: the events with `seq` greater than `after`, and with
+`name` only that arena's, `changed` events only with `with_changes` `true`,
+oldest first, at most the first 200 of those. A name's events include those of
 earlier records that had the name and were declined. With `name`, a name that has no record
 is `not_found`.
 
@@ -1167,13 +1195,264 @@ in lower case, and in an active arena the group moves with it. Result
 
 ### Owner writes
 
-These op names are reserved for an owner changing their own arena, and are
-specified in a later version: `set_arena_settings`, `set_arena_map`,
-`add_arena_file`, `remove_arena_file`. A zone implementing this version does
-not list them in `ops` and answers them `unknown_op`. What an owner may put
-in their arena by any means is cosmetic content only (art, sounds, the HUD's
-layout); an owner adds game rules only through the features the zone lists
-for owners, as [`OwnerMay`](#who-may-change-features) says.
+Since 0.4.0. An arena's owner may change their own arena from the site:
+some of its settings, its map, its level files (LVZ) and a cosmetic pack.
+These ops are in scope `arenas`. What an owner may put in their arena this
+way is cosmetic content and the settings the zone's operator lists; an owner
+adds game rules only through the features the zone lists for owners, as
+[`OwnerMay`](#who-may-change-features) says.
+
+`set_arena_settings`, `set_arena_map`, `add_arena_file`, `remove_arena_file`
+and `set_arena_pack` are the **owner writes**; `arena_content` reads what
+they wrote.
+
+#### Owner policy
+
+The zone's operator allows owner writes in the same section as the rest of
+the [policy](#policy):
+
+| Key | Default | Meaning |
+|---|---|---|
+| `OwnerWrites` | empty | Comma-separated, any of `settings`, `map`, `files` and `pack`: the kinds of owner write the zone allows. `files` allows both `add_arena_file` and `remove_arena_file`. Empty: none. |
+| `OwnerSettings` | empty | Comma-separated [owner settings](#owner-settings): the only settings `set_arena_settings` may change. |
+| `WritesPerMinute` | `20` | The most owner writes the zone carries out for one arena in any 60 seconds. `0`: none. |
+| `MapMaxBytes` | `2097152` | The largest map file an owner may set, in bytes. |
+| `FilesMax` | `10` | The most level files an owner may add to one arena. |
+| `FileMaxBytes` | `5242880` | The largest level file an owner may add, in bytes. |
+| `Sources` | `https://subspacefoundation.com` | The origins the zone fetches owners' files and packs from, under the same rules as [`[Features] Sources`](#sources). |
+
+`WritesPerMinute` and `FilesMax` are whole numbers from 0 to 65535,
+`MapMaxBytes` from 0 to 2097152 (the [`get_map`](#get_map) limit), and
+`FileMaxBytes` from 0 to 8388608. A value that is not is the default, and an
+entry of `OwnerWrites` that is not one of the four words is ignored; either
+way the zone tells its operator. Entries are compared without regard to case.
+
+#### Owner settings
+
+Each entry of `OwnerSettings` is a section, `:`, a key, a space, and a type:
+
+- `int <min> <max>`: the value is a whole number from `min` to `max`;
+- `text <max>`: the value is text of at most `max` characters.
+
+For example, `OwnerSettings = Misc:GreetMessage text 120, Ship1:InitialSpeed int 0 5000`.
+Spaces around an entry and between its words are ignored; there is at least
+one between the key and the type and between the type's words, and none
+around the `:`. `int` and `text` are written in lower case, and a text `max`
+as an [int value](#values) is.
+
+- A **section** or **key** is 1–64 characters from `A`–`Z`, `a`–`z`, `0`–`9`,
+  `_` and `-`, compared without regard to case.
+- `min` and `max` are written as an [int value](#values) is, from
+  −2147483648 to 2147483647, with `min` at most `max`; a text `max` is from 1
+  to 1024.
+- An entry that breaks these rules, one for a [denied
+  setting](#get_settings), and one whose section and key are those of an
+  earlier entry, are ignored, and the zone tells its operator. A denied
+  setting can never be an owner setting.
+
+#### Values
+
+A value in `set_arena_settings` is a string or `null`. A string is checked
+against its owner setting's type:
+
+- **int:** an optional `-`, then `0` or a digit `1`–`9` followed by digits,
+  nothing else (so no `+`, spaces or leading zeros, and `-0` is not one),
+  whose number is from `min` to `max`;
+- **text:** at most `max` characters, none of them a control character.
+
+`null` removes the setting from the arena's own configuration, so whatever
+its template or the zone's defaults give applies again. It needs no check.
+
+#### Files
+
+A **file name** is 1–32 characters from `a`–`z`, `0`–`9`, `_` and `-`,
+followed by `.lvl` for a map or `.lvz` for a level file, compared without
+regard to case; the zone writes it in lower case, and anything else is
+`bad_request`. It is a name in the arena's
+own folder, never a path.
+
+A **map file** passes the zone's check when:
+
+1. if it begins with the two bytes `BM`, the 32-bit little-endian number at
+   bytes 2–5 (the tileset's length) is at least 14 and at most the file's
+   length, and the tiles start after that many bytes; otherwise they start
+   at byte 0;
+2. the tiles are a whole number of 4-byte entries, possibly none;
+3. in each entry, read as a 32-bit little-endian number `v`, `x` = `v` & 0xFFF
+   and `y` = (`v` >> 12) & 0xFFF are each at most 1023, and the tile
+   `v` >> 24 is not 0.
+
+A **level file** passes when:
+
+1. it begins with the four bytes `CONT`, then a 32-bit little-endian count
+   of sections from 1 to 1024;
+2. each section, one after the other, is `CONT`, three 32-bit little-endian
+   numbers (the section's unpacked length, a file time, and its packed
+   length `n`), a name of 0–255 bytes ended by a zero byte, then `n` bytes;
+3. no name holds `/`, `\` or `:`, or is `.` or `..`, or holds a byte below
+   0x20;
+4. each section's `n` bytes are one complete zlib stream
+   ([RFC 1950](https://www.rfc-editor.org/rfc/rfc1950)) that unpacks to
+   exactly its unpacked length, and the unpacked lengths of all sections add
+   up to at most 16 MiB (16 777 216 bytes);
+5. nothing follows the last section.
+
+A zone checks a file it fetched against these rules before it writes
+anything, and may then also check it as its own server loads such files.
+
+#### Who may use the owner writes
+
+The player of a binding may use an owner write, and `arena_content`, for an
+arena whose record they own; a player whose **global** group has
+`zonelink_arenas` may use them for any record. Anyone else is `forbidden`.
+The owner writes are also `forbidden` when their kind is not on
+`OwnerWrites`, for staff too: the operator decides what may be written into
+owned arenas. `set_arena_settings` with a change whose section and key are not
+an owner setting is `forbidden`.
+
+In a zone that allows the scope `arenas`, an owner may also use the read ops
+[`get_settings`](#get_settings), [`get_map`](#get_map) and
+[`list_files`](#list_files) for an arena whose record they own and is
+`active`, besides what their groups allow. `list_files` lists the owner
+files with the arena's other level files.
+
+#### Carrying out a write
+
+The zone carries out owner writes one at a time, together with the arena ops
+that change records, in the order they arrive. After the checks of
+[Authorizing a request](#authorizing-a-request) up to `busy`, it checks, in
+this order, stopping at the first that fails:
+
+1. the record is `active` (`wrong_state`);
+2. fewer than `WritesPerMinute` `changed` events for the arena have `at`
+   within the last 60 seconds, that is greater than now minus 60
+   (`limit_reached`, `limit` `"per_minute"`); staff writes count too, since
+   the limit is the arena's;
+3. what the op itself checks, in the order it says.
+
+A write that fetches a file takes it only from an origin on `[Arenas]
+Sources`, under every rule of [Sources](#sources) for bundles: `source_denied`,
+`fetch_failed` (a response longer than the op's limit included, and the zone
+stops reading there) and `hash_mismatch`; a response whose length is not the
+request's `size` is `hash_mismatch` too. It keeps the bytes it checked and
+writes exactly those.
+
+Each write changes the arena all at once: the zone writes the new files
+under names of its own, then puts them and the arena's new configuration in
+place in one step (writing then swapping, as in renaming a file over
+another). A write that fails changes nothing, and a zone that stops part way
+through comes back with the arena as it was before the write or as it is
+after, never a mix of the two.
+
+A write that succeeds appends one `changed` event to the [arena
+log](#log-and-events), with `by` the player, and `change` saying what
+changed; a write that changes nothing (setting a value to what it already is,
+say) still succeeds and appends its event. A write that fails appends
+nothing.
+
+#### `set_arena_settings`
+
+Arguments: `name`, and `changes`, a list of 1–64 objects, each `{"section",
+"key", "value"}`: a section and key as in [owner settings](#owner-settings),
+and a value, a string of at most 1024 characters or `null`. Two changes to
+the same section and key are `bad_request`.
+
+Then, in order, each value is checked against its owner setting's type
+(`bad_value`, with members `section` and `key` as the change wrote them, for
+the first that fails). The zone then sets every value.
+
+Result `{"arena": <name>, "settings": [...]}`: the changes in the order
+given, each `{"section", "key", "value"}`, with the section and key as
+`OwnerSettings` writes them. The event's `change` is `{"what": "settings",
+"settings": <the same list>}`.
+
+#### `set_arena_map`
+
+Arguments: `name`, `file` (a file name ending `.lvl`), `url`, `sha256`, and
+`size`, a whole number from 1. In order: `size` above `MapMaxBytes` is
+`too_large`; the fetch, with `MapMaxBytes` as its limit; then the [map
+check](#files) (`invalid_file`).
+
+The map becomes the arena's map file, and any pending map is dropped. When
+players are in the arena, it is **pending** instead: the zone puts it in use
+the next time the arena has no players, and until then the arena keeps its
+map, and `get_map` shows that one; a later `set_arena_map` replaces a
+pending map. Result `{"arena": <name>, "map": {"name", "size",
+"sha256"}, "pending": <boolean>}`. The event's `change` is `{"what": "map",
+"name", "size", "sha256"}`.
+
+#### `add_arena_file`
+
+Arguments: `name`, `file` (a file name ending `.lvz`), `url`, `sha256`, and
+`size`, a whole number from 1.
+
+The arena's **owner files** are the level files added through
+`add_arena_file`, in the order they were first added; the zone lists them in
+the arena's level files after those it had before. Adding a file under the
+name of an owner file replaces that file and keeps its place.
+
+In order: a name that is one of the arena's other level files, not an owner
+file, is `name_taken`; `size` above `FileMaxBytes` is `too_large`; a new name
+when the arena has `FilesMax` owner files already is `limit_reached`, with
+`limit` `"files"`; the fetch, with `FileMaxBytes` as its limit; then the
+[level file check](#files) (`invalid_file`).
+
+Players who enter the arena afterwards get the file as they get any level
+file; a zone MAY also send it to those in the arena. Result `{"arena":
+<name>, "files": [...]}`: the owner files afterwards, each `{"name", "size",
+"sha256"}`. The event's `change` is `{"what": "file_added", "name", "size",
+"sha256"}`.
+
+#### `remove_arena_file`
+
+Arguments: `name`, `file` (a file name ending `.lvz`). A name that is not an
+owner file is `no_such_file`. The zone takes the file out of the arena's
+level files and deletes it. Result as for `add_arena_file`. The event's
+`change` is `{"what": "file_removed", "name"}`.
+
+#### `set_arena_pack`
+
+Arguments: `name`, and either `url` and `sha256`, or `url` `null` (and no
+`sha256`) to remove the arena's owner pack.
+
+An arena has at most one **owner pack**, listed under `Optional` in its
+[`[Packs]`](pack-format.md#zone-declaration) after the packs it had before.
+With `url` `null`, the zone takes the owner pack out of the arena's list, if
+it has one. Otherwise, in order:
+
+1. the fetch, with 4 MiB (4 194 304 bytes) as its limit, the pack limit;
+2. the pack's [archive checks](pack-format.md#archive-checks), with the API
+   version and extension protocol the zone serves (`invalid_pack`, with
+   member `check`, `{"code", "where", "message"}` as the archive check
+   reports them, the same shape as a feature error's `check`);
+3. the manifest has `cosmetic = true` (`not_cosmetic`);
+4. its `pack_id` is not that of another pack the arena lists, and the zone
+   does not already serve a different archive as `<pack_id>-<version>.zip`
+   (`pack_conflict`).
+
+The zone then serves the archive as `<pack_id>-<version>.zip`, as it serves
+any pack, and lists it as the arena's owner pack in place of any earlier one.
+A cosmetic pack is always optional and players may turn it off, so an owner
+pack cannot keep anyone out of an arena. Result `{"arena": <name>, "pack":
+{"id", "version", "sha256"} or null}`. The event's `change` is `{"what":
+"pack", "pack": <the same>}`.
+
+#### `arena_content`
+
+Arguments: `name`. Result:
+
+| Member | Meaning |
+|---|---|
+| `arena` | The name. |
+| `settings` | Each owner setting, in `OwnerSettings` order, `{"section", "key", "type", "value"}`: `type` `{"type": "int", "min", "max"}` or `{"type": "text", "max"}`, and `value` the arena's own value or `null` when its configuration has none. |
+| `map` | `{"name", "size", "sha256"}` of the arena's map file, or `null`. |
+| `pending_map` | The same for a pending map, or `null`. |
+| `files` | The owner files, as `add_arena_file` gives them. |
+| `pack` | The owner pack, `{"id", "version", "sha256"}`, or `null`. |
+
+A record whose arena does not exist yet (one that is `requested`) has no
+values, map, files or pack. `arena_content` works in every state of the
+record, changes nothing and is not counted by `WritesPerMinute`.
 
 ## Errors
 
@@ -1213,10 +1492,16 @@ Errors in `res` and the handshake, carried in [error objects](#error-objects):
 | `blocked` | The zone is blocked after a failed rollback until its operator clears it. |
 | `name_refused` | The name is not a requestable name, or it is reserved. Since 0.3.0. |
 | `name_taken` | The name clashes with an arena or a record. |
-| `limit_reached` | A request limit of the policy is reached; `limit` says which, `"per_player"` or `"per_day"`. |
+| `limit_reached` | A limit of the policy is reached; `limit` says which, `"per_player"` or `"per_day"`, or since 0.4.0 `"per_minute"` or `"files"`. |
 | `wrong_state` | The record is not in a state the op acts on, or a transfer names the owner. |
 | `unknown_player` | The zone knows no player of that name. |
 | `occupied` | Players are in the arena. |
+| `bad_value` | A setting's value does not fit its type; `section` and `key` say which. Since 0.4.0. |
+| `invalid_file` | A fetched map or level file fails its check. |
+| `invalid_pack` | A fetched pack fails its archive checks; `check` says how. |
+| `not_cosmetic` | The pack's manifest does not say `cosmetic = true`. |
+| `pack_conflict` | The arena lists another pack with that id, or the zone serves a different archive under that name. |
+| `no_such_file` | The arena has no owner file of that name. |
 
 Errors the [harness operations](#harness-operations) report, as the
 conformance vectors expect them:
@@ -1264,9 +1549,8 @@ The vectors drive six pure functions, so a harness needs no network.
   - `in_flight`: requests already in progress (0 when absent);
   - `request`: a `req` frame.
 
-  Result: the `res` frame. `ops` in `zone_info` is the twenty-two ops of
-  this page, in the order of their headings (the reserved [owner
-  writes](#owner-writes) are not among them). A `zone_info` case whose `scopes`
+  Result: the `res` frame. `ops` in `zone_info` is the twenty-eight ops of
+  this page, in the order of their headings. A `zone_info` case whose `scopes`
   include `features` also has the feature op inputs `server`, `installed`
   and `modules` below, from which the zone reports `server_api`,
   `capabilities` and `modules` (each installed feature's module, and the
@@ -1324,14 +1608,42 @@ The vectors drive six pure functions, so a harness needs no network.
   `owner_list`, read as the zone reads `[Features] OwnerMay` and `OwnerList`
   (so `"any"` reports `"none"`), whether or not `scopes` include `features`. An arena is occupied when its `players` is above 0.
 
-  An op the zone does not implement, the [owner writes](#owner-writes)
-  included, is answered with the `res` frame alone. Each `arena_event`
+  An op the zone does not implement is answered with the `res` frame alone. Each `arena_event`
   frame has `record`, as [0.3.1](#log-and-events) sends it. The result of
   an arena op is `{"frames": [...], "after": {"records",
   "events"}}`: the `res` frame and the `arena_event` frames the zone sends
   on that connection, in order; the zone's records afterwards, sorted by
   name; and the events the op appended, oldest first (`[]` for an op that
   changed nothing or failed).
+
+  For an [owner write](#owner-writes) and `arena_content`, the input may
+  also have:
+  - in `policy`, `owner_writes` and `owner_settings` as the configuration's
+    text (default `""`), `writes_per_minute`, `map_max_bytes`, `files_max`
+    and `file_max_bytes` (the defaults when absent), and `sources`, a list of
+    origins (the Foundation site when absent);
+  - on each arena, `owner_files`, a list of `{"name", "data_hex"}` (default
+    `[]`); `pending_map`, `{"name", "data_hex"}` or `null` (default); `packs`,
+    the ids of the other packs the arena lists (default `[]`); and
+    `owner_pack`, `{"id", "version", "sha256"}` or `null` (default). An
+    arena's `settings` are its own configuration, and its `level_files` are
+    those it had before its owner files;
+  - `served_packs`: archive name (`<pack_id>-<version>.zip`) → SHA-256 of the
+    packs the zone serves (default `{}`);
+  - `fetch` as for the feature ops, where a url may also give
+    `{"data_hex"}`, the response's bytes;
+  - `arena_changes`: whether this connection's `ready` had it `true`
+    (default `false`).
+
+  Packs are checked as pack-format's `validate_archive` checks them, with its
+  default `api_version` and `ext_protocol`. A set value replaces the arena's
+  setting whose section and key match without regard to case, or is added,
+  written as `OwnerSettings` writes it; `null` removes it. The result is
+  then `{"frames": [...], "after": {"records", "events", "content"}}`, where
+  `content` is what `arena_content` would answer for the arena afterwards,
+  and `null` when the answer is an error from steps 1 to 5 of [Authorizing a
+  request](#authorizing-a-request). `catch_up` and
+  `arena_log` cases may have `changed` events in `log`.
 
 ## Security considerations
 
@@ -1405,6 +1717,19 @@ it can check for itself.
   never carries `zonelink_features` or `zonelink_arenas`; an owner can put
   code on the server only through features the operator listed, by the same
   checks as a sysop.
+- **Owners write only what the operator allows.** Owner writes are off
+  until the operator lists them, and then reach only the owner's arena:
+  settings on the operator's list, each checked by its type and never a
+  denied one; a map and level files fetched from `[Arenas] Sources`, pinned
+  by SHA-256 (and size, for maps and level files), checked as their formats before anything is
+  written, and named only by a short alphabet; and a cosmetic pack, which
+  passes every archive check, is always optional for players, and runs in
+  the client's sandbox like any pack. A cosmetic pack's flag is its own
+  claim ([cosmetic packs](pack-format.md#cosmetic-packs)), so a zone that
+  does not want owners' scripts to run in its clients leaves `pack` off
+  `OwnerWrites`. Writes are limited per minute, swapped in whole, and each
+  one is in the public log, so staff can see what changed and suspend an
+  arena at once.
 - **The log is public.** Pitches, owners, decisions and reasons are shown
   to everyone, so a site SHOULD tell a player so before they request, and
   staff SHOULD write reasons fit to be read by the player.
@@ -1414,6 +1739,21 @@ it can check for itself.
 
 ## Changes
 
+- **0.4.0** — [Owner writes](#owner-writes): `set_arena_settings`,
+  `set_arena_map`, `add_arena_file`, `remove_arena_file` and
+  `set_arena_pack`, and the read op `arena_content`; the [owner
+  policy](#owner-policy) (`OwnerWrites`, `OwnerSettings`, `WritesPerMinute`,
+  `MapMaxBytes`, `FilesMax`, `FileMaxBytes`, `[Arenas] Sources`) and its
+  report in `zone_info`; the map and level file checks; the event kind
+  `changed` and its `change`; `ready`'s `arena_changes` and `arena_log`'s
+  `with_changes`; owners may read their arena with `get_settings`, `get_map`
+  and `list_files`; the codes `bad_value`, `invalid_file`, `invalid_pack`,
+  `not_cosmetic`, `pack_conflict` and `no_such_file`, and the `limit`s
+  `per_minute` and `files`. The names 0.3.0 reserved stand, so the level-file
+  write is `add_arena_file`. A minor version: everything is new within the
+  scope `arenas` and off until the operator allows it, and a 0.3 site sees
+  the new ops in `hello`, ignores the new members of `zone_info`, and never
+  gets a `changed` event, since it does not send `arena_changes`.
 - **0.3.1** — `arena_event` carries `record`, the arena's record when the
   frame is sent, outside `event`, so the public log is unchanged. `ready`
   carries the optional `arena_after`, and the zone [catches the site
