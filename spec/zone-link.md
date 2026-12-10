@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.7.0
+version: 0.8.0
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link]
 errors: [malformed, oversize, unknown_type]
@@ -704,10 +704,13 @@ two and stops. Each problem stops the op at once.
    1. the bundle's [checks](feature-bundle.md#checking-a-bundle):
       `invalid_bundle`;
    2. its `id` and `version` equal the request's: `bundle_mismatch`;
-   3. it [resolves](feature-bundle.md#resolving-against-a-zone) against the
+   3. since 0.8.0, its pack, if it has one, has a `pack_id` that does not
+      start with `owner.`, which [owner packs](#owner-pack-ids) keep for
+      themselves: `pack_conflict`;
+   4. it [resolves](feature-bundle.md#resolving-against-a-zone) against the
       zone, for the scope asked: `unmet`;
-   4. the settings, as [Settings](#settings) says: `bad_settings`;
-   5. with a module, for each arena it will run in, its main chunk compiles
+   5. the settings, as [Settings](#settings) says: `bad_settings`;
+   6. with a module, for each arena it will run in, its main chunk compiles
       and runs in a **throwaway host**: one with the arena's map and the
       settings it will have, that delivers no events and sends nothing to
       anyone. A compile error, an error in the main chunk or an overrun is
@@ -720,7 +723,7 @@ two and stops. Each problem stops the op at once.
    were loaded in a throwaway host at `checking`, and count as started.
 
 A bundle without a module, such as a [pack-only
-bundle](feature-bundle.md#pack-only-bundles), skips 2.5 and has nothing to
+bundle](feature-bundle.md#pack-only-bundles), skips 2.6 and has nothing to
 start: its `starting` stage ends at once.
 
 ### Settings
@@ -1483,8 +1486,10 @@ it has one. Otherwise, in order:
 3. the pack has no file under `scripts/` and its manifest no `entry`
    (`has_scripts`);
 4. the manifest has `cosmetic = true` (`not_cosmetic`);
-5. its `pack_id` is not that of another pack the arena lists, and the zone
-   does not already serve a different archive as `<pack_id>-<version>.zip`
+5. since 0.8.0, its `pack_id` starts with `owner.<name>.`, `<name>` the
+   arena's name, and has more after it ([Owner pack ids](#owner-pack-ids));
+   it is not that of another pack the arena lists; and the zone does not
+   already serve a different archive as `<pack_id>-<version>.zip`
    (`pack_conflict`).
 
 The zone then serves the archive as `<pack_id>-<version>.zip` and lists it
@@ -1496,6 +1501,32 @@ pack cannot keep anyone out of an arena, and with no scripts it runs nothing
 in their clients. Result `{"arena": <name>, "pack":
 {"id", "version", "sha256"} or null}`. The event's `change` is `{"what":
 "pack", "pack": <the same>}`.
+
+##### Owner pack ids
+
+Since 0.8.0 the pack ids that start with `owner.` are kept for owner packs.
+An owner pack's `pack_id` starts with `owner.<arena>.`, `<arena>` the name
+of its arena as results write it (in lower case), and has at least one more
+character: `owner.skyhall.banner` for the arena `skyhall`. An arena name is
+at most 15 characters, so the prefix leaves at least 42 of a pack id's 64.
+
+Nothing else uses the prefix: no feature bundle's pack, no pack in a site's
+catalogue, no `[Packs]` entry of a zone's own configuration, global or of an
+arena (other than an owner arena's owner pack, which the zone lists itself),
+and no pack that a module's configuration names. A zone refuses with
+`pack_conflict`:
+
+- a feature whose pack has the prefix, at stage `checking` of
+  `install_feature`, `update_feature`, `check_feature` and
+  `install_arena_feature`;
+- an owner pack whose `pack_id` does not start with its own arena's prefix,
+  at step 5 of `set_arena_pack`.
+
+A zone serves and finds packs by id, and modules and other packs look them
+up by id too. With the prefix kept apart, an owner pack can never take the
+id of a feature's pack, whether that feature is installed yet or not, and
+holders of an owner's pack are never taken for holders of a feature's; and
+one owner's pack can never take another arena's.
 
 #### `arena_content`
 
@@ -1704,7 +1735,9 @@ Then the [stages](#stages), with a `progress` frame as each begins:
   hash and `[Features] Keys` as they are now (`signature_rejected`).
 - **`checking`**, for scope `"arena"` and this arena, in this order: the
   bundle's checks (`invalid_bundle`); its `id` and `version`
-  (`bundle_mismatch`); it has an `[owner]` table (`not_for_owners`); it
+  (`bundle_mismatch`); it has an `[owner]` table (`not_for_owners`); since
+  0.8.0, only when the feature is not yet installed, its pack's id does not
+  start with `owner.` (`pack_conflict`, [Owner pack ids](#owner-pack-ids)); it
   resolves against the zone, only when the feature is not yet installed
   (`unmet`); the settings, as [Owner feature
   settings](#owner-feature-settings) says (`bad_settings`); and the
@@ -1960,7 +1993,7 @@ Errors in `res` and the handshake, carried in [error objects](#error-objects):
 | `invalid_pack` | A fetched pack fails its archive checks; `check` says how. |
 | `has_scripts` | The pack has scripts; an owner pack may not. |
 | `not_cosmetic` | The pack's manifest does not say `cosmetic = true`. |
-| `pack_conflict` | The arena lists another pack with that id, or the zone serves a different archive under that name. |
+| `pack_conflict` | The arena lists another pack with that id, or the zone serves a different archive under that name. Since 0.8.0 also a pack id that breaks the [owner pack id](#owner-pack-ids) rule: a feature's pack that starts with `owner.`, or an owner pack that does not start with its own arena's `owner.<arena>.`. |
 | `no_such_file` | The arena has no owner file of that name. |
 | `owner_route_removed` | An owner sent a feature op; since 0.5.0 owners use the [owner feature ops](#owner-features). |
 | `not_for_owners` | The bundle has no `[owner]` table, so its publisher does not allow owners to install it. |
@@ -2256,6 +2289,18 @@ it can check for itself.
   configuration, or denies those keys too.
 
 ## Changes
+
+- **0.8.0** — [Owner pack ids](#owner-pack-ids): pack ids that start with
+  `owner.` are kept for owner packs. An owner pack's id starts with
+  `owner.<arena>.`, its own arena's name (`pack_conflict` at step 5 of
+  `set_arena_pack` otherwise), and no feature's pack, catalogue pack, zone
+  `[Packs]` entry or module configuration uses the prefix: a zone refuses a
+  feature whose pack has it with `pack_conflict` at stage `checking` (new
+  step 2.3; the later checking steps move down one), so an owner pack can
+  never take the id of a feature's pack, installed or not. Vectors in
+  `owner-packs.json`; the owner packs of the `arenas.json` vectors now have
+  their arena's prefix. A minor version: an owner pack id a 0.7 zone took
+  may now be refused, and owners upload it again under the prefix.
 
 - **0.7.0** — `zone_info` may have `play_url`: where a player plays in the
   zone from a web page, from the zone's `[ZoneLink] PlayUrl` (no default), so

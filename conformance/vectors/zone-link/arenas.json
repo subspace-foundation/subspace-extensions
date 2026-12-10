@@ -141465,13 +141465,13 @@
           "args": {
             "name": "skyhall",
             "url": "https://subspacefoundation.com/uploads/skin.zip",
-            "sha256": "ddf942eee975be78d635b4094228cabb51d8ac77e9f69e551626d3d30e62acb4"
+            "sha256": "2bf215259d2ec36a69b21396576d4e191888efea4922c322655a5eec0f3894fe"
           }
         },
         "arena_changes": true,
         "fetch": {
           "https://subspacefoundation.com/uploads/skin.zip": {
-            "archive_file": "zone-link/example.owner-skin-1.0.0.zip"
+            "archive_file": "zone-link/owner.skyhall.skin-1.0.0.zip"
           }
         }
       },
@@ -141484,9 +141484,9 @@
               "ok": {
                 "arena": "skyhall",
                 "pack": {
-                  "id": "example.owner-skin",
+                  "id": "owner.skyhall.skin",
                   "version": "1.0.0",
-                  "sha256": "ddf942eee975be78d635b4094228cabb51d8ac77e9f69e551626d3d30e62acb4"
+                  "sha256": "2bf215259d2ec36a69b21396576d4e191888efea4922c322655a5eec0f3894fe"
                 }
               }
             },
@@ -141503,9 +141503,9 @@
                 "change": {
                   "what": "pack",
                   "pack": {
-                    "id": "example.owner-skin",
+                    "id": "owner.skyhall.skin",
                     "version": "1.0.0",
-                    "sha256": "ddf942eee975be78d635b4094228cabb51d8ac77e9f69e551626d3d30e62acb4"
+                    "sha256": "2bf215259d2ec36a69b21396576d4e191888efea4922c322655a5eec0f3894fe"
                   }
                 }
               },
@@ -141582,9 +141582,9 @@
                 "change": {
                   "what": "pack",
                   "pack": {
-                    "id": "example.owner-skin",
+                    "id": "owner.skyhall.skin",
                     "version": "1.0.0",
-                    "sha256": "ddf942eee975be78d635b4094228cabb51d8ac77e9f69e551626d3d30e62acb4"
+                    "sha256": "2bf215259d2ec36a69b21396576d4e191888efea4922c322655a5eec0f3894fe"
                   }
                 }
               }
@@ -141636,9 +141636,9 @@
                 }
               ],
               "pack": {
-                "id": "example.owner-skin",
+                "id": "owner.skyhall.skin",
                 "version": "1.0.0",
-                "sha256": "ddf942eee975be78d635b4094228cabb51d8ac77e9f69e551626d3d30e62acb4"
+                "sha256": "2bf215259d2ec36a69b21396576d4e191888efea4922c322655a5eec0f3894fe"
               },
               "features": []
             }
@@ -142004,17 +142004,17 @@
           "args": {
             "name": "skyhall",
             "url": "https://subspacefoundation.com/uploads/skin.zip",
-            "sha256": "ddf942eee975be78d635b4094228cabb51d8ac77e9f69e551626d3d30e62acb4"
+            "sha256": "2bf215259d2ec36a69b21396576d4e191888efea4922c322655a5eec0f3894fe"
           }
         },
         "arena_changes": true,
         "fetch": {
           "https://subspacefoundation.com/uploads/skin.zip": {
-            "archive_file": "zone-link/example.owner-skin-1.0.0.zip"
+            "archive_file": "zone-link/owner.skyhall.skin-1.0.0.zip"
           }
         },
         "served_packs": {
-          "example.owner-skin-1.0.0.zip": "ddf942eee975be78d635b4094228cabb51d8ac77e9f69e551626d3d30e62acb4"
+          "owner.skyhall.skin-1.0.0.zip": "2bf215259d2ec36a69b21396576d4e191888efea4922c322655a5eec0f3894fe"
         }
       },
       "expect": {
@@ -142026,9 +142026,9 @@
               "ok": {
                 "arena": "skyhall",
                 "pack": {
-                  "id": "example.owner-skin",
+                  "id": "owner.skyhall.skin",
                   "version": "1.0.0",
-                  "sha256": "ddf942eee975be78d635b4094228cabb51d8ac77e9f69e551626d3d30e62acb4"
+                  "sha256": "2bf215259d2ec36a69b21396576d4e191888efea4922c322655a5eec0f3894fe"
                 }
               }
             },
@@ -142045,9 +142045,9 @@
                 "change": {
                   "what": "pack",
                   "pack": {
-                    "id": "example.owner-skin",
+                    "id": "owner.skyhall.skin",
                     "version": "1.0.0",
-                    "sha256": "ddf942eee975be78d635b4094228cabb51d8ac77e9f69e551626d3d30e62acb4"
+                    "sha256": "2bf215259d2ec36a69b21396576d4e191888efea4922c322655a5eec0f3894fe"
                   }
                 }
               },
@@ -142124,9 +142124,9 @@
                 "change": {
                   "what": "pack",
                   "pack": {
-                    "id": "example.owner-skin",
+                    "id": "owner.skyhall.skin",
                     "version": "1.0.0",
-                    "sha256": "ddf942eee975be78d635b4094228cabb51d8ac77e9f69e551626d3d30e62acb4"
+                    "sha256": "2bf215259d2ec36a69b21396576d4e191888efea4922c322655a5eec0f3894fe"
                   }
                 }
               }
@@ -142178,9 +142178,9 @@
                 }
               ],
               "pack": {
-                "id": "example.owner-skin",
+                "id": "owner.skyhall.skin",
                 "version": "1.0.0",
-                "sha256": "ddf942eee975be78d635b4094228cabb51d8ac77e9f69e551626d3d30e62acb4"
+                "sha256": "2bf215259d2ec36a69b21396576d4e191888efea4922c322655a5eec0f3894fe"
               },
               "features": []
             }
@@ -142546,17 +142546,17 @@
           "args": {
             "name": "skyhall",
             "url": "https://subspacefoundation.com/uploads/skin.zip",
-            "sha256": "ddf942eee975be78d635b4094228cabb51d8ac77e9f69e551626d3d30e62acb4"
+            "sha256": "2bf215259d2ec36a69b21396576d4e191888efea4922c322655a5eec0f3894fe"
           }
         },
         "arena_changes": true,
         "fetch": {
           "https://subspacefoundation.com/uploads/skin.zip": {
-            "archive_file": "zone-link/example.owner-skin-1.0.0.zip"
+            "archive_file": "zone-link/owner.skyhall.skin-1.0.0.zip"
           }
         },
         "served_packs": {
-          "example.owner-skin-1.0.0.zip": "f3b1fa9e79f24d6cc9d4d9834473f4d294a676259cbd89e7dabeeed3b90cd544"
+          "owner.skyhall.skin-1.0.0.zip": "f3b1fa9e79f24d6cc9d4d9834473f4d294a676259cbd89e7dabeeed3b90cd544"
         }
       },
       "expect": {
@@ -142681,7 +142681,7 @@
     },
     {
       "id": "ow-pack-listed",
-      "description": "The arena already lists a pack with that id: pack_conflict.",
+      "description": "The arena's configuration already lists a pack with that id: pack_conflict.",
       "section": "set_arena_pack",
       "op": "answer",
       "input": {
@@ -142802,7 +142802,7 @@
               "level_files": [],
               "owner_files": [],
               "packs": [
-                "example.owner-skin"
+                "owner.meadow.skin"
               ],
               "owner_pack": null
             }
@@ -143039,13 +143039,13 @@
           "args": {
             "name": "meadow",
             "url": "https://subspacefoundation.com/uploads/skin.zip",
-            "sha256": "ddf942eee975be78d635b4094228cabb51d8ac77e9f69e551626d3d30e62acb4"
+            "sha256": "a74ac46eb905cebc7a3d10dbc7cac5d437342557afb8a26e59a7b858590eb172"
           }
         },
         "arena_changes": true,
         "fetch": {
           "https://subspacefoundation.com/uploads/skin.zip": {
-            "archive_file": "zone-link/example.owner-skin-1.0.0.zip"
+            "archive_file": "zone-link/owner.meadow.skin-1.0.0.zip"
           }
         }
       },
@@ -145208,9 +145208,9 @@
                 "example.zone-hud"
               ],
               "owner_pack": {
-                "id": "example.owner-skin",
+                "id": "owner.skyhall.skin",
                 "version": "1.0.0",
-                "sha256": "ddf942eee975be78d635b4094228cabb51d8ac77e9f69e551626d3d30e62acb4"
+                "sha256": "2bf215259d2ec36a69b21396576d4e191888efea4922c322655a5eec0f3894fe"
               }
             },
             {
