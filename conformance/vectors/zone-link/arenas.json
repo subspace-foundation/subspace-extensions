@@ -39730,9 +39730,7 @@
               "id": "r1",
               "error": {
                 "code": "owner_route_removed",
-                "message": "",
-                "stage": null,
-                "rolled_back": false
+                "message": ""
               }
             }
           ],
