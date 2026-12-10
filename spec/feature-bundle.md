@@ -295,13 +295,14 @@ version defines three kinds of entry:
 
 `type` is required. A `choice` entry has exactly `type` and `from`, a
 `point` entry only `type`, and a `path` entry `type` and any of `min` and
-`max`. The **map-bound pack choices** are the `point` and `path` ones; a
-pack choice is a
-setting of the bundle, alongside the module's settings, if it has any: an
-install or configure request names it by its key, a zone keeps its value as
-for any setting, and the value is always one of the choices, or a place on
-the map within its range, never text the zone passes on unchecked. How the zone stores it and tells the pack is for
-the [zone link](zone-link.md) and [pack settings](pack-settings.md) pages.
+`max`. The **map-bound pack choices** are the `point` and `path` ones.
+
+A pack choice is a setting of the bundle, alongside the module's settings,
+if it has any: an install or configure request names it by its key, a zone
+keeps its value as for any setting, and the value is always one of the
+choices, or a place on the map within its range, never text the zone
+passes on unchecked. How the zone stores it and tells the pack is for the
+[zone link](zone-link.md) and [pack settings](pack-settings.md) pages.
 `[migrate]` does not rename or drop a pack choice.
 
 It is checked:
