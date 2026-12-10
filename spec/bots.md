@@ -1,9 +1,9 @@
 ---
 id: bots
 title: Bots DATA messages
-version: 0.1.0
+version: 0.2.0
 status: draft
-ops: [decode, encode, check_name]
+ops: [decode, encode, check_name, who_plays]
 errors: [truncated, unknown_msg, malformed, too_many, bad_name]
 ---
 
@@ -11,7 +11,10 @@ errors: [truncated, unknown_msg, malformed, too_many, bad_name]
 
 Bots is a pack for running bots in an arena. A window in the game lists the
 arena's bots, and a player the server trusts to manage bots there adds one
-(its ship, behaviour, team and name), removes one, or removes them all. The
+(its ship, behaviour, team, priority and name), changes its team or priority,
+sets how many players a team fields, removes one, or removes them all. Bots
+[make room for pilots](#making-room-for-pilots): when pilots fill a team, its
+lowest-priority bots step aside, and they come back when the pilots go. The
 server alone decides who may, starts each bot as a pilot that logs in like any
 other, and takes it out again. This page defines the bytes the pack's client
 script and the server's bot-control module exchange inside
@@ -31,6 +34,11 @@ A bot is an ordinary pilot to every client: it has a name, a ship and a team,
 and it flies and fires as players do. A classic client sees it as a player and
 needs nothing from this page.
 
+0.2.0 changes the bytes of `ADD_REQ` and `LIST` (see [Changes](#changes)).
+The pack's client script and the server's module MUST speak the same version
+of this page; a server offers the pack whose version matches its module, so a
+client that holds the server's pack always does.
+
 ## Payload
 
 The first byte of every payload is the message type. Bytes after the fields a
@@ -38,7 +46,14 @@ message defines are ignored, as in
 [extension message bodies](extension-packet.md#message-bodies). Numbers are
 little-endian. A name is a length byte followed by that many bytes, each a
 printable ASCII character (`0x20` to `0x7E`); any other byte in a name is
-`malformed`.
+`malformed`. Decoding checks only that: whether a name obeys the [name
+rules](#bot-names) is the server's question (`RESULT` code 4) and
+`check_name`'s.
+
+Fields are read in the order the tables give them, and each is checked as it
+is read: the first field that is out of range, or that the payload ends
+before, gives the error. So a `LIST` whose `count` is 17 is `too_many` even
+when nothing follows it.
 
 | Type | Name | Direction |
 |---|---|---|
@@ -46,20 +61,42 @@ printable ASCII character (`0x20` to `0x7E`); any other byte in a name is
 | `0x02` | `ADD_REQ` | C2S |
 | `0x03` | `REMOVE_REQ` | C2S |
 | `0x04` | `REMOVE_ALL_REQ` | C2S |
+| `0x05` | `SET_REQ` | C2S |
+| `0x06` | `MATCH_REQ` | C2S |
 | `0x10` | `LIST` | S2C |
 | `0x11` | `RESULT` | S2C |
 
 An unknown type is `unknown_msg`: the receiver ignores it.
 
 **Ships and behaviours.** A `ship` is 1 (Warbird) to 8 (Shark); 0 and values
-over 8 are `malformed` (a bot never spectates). A `behaviour` is one of:
+over 8 are `malformed` (a bot never spectates by choice). A `behaviour` is one
+of:
 
 | Value | Name | What the bot does |
 |---|---|---|
 | 1 | `idle` | Stays in its ship where it entered, and does not fire. |
-| 2 | `roam` | Flies about the arena and fires. |
+| 2 | `roam` | Flies about the arena and fires at enemies it meets. |
+| 3 | `chase` | Flies at the nearest enemy and fires at it. With no enemy in the arena, it roams. |
+| 4 | `patrol` | Flies to each of its waypoints in turn and, after the last, to the first again, round and round, and fires at enemies it meets on the way without leaving its route to follow them. |
+| 5 | `guard` | Stays in its region. It flies at the nearest enemy inside the region and fires at it; when none is inside, it waits in the region, and it goes back there whenever it is outside. |
 
-Any other value is `malformed` in this version.
+Any other value is `malformed`. An **enemy** is a pilot in a ship, bot or not,
+on another team than the bot's. "Nearest" is by distance in the arena, the
+server's own measure; between two at the same distance the server chooses.
+How a bot flies, aims and fires is the server's choice: this page says what it
+goes for, not how well.
+
+**Teams and priority.** A `team` is a frequency, 0–9999; more is `malformed`.
+A `priority` is 1–9; 0, or more than 9, is `malformed`. When a team has no room for
+all its bots, lower priorities step aside first (see [Making room for
+pilots](#making-room-for-pilots)).
+
+**Waypoints and regions.** A waypoint is a tile, `x` and `y` each 0–1023 (u16;
+more is `malformed`). A `patrol` bot has 1 to 16 waypoints, in the order it
+flies them; with one, it holds that tile. A `guard` bot names one region of
+the arena's map, 1–32 printable ASCII characters, as the map names it (map
+region names are compared exactly). A waypoint on a wall is flown as near as
+the bot can get.
 
 ### `LIST_REQ` (C2S, 0x01)
 
@@ -81,16 +118,28 @@ the pack does not poll.
 |---|---|---|---|---|
 | 0 | 1 | u8 | `type` | `0x02` |
 | 1 | 1 | u8 | `ship` | 1–8. |
-| 2 | 1 | u8 | `behaviour` | 1 or 2. |
-| 3 | 2 | u16 | `team` | The team (frequency), 0–9999. More is `malformed`. |
-| 5 | 1 | u8 | `len` | The name's length, 0–20. More is `malformed`. 0 asks the server to choose a name. |
-| 6 | `len` | ASCII | `name` | The bot's name. |
+| 2 | 1 | u8 | `behaviour` | 1–5. |
+| 3 | 2 | u16 | `team` | 0–9999. |
+| 5 | 1 | u8 | `priority` | 1–9. |
+| 6 | 1 | u8 | `len` | The name's length, 0–20. More is `malformed`. 0 asks the server to choose a name. |
+| 7 | `len` | ASCII | `name` | The bot's name. |
+| | | | `route` | Only for `patrol`: a u8 `count`, 1–16 (0, or more than 16, is `malformed`), then `count` waypoints, each u16 `x` and u16 `y`. |
+| | | | `region` | Only for `guard`: a u8 length, 1–32 (0, or more than 32, is `malformed`), then the region's name. |
+
+The route or region follows the name directly. The other behaviours have
+neither.
 
 ```
-02 03 02 01 00 07 53 70 61 72 72 6f 77
-               ADD_REQ, Spider, roam, team 1, "Sparrow"
-02 01 01 00 00 00
-               ADD_REQ, Warbird, idle, team 0, the server picks the name
+02 03 02 01 00 05 07 53 70 61 72 72 6f 77
+               ADD_REQ, Spider, roam, team 1, priority 5, "Sparrow"
+02 01 01 00 00 05 00
+               ADD_REQ, Warbird, idle, team 0, priority 5, the server picks the name
+02 02 04 02 00 08 04 45 64 67 65 02 0a 00 14 00 c8 00 14 00
+               ADD_REQ, Javelin, patrol, team 2, priority 8, "Edge",
+               route (10, 20) then (200, 20)
+02 05 05 00 00 03 00 04 62 61 73 65
+               ADD_REQ, Leviathan, guard, team 0, priority 3, the server
+               picks the name, region "base"
 ```
 
 ### `REMOVE_REQ` (C2S, 0x03)
@@ -117,35 +166,72 @@ the pack does not poll.
 
 Removes every bot in the requester's arena.
 
+### `SET_REQ` (C2S, 0x05)
+
+| Offset | Size | Type | Field | Meaning |
+|---|---|---|---|---|
+| 0 | 1 | u8 | `type` | `0x05` |
+| 1 | 1 | u8 | `len` | The name's length, 1–20. 0, or more than 20, is `malformed`. |
+| 2 | `len` | ASCII | `name` | The bot, as `LIST` names it. |
+| 2+`len` | 2 | u16 | `team` | Its new team, 0–9999. |
+| 4+`len` | 1 | u8 | `priority` | Its new priority, 1–9. |
+
+Sets both; to change one, a pack sends the other as `LIST` has it. Ship,
+behaviour, route and region stay as added; to change them, a pack removes the
+bot and adds it again.
+
+```
+05 07 53 70 61 72 72 6f 77 02 00 08
+               SET_REQ, "Sparrow", team 2, priority 8
+```
+
+### `MATCH_REQ` (C2S, 0x06)
+
+| Offset | Size | Type | Field | Meaning |
+|---|---|---|---|---|
+| 0 | 1 | u8 | `type` | `0x06` |
+| 1 | 2 | u16 | `team` | 0–9999. |
+| 3 | 1 | u8 | `size` | The team's **match size**, 1–16: how many players it fields, pilots and bots together. 0 removes the team's match size. More than 16 is `malformed`. |
+
+```
+06 02 00 04    MATCH_REQ, team 2 fields 4
+06 02 00 00    MATCH_REQ, team 2 has no match size
+```
 ### `LIST` (S2C, 0x10)
 
 | Offset | Size | Type | Field | Meaning |
 |---|---|---|---|---|
 | 0 | 1 | u8 | `type` | `0x10` |
 | 1 | 1 | u8 | `flags` | Bit 0 (`manage`): the receiver may add and remove bots here. Other bits are 0 in this version and ignored when read. |
-| 2 | 1 | u8 | `max` | The most bots this arena takes now, 0–16. More is `malformed`. |
+| 2 | 1 | u8 | `max` | The most bots this arena takes now, 0–16: the arena's own limit, or fewer when the zone's total leaves less room (see [Limits](#limits)). More is `malformed`. |
 | 3 | 1 | u8 | `count` | The bots that follow, 0–16. More is `too_many`. |
 | 4 | … | | `bots` | `count` entries, below. |
+| | 1 | u8 | `matches` | The match sizes that follow, 0–8. More is `too_many`. |
+| | … | | | `matches` entries, each u16 `team` (0–9999) and u8 `size` (1–16; anything else is `malformed`), in increasing order of team; a team twice, or out of order, is `malformed`. |
 
-Each entry:
+Each bot entry:
 
 | Size | Type | Field | Meaning |
 |---|---|---|---|
-| 1 | u8 | `state` | 1 `joining` (started, not in the arena yet), 2 `playing`, 3 `leaving`. Anything else is `malformed`. |
+| 1 | u8 | `state` | 1 `joining` (started, not in the arena yet), 2 `playing`, 3 `leaving` (stepping aside: spectating, still in the arena), 4 `waiting` (kept, out of the arena until its team has room). Anything else is `malformed`. |
 | 1 | u8 | `ship` | 1–8. |
-| 1 | u8 | `behaviour` | 1 or 2. |
+| 1 | u8 | `behaviour` | 1–5. |
 | 2 | u16 | `team` | 0–9999. |
+| 1 | u8 | `priority` | 1–9. |
 | 1 | u8 | `len` | 1–20. |
 | `len` | ASCII | `name` | The bot's name. |
 
-Entries come in the order the bots were added. At most 16 entries of at most
-26 bytes each, after the 4-byte head, keep a `LIST` within one `DATA` frame.
+Entries come in the order the bots were added. Routes and regions are not
+listed. At most 16 entries of at most 27 bytes each after the 4-byte head,
+and 8 match sizes of 3 bytes each after the count byte, make at most 461
+bytes: a `LIST` fits one `DATA` frame.
 
 ```
-10 01 08 01 02 03 02 01 00 07 53 70 61 72 72 6f 77
+10 01 08 01 02 03 02 01 00 05 07 53 70 61 72 72 6f 77 00
                LIST, manage, max 8, one bot: playing, Spider, roam,
-               team 1, "Sparrow"
-10 00 08 00    LIST, read only, max 8, no bots
+               team 1, priority 5, "Sparrow"; no match sizes
+10 00 08 00 01 02 00 04
+               LIST, read only, max 8, no bots; team 2 fields 4
 ```
 
 ### `RESULT` (S2C, 0x11)
@@ -153,9 +239,9 @@ Entries come in the order the bots were added. At most 16 entries of at most
 | Offset | Size | Type | Field | Meaning |
 |---|---|---|---|---|
 | 0 | 1 | u8 | `type` | `0x11` |
-| 1 | 1 | u8 | `request` | The type of the request answered: `0x01` to `0x04`. Anything else is `malformed`. |
-| 2 | 1 | u8 | `code` | The answer (below). Values over 7 are reported as is. |
-| 3 | 2 | u16 | `seconds` | Optional: for code 2, the seconds until the player may ask again. |
+| 1 | 1 | u8 | `request` | The type of the request answered: `0x01` to `0x06`. Anything else is `malformed`. |
+| 2 | 1 | u8 | `code` | The answer (below). Values over 10 are reported as is. |
+| 3 | 2 | u16 | `seconds` | Optional: the seconds until the player may ask again. A server writes it only with code 2. |
 
 | Code | Meaning |
 |---|---|
@@ -167,8 +253,12 @@ Entries come in the order the bots were added. At most 16 entries of at most
 | 5 | Name taken: a player or a bot already has the name. |
 | 6 | No such bot in this arena. |
 | 7 | Unavailable: the server cannot start bots now. |
+| 8 | No such region: the arena's map has no region of that name. |
+| 9 | Too many match sizes: the arena already has 8 teams with one. |
+| 10 | Bad team: the team is the server's spectator frequency. |
 
-`seconds` is present when the payload has at least 5 bytes.
+`seconds` is present when the payload has at least 5 bytes, whatever the
+code; a payload of 4 bytes has no `seconds` and is not `truncated`.
 
 ```
 11 02 00       RESULT for ADD_REQ: done
@@ -196,9 +286,10 @@ a player who is in an arena and holds the pack:
    included: by default 5 within 10 seconds. The request beyond that stops the
    player's requests for 10 seconds by default and is answered with `RESULT`
    code 2 and `seconds` left. During the pause the server drops requests; it
-   MAY answer them with code 2 too. Servers MAY set the three numbers.
-2. **Who may.** `ADD_REQ`, `REMOVE_REQ` and `REMOVE_ALL_REQ` come only from a
-   player who may manage bots in that arena; otherwise `RESULT` code 1, and
+   MAY answer them with code 2 too. Servers MAY set the three numbers. A
+   request the server cannot decode counts too, and is dropped.
+2. **Who may.** Every request but `LIST_REQ` comes only from a player who
+   may manage bots in that arena; otherwise `RESULT` code 1, and
    nothing changes. Who may is the server's choice, but never wider than
    these: staff the server's operator gave that right, and, on a server that
    has arena owners, the arena's owner and those the owner shares it with.
@@ -206,73 +297,172 @@ a player who is in an arena and holds the pack:
    every player in the arena who holds the pack; its `manage` flag says
    whether that player may change anything. The pack shows controls by that
    flag, but the server checks every request itself.
-3. **Caps.** An arena takes at most `max` bots (a server setting, at most 16),
-   and the zone at most a total the server sets. An `ADD_REQ` beyond either is
-   answered with code 3.
+3. **Limits.** An `ADD_REQ` beyond the [limits](#limits) is answered with
+   code 3, or with code 7 when the zone-wide limit is 0.
 4. **Names.** An empty name asks the server to choose a free one that obeys
    the [name rules](#bot-names). A given name that breaks them is answered
    with code 4. A name in use by a player in the zone, by any bot, or by an
    account the server keeps is answered with code 5.
-5. **The bot.** For a valid `ADD_REQ` the server starts the bot as a pilot of
-   its own (how is the server's choice), puts it in the arena, the ship and
-   the team asked for, and answers code 0. The bot logs in under its name with
+5. **The bot.** For a `guard` bot whose region the arena's map does not have,
+   the server answers code 8 and adds nothing. For a valid `ADD_REQ` it adds
+   the bot with the ship, behaviour, team, priority, route or region asked
+   for, and answers code 0. If the bot's team has room for it (see [Making
+   room for pilots](#making-room-for-pilots)), the server starts it as a pilot
+   of its own (how is the server's choice) and puts it in the arena, the ship
+   and the team; otherwise the bot is `waiting`. The bot logs in under its name with
    a credential that only the server issues, that works for one login, and
    that expires if unused (by default after 30 seconds). That login MUST NOT
    be treated as the account of the same name: a bot never has staff rights.
    While the bot exists, any other login under its name MUST be refused.
 6. **Removing.** A `REMOVE_REQ` takes the named bot out of the arena and the
    zone (code 0), or answers code 6 if the arena has no bot of that name.
-   `REMOVE_ALL_REQ` takes out every bot in the arena and answers code 0.
-7. **The list.** The server answers `LIST_REQ` with `LIST`, and after every
-   change to an arena's bots (added, in the arena, removed, gone) sends `LIST`
-   to every player in that arena who holds the pack, each with their own
-   `manage` flag.
-8. **Not population.** Bots SHOULD NOT count as players in what the zone
+   `REMOVE_ALL_REQ` takes out every bot in the arena and answers code 0. A
+   removed bot is gone, waiting or not; the arena's match sizes stay.
+7. **Changing.** A `SET_REQ` for a bot the arena does not have is answered
+   with code 6. Otherwise the server gives the bot its new team and priority
+   and answers code 0; a playing bot moves to its new team at once, and the
+   arena's bots are then placed again as [Making room for
+   pilots](#making-room-for-pilots) says.
+8. **Match sizes.** A `MATCH_REQ` sets or removes one team's match size and
+   answers code 0, after which the arena's bots are placed again. Setting a
+   ninth team's match size is answered with code 9 and changes nothing;
+   changing or removing one that is set never is. Match sizes belong to the
+   arena: a team may have one with no bots on it.
+9. **The list.** The server answers `LIST_REQ` with `LIST`, and after every
+   change to an arena's bots or match sizes (added, changed, in the arena,
+   stepping aside, waiting, back, removed, gone) sends `LIST` to every player
+   in that arena who holds the pack, each with their own `manage` flag.
+10. **Not population.** Bots SHOULD NOT count as players in what the zone
    reports to directory servers and in its counts of players online. A server
    SHOULD remove an arena's bots once no player who is not a bot has been in
    that arena for a while (by default 60 seconds), so bots never keep an arena
    or the zone busy on their own.
 
-A request the server cannot decode is dropped. A server MUST NOT act on
-`LIST` or `RESULT` sent by a client.
+The rules apply in this order, and the first that refuses a request gives
+its code. Bot names in requests are matched without regard to case, as the
+[name rules](#bot-names) compare them. A server whose game has a spectator
+frequency (8025 on classic servers) answers an `ADD_REQ`, `SET_REQ` or
+`MATCH_REQ` for that team with code 10, checked right after rule 2, and
+changes nothing: a bot is never
+put on the spectators' team. A server MUST NOT act on `LIST` or `RESULT`
+sent by a client.
+
+### Limits
+
+A server states two limits, both its own settings:
+
+- **per arena**: the most bots one arena has, at most 16;
+- **zone-wide**: the most bots all arenas have together.
+
+Every bot counts against both from the moment it is added until it is
+removed, `waiting` bots included, so a bot that steps aside can always come
+back. `LIST`'s `max` is the arena's limit, or, when the zone-wide limit leaves
+less room, the arena's bots plus the room left in the zone. A zone-wide limit
+of 0 means bots are off: every `ADD_REQ` is answered with code 7. A
+per-arena limit of 0 means the arena takes no bots (code 3).
+
+Lowering a limit never removes bots: the arena keeps those it has, `max`
+drops to what the limits allow (never below 0), and `ADD_REQ` is answered with
+code 3 until the count is below it. So `max` may be less than `count`;
+decoding does not compare them.
+
+### Making room for pilots
+
+Bots fill a team only as far as pilots leave room. A **pilot** here is a
+player who is not a bot, in the arena and in a ship: spectators never count.
+A server MUST NOT move or spectate a pilot to make room for a bot.
+
+For each team with a match size `size`, the room for bots is `size` less the
+team's pilots, or 0 if that is negative. The team's bots, ordered by priority
+(highest first) and then by when they were added (earliest first), are placed
+so: the first as many as there is room for **play**, and the rest **wait**.
+So when there is too little room, the lowest priority steps aside first, and
+of equal priority the bot added last. A team without a match size has room for
+all its bots, which all play. The [`who_plays`](#operations) op computes this
+placement.
+
+The server places the arena's bots again whenever a pilot enters or leaves a
+ship (changing ship is leaving one and entering another), the arena or a
+team, and after a bot is added, changed or removed, or a
+match size is set or removed:
+
+- A bot that should wait and is in the arena **steps aside**: within 8 seconds
+  it stops fighting and spectates (`leaving`), and 20 to 60 seconds later it
+  leaves the arena (`waiting`).
+- A bot that should wait and is `joining` does not enter: it is `waiting` at
+  once.
+- A bot that should play and is `waiting` **comes back** 3 to 15 seconds
+  later, if it should still play then. One that is `leaving` and should play
+  again goes back into its ship at once.
+- The times are defaults a server MAY change; each wait is chosen at random
+  within its range, so bots that step aside together do not come back
+  together.
+
+A bot that comes back has its ship, behaviour, team, priority and route or
+region as before.
 
 ## Operations
 
 - **`decode`** — input `{ "payload_hex" }`, the `DATA` payload. The result is
   one of:
   - `{ "msg": "list_req" }`;
-  - `{ "msg": "add_req", "ship", "behaviour", "team", "name" }`, with
-    `behaviour` `"idle"` or `"roam"` and `name` `""` when `len` is 0;
+  - `{ "msg": "add_req", "ship", "behaviour", "team", "priority", "name" }`,
+    with `behaviour` its name from the table above and `name` `""` when `len`
+    is 0, plus `"route": [[x, y], ...]` for `patrol` or `"region"` for
+    `guard`;
   - `{ "msg": "remove_req", "name" }`;
   - `{ "msg": "remove_all_req" }`;
+  - `{ "msg": "set_req", "name", "team", "priority" }`;
+  - `{ "msg": "match_req", "team", "size" }`, `size` 0 to remove;
   - `{ "msg": "list", "manage", "max", "bots": [{ "state", "ship",
-    "behaviour", "team", "name" }] }`, with `manage` a boolean and `state`
-    `"joining"`, `"playing"` or `"leaving"`;
+    "behaviour", "team", "priority", "name" }], "matches": [{ "team", "size"
+    }] }`, with `manage` a boolean and `state` `"joining"`, `"playing"`,
+    `"leaving"` or `"waiting"`;
   - `{ "msg": "result", "request", "code" }`, plus `"seconds"` when the
     payload has it, with `request` the request's message name
-    (`"list_req"`, `"add_req"`, `"remove_req"` or `"remove_all_req"`).
+    (`"list_req"`, `"add_req"`, `"remove_req"`, `"remove_all_req"`,
+    `"set_req"` or `"match_req"`).
 - **`encode`** — input `{ "message" }` in the shape `decode` returns; the
   result is `{ "payload_hex" }`. Encoding refuses a value that decoding would
   call `malformed` or `too_many`, and writes `seconds` only when the message
-  has it. It writes 0 for the `flags` bits other than `manage`.
+  has it. It writes 0 for the `flags` bits other than `manage`. An `add_req`
+  with a `route` that is not `patrol`, a `region` that is not `guard`, or a
+  `patrol` or `guard` without one, is `malformed`; so is a name or region
+  with a character outside printable ASCII. A `msg` that is not one of these
+  is `unknown_msg`. Names and regions are counted in characters, which for
+  printable ASCII are bytes.
 - **`check_name`** — input `{ "name" }`; the result is `{ "name" }`, the same
   name, or the error `bad_name`.
+- **`who_plays`** — the placement of [Making room for
+  pilots](#making-room-for-pilots). Input `{ "matches": { team: size },
+  "pilots": { team: count }, "bots": [{ "name", "team", "priority" }] }`, the
+  keys of `matches` and `pilots` being teams as decimal strings and each
+  bot's `team` a number, each match size 1–16, the bots in the order they were
+  added with distinct names, and a team missing from `pilots` having none. The result is `{ "play": [names],
+  "wait": [names] }`, each in the order the bots were added.
 
 ## Errors
 
-- **`truncated`** — the payload ended before the message's last field.
+- **`truncated`** — the payload ended before a field the message has (but see
+  `RESULT`'s optional `seconds`).
 - **`unknown_msg`** — the first byte is not a bots message type.
-- **`malformed`** — a `ship`, `behaviour`, `team`, `state`, `max`, `request`
-  or name length out of range, or a byte in a name that is not printable
-  ASCII.
-- **`too_many`** — a `LIST` with more than 16 entries.
+- **`malformed`** — a `ship`, `behaviour`, `team`, `priority`, `size`,
+  `state`, `max`, `request`, waypoint, waypoint count, name length or region
+  length out of range; a byte in a name or region that is not printable
+  ASCII; or `LIST` match sizes out of order or with a team twice.
+- **`too_many`** — a `LIST` with more than 16 bots or more than 8 match
+  sizes.
 - **`bad_name`** — a name that breaks the [name rules](#bot-names).
 
 ## Security considerations
 
 - Bots cost the server a connection and a pilot each, so only players the
-  server trusts may add them, the server checks that on every request, and the
-  caps bound the total whoever asks.
+  server trusts may add or change them, the server checks that on every
+  request, and the limits bound the total whoever asks. A waiting bot holds
+  its place in the limits, so stepping aside and coming back never lets an
+  arena go past them.
+- Bots never take a pilot's place: making room moves only bots, and only
+  pilots in ships count, so nobody can push bots out, or in, by spectating.
 - The burst limit counts every request, refused ones included, so a player
   cannot make the server work without limit by sending requests it will
   refuse.
@@ -288,4 +478,20 @@ A request the server cannot decode is dropped. A server MUST NOT act on
 
 ## Changes
 
+- **0.2.0**: Teams that make room for pilots, and more behaviours.
+  - New behaviours `chase`, `patrol` (a route of waypoints) and `guard` (a
+    region of the map).
+  - Each bot has a priority, 1–9. `SET_REQ` changes a bot's team and
+    priority, and `MATCH_REQ` sets a team's match size.
+  - [Making room for pilots](#making-room-for-pilots): bots step aside, by
+    priority, when pilots fill a team, wait out of the arena, and come back.
+    The `who_plays` op.
+  - The new `waiting` state.
+  - [Limits](#limits): per arena and zone-wide, counted with waiting bots.
+  - `RESULT` codes 8 (no such region), 9 (too many match sizes) and 10 (bad
+    team: the spectator frequency).
+  - Decoding checks each field as it reads it, and says so.
+  - **Incompatible with 0.1.0:** `ADD_REQ` gains `priority` after `team`,
+    and a route or region; `LIST` entries gain `priority`, and `LIST` ends
+    with the match sizes. Pack and server module move to 0.2.0 together.
 - **0.1.0**: First version.
