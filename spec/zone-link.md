@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.5.0
+version: 0.6.0
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up]
 errors: [malformed, oversize, unknown_type]
@@ -235,10 +235,17 @@ a player name; `by` a player name or `null`; `reason` a string of 1–120
 characters or `null`. Player names here are 1–24 characters, as in
 `bind`, with no upper-case letter `A`–`Z`. Whether `reason` is `null` is not
 checked against `kind`. With `kind` `changed`, `change` is also required, an
-object whose `what` is `settings`, `map`, `file_added`, `file_removed` or
-`pack`; its other members are not checked and are kept as sent, and a site
-shows what it understands of them. With any other kind, `change` is not looked at and is
-left out.
+object whose `what` is a string of 1–32 characters, each `a`–`z`, `0`–`9` or
+`_`; a `change` without `what`, or with a `what` that is not such a string, is
+`malformed`. The kinds this page defines are `settings`, `map`, `file_added`,
+`file_removed`, `pack`, since 0.5.0 `feature_installed`, `feature_settings`
+and `feature_removed`, and since 0.6.0 `bots`. Since 0.6.0 a `what` that is
+not one of them is not malformed: a site MUST accept the frame, keep the
+event and its `record`, and show the event generically from its own members
+(a change to the arena, by `by`, at `at`), so a later version's new kinds
+never cost a site an arena's record or state. The other members of `change`
+are not checked and are kept as sent, and a site shows what it understands
+of them. With any other kind, `change` is not looked at and is left out.
 
 `record`, when present, is `malformed` unless it has every member the
 records table lists, each of its type and range: `name` a requestable name
@@ -373,7 +380,8 @@ applies:
    ops](#arena-ownership), the owner writes, the [owner feature
    ops](#owner-features) and `arena_content` included,
    the arena the op names has no [record](#records); `request_arena` names a
-   new arena and skips this step.
+   new arena and skips this step. The [bot ops](#bots) need the arena to
+   exist, not a record.
 6. **`bad_request`:** for feature ops, `pack_required` with an arena that is
    [public](#arguments).
 7. **`forbidden`:** the binding's player may not do this (below).
@@ -388,7 +396,8 @@ applies:
    `name_refused`, `name_taken`, `limit_reached`, `wrong_state`,
    `unknown_player`, `occupied` (each op says which, in its order). For owner
    writes: as [Carrying out a write](#carrying-out-a-write) says; for owner
-   feature ops, as [Owner features](#owner-features) says.
+   feature ops, as [Owner features](#owner-features) says; for `set_bots`,
+   as [its section](#set_bots) says.
 
 The player of a binding may use a read op that names an arena when their group has
 `zonelink_zone` globally, or when their group **in that arena** has
@@ -507,7 +516,7 @@ zone's [arena policy](#policy) as a site shows it to players:
 | `templates` | The template names, the default first. |
 | `owner_may` | `"none"` or `"listed"`: what [`OwnerMay`](#who-may-change-features) is in effect. |
 | `owner_list` | With `"listed"`, the ids on `OwnerList` in byte order; otherwise `[]`. |
-| `owner_writes` | Since 0.4.0. The kinds of [owner write](#owner-policy) the zone allows, each once, in the order `settings`, `map`, `files`, `pack`. |
+| `owner_writes` | Since 0.4.0. The kinds of [owner write](#owner-policy) the zone allows, each once, in the order `settings`, `map`, `files`, `pack`, `bots`. |
 | `owner_settings` | Since 0.4.0. The owner settings, in `OwnerSettings` order, each `{"section", "key", "type"}` as [`arena_content`](#arena_content) gives them. |
 | `writes_per_minute`, `map_max_bytes`, `files_max`, `file_max_bytes` | Since 0.4.0. As in the owner policy. |
 | `features_max` | Since 0.5.0. As in the owner policy. |
@@ -1032,11 +1041,11 @@ appended and never changed or deleted through the link. Each event:
 | `seq` | 1 for the zone's first event, then one more for each. |
 | `at` | When, in whole seconds since 1970-01-01 UTC. |
 | `arena` | The record's name. |
-| `kind` | `requested`, `approved`, `declined`, `created`, `suspended`, `archived`, `revived`, `transferred`, or since 0.4.0 `changed`: an [owner write](#owner-writes). |
+| `kind` | `requested`, `approved`, `declined`, `created`, `suspended`, `archived`, `revived`, `transferred`, or since 0.4.0 `changed`: an [owner write](#owner-writes), since 0.5.0 an [owner feature op](#owner-features), or since 0.6.0 a [`set_bots`](#set_bots). |
 | `owner` | The record's owner after the event, in lower case. |
 | `by` | The player whose request caused it, in lower case, or `null` when the zone did it on its own (approving in mode `auto`, `created`, archiving after `ArchiveAfterDays`). |
 | `reason` | For `declined` and `suspended`, the public reason; otherwise `null`. |
-| `change` | Only with `kind` `changed`: what the owner write changed, as [each write](#owner-writes) says. Never a file's contents. |
+| `change` | Only with `kind` `changed`: what the op changed, as [each op](#owner-writes) says. Never a file's contents. |
 
 The zone carries out arena ops that change records one at a time, in the
 order they arrive, so each sees the records and log the one before it left.
@@ -1207,9 +1216,9 @@ the [policy](#policy):
 
 | Key | Default | Meaning |
 |---|---|---|
-| `OwnerWrites` | empty | Comma-separated, any of `settings`, `map`, `files` and `pack`: the kinds of owner write the zone allows. `files` allows both `add_arena_file` and `remove_arena_file`. Empty: none. |
+| `OwnerWrites` | empty | Comma-separated, any of `settings`, `map`, `files`, `pack` and, since 0.6.0, `bots`: the kinds of owner write the zone allows. `files` allows both `add_arena_file` and `remove_arena_file`; `bots` allows owners [`set_bots`](#set_bots). Empty: none. |
 | `OwnerSettings` | empty | Comma-separated [owner settings](#owner-settings): the only settings `set_arena_settings` may change. |
-| `WritesPerMinute` | `20` | The most owner writes and, since 0.5.0, [owner feature ops](#owner-features) the zone begins for one arena in any 60 seconds, together, whether they succeed or fail. `0`: none. |
+| `WritesPerMinute` | `20` | The most owner writes and, since 0.5.0, [owner feature ops](#owner-features) and, since 0.6.0, [`set_bots`](#set_bots) the zone begins for one arena in any 60 seconds, together, whether they succeed or fail. `0`: none. |
 | `MapMaxBytes` | `2097152` | The largest map file an owner may set, in bytes. |
 | `FilesMax` | `10` | The most level files an owner may add to one arena. |
 | `FileMaxBytes` | `5242880` | The largest level file an owner may add, in bytes. |
@@ -1220,7 +1229,7 @@ the [policy](#policy):
 `FeaturesMax` from 0 to 64,
 `MapMaxBytes` from 0 to 2097152 (the [`get_map`](#get_map) limit), and
 `FileMaxBytes` from 0 to 8388608. A value that is not is the default, and an
-entry of `OwnerWrites` that is not one of the four words is ignored; either
+entry of `OwnerWrites` that is not one of the five words is ignored; either
 way the zone tells its operator. Entries are compared without regard to case.
 
 #### Owner settings
@@ -1336,8 +1345,8 @@ After the checks of
 this order, stopping at the first that fails:
 
 1. the record is `active` (`wrong_state`);
-2. the zone has begun fewer than `WritesPerMinute` owner writes and [owner
-   feature ops](#owner-features), together, for the arena within the last 60
+2. the zone has begun fewer than `WritesPerMinute` owner writes, [owner
+   feature ops](#owner-features) and [`set_bots`](#set_bots), together, for the arena within the last 60
    seconds (`limit_reached`, `limit` `"per_minute"`). A write is **begun** when it passes this step, so a
    write that then fails counts, and one refused here does not. Staff
    writes count too, since the limit is the arena's;
@@ -1731,6 +1740,154 @@ its saved data. It then reloads the arena's modules. The errors have
   `[owner]` names; a version without `[owner]` keeps running in their
   arena, and they may only remove it.
 
+### Bots
+
+Since 0.6.0. An arena's owner, and staff, may see and manage the arena's
+headless [bots](bots.md) from the site: `list_bots` and `set_bots`, the
+**bot ops**, in scope `arenas`. They are the bots page's requests carried
+over the link, so a zone answers them by the same [rules](bots.md#the-servers-rules):
+the same limits, checked in the same order, the same names, teams, match
+sizes and placement, and the same bots, which players holding the Bots pack
+see in the arena at once. A zone that does not serve the Bots pack does not
+implement them (`unknown_op`) and leaves them out of `hello`'s `ops`.
+
+A bot op names an arena that exists (`not_found` otherwise, at step 5 of
+[Authorizing a request](#authorizing-a-request)), owned or not.
+Bots play only in a running arena: `list_bots` on an arena that is not live
+answers no bots and no match sizes, and `set_bots` on one is `not_running`.
+
+#### Who may use the bot ops
+
+- The owner of the arena's record, while it is `active`. `set_bots` from an
+  owner is also `forbidden` unless `OwnerWrites` has **`bots`**: the operator
+  decides whether owners manage bots, as for every [owner
+  write](#owner-policy).
+- A player whose **global** group has `zonelink_arenas`, in any arena, owned
+  or not, whatever `OwnerWrites` says: staff who look after arenas already
+  manage bots in the game.
+
+Anyone else is `forbidden`. Arena groups never allow a bot op, as for the
+other arena ops: an owner manages bots in their own arena only, never in
+another, and a right to manage bots in the game is not a right over the
+link. Over the link the player need not be in the arena or hold the pack,
+and has no [burst](bots.md#the-servers-rules)
+of their own: `set_bots` counts towards the arena's `WritesPerMinute`
+instead, as below.
+
+#### Bot entries
+
+A **bot entry** is one bot as the bot ops show it:
+
+| Member | Meaning |
+|---|---|
+| `name` | The bot's name, as it was added. |
+| `ship` | 1 (Warbird) to 8 (Shark). |
+| `behaviour` | `idle`, `roam`, `chase`, `patrol` or `guard`. |
+| `team` | Its frequency, 0–9999. |
+| `priority` | 1–9. |
+| `state` | `joining`, `playing`, `leaving` or `waiting`, as in bots' [`LIST`](bots.md#list-s2c-0x10). |
+| `by` | The player whose request added it, in lower case: the one it counts against for the per-player limit. |
+| `route` | Only for `patrol`: its waypoints, `[[x, y], ...]`, tiles 0–1023, in the order it flies them. |
+| `region` | Only for `guard`: the name of its map region. |
+
+#### `list_bots`
+
+Arguments: `name`. Result:
+
+| Member | Meaning |
+|---|---|
+| `arena` | The name. |
+| `bots` | The arena's bots, in the order they were added, each a [bot entry](#bot-entries). |
+| `matches` | The arena's match sizes, `{"team", "size"}`, in increasing order of team. |
+| `max` | `LIST`'s `max`: the most bots the arena may have now, from the [limits](bots.md#limits). |
+| `limits` | `{"arena", "zone", "player"}`: the per-arena, zone-wide and per-player limits, `player` `null` when the zone states none. |
+| `zone_bots` | The bots in every arena of the zone. |
+| `your_bots` | The bots this binding's player has added, in every arena. |
+
+`list_bots` changes nothing and is not counted by `WritesPerMinute`.
+
+#### `set_bots`
+
+Arguments: `name`, and `changes`, a list of 1–16 objects. Each has a member
+`do` and exactly the members its kind lists:
+
+| `do` | Members | Like bots' |
+|---|---|---|
+| `add` | `bot` (the new bot's name), `ship`, `behaviour`, `team`, `priority`, and `route` for `patrol` or `region` for `guard` | `ADD_REQ` |
+| `remove` | `bot` | `REMOVE_REQ` |
+| `remove_all` | none | `REMOVE_ALL_REQ` |
+| `set` | `bot`, `team`, `priority` | `SET_REQ` |
+| `match` | `team`, and `size` 0–16, 0 to remove the team's match size | `MATCH_REQ` |
+
+Every member is bounded as a [bot entry](#bot-entries) gives it. `bot` is a
+string of 1–20 printable ASCII characters; `route` is 1–16 waypoints, each a
+list of two whole numbers 0–1023; `region` is 1–32 printable ASCII
+characters with no space at either end. A `route` that is not `patrol`'s,
+a `region` that is not `guard`'s, a `patrol` without `route`, a `guard`
+without `region`, and a member the kind does not list are `bad_request`, at
+step 4 of [Authorizing a request](#authorizing-a-request). The site always
+names a new bot: over the link the zone never chooses a name, so what the
+site shows is what the zone made.
+
+After the checks of [Authorizing a request](#authorizing-a-request) up to
+`busy`, the zone checks, in this order, stopping at the first that fails:
+
+1. the arena is live (`not_running`);
+2. the zone has begun fewer than `WritesPerMinute` owner writes, owner
+   feature ops and `set_bots` for the arena within the last 60 seconds
+   (`limit_reached`, `limit` `"per_minute"`), counted as for [owner
+   writes](#carrying-out-a-write): a `set_bots` that passes here is begun,
+   from staff too;
+3. each change, in the order given, against the arena as the changes before
+   it left it:
+   - `add`, `set` and `match` for the spectators' team: `bad_team`;
+   - `add`: the [limits](bots.md#limits) in their order: the zone-wide limit
+     0 (`bots_off`), the arena or the zone full (`limit_reached`, `limit`
+     `"bots"`), the player's own limit (`limit_reached`, `limit`
+     `"bots_per_player"`); then the [name rules](bots.md#bot-names)
+     (`name_refused`); a name a player the zone knows, or any bot in the
+     zone, already has (`name_taken`); and for `guard`, a region the arena's
+     map does not have, compared exactly (`no_such_region`);
+   - `remove` and `set`: a name no bot of the arena has, compared without
+     regard to case (`no_such_bot`);
+   - `match`: a ninth team's match size (`limit_reached`, `limit`
+     `"matches"`); changing or removing one never is;
+   - `remove_all` always passes.
+
+A change that fails is the error, with the member `index`, its place in
+`changes` from 0, and **nothing changes**: `set_bots` is all or nothing.
+Otherwise the zone makes every change, as the bots page says for each
+request, and then places the arena's bots again, once, as [Making room for
+pilots](bots.md#making-room-for-pilots) says: a bot added in this request is
+`joining` if it is to play and `waiting` if not; the others step aside or
+come back as that section says. A bot added and removed in the same request
+was never there.
+
+The bots' codes become these errors:
+
+| Bots code | Error |
+|---|---|
+| 1, not allowed | `forbidden` |
+| 2, too fast | `limit_reached`, `limit` `"per_minute"` |
+| 3, full | `limit_reached`, `limit` `"bots"` |
+| 4, bad name | `name_refused` |
+| 5, name taken | `name_taken` |
+| 6, no such bot | `no_such_bot` |
+| 7, unavailable | `bots_off` |
+| 8, no such region | `no_such_region` |
+| 9, too many match sizes | `limit_reached`, `limit` `"matches"` |
+| 10, bad team | `bad_team` |
+| 11, your limit | `limit_reached`, `limit` `"bots_per_player"` |
+
+Result: what `list_bots` answers for the arena afterwards. When the arena
+has a record, the zone appends one `changed` event, with `by` the player and
+`change` `{"what": "bots", "added", "removed", "set", "matches"}`: the names
+added, the names removed (by `remove_all` too, each as the zone had it), the
+names given a new team or priority, and each match size set,
+`{"team", "size"}`, size 0 for a removal, each list in the order of
+`changes`. An arena without a record has no log, and its changes append
+nothing.
+
 ## Errors
 
 Errors in `res` and the handshake, carried in [error objects](#error-objects):
@@ -1769,7 +1926,7 @@ Errors in `res` and the handshake, carried in [error objects](#error-objects):
 | `blocked` | The zone is blocked after a failed rollback until its operator clears it. |
 | `name_refused` | The name is not a requestable name, or it is reserved. Since 0.3.0. |
 | `name_taken` | The name clashes with an arena or a record. |
-| `limit_reached` | A limit of the policy is reached; `limit` says which, `"per_player"` or `"per_day"`, since 0.4.0 `"per_minute"` or `"files"`, or since 0.5.0 `"features"` or `"arenas"`. |
+| `limit_reached` | A limit of the policy is reached; `limit` says which, `"per_player"` or `"per_day"`, since 0.4.0 `"per_minute"` or `"files"`, since 0.5.0 `"features"` or `"arenas"`, or since 0.6.0 one of the [bots' limits](#set_bots), `"bots"`, `"bots_per_player"` or `"matches"`. |
 | `wrong_state` | The record is not in a state the op acts on, or a transfer names the owner. |
 | `unknown_player` | The zone knows no player of that name. |
 | `occupied` | Players are in the arena. |
@@ -1783,6 +1940,11 @@ Errors in `res` and the handshake, carried in [error objects](#error-objects):
 | `owner_route_removed` | An owner sent a feature op; since 0.5.0 owners use the [owner feature ops](#owner-features). |
 | `not_for_owners` | The bundle has no `[owner]` table, so its publisher does not allow owners to install it. |
 | `wrong_version` | The feature is installed at another version or from another archive; an owner arena uses the installed one. |
+| `not_running` | The arena is not live, so it has no bots. Since 0.6.0. |
+| `bots_off` | The zone allows no bots (its zone-wide limit is 0). |
+| `bad_team` | The team is the spectators'. |
+| `no_such_bot` | The arena has no bot of that name. |
+| `no_such_region` | The arena's map has no region of that name. |
 
 Errors the [harness operations](#harness-operations) report, as the
 conformance vectors expect them:
@@ -1831,7 +1993,9 @@ The vectors drive six pure functions, so a harness needs no network.
   - `request`: a `req` frame.
 
   Result: the `res` frame. `ops` in `zone_info` is the thirty-one ops of
-  this page, in the order of their headings. A `zone_info` case whose `scopes`
+  this page other than the [bot ops](#bots), in the order of their
+  headings, followed by `list_bots` and `set_bots` when the input has
+  `bots` (below). A `zone_info` case whose `scopes`
   include `features` also has the feature op inputs `server`, `installed`
   and `modules` below, from which the zone reports `server_api`,
   `capabilities` and `modules` (each installed feature's module, and the
@@ -1938,6 +2102,29 @@ The vectors drive six pure functions, so a harness needs no network.
   then each member as above. `arena_content` cases may have `installed`
   too.
 
+  A [bot op](#bots) case has the inputs of the arena ops, with `policy`'s
+  `owner_writes` and `writes_per_minute`, `begun` and `arena_changes`, and
+  also:
+  - `bots`: `{"arena_limit", "zone_limit", "player_limit",
+    "spectator_team"}`, the zone's bot [limits](bots.md#limits) as bots'
+    `room` takes them and the team its spectators are on. A case without
+    `bots` is a zone that does not serve the Bots pack, so the bot ops are
+    `unknown_op`;
+  - on each arena, `bots`, its bots in the order they were added, each a
+    [bot entry](#bot-entries) (default `[]`); `matches`, its match sizes,
+    `{"team", "size"}` (default `[]`); `pilots`, team as a decimal string →
+    the pilots in a ship on it (default `{}`); and `regions`, its map's
+    region names (default `[]`). An arena that is not live has none of the
+    first three.
+
+  `known`, `bindings` and the records' owners are the players the zone
+  knows, for `name_taken`. The result is `{"frames": [...], "after":
+  {"records", "events", "bots"}}`: the `res` and `arena_event` frames in
+  order, the records and events as for the arena ops, and `bots`, what
+  `list_bots` would answer for the arena afterwards, or `null` when the
+  answer is an error from steps 1 to 5 of [Authorizing a
+  request](#authorizing-a-request).
+
 ## Security considerations
 
 The link is remote control of a zone, so the zone trusts the site with nothing
@@ -2039,6 +2226,29 @@ it can check for itself.
   configuration, or denies those keys too.
 
 ## Changes
+
+- **0.6.0** — [Bots](#bots): `list_bots` and `set_bots`, in scope
+  `arenas`, so an arena's owner, in their own `active` arena, and staff
+  with `zonelink_arenas`, in any arena, see and manage its
+  [bots](bots.md) from the site. They carry bots 0.2.0's requests: the same
+  limits, checked in the same order, names, teams, match sizes and
+  placement, with each `RESULT` code mapped to an error here. `OwnerWrites`
+  gains `bots`; `set_bots` counts towards `WritesPerMinute` and appends a
+  `changed` event whose `what` is `bots`. The codes `not_running`,
+  `bots_off`, `bad_team`, `no_such_bot` and `no_such_region`, the `limit`s
+  `bots`, `bots_per_player` and `matches`, and the member `index` of an
+  error from one change. **`what` is open:** a `changed` event's
+  `change.what` is now any string of 1–32 of `a`–`z`, `0`–`9` and `_`, and a
+  site MUST accept a kind it does not know and show the event generically,
+  rather than call the frame malformed; only a missing or malformed `what`
+  makes it so. Under 0.4.0 and 0.5.0 an unknown `what` was malformed, which
+  would make a site drop the whole frame, the arena's record with it, on
+  every new kind (0.5.0's own feature kinds were missing from the list). The
+  list now names every kind this page defines. A minor version: the parse
+  accepts more than before, a 0.5 site ignores the new ops in `hello`, and a
+  zone that does not serve the Bots pack does not implement them. A site
+  still at 0.5 or earlier may drop a `bots` event's frame; it sees a gap in
+  `seq` and reads the arena again.
 
 - **0.5.0** — [Owner features](#owner-features): `install_arena_feature`,
   `set_arena_feature_settings` and `remove_arena_feature`, in scope
