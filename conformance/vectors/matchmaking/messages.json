@@ -1,7 +1,7 @@
 {
   "$schema": "../../schema/vectors.schema.json",
   "spec": "matchmaking",
-  "spec_version": "0.1.0",
+  "spec_version": "0.2.0",
   "description": "Decoding and encoding every matchmaking message, worked examples first.",
   "cases": [
     {
@@ -172,11 +172,11 @@
     },
     {
       "id": "decode-queues-worked-example",
-      "description": "One queue: 4 searching, about 60 s, the player searching for 12 s.",
+      "description": "The page's worked example: one queue, the player searching, no hold.",
       "section": "queues-s2c-0x11",
       "op": "decode",
       "input": {
-        "payload_hex": "110103327632000304003c00010c00"
+        "payload_hex": "110103327632000304003c00010c000000"
       },
       "expect": {
         "ok": {
@@ -192,13 +192,14 @@
               "state": "searching",
               "wait": 12
             }
-          ]
+          ],
+          "hold": 0
         }
       }
     },
     {
       "id": "encode-queues-worked-example",
-      "description": "One queue: 4 searching, about 60 s, the player searching for 12 s.",
+      "description": "The page's worked example: one queue, the player searching, no hold.",
       "section": "queues-s2c-0x11",
       "op": "encode",
       "input": {
@@ -215,12 +216,13 @@
               "state": "searching",
               "wait": 12
             }
-          ]
+          ],
+          "hold": 0
         }
       },
       "expect": {
         "ok": {
-          "payload_hex": "110103327632000304003c00010c00"
+          "payload_hex": "110103327632000304003c00010c000000"
         }
       }
     },
@@ -235,7 +237,8 @@
       "expect": {
         "ok": {
           "msg": "queues",
-          "queues": []
+          "queues": [],
+          "hold": null
         }
       }
     },
@@ -298,7 +301,8 @@
               "state": "none",
               "wait": 0
             }
-          ]
+          ],
+          "hold": null
         }
       }
     },
@@ -442,7 +446,8 @@
               "state": "none",
               "wait": 0
             }
-          ]
+          ],
+          "hold": null
         }
       }
     },
@@ -2110,7 +2115,8 @@
               "state": "none",
               "wait": 0
             }
-          ]
+          ],
+          "hold": null
         }
       }
     },
@@ -2127,6 +2133,908 @@
           "msg": "sub_accept",
           "req": 1,
           "match_id": 2
+        }
+      }
+    },
+    {
+      "id": "decode-queues-from-a-0-1-0-server",
+      "description": "A 0.1.0 server sends no hold: decoded as null, and encoded without the field.",
+      "section": "queues-s2c-0x11",
+      "op": "decode",
+      "input": {
+        "payload_hex": "110103327632000304003c00010c00"
+      },
+      "expect": {
+        "ok": {
+          "msg": "queues",
+          "queues": [
+            {
+              "name": "2v2",
+              "description": "",
+              "solo": true,
+              "groups": true,
+              "queued": 4,
+              "est_wait": 60,
+              "state": "searching",
+              "wait": 12
+            }
+          ],
+          "hold": null
+        }
+      }
+    },
+    {
+      "id": "encode-queues-from-a-0-1-0-server",
+      "description": "A 0.1.0 server sends no hold: decoded as null, and encoded without the field.",
+      "section": "queues-s2c-0x11",
+      "op": "encode",
+      "input": {
+        "message": {
+          "msg": "queues",
+          "queues": [
+            {
+              "name": "2v2",
+              "description": "",
+              "solo": true,
+              "groups": true,
+              "queued": 4,
+              "est_wait": 60,
+              "state": "searching",
+              "wait": 12
+            }
+          ],
+          "hold": null
+        }
+      },
+      "expect": {
+        "ok": {
+          "payload_hex": "110103327632000304003c00010c00"
+        }
+      }
+    },
+    {
+      "id": "decode-queues-hold",
+      "description": "The player is held for 180 s after leaving a match.",
+      "section": "queues-s2c-0x11",
+      "op": "decode",
+      "input": {
+        "payload_hex": "110103327632000304003c00000000b400"
+      },
+      "expect": {
+        "ok": {
+          "msg": "queues",
+          "queues": [
+            {
+              "name": "2v2",
+              "description": "",
+              "solo": true,
+              "groups": true,
+              "queued": 4,
+              "est_wait": 60,
+              "state": "none",
+              "wait": 0
+            }
+          ],
+          "hold": 180
+        }
+      }
+    },
+    {
+      "id": "encode-queues-hold",
+      "description": "The player is held for 180 s after leaving a match.",
+      "section": "queues-s2c-0x11",
+      "op": "encode",
+      "input": {
+        "message": {
+          "msg": "queues",
+          "queues": [
+            {
+              "name": "2v2",
+              "description": "",
+              "solo": true,
+              "groups": true,
+              "queued": 4,
+              "est_wait": 60,
+              "state": "none",
+              "wait": 0
+            }
+          ],
+          "hold": 180
+        }
+      },
+      "expect": {
+        "ok": {
+          "payload_hex": "110103327632000304003c00000000b400"
+        }
+      }
+    },
+    {
+      "id": "decode-queues-hold-long",
+      "description": "A hold of 65535 s or more.",
+      "section": "queues-s2c-0x11",
+      "op": "decode",
+      "input": {
+        "payload_hex": "1100ffff"
+      },
+      "expect": {
+        "ok": {
+          "msg": "queues",
+          "queues": [],
+          "hold": 65535
+        }
+      }
+    },
+    {
+      "id": "encode-queues-hold-long",
+      "description": "A hold of 65535 s or more.",
+      "section": "queues-s2c-0x11",
+      "op": "encode",
+      "input": {
+        "message": {
+          "msg": "queues",
+          "queues": [],
+          "hold": 65535
+        }
+      },
+      "expect": {
+        "ok": {
+          "payload_hex": "1100ffff"
+        }
+      }
+    },
+    {
+      "id": "decode-queues-eight-with-hold-at-the-limit",
+      "description": "Eight queues with the longest names and descriptions and a hold: 468 bytes.",
+      "section": "queues-s2c-0x11",
+      "op": "decode",
+      "input": {
+        "payload_hex": "11081071307878787878787878787878787878206464646464646464646464646464646464646464646464646464646464646464030100ffff0000001071317878787878787878787878787878206464646464646464646464646464646464646464646464646464646464646464030100ffff0000001071327878787878787878787878787878206464646464646464646464646464646464646464646464646464646464646464030100ffff0000001071337878787878787878787878787878206464646464646464646464646464646464646464646464646464646464646464030100ffff0000001071347878787878787878787878787878206464646464646464646464646464646464646464646464646464646464646464030100ffff0000001071357878787878787878787878787878206464646464646464646464646464646464646464646464646464646464646464030100ffff0000001071367878787878787878787878787878206464646464646464646464646464646464646464646464646464646464646464030100ffff0000001071377878787878787878787878787878206464646464646464646464646464646464646464646464646464646464646464030100ffff0000001e00"
+      },
+      "expect": {
+        "ok": {
+          "msg": "queues",
+          "queues": [
+            {
+              "name": "q0xxxxxxxxxxxxxx",
+              "description": "dddddddddddddddddddddddddddddddd",
+              "solo": true,
+              "groups": true,
+              "queued": 1,
+              "est_wait": null,
+              "state": "none",
+              "wait": 0
+            },
+            {
+              "name": "q1xxxxxxxxxxxxxx",
+              "description": "dddddddddddddddddddddddddddddddd",
+              "solo": true,
+              "groups": true,
+              "queued": 1,
+              "est_wait": null,
+              "state": "none",
+              "wait": 0
+            },
+            {
+              "name": "q2xxxxxxxxxxxxxx",
+              "description": "dddddddddddddddddddddddddddddddd",
+              "solo": true,
+              "groups": true,
+              "queued": 1,
+              "est_wait": null,
+              "state": "none",
+              "wait": 0
+            },
+            {
+              "name": "q3xxxxxxxxxxxxxx",
+              "description": "dddddddddddddddddddddddddddddddd",
+              "solo": true,
+              "groups": true,
+              "queued": 1,
+              "est_wait": null,
+              "state": "none",
+              "wait": 0
+            },
+            {
+              "name": "q4xxxxxxxxxxxxxx",
+              "description": "dddddddddddddddddddddddddddddddd",
+              "solo": true,
+              "groups": true,
+              "queued": 1,
+              "est_wait": null,
+              "state": "none",
+              "wait": 0
+            },
+            {
+              "name": "q5xxxxxxxxxxxxxx",
+              "description": "dddddddddddddddddddddddddddddddd",
+              "solo": true,
+              "groups": true,
+              "queued": 1,
+              "est_wait": null,
+              "state": "none",
+              "wait": 0
+            },
+            {
+              "name": "q6xxxxxxxxxxxxxx",
+              "description": "dddddddddddddddddddddddddddddddd",
+              "solo": true,
+              "groups": true,
+              "queued": 1,
+              "est_wait": null,
+              "state": "none",
+              "wait": 0
+            },
+            {
+              "name": "q7xxxxxxxxxxxxxx",
+              "description": "dddddddddddddddddddddddddddddddd",
+              "solo": true,
+              "groups": true,
+              "queued": 1,
+              "est_wait": null,
+              "state": "none",
+              "wait": 0
+            }
+          ],
+          "hold": 30
+        }
+      }
+    },
+    {
+      "id": "encode-queues-eight-with-hold-at-the-limit",
+      "description": "Eight queues with the longest names and descriptions and a hold: 468 bytes.",
+      "section": "queues-s2c-0x11",
+      "op": "encode",
+      "input": {
+        "message": {
+          "msg": "queues",
+          "queues": [
+            {
+              "name": "q0xxxxxxxxxxxxxx",
+              "description": "dddddddddddddddddddddddddddddddd",
+              "solo": true,
+              "groups": true,
+              "queued": 1,
+              "est_wait": null,
+              "state": "none",
+              "wait": 0
+            },
+            {
+              "name": "q1xxxxxxxxxxxxxx",
+              "description": "dddddddddddddddddddddddddddddddd",
+              "solo": true,
+              "groups": true,
+              "queued": 1,
+              "est_wait": null,
+              "state": "none",
+              "wait": 0
+            },
+            {
+              "name": "q2xxxxxxxxxxxxxx",
+              "description": "dddddddddddddddddddddddddddddddd",
+              "solo": true,
+              "groups": true,
+              "queued": 1,
+              "est_wait": null,
+              "state": "none",
+              "wait": 0
+            },
+            {
+              "name": "q3xxxxxxxxxxxxxx",
+              "description": "dddddddddddddddddddddddddddddddd",
+              "solo": true,
+              "groups": true,
+              "queued": 1,
+              "est_wait": null,
+              "state": "none",
+              "wait": 0
+            },
+            {
+              "name": "q4xxxxxxxxxxxxxx",
+              "description": "dddddddddddddddddddddddddddddddd",
+              "solo": true,
+              "groups": true,
+              "queued": 1,
+              "est_wait": null,
+              "state": "none",
+              "wait": 0
+            },
+            {
+              "name": "q5xxxxxxxxxxxxxx",
+              "description": "dddddddddddddddddddddddddddddddd",
+              "solo": true,
+              "groups": true,
+              "queued": 1,
+              "est_wait": null,
+              "state": "none",
+              "wait": 0
+            },
+            {
+              "name": "q6xxxxxxxxxxxxxx",
+              "description": "dddddddddddddddddddddddddddddddd",
+              "solo": true,
+              "groups": true,
+              "queued": 1,
+              "est_wait": null,
+              "state": "none",
+              "wait": 0
+            },
+            {
+              "name": "q7xxxxxxxxxxxxxx",
+              "description": "dddddddddddddddddddddddddddddddd",
+              "solo": true,
+              "groups": true,
+              "queued": 1,
+              "est_wait": null,
+              "state": "none",
+              "wait": 0
+            }
+          ],
+          "hold": 30
+        }
+      },
+      "expect": {
+        "ok": {
+          "payload_hex": "11081071307878787878787878787878787878206464646464646464646464646464646464646464646464646464646464646464030100ffff0000001071317878787878787878787878787878206464646464646464646464646464646464646464646464646464646464646464030100ffff0000001071327878787878787878787878787878206464646464646464646464646464646464646464646464646464646464646464030100ffff0000001071337878787878787878787878787878206464646464646464646464646464646464646464646464646464646464646464030100ffff0000001071347878787878787878787878787878206464646464646464646464646464646464646464646464646464646464646464030100ffff0000001071357878787878787878787878787878206464646464646464646464646464646464646464646464646464646464646464030100ffff0000001071367878787878787878787878787878206464646464646464646464646464646464646464646464646464646464646464030100ffff0000001071377878787878787878787878787878206464646464646464646464646464646464646464646464646464646464646464030100ffff0000001e00"
+        }
+      }
+    },
+    {
+      "id": "decode-ready-worked-example",
+      "description": "The page's worked example: ready.",
+      "section": "ready-c2s-0x05",
+      "op": "decode",
+      "input": {
+        "payload_hex": "05090001"
+      },
+      "expect": {
+        "ok": {
+          "msg": "ready",
+          "req": 9,
+          "ready": true
+        }
+      }
+    },
+    {
+      "id": "encode-ready-worked-example",
+      "description": "The page's worked example: ready.",
+      "section": "ready-c2s-0x05",
+      "op": "encode",
+      "input": {
+        "message": {
+          "msg": "ready",
+          "req": 9,
+          "ready": true
+        }
+      },
+      "expect": {
+        "ok": {
+          "payload_hex": "05090001"
+        }
+      }
+    },
+    {
+      "id": "decode-ready-not-ready",
+      "description": "Not ready any more.",
+      "section": "ready-c2s-0x05",
+      "op": "decode",
+      "input": {
+        "payload_hex": "05ffff00"
+      },
+      "expect": {
+        "ok": {
+          "msg": "ready",
+          "req": 65535,
+          "ready": false
+        }
+      }
+    },
+    {
+      "id": "encode-ready-not-ready",
+      "description": "Not ready any more.",
+      "section": "ready-c2s-0x05",
+      "op": "encode",
+      "input": {
+        "message": {
+          "msg": "ready",
+          "req": 65535,
+          "ready": false
+        }
+      },
+      "expect": {
+        "ok": {
+          "payload_hex": "05ffff00"
+        }
+      }
+    },
+    {
+      "id": "decode-group-invite-worked-example",
+      "description": "The page's worked example: invite \"luma\".",
+      "section": "group-c2s-0x06",
+      "op": "decode",
+      "input": {
+        "payload_hex": "060a0001046c756d61"
+      },
+      "expect": {
+        "ok": {
+          "msg": "group",
+          "req": 10,
+          "op": "invite",
+          "name": "luma"
+        }
+      }
+    },
+    {
+      "id": "encode-group-invite-worked-example",
+      "description": "The page's worked example: invite \"luma\".",
+      "section": "group-c2s-0x06",
+      "op": "encode",
+      "input": {
+        "message": {
+          "msg": "group",
+          "req": 10,
+          "op": "invite",
+          "name": "luma"
+        }
+      },
+      "expect": {
+        "ok": {
+          "payload_hex": "060a0001046c756d61"
+        }
+      }
+    },
+    {
+      "id": "decode-group-leave-worked-example",
+      "description": "The page's worked example: leave, with no name.",
+      "section": "group-c2s-0x06",
+      "op": "decode",
+      "input": {
+        "payload_hex": "060b000400"
+      },
+      "expect": {
+        "ok": {
+          "msg": "group",
+          "req": 11,
+          "op": "leave",
+          "name": ""
+        }
+      }
+    },
+    {
+      "id": "encode-group-leave-worked-example",
+      "description": "The page's worked example: leave, with no name.",
+      "section": "group-c2s-0x06",
+      "op": "encode",
+      "input": {
+        "message": {
+          "msg": "group",
+          "req": 11,
+          "op": "leave",
+          "name": ""
+        }
+      },
+      "expect": {
+        "ok": {
+          "payload_hex": "060b000400"
+        }
+      }
+    },
+    {
+      "id": "decode-group-accept",
+      "description": "Accept the invite from \"rook\".",
+      "section": "group-c2s-0x06",
+      "op": "decode",
+      "input": {
+        "payload_hex": "060c000204726f6f6b"
+      },
+      "expect": {
+        "ok": {
+          "msg": "group",
+          "req": 12,
+          "op": "accept",
+          "name": "rook"
+        }
+      }
+    },
+    {
+      "id": "encode-group-accept",
+      "description": "Accept the invite from \"rook\".",
+      "section": "group-c2s-0x06",
+      "op": "encode",
+      "input": {
+        "message": {
+          "msg": "group",
+          "req": 12,
+          "op": "accept",
+          "name": "rook"
+        }
+      },
+      "expect": {
+        "ok": {
+          "payload_hex": "060c000204726f6f6b"
+        }
+      }
+    },
+    {
+      "id": "decode-group-decline",
+      "description": "Decline the invite from a 20-byte name.",
+      "section": "group-c2s-0x06",
+      "op": "decode",
+      "input": {
+        "payload_hex": "060d0003146e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e"
+      },
+      "expect": {
+        "ok": {
+          "msg": "group",
+          "req": 13,
+          "op": "decline",
+          "name": "nnnnnnnnnnnnnnnnnnnn"
+        }
+      }
+    },
+    {
+      "id": "encode-group-decline",
+      "description": "Decline the invite from a 20-byte name.",
+      "section": "group-c2s-0x06",
+      "op": "encode",
+      "input": {
+        "message": {
+          "msg": "group",
+          "req": 13,
+          "op": "decline",
+          "name": "nnnnnnnnnnnnnnnnnnnn"
+        }
+      },
+      "expect": {
+        "ok": {
+          "payload_hex": "060d0003146e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e"
+        }
+      }
+    },
+    {
+      "id": "decode-group-disband",
+      "description": "Disband the group.",
+      "section": "group-c2s-0x06",
+      "op": "decode",
+      "input": {
+        "payload_hex": "060e000500"
+      },
+      "expect": {
+        "ok": {
+          "msg": "group",
+          "req": 14,
+          "op": "disband",
+          "name": ""
+        }
+      }
+    },
+    {
+      "id": "encode-group-disband",
+      "description": "Disband the group.",
+      "section": "group-c2s-0x06",
+      "op": "encode",
+      "input": {
+        "message": {
+          "msg": "group",
+          "req": 14,
+          "op": "disband",
+          "name": ""
+        }
+      },
+      "expect": {
+        "ok": {
+          "payload_hex": "060e000500"
+        }
+      }
+    },
+    {
+      "id": "decode-group-utf8",
+      "description": "A name in UTF-8.",
+      "section": "group-c2s-0x06",
+      "op": "decode",
+      "input": {
+        "payload_hex": "060f0001045a6fc3ab"
+      },
+      "expect": {
+        "ok": {
+          "msg": "group",
+          "req": 15,
+          "op": "invite",
+          "name": "Zoë"
+        }
+      }
+    },
+    {
+      "id": "encode-group-utf8",
+      "description": "A name in UTF-8.",
+      "section": "group-c2s-0x06",
+      "op": "encode",
+      "input": {
+        "message": {
+          "msg": "group",
+          "req": 15,
+          "op": "invite",
+          "name": "Zoë"
+        }
+      },
+      "expect": {
+        "ok": {
+          "payload_hex": "060f0001045a6fc3ab"
+        }
+      }
+    },
+    {
+      "id": "decode-result-ready-no-match",
+      "description": "Ready outside a ready check: no_match.",
+      "section": "result-s2c-0x15",
+      "op": "decode",
+      "input": {
+        "payload_hex": "15090004091d596f7520617265206e6f7420696e206120726561647920636865636b2e"
+      },
+      "expect": {
+        "ok": {
+          "msg": "result",
+          "req": 9,
+          "action": "ready",
+          "status": 9,
+          "message": "You are not in a ready check."
+        }
+      }
+    },
+    {
+      "id": "encode-result-ready-no-match",
+      "description": "Ready outside a ready check: no_match.",
+      "section": "result-s2c-0x15",
+      "op": "encode",
+      "input": {
+        "message": {
+          "msg": "result",
+          "req": 9,
+          "action": "ready",
+          "status": 9,
+          "message": "You are not in a ready check."
+        }
+      },
+      "expect": {
+        "ok": {
+          "payload_hex": "15090004091d596f7520617265206e6f7420696e206120726561647920636865636b2e"
+        }
+      }
+    },
+    {
+      "id": "decode-result-group-not-found",
+      "description": "Group: no invite from that player.",
+      "section": "result-s2c-0x15",
+      "op": "decode",
+      "input": {
+        "payload_hex": "150c00050a144e6f20696e766974652066726f6d20726f6f6b2e"
+      },
+      "expect": {
+        "ok": {
+          "msg": "result",
+          "req": 12,
+          "action": "group",
+          "status": 10,
+          "message": "No invite from rook."
+        }
+      }
+    },
+    {
+      "id": "encode-result-group-not-found",
+      "description": "Group: no invite from that player.",
+      "section": "result-s2c-0x15",
+      "op": "encode",
+      "input": {
+        "message": {
+          "msg": "result",
+          "req": 12,
+          "action": "group",
+          "status": 10,
+          "message": "No invite from rook."
+        }
+      },
+      "expect": {
+        "ok": {
+          "payload_hex": "150c00050a144e6f20696e766974652066726f6d20726f6f6b2e"
+        }
+      }
+    },
+    {
+      "id": "decode-group-state-worked-example",
+      "description": "The page's worked example: a group of two, no invite.",
+      "section": "group_state-s2c-0x16",
+      "op": "decode",
+      "input": {
+        "payload_hex": "1602046c756d6104726f6f6b00ffffffff"
+      },
+      "expect": {
+        "ok": {
+          "msg": "group_state",
+          "members": [
+            "luma",
+            "rook"
+          ],
+          "invite_from": null,
+          "invite_ticks": null
+        }
+      }
+    },
+    {
+      "id": "encode-group-state-worked-example",
+      "description": "The page's worked example: a group of two, no invite.",
+      "section": "group_state-s2c-0x16",
+      "op": "encode",
+      "input": {
+        "message": {
+          "msg": "group_state",
+          "members": [
+            "luma",
+            "rook"
+          ],
+          "invite_from": null,
+          "invite_ticks": null
+        }
+      },
+      "expect": {
+        "ok": {
+          "payload_hex": "1602046c756d6104726f6f6b00ffffffff"
+        }
+      }
+    },
+    {
+      "id": "decode-group-state-none",
+      "description": "In no group, with nothing waiting.",
+      "section": "group_state-s2c-0x16",
+      "op": "decode",
+      "input": {
+        "payload_hex": "160000ffffffff"
+      },
+      "expect": {
+        "ok": {
+          "msg": "group_state",
+          "members": [],
+          "invite_from": null,
+          "invite_ticks": null
+        }
+      }
+    },
+    {
+      "id": "encode-group-state-none",
+      "description": "In no group, with nothing waiting.",
+      "section": "group_state-s2c-0x16",
+      "op": "encode",
+      "input": {
+        "message": {
+          "msg": "group_state",
+          "members": [],
+          "invite_from": null,
+          "invite_ticks": null
+        }
+      },
+      "expect": {
+        "ok": {
+          "payload_hex": "160000ffffffff"
+        }
+      }
+    },
+    {
+      "id": "decode-group-state-invite",
+      "description": "In no group, with an invite from \"kestrel\" lapsing in 60 s.",
+      "section": "group_state-s2c-0x16",
+      "op": "decode",
+      "input": {
+        "payload_hex": "1600076b65737472656c70170000"
+      },
+      "expect": {
+        "ok": {
+          "msg": "group_state",
+          "members": [],
+          "invite_from": "kestrel",
+          "invite_ticks": 6000
+        }
+      }
+    },
+    {
+      "id": "encode-group-state-invite",
+      "description": "In no group, with an invite from \"kestrel\" lapsing in 60 s.",
+      "section": "group_state-s2c-0x16",
+      "op": "encode",
+      "input": {
+        "message": {
+          "msg": "group_state",
+          "members": [],
+          "invite_from": "kestrel",
+          "invite_ticks": 6000
+        }
+      },
+      "expect": {
+        "ok": {
+          "payload_hex": "1600076b65737472656c70170000"
+        }
+      }
+    },
+    {
+      "id": "decode-group-state-eight",
+      "description": "Eight 20-byte members and a 20-byte invite: 195 bytes.",
+      "section": "group_state-s2c-0x16",
+      "op": "decode",
+      "input": {
+        "payload_hex": "160814306d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d14316d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d14326d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d14336d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d14346d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d14356d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d14366d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d14376d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d14696969696969696969696969696969696969696900000000"
+      },
+      "expect": {
+        "ok": {
+          "msg": "group_state",
+          "members": [
+            "0mmmmmmmmmmmmmmmmmmm",
+            "1mmmmmmmmmmmmmmmmmmm",
+            "2mmmmmmmmmmmmmmmmmmm",
+            "3mmmmmmmmmmmmmmmmmmm",
+            "4mmmmmmmmmmmmmmmmmmm",
+            "5mmmmmmmmmmmmmmmmmmm",
+            "6mmmmmmmmmmmmmmmmmmm",
+            "7mmmmmmmmmmmmmmmmmmm"
+          ],
+          "invite_from": "iiiiiiiiiiiiiiiiiiii",
+          "invite_ticks": 0
+        }
+      }
+    },
+    {
+      "id": "encode-group-state-eight",
+      "description": "Eight 20-byte members and a 20-byte invite: 195 bytes.",
+      "section": "group_state-s2c-0x16",
+      "op": "encode",
+      "input": {
+        "message": {
+          "msg": "group_state",
+          "members": [
+            "0mmmmmmmmmmmmmmmmmmm",
+            "1mmmmmmmmmmmmmmmmmmm",
+            "2mmmmmmmmmmmmmmmmmmm",
+            "3mmmmmmmmmmmmmmmmmmm",
+            "4mmmmmmmmmmmmmmmmmmm",
+            "5mmmmmmmmmmmmmmmmmmm",
+            "6mmmmmmmmmmmmmmmmmmm",
+            "7mmmmmmmmmmmmmmmmmmm"
+          ],
+          "invite_from": "iiiiiiiiiiiiiiiiiiii",
+          "invite_ticks": 0
+        }
+      },
+      "expect": {
+        "ok": {
+          "payload_hex": "160814306d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d14316d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d14326d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d14336d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d14346d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d14356d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d14366d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d14376d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d14696969696969696969696969696969696969696900000000"
+        }
+      }
+    },
+    {
+      "id": "decode-ready-trailing-bytes",
+      "description": "Bytes after READY's fields are ignored.",
+      "section": "payload",
+      "op": "decode",
+      "input": {
+        "payload_hex": "05010001ffff"
+      },
+      "expect": {
+        "ok": {
+          "msg": "ready",
+          "req": 1,
+          "ready": true
+        }
+      }
+    },
+    {
+      "id": "decode-queues-bytes-after-hold",
+      "description": "Bytes after the hold are ignored.",
+      "section": "queues-s2c-0x11",
+      "op": "decode",
+      "input": {
+        "payload_hex": "11001e00ff"
+      },
+      "expect": {
+        "ok": {
+          "msg": "queues",
+          "queues": [],
+          "hold": 30
         }
       }
     }

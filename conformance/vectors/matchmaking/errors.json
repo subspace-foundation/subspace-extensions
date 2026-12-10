@@ -1,7 +1,7 @@
 {
   "$schema": "../../schema/vectors.schema.json",
   "spec": "matchmaking",
-  "spec_version": "0.1.0",
+  "spec_version": "0.2.0",
   "description": "Payloads and messages that must be refused, and why.",
   "cases": [
     {
@@ -21,11 +21,11 @@
     },
     {
       "id": "decode-unknown-type-c2s",
-      "description": "Type 0x05 is not a matchmaking message.",
+      "description": "Type 0x07 is not a matchmaking message.",
       "section": "payload",
       "op": "decode",
       "input": {
-        "payload_hex": "05"
+        "payload_hex": "07"
       },
       "expect": {
         "error": "unknown_msg"
@@ -36,11 +36,11 @@
     },
     {
       "id": "decode-unknown-type-s2c",
-      "description": "Type 0x16 is not a matchmaking message.",
+      "description": "Type 0x17 is not a matchmaking message.",
       "section": "payload",
       "op": "decode",
       "input": {
-        "payload_hex": "16"
+        "payload_hex": "17"
       },
       "expect": {
         "error": "unknown_msg"
@@ -565,11 +565,11 @@
     },
     {
       "id": "decode-result-action",
-      "description": "Action 4 is not defined.",
+      "description": "Action 6 is not defined.",
       "section": "result-s2c-0x15",
       "op": "decode",
       "input": {
-        "payload_hex": "150700040000"
+        "payload_hex": "150700060000"
       },
       "expect": {
         "error": "malformed"
@@ -1088,6 +1088,309 @@
               ]
             }
           ]
+        }
+      },
+      "expect": {
+        "error": "malformed"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "decode-ready-value",
+      "description": "A ready value of 2.",
+      "section": "ready-c2s-0x05",
+      "op": "decode",
+      "input": {
+        "payload_hex": "05090002"
+      },
+      "expect": {
+        "error": "malformed"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "decode-ready-truncated",
+      "description": "READY without its ready byte.",
+      "section": "ready-c2s-0x05",
+      "op": "decode",
+      "input": {
+        "payload_hex": "050900"
+      },
+      "expect": {
+        "error": "truncated"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "decode-group-op-zero",
+      "description": "Op 0 is not a group op.",
+      "section": "group-c2s-0x06",
+      "op": "decode",
+      "input": {
+        "payload_hex": "060a000000"
+      },
+      "expect": {
+        "error": "malformed"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "decode-group-op-six",
+      "description": "Op 6 is not a group op.",
+      "section": "group-c2s-0x06",
+      "op": "decode",
+      "input": {
+        "payload_hex": "060a000600"
+      },
+      "expect": {
+        "error": "malformed"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "decode-group-invite-no-name",
+      "description": "Invite with an empty name.",
+      "section": "group-c2s-0x06",
+      "op": "decode",
+      "input": {
+        "payload_hex": "060a000100"
+      },
+      "expect": {
+        "error": "malformed"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "decode-group-leave-with-name",
+      "description": "Leave with a name.",
+      "section": "group-c2s-0x06",
+      "op": "decode",
+      "input": {
+        "payload_hex": "060a0004046c756d61"
+      },
+      "expect": {
+        "error": "malformed"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "decode-group-long-name",
+      "description": "A 21-byte name.",
+      "section": "group-c2s-0x06",
+      "op": "decode",
+      "input": {
+        "payload_hex": "060a000115616161616161616161616161616161616161616161"
+      },
+      "expect": {
+        "error": "malformed"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "decode-group-truncated-name",
+      "description": "The name ends early.",
+      "section": "group-c2s-0x06",
+      "op": "decode",
+      "input": {
+        "payload_hex": "060a0001046c75"
+      },
+      "expect": {
+        "error": "truncated"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "decode-group-bad-utf8",
+      "description": "Invalid UTF-8 in the name.",
+      "section": "group-c2s-0x06",
+      "op": "decode",
+      "input": {
+        "payload_hex": "060a000102c328"
+      },
+      "expect": {
+        "error": "malformed"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "decode-queues-one-byte-after",
+      "description": "One byte after the queues: the hold is cut short.",
+      "section": "queues-s2c-0x11",
+      "op": "decode",
+      "input": {
+        "payload_hex": "110000"
+      },
+      "expect": {
+        "error": "truncated"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "decode-group-state-nine",
+      "description": "Nine members.",
+      "section": "group_state-s2c-0x16",
+      "op": "decode",
+      "input": {
+        "payload_hex": "160901610161016101610161016101610161016100ffffffff"
+      },
+      "expect": {
+        "error": "malformed"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "decode-group-state-duplicate",
+      "description": "The same member twice.",
+      "section": "group_state-s2c-0x16",
+      "op": "decode",
+      "input": {
+        "payload_hex": "1602046c756d61046c756d6100ffffffff"
+      },
+      "expect": {
+        "error": "malformed"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "decode-group-state-empty-member",
+      "description": "A member with an empty name.",
+      "section": "group_state-s2c-0x16",
+      "op": "decode",
+      "input": {
+        "payload_hex": "16010000ffffffff"
+      },
+      "expect": {
+        "error": "malformed"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "decode-group-state-long-invite",
+      "description": "A 21-byte invite_from.",
+      "section": "group_state-s2c-0x16",
+      "op": "decode",
+      "input": {
+        "payload_hex": "160015616161616161616161616161616161616161616161ffffffff"
+      },
+      "expect": {
+        "error": "malformed"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "decode-group-state-truncated",
+      "description": "invite_ticks ends early.",
+      "section": "group_state-s2c-0x16",
+      "op": "decode",
+      "input": {
+        "payload_hex": "160000ffff"
+      },
+      "expect": {
+        "error": "truncated"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "decode-group-state-missing-member",
+      "description": "Fewer members than member_count.",
+      "section": "group_state-s2c-0x16",
+      "op": "decode",
+      "input": {
+        "payload_hex": "1602046c756d61"
+      },
+      "expect": {
+        "error": "truncated"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "encode-group-unknown-op",
+      "description": "An unknown group op.",
+      "section": "group-c2s-0x06",
+      "op": "encode",
+      "input": {
+        "message": {
+          "msg": "group",
+          "req": 1,
+          "op": "kick",
+          "name": "luma"
+        }
+      },
+      "expect": {
+        "error": "malformed"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "encode-group-invite-no-name",
+      "description": "Invite with no name.",
+      "section": "group-c2s-0x06",
+      "op": "encode",
+      "input": {
+        "message": {
+          "msg": "group",
+          "req": 1,
+          "op": "invite",
+          "name": ""
+        }
+      },
+      "expect": {
+        "error": "malformed"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "encode-group-state-duplicate",
+      "description": "The same member twice.",
+      "section": "group_state-s2c-0x16",
+      "op": "encode",
+      "input": {
+        "message": {
+          "msg": "group_state",
+          "members": [
+            "luma",
+            "luma"
+          ],
+          "invite_from": null,
+          "invite_ticks": null
         }
       },
       "expect": {
