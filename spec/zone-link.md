@@ -1383,7 +1383,6 @@ it can check for itself.
   `zone_info` and the new frame; a zone that does not allow `arenas` behaves
   as before. The reasons are recorded in oss-server's decision record
   [0002](https://github.com/subspace-foundation/oss-server/blob/main/docs/adr/0002-arena-ownership.md).
-
 - **0.2.2** — Clarifies features without a module, which feature-bundle
   0.3.0's [pack-only bundles](feature-bundle.md#pack-only-bundles) are: their
   `starting` stage ends at once, `list_features` reports each arena
