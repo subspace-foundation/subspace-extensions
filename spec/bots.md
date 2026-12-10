@@ -3,7 +3,7 @@ id: bots
 title: Bots DATA messages
 version: 0.2.0
 status: draft
-ops: [decode, encode, check_name, who_plays]
+ops: [decode, encode, check_name, who_plays, room]
 errors: [truncated, unknown_msg, malformed, too_many, bad_name]
 ---
 
@@ -240,7 +240,7 @@ bytes: a `LIST` fits one `DATA` frame.
 |---|---|---|---|---|
 | 0 | 1 | u8 | `type` | `0x11` |
 | 1 | 1 | u8 | `request` | The type of the request answered: `0x01` to `0x06`. Anything else is `malformed`. |
-| 2 | 1 | u8 | `code` | The answer (below). Values over 10 are reported as is. |
+| 2 | 1 | u8 | `code` | The answer (below). Values over 11 are reported as is. |
 | 3 | 2 | u16 | `seconds` | Optional: the seconds until the player may ask again. A server writes it only with code 2. |
 
 | Code | Meaning |
@@ -256,6 +256,7 @@ bytes: a `LIST` fits one `DATA` frame.
 | 8 | No such region: the arena's map has no region of that name. |
 | 9 | Too many match sizes: the arena already has 8 teams with one. |
 | 10 | Bad team: the team is the server's spectator frequency. |
+| 11 | Your limit: the player has added as many bots as one player may. |
 
 `seconds` is present when the payload has at least 5 bytes, whatever the
 code; a payload of 4 bytes has no `seconds` and is not `truncated`.
@@ -298,7 +299,7 @@ a player who is in an arena and holds the pack:
    whether that player may change anything. The pack shows controls by that
    flag, but the server checks every request itself.
 3. **Limits.** An `ADD_REQ` beyond the [limits](#limits) is answered with
-   code 3, or with code 7 when the zone-wide limit is 0.
+   code 3, 7 or 11 as the limits say.
 4. **Names.** An empty name asks the server to choose a free one that obeys
    the [name rules](#bot-names). A given name that breaks them is answered
    with code 4. A name in use by a player in the zone, by any bot, or by an
@@ -306,10 +307,13 @@ a player who is in an arena and holds the pack:
 5. **The bot.** For a `guard` bot whose region the arena's map does not have,
    the server answers code 8 and adds nothing. For a valid `ADD_REQ` it adds
    the bot with the ship, behaviour, team, priority, route or region asked
-   for, and answers code 0. If the bot's team has room for it (see [Making
-   room for pilots](#making-room-for-pilots)), the server starts it as a pilot
-   of its own (how is the server's choice) and puts it in the arena, the ship
-   and the team; otherwise the bot is `waiting`. The bot logs in under its name with
+   for, and answers code 0. The arena's bots are then placed again, with the
+   new one, as [Making room for pilots](#making-room-for-pilots) says: if it
+   is to play, the server starts it as a pilot of its own (how is the
+   server's choice) and puts it in the arena, the ship and the team;
+   otherwise it is `waiting`. So a new bot on a full team plays if its
+   priority is higher than another's there, and the lowest-priority bot of
+   that team then steps aside. The bot logs in under its name with
    a credential that only the server issues, that works for one login, and
    that expires if unused (by default after 30 seconds). That login MUST NOT
    be treated as the account of the same name: a bot never has staff rights.
@@ -333,16 +337,22 @@ a player who is in an arena and holds the pack:
    stepping aside, waiting, back, removed, gone) sends `LIST` to every player
    in that arena who holds the pack, each with their own `manage` flag.
 10. **Not population.** Bots SHOULD NOT count as players in what the zone
-   reports to directory servers and in its counts of players online. A server
-   SHOULD remove an arena's bots once no player who is not a bot has been in
-   that arena for a while (by default 60 seconds), so bots never keep an arena
-   or the zone busy on their own.
+   reports to directory servers and in its counts of players online.
+11. **Idle arenas.** A server MUST remove an arena's bots, waiting ones
+   included, once the arena has had no [pilot](#making-room-for-pilots) for a
+   while: 60 seconds by default, and at most 10 minutes, counted from when
+   its last pilot left or, if it has had none since its first bot was
+   added, from that add. Spectators do not keep bots: a manager who only
+   watches them loses them too. Bots never keep an
+   arena or the zone busy on their own, and the room they took in the limits
+   comes back. The arena's match sizes stay.
 
 The rules apply in this order, and the first that refuses a request gives
 its code. Bot names in requests are matched without regard to case, as the
 [name rules](#bot-names) compare them. A server whose game has a spectator
 frequency (8025 on classic servers) answers an `ADD_REQ`, `SET_REQ` or
-`MATCH_REQ` for that team with code 10, checked right after rule 2, and
+`MATCH_REQ` for that team with code 10, checked right after rule 2 and
+so before the limits, and
 changes nothing: a bot is never
 put on the spectators' team. A server MUST NOT act on `LIST` or `RESULT`
 sent by a client.
@@ -351,20 +361,41 @@ sent by a client.
 
 A server states two limits, both its own settings:
 
-- **per arena**: the most bots one arena has, at most 16;
-- **zone-wide**: the most bots all arenas have together.
+- **per arena**: the most bots one arena has, 0–16;
+- **zone-wide**: the most bots all arenas have together, 0–65535.
 
-Every bot counts against both from the moment it is added until it is
+It MAY state a third, and a server that has arena owners SHOULD:
+
+- **per player**: the most bots one player has added that still exist, in
+  all arenas together. Each bot counts against the player whose `ADD_REQ`
+  added it, until it is removed, whoever removes it. When a server states
+  it, the RECOMMENDED value is the per-arena limit or half the zone-wide
+  limit (rounded up), whichever is smaller. A server MAY leave its staff out
+  of it.
+
+The zone-wide limit is one pool for every arena, first come first served,
+so without the per-player limit one manager who keeps pilots in several
+arenas can take all of it, and then every other arena is answered code 3.
+The per-player limit, and [idle arenas](#the-servers-rules) losing their
+bots, bound that.
+
+Every bot counts against the limits from the moment it is added until it is
 removed, `waiting` bots included, so a bot that steps aside can always come
-back. `LIST`'s `max` is the arena's limit, or, when the zone-wide limit leaves
-less room, the arena's bots plus the room left in the zone. A zone-wide limit
-of 0 means bots are off: every `ADD_REQ` is answered with code 7. A
-per-arena limit of 0 means the arena takes no bots (code 3).
+back. An `ADD_REQ`, checked in this order, is answered:
+
+1. code 7 if the zone-wide limit is 0: bots are off;
+2. code 3 if the arena has at least as many bots as its limit, or the zone
+   at least as many as its limit;
+3. code 11 if the player has at least as many as the per-player limit.
+
+`LIST`'s `max` is the per-arena limit, or the arena's bots plus the room left
+in the zone (the zone-wide limit less the zone's bots, or 0 if that is
+negative) when that is smaller. The per-player limit does not change `max`.
+The [`room`](#operations) op computes `max` and the answer.
 
 Lowering a limit never removes bots: the arena keeps those it has, `max`
-drops to what the limits allow (never below 0), and `ADD_REQ` is answered with
-code 3 until the count is below it. So `max` may be less than `count`;
-decoding does not compare them.
+falls as the rule above says, and `ADD_REQ` is refused until there is room.
+So `max` may be less than `count`; decoding does not compare them.
 
 ### Making room for pilots
 
@@ -424,8 +455,9 @@ region as before.
     `"set_req"` or `"match_req"`).
 - **`encode`** — input `{ "message" }` in the shape `decode` returns; the
   result is `{ "payload_hex" }`. Encoding refuses a value that decoding would
-  call `malformed` or `too_many`, and writes `seconds` only when the message
-  has it. It writes 0 for the `flags` bits other than `manage`. An `add_req`
+  call `malformed` or `too_many`, and writes `seconds` when, and only when,
+  the message has it, whatever the code (that a server sends it only with
+  code 2 is the server's rule, not the encoding's). It writes 0 for the `flags` bits other than `manage`. An `add_req`
   with a `route` that is not `patrol`, a `region` that is not `guard`, or a
   `patrol` or `guard` without one, is `malformed`; so is a name or region
   with a character outside printable ASCII. A `msg` that is not one of these
@@ -438,8 +470,19 @@ region as before.
   "pilots": { team: count }, "bots": [{ "name", "team", "priority" }] }`, the
   keys of `matches` and `pilots` being teams as decimal strings and each
   bot's `team` a number, each match size 1–16, the bots in the order they were
-  added with distinct names, and a team missing from `pilots` having none. The result is `{ "play": [names],
-  "wait": [names] }`, each in the order the bots were added.
+  added with distinct names, each count in `pilots` an integer 0–65535, and
+  a team missing from `pilots` having none. The result is `{ "play":
+  [names], "wait": [names] }`, each in the order the bots were added.
+- **`room`** — the [limits](#limits) for one `ADD_REQ`. Input `{
+  "arena_limit", "zone_limit", "player_limit", "arena_bots", "zone_bots",
+  "player_bots" }`: `arena_limit` 0–16, `player_limit` 1–65535 or `null` when
+  the server states none, the rest integers 0–65535, with `arena_bots` and
+  `player_bots` each at most `zone_bots`. The result is `{ "max", "add" }`:
+  `LIST`'s `max` for the arena, and the `RESULT` code the `ADD_REQ` gets from
+  the limits, 0 when they allow it.
+
+`who_plays` and `room` take only input in the ranges they state; they define
+no errors, and no case gives them input outside those ranges.
 
 ## Errors
 
@@ -461,6 +504,12 @@ region as before.
   request, and the limits bound the total whoever asks. A waiting bot holds
   its place in the limits, so stepping aside and coming back never lets an
   arena go past them.
+- The zone-wide limit is shared by every arena, first come first served. A
+  manager could take all of it by keeping pilots in several arenas, and
+  every other arena's owner would then be refused. Idle arenas MUST lose
+  their bots, which stops bots holding the pool on their own, and the
+  per-player limit, which servers with arena owners SHOULD state, stops one
+  player holding more than a share of it.
 - Bots never take a pilot's place: making room moves only bots, and only
   pilots in ships count, so nobody can push bots out, or in, by spectating.
 - The burst limit counts every request, refused ones included, so a player
@@ -488,8 +537,10 @@ region as before.
     The `who_plays` op.
   - The new `waiting` state.
   - [Limits](#limits): per arena and zone-wide, counted with waiting bots.
-  - `RESULT` codes 8 (no such region), 9 (too many match sizes) and 10 (bad
-    team: the spectator frequency).
+  - [Limits](#limits) gain an optional per-player limit (`RESULT` code 11)
+    and the `room` op. Removing an idle arena's bots becomes a MUST.
+  - `RESULT` codes 8 (no such region), 9 (too many match sizes), 10 (bad
+    team: the spectator frequency) and 11 (your limit).
   - Decoding checks each field as it reads it, and says so.
   - **Incompatible with 0.1.0:** `ADD_REQ` gains `priority` after `team`,
     and a route or region; `LIST` entries gain `priority`, and `LIST` ends

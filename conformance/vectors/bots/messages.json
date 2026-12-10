@@ -1717,6 +1717,40 @@
       }
     },
     {
+      "id": "decode-result-your-limit",
+      "description": "RESULT for ADD_REQ: the player's own limit.",
+      "section": "result-s2c-0x11",
+      "op": "decode",
+      "input": {
+        "payload_hex": "11020b"
+      },
+      "expect": {
+        "ok": {
+          "msg": "result",
+          "request": "add_req",
+          "code": 11
+        }
+      }
+    },
+    {
+      "id": "encode-result-your-limit",
+      "description": "RESULT for ADD_REQ: the player's own limit.",
+      "section": "result-s2c-0x11",
+      "op": "encode",
+      "input": {
+        "message": {
+          "msg": "result",
+          "request": "add_req",
+          "code": 11
+        }
+      },
+      "expect": {
+        "ok": {
+          "payload_hex": "11020b"
+        }
+      }
+    },
+    {
       "id": "decode-result-unknown-code",
       "description": "RESULT with a code this version does not define is reported as is.",
       "section": "result-s2c-0x11",
