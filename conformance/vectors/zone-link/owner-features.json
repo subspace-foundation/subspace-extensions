@@ -317,7 +317,8 @@
                   "pack": {
                     "id": "example.beacon-hud",
                     "version": "0.2.0",
-                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35"
+                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35",
+                    "required": false
                   },
                   "settings": {
                     "Base": "base_a",
@@ -474,7 +475,8 @@
                   "pack": {
                     "id": "example.beacon-hud",
                     "version": "0.2.0",
-                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35"
+                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35",
+                    "required": false
                   },
                   "settings": {
                     "Base": "base_a",
@@ -801,7 +803,8 @@
                   "pack": {
                     "id": "example.beacon-hud",
                     "version": "0.2.0",
-                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35"
+                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35",
+                    "required": false
                   },
                   "settings": {
                     "Base": "base_b"
@@ -956,7 +959,8 @@
                   "pack": {
                     "id": "example.beacon-hud",
                     "version": "0.2.0",
-                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35"
+                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35",
+                    "required": false
                   },
                   "settings": {
                     "Base": "base_b"
@@ -1283,7 +1287,8 @@
                   "pack": {
                     "id": "example.beacon-hud",
                     "version": "0.2.0",
-                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35"
+                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35",
+                    "required": false
                   },
                   "settings": {
                     "Base": "rect:10,20,30,40",
@@ -1440,7 +1445,8 @@
                   "pack": {
                     "id": "example.beacon-hud",
                     "version": "0.2.0",
-                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35"
+                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35",
+                    "required": false
                   },
                   "settings": {
                     "Base": "rect:10,20,30,40",
@@ -1767,7 +1773,8 @@
                   "pack": {
                     "id": "example.beacon-hud",
                     "version": "0.2.0",
-                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35"
+                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35",
+                    "required": false
                   },
                   "settings": {
                     "Base": "rect:1023,1023,1023,1023"
@@ -1922,7 +1929,8 @@
                   "pack": {
                     "id": "example.beacon-hud",
                     "version": "0.2.0",
-                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35"
+                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35",
+                    "required": false
                   },
                   "settings": {
                     "Base": "rect:1023,1023,1023,1023"
@@ -5607,7 +5615,8 @@
                   "pack": {
                     "id": "example.beacon-hud",
                     "version": "0.2.0",
-                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35"
+                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35",
+                    "required": false
                   },
                   "settings": {
                     "Base": "base_b",
@@ -5764,7 +5773,8 @@
                   "pack": {
                     "id": "example.beacon-hud",
                     "version": "0.2.0",
-                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35"
+                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35",
+                    "required": false
                   },
                   "settings": {
                     "Base": "base_b",
@@ -11634,7 +11644,8 @@
                   "pack": {
                     "id": "example.beacon-hud",
                     "version": "0.2.0",
-                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35"
+                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35",
+                    "required": false
                   },
                   "settings": {
                     "Base": "base_a"
@@ -11789,7 +11800,8 @@
                   "pack": {
                     "id": "example.beacon-hud",
                     "version": "0.2.0",
-                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35"
+                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35",
+                    "required": false
                   },
                   "settings": {
                     "Base": "base_a"
@@ -12894,7 +12906,8 @@
                   "pack": {
                     "id": "example.beacon-hud",
                     "version": "0.2.0",
-                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35"
+                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35",
+                    "required": false
                   },
                   "settings": {
                     "Base": "base_a",
@@ -14036,7 +14049,8 @@
                   "pack": {
                     "id": "example.beacon-hud",
                     "version": "0.2.0",
-                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35"
+                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35",
+                    "required": false
                   },
                   "settings": {
                     "Base": "rect:5,5,9,9"
@@ -14201,7 +14215,8 @@
                   "pack": {
                     "id": "example.beacon-hud",
                     "version": "0.2.0",
-                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35"
+                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35",
+                    "required": false
                   },
                   "settings": {
                     "Base": "rect:5,5,9,9"
@@ -20463,7 +20478,8 @@
                   "pack": {
                     "id": "example.beacon-hud",
                     "version": "0.2.0",
-                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35"
+                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35",
+                    "required": false
                   },
                   "settings": {
                     "Base": "base_a"
@@ -20593,7 +20609,8 @@
                   "pack": {
                     "id": "example.beacon-hud",
                     "version": "0.2.0",
-                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35"
+                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35",
+                    "required": false
                   },
                   "settings": {
                     "Base": "base_a"
@@ -20926,7 +20943,8 @@
                   "pack": {
                     "id": "example.beacon-hud",
                     "version": "0.2.0",
-                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35"
+                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35",
+                    "required": false
                   },
                   "settings": {
                     "Base": "base_a",
@@ -21091,7 +21109,8 @@
                   "pack": {
                     "id": "example.beacon-hud",
                     "version": "0.2.0",
-                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35"
+                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35",
+                    "required": false
                   },
                   "settings": {
                     "Base": "base_a",
@@ -21420,7 +21439,8 @@
                   "pack": {
                     "id": "example.beacon-hud",
                     "version": "0.2.0",
-                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35"
+                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35",
+                    "required": false
                   },
                   "settings": {
                     "Base": "base_a"
@@ -21579,7 +21599,8 @@
                   "pack": {
                     "id": "example.beacon-hud",
                     "version": "0.2.0",
-                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35"
+                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35",
+                    "required": false
                   },
                   "settings": {
                     "Base": "base_a"
@@ -21906,7 +21927,8 @@
                   "pack": {
                     "id": "example.beacon-hud",
                     "version": "0.2.0",
-                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35"
+                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35",
+                    "required": false
                   },
                   "settings": {
                     "Base": "rect:0,0,15,15",
@@ -22067,7 +22089,8 @@
                   "pack": {
                     "id": "example.beacon-hud",
                     "version": "0.2.0",
-                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35"
+                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35",
+                    "required": false
                   },
                   "settings": {
                     "Base": "rect:0,0,15,15",
@@ -22497,7 +22520,8 @@
                   "pack": {
                     "id": "example.beacon-hud",
                     "version": "0.2.0",
-                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35"
+                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35",
+                    "required": false
                   },
                   "settings": {
                     "Base": "base_a",
@@ -22930,7 +22954,8 @@
                   "pack": {
                     "id": "example.beacon-hud",
                     "version": "0.2.0",
-                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35"
+                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35",
+                    "required": false
                   },
                   "settings": {
                     "Base": "base_a",
@@ -23364,7 +23389,8 @@
                   "pack": {
                     "id": "example.beacon-hud",
                     "version": "0.2.0",
-                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35"
+                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35",
+                    "required": false
                   },
                   "settings": {
                     "Base": "base_a",
@@ -23696,7 +23722,8 @@
                   "pack": {
                     "id": "example.beacon-hud",
                     "version": "0.2.0",
-                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35"
+                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35",
+                    "required": false
                   },
                   "settings": {
                     "Base": "base_a",
@@ -23859,7 +23886,8 @@
                   "pack": {
                     "id": "example.beacon-hud",
                     "version": "0.2.0",
-                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35"
+                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35",
+                    "required": false
                   },
                   "settings": {
                     "Base": "base_a",
@@ -25000,7 +25028,8 @@
                   "pack": {
                     "id": "example.beacon-hud",
                     "version": "0.2.0",
-                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35"
+                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35",
+                    "required": false
                   },
                   "settings": {
                     "Base": "base_a",
@@ -25818,7 +25847,8 @@
                   "pack": {
                     "id": "example.beacon-hud",
                     "version": "0.2.0",
-                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35"
+                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35",
+                    "required": false
                   },
                   "settings": {
                     "Base": "base_a",
@@ -26233,7 +26263,8 @@
                   "pack": {
                     "id": "example.beacon-hud",
                     "version": "0.2.0",
-                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35"
+                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35",
+                    "required": false
                   },
                   "settings": {
                     "Base": "base_a",
@@ -26657,7 +26688,8 @@
                   "pack": {
                     "id": "example.beacon-hud",
                     "version": "0.2.0",
-                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35"
+                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35",
+                    "required": false
                   },
                   "settings": {
                     "Base": "base_a",
@@ -26987,7 +27019,8 @@
                   "pack": {
                     "id": "example.beacon-hud",
                     "version": "0.2.0",
-                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35"
+                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35",
+                    "required": false
                   },
                   "settings": {
                     "Base": "rect:5,5,9,9",
@@ -27148,7 +27181,8 @@
                   "pack": {
                     "id": "example.beacon-hud",
                     "version": "0.2.0",
-                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35"
+                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35",
+                    "required": false
                   },
                   "settings": {
                     "Base": "rect:5,5,9,9",
@@ -28439,7 +28473,8 @@
                   "pack": {
                     "id": "example.beacon-hud",
                     "version": "0.2.0",
-                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35"
+                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35",
+                    "required": false
                   },
                   "settings": {
                     "Base": "base_a",
@@ -31318,7 +31353,8 @@
                   "pack": {
                     "id": "example.beacon-hud",
                     "version": "0.2.0",
-                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35"
+                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35",
+                    "required": false
                   },
                   "settings": {
                     "Base": "base_a"
@@ -31730,7 +31766,8 @@
                   "pack": {
                     "id": "example.beacon-hud",
                     "version": "0.2.0",
-                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35"
+                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35",
+                    "required": false
                   },
                   "settings": {
                     "Base": "base_a",
@@ -32073,7 +32110,8 @@
                     "pack": {
                       "id": "example.beacon-hud",
                       "version": "0.2.0",
-                      "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35"
+                      "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35",
+                      "required": false
                     },
                     "settings": {
                       "Base": "rect:5,5,9,9"
@@ -32138,7 +32176,8 @@
                   "pack": {
                     "id": "example.beacon-hud",
                     "version": "0.2.0",
-                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35"
+                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35",
+                    "required": false
                   },
                   "settings": {
                     "Base": "rect:5,5,9,9"
@@ -32151,6 +32190,410 @@
           }
         }
       }
+    },
+    {
+      "id": "content-pack-optional-after-update",
+      "description": "A feature whose pack a staff arena lists as Required, as after an update that brought the pack: the owner arena lists it Optional.",
+      "section": "owner-features",
+      "op": "answer",
+      "input": {
+        "zone": {
+          "name": "Example Zone",
+          "software": {
+            "name": "example-server",
+            "version": "1.5.0"
+          },
+          "players": 4,
+          "arenas": [
+            {
+              "name": "0",
+              "live": true,
+              "players": 3,
+              "public": true,
+              "regions": [
+                "base_a"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "cove",
+              "live": false,
+              "players": 0,
+              "regions": [],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "duel",
+              "live": true,
+              "players": 1,
+              "regions": [
+                "base_a",
+                "base_b"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "race",
+              "live": true,
+              "players": 0,
+              "regions": [],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "field",
+              "live": true,
+              "players": 2,
+              "regions": [],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            }
+          ]
+        },
+        "scopes": [
+          "read",
+          "arenas"
+        ],
+        "bindings": {
+          "b_owner": "Duel Owner",
+          "b_race": "Race Owner",
+          "b_cove": "Cove Owner",
+          "b_nest": "Nest Owner",
+          "b_mod": "Zone Mod",
+          "b_sys": "Zone Sysop",
+          "b_none": "Some Player"
+        },
+        "groups": {
+          "zone mod": {
+            "global": [
+              "zonelink_arenas"
+            ],
+            "arenas": {}
+          },
+          "zone sysop": {
+            "global": [
+              "zonelink_zone",
+              "zonelink_features"
+            ],
+            "arenas": {}
+          },
+          "duel owner": {
+            "global": [],
+            "arenas": {
+              "duel": [
+                "zonelink_arena",
+                "zonelink_features"
+              ]
+            }
+          }
+        },
+        "server": {
+          "server_api": "0.4.2",
+          "capabilities": {
+            "ledger": 1
+          }
+        },
+        "keys": [
+          "77e9b1f28bdd43e00b7dec7fe5f058162e089a3b6bf3c4069670a878203be468",
+          "5e2e0aa6f5fa6cf91192bf0a45635bfbdc18ab607f28456c63e79ca7aa084601"
+        ],
+        "fetch": {
+          "https://subspacefoundation.com/features/flag-duel-1.0.0.feature.zip": {
+            "archive_file": "zone-link/flag-duel-1.0.0.feature.zip"
+          },
+          "https://subspacefoundation.com/features/beacon-run-0.2.0.feature.zip": {
+            "archive_file": "zone-link/beacon-run-0.2.0.feature.zip"
+          }
+        },
+        "owner_may": "listed",
+        "owner_list": [
+          "example.beacon-run",
+          "example.flag-duel"
+        ],
+        "policy": {},
+        "records": [
+          {
+            "name": "duel",
+            "owner": "duel owner",
+            "state": "active",
+            "template": "default",
+            "pitch": "Two ships, one lane.",
+            "reason": null
+          },
+          {
+            "name": "race",
+            "owner": "race owner",
+            "state": "active",
+            "template": "default",
+            "pitch": "Laps around the rocks.",
+            "reason": null
+          },
+          {
+            "name": "cove",
+            "owner": "cove owner",
+            "state": "suspended",
+            "template": "default",
+            "pitch": "A quiet bay.",
+            "reason": "Pitch broke the zone rules."
+          },
+          {
+            "name": "nest",
+            "owner": "nest owner",
+            "state": "requested",
+            "template": "default",
+            "pitch": "High ledges.",
+            "reason": null
+          }
+        ],
+        "log": [
+          {
+            "seq": 1,
+            "at": 1765000000,
+            "arena": "duel",
+            "kind": "requested",
+            "owner": "duel owner",
+            "by": "duel owner",
+            "reason": null
+          },
+          {
+            "seq": 2,
+            "at": 1765000000,
+            "arena": "duel",
+            "kind": "approved",
+            "owner": "duel owner",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 3,
+            "at": 1765000000,
+            "arena": "duel",
+            "kind": "created",
+            "owner": "duel owner",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 4,
+            "at": 1765100000,
+            "arena": "race",
+            "kind": "requested",
+            "owner": "race owner",
+            "by": "race owner",
+            "reason": null
+          },
+          {
+            "seq": 5,
+            "at": 1765100000,
+            "arena": "race",
+            "kind": "approved",
+            "owner": "race owner",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 6,
+            "at": 1765100000,
+            "arena": "race",
+            "kind": "created",
+            "owner": "race owner",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 7,
+            "at": 1765200000,
+            "arena": "cove",
+            "kind": "requested",
+            "owner": "cove owner",
+            "by": "cove owner",
+            "reason": null
+          },
+          {
+            "seq": 8,
+            "at": 1765200000,
+            "arena": "cove",
+            "kind": "approved",
+            "owner": "cove owner",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 9,
+            "at": 1765200000,
+            "arena": "cove",
+            "kind": "created",
+            "owner": "cove owner",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 10,
+            "at": 1765300000,
+            "arena": "cove",
+            "kind": "suspended",
+            "owner": "cove owner",
+            "by": "zone mod",
+            "reason": "Pitch broke the zone rules."
+          },
+          {
+            "seq": 11,
+            "at": 1765400000,
+            "arena": "nest",
+            "kind": "requested",
+            "owner": "nest owner",
+            "by": "nest owner",
+            "reason": null
+          }
+        ],
+        "now": 1766000000,
+        "arena_changes": true,
+        "installed": [
+          {
+            "bundle_file": "zone-link/flag-duel-1.0.0.feature.zip",
+            "scope": "arena",
+            "arenas": [
+              "field",
+              "duel"
+            ],
+            "settings": {
+              "field": {
+                "Base": "rect:1,1,2,2"
+              },
+              "duel": {
+                "Base": "base_a"
+              }
+            },
+            "pack_required": true,
+            "owner_arenas": [
+              "duel"
+            ]
+          }
+        ],
+        "request": {
+          "type": "req",
+          "id": "r1",
+          "op": "arena_content",
+          "binding": "b_owner",
+          "args": {
+            "name": "duel"
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "frames": [
+            {
+              "type": "res",
+              "id": "r1",
+              "ok": {
+                "arena": "duel",
+                "settings": [],
+                "map": null,
+                "pending_map": null,
+                "files": [],
+                "pack": null,
+                "features": [
+                  {
+                    "id": "example.flag-duel",
+                    "version": "1.0.0",
+                    "sha256": "ef2bcefe0237b1c32638f7b2125840e9e42584a94c285eac3c4ccc7571fc836e",
+                    "name": "Flag duel",
+                    "module": "flag_duel",
+                    "pack": {
+                      "id": "example.beacon-hud",
+                      "version": "0.2.0",
+                      "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35",
+                      "required": false
+                    },
+                    "settings": {
+                      "Base": "base_a"
+                    },
+                    "state": "running",
+                    "error": null
+                  }
+                ]
+              }
+            }
+          ],
+          "after": {
+            "records": [
+              {
+                "name": "cove",
+                "owner": "cove owner",
+                "state": "suspended",
+                "template": "default",
+                "pitch": "A quiet bay.",
+                "reason": "Pitch broke the zone rules."
+              },
+              {
+                "name": "duel",
+                "owner": "duel owner",
+                "state": "active",
+                "template": "default",
+                "pitch": "Two ships, one lane.",
+                "reason": null
+              },
+              {
+                "name": "nest",
+                "owner": "nest owner",
+                "state": "requested",
+                "template": "default",
+                "pitch": "High ledges.",
+                "reason": null
+              },
+              {
+                "name": "race",
+                "owner": "race owner",
+                "state": "active",
+                "template": "default",
+                "pitch": "Laps around the rocks.",
+                "reason": null
+              }
+            ],
+            "events": [],
+            "content": {
+              "arena": "duel",
+              "settings": [],
+              "map": null,
+              "pending_map": null,
+              "files": [],
+              "pack": null,
+              "features": [
+                {
+                  "id": "example.flag-duel",
+                  "version": "1.0.0",
+                  "sha256": "ef2bcefe0237b1c32638f7b2125840e9e42584a94c285eac3c4ccc7571fc836e",
+                  "name": "Flag duel",
+                  "module": "flag_duel",
+                  "pack": {
+                    "id": "example.beacon-hud",
+                    "version": "0.2.0",
+                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35",
+                    "required": false
+                  },
+                  "settings": {
+                    "Base": "base_a"
+                  },
+                  "state": "running",
+                  "error": null
+                }
+              ]
+            }
+          }
+        }
+      },
+      "tags": [
+        "security"
+      ]
     },
     {
       "id": "old-route-list",

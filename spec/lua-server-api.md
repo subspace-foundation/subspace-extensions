@@ -1,7 +1,7 @@
 ---
 id: lua-server-api
 title: Lua server module API
-version: 0.8.0
+version: 0.9.0
 status: draft
 ops: [run, parse_settings]
 errors: [bad_manifest, unbound]
@@ -272,6 +272,16 @@ pixels, so tile `tx`, `ty` covers pixels `16 × tx` to `16 × tx + 15`.
 
 `name` is a string and `x`, `y` integers 0–16383; anything else is a
 `runtime` error. Region names are matched exactly, case included.
+
+Since 0.9.0 a zone may also give a module regions of its own, beside the
+map's: a rectangle of tiles that an arena's owner set for one of the
+module's `region` [settings](#settings-schema), through the [zone
+link](zone-link.md#owner-feature-settings). Such a region is named
+`<module id>:<key>`, the key as the module's manifest spells it, and is the
+setting's value as `settings` gives it. For that module it is one of the
+arena's regions in every way: `map` reads it, `region.enter` and
+`region.leave` report it, and it replaces a map region of the same name.
+Other modules do not see it.
 
 ## Actions since 0.3.0
 
@@ -1313,6 +1323,9 @@ implement, by the rule in [Module manifest](#module-manifest), is
 
 ## Changes
 
+- **0.9.0**: [Map regions](#map-regions) a zone gives a module from an
+  owner's rectangle, named `<module id>:<key>`. Additive: a module reads
+  them as any region, and a zone without owner features gives none.
 - **0.8.0**: [Matchmaking](#matchmaking): `mm.play` with the `on_start`,
   `on_return`, `on_lagout`, `on_slot_open`, `on_sub`, `on_tick`,
   `on_time_up`, `decided` and `on_end` callbacks; `mm.score`, `mm.lives`

@@ -744,7 +744,9 @@ restarts.
 Only after the op has succeeded, its [journal](#journal) is deleted and its
 `res` is sent, does the zone tell players already in the zone of a new pack,
 with a [catalogue update](extension-packet.md#pack_list_add-s2c-0x1b). A
-pack that was rolled back is never announced.
+pack that was rolled back is never announced. A pack that only [owner
+arenas](#arena-only-packs) list is the exception: it is offered as those
+arenas' packs are.
 
 ### Journal
 
@@ -1451,8 +1453,10 @@ it has one. Otherwise, in order:
    does not already serve a different archive as `<pack_id>-<version>.zip`
    (`pack_conflict`).
 
-The zone then serves the archive as `<pack_id>-<version>.zip`, as it serves
-any pack, and lists it as the arena's owner pack in place of any earlier one.
+The zone then serves the archive as `<pack_id>-<version>.zip` and lists it
+as the arena's owner pack in place of any earlier one. Since 0.5.0 it
+offers it only as an [arena-only pack](#arena-only-packs): to players
+entering or in that arena, never in the zone's own list.
 A cosmetic pack is always optional and players may turn it off, so an owner
 pack cannot keep anyone out of an arena, and with no scripts it runs nothing
 in their clients. Result `{"arena": <name>, "pack":
@@ -1513,10 +1517,35 @@ arena (`already_installed`).
 
 **Packs.** A feature that needs a client pack brings it in its bundle, as
 every feature does, so an owner arena only ever offers the signed bundle's
-pack, never a pack the owner supplies. In an arena where it is an owner
-feature, the pack is listed under `Optional`, whatever `pack_required` the
-feature was installed with, so an owner feature cannot keep anyone out of
-an arena.
+pack, never a pack the owner supplies. An owner feature's pack is listed in
+that arena's own `[Packs]` only, never in the zone's defaults or another
+arena's, and always under `Optional`: whatever `pack_required` the feature
+was installed with, and after every update, including one that brings a
+pack the installed version did not have or one installed for other arenas
+with its pack Required. So an owner feature cannot keep anyone out of an
+arena. It is offered as an [arena-only pack](#arena-only-packs).
+
+#### Arena-only packs
+
+An owner arena's packs, its [owner pack](#set_arena_pack) and the packs of
+its owner features, are **arena-only** when neither the zone's defaults nor
+any arena that is not an owner arena lists them. The zone offers an
+arena-only pack only to players entering or in an arena that lists it:
+
+- it is not in the [pack list](extension-packet.md#pack_list-s2c-0x17) a
+  session gets at login;
+- the zone adds it to a session's list, with a [catalogue
+  update](extension-packet.md#pack_list_add-s2c-0x1b), when that player
+  asks to enter such an arena, before they enter, and when it is added to
+  an arena a player is in;
+- a player in any other arena is never sent it, so an owner's pack costs
+  nothing to players who never visit.
+
+A session's list cannot lose an entry, so a pack once added stays on that
+session's list until it ends, as for any pack the zone stops listing; the
+zone stops naming it when the player leaves, and adds nothing more for
+them. A pack that the zone's defaults or a staff arena list is offered as
+any pack is.
 
 #### Who may use the owner feature ops
 
@@ -1533,7 +1562,17 @@ Anyone else is `forbidden`. A sysop's own feature ops act on owner arenas
 as on any other: `update_feature` moves every arena to the new version,
 `configure_feature` sets any setting, and `remove_feature` removes the
 feature from every arena, owner arenas included. Those appear in the
-[audit log](#audit-log), not in the arena log.
+[audit log](#audit-log), not in the arena log, and append no `changed`
+event: the arena log records what is done to one arena through the [arena
+ops](#arena-ownership) and its owner's rights, while a sysop's feature op
+is a change to the zone's features that may reach many arenas at once, and
+is recorded with every other such change in the audit log. A site that
+shows an owner arena reads its owner features from `arena_content`.
+
+An operator SHOULD list on `OwnerList` only features whose
+[`[uses]`](feature-bundle.md#uses) they would accept in any owner's arena:
+the publisher's `[owner]` decides which settings owners may set, not what
+the module may do.
 
 #### Carrying out an owner feature op
 
@@ -1605,7 +1644,7 @@ owner features:
 | `id`, `version`, `sha256` | The installed bundle. |
 | `name` | Its `name`. |
 | `module` | Its module's id, or `null`. |
-| `pack` | `{"id", "version", "sha256"}`, or `null`. |
+| `pack` | `{"id", "version", "sha256", "required"}`, or `null`; `required` is how the arena lists it, always `false`. |
 | `settings` | `{key: text}`: the arena's own settings for the feature, sorted, whoever set them. |
 | `state`, `error` | As in the feature's `status` for this arena in [`list_features`](#list_features). |
 
@@ -1687,7 +1726,8 @@ its saved data. It then reloads the arena's modules. The errors have
   or sets `OwnerMay` to `none`, owner features keep running; owners may no
   longer install or configure it, and may still remove it.
 - **Updated by staff:** every arena moves to the new version, with its
-  settings migrated. An owner then sets only what the new version's
+  settings migrated, and owner arenas list its pack, if it has one, under
+  `Optional`, as [Packs](#owner-features) says. An owner then sets only what the new version's
   `[owner]` names; a version without `[owner]` keeps running in their
   arena, and they may only remove it.
 
@@ -2009,7 +2049,9 @@ it can check for itself.
   `arena_content`'s `features`; the codes `owner_route_removed`,
   `not_for_owners` and `wrong_version`, the problem `not_owner`, and the
   `limit`s `features` and `arenas`; owner feature ops count towards
-  `WritesPerMinute`. **A deliberate tightening:** the 0.3.0 route, where an
+  `WritesPerMinute`. [Arena-only packs](#arena-only-packs): an owner arena's
+  packs, its 0.4.0 owner pack included, are offered only to players entering
+  or in it, which 0.4.0 left unsaid. **A deliberate tightening:** the 0.3.0 route, where an
   owner used `check_feature`, `install_feature`, `configure_feature`,
   `update_feature`, `remove_feature`, `feature_log` and `list_features` for
   their own arena, is closed: a zone at 0.5.0 answers an owner's feature op
