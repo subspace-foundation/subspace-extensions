@@ -1,7 +1,7 @@
 ---
 id: feature-bundle
 title: Feature bundles
-version: 0.7.0
+version: 0.7.1
 status: draft
 ops: [parse_feature, check_feature, resolve, migrate, verify_signature]
 errors: []
@@ -955,6 +955,13 @@ result that says it is invalid. So this page defines no error codes.
   `feature.toml` and the embedded pack included.
 
 ## Changes
+
+- **0.7.1** — Two vectors fixed, no change in behaviour: in
+  `pack-settings`, `map-path-max-text` writes the string `"8"` bare in its
+  message, as the other cases write a string value, and
+  `map-owner-over-max` is `min is greater than max.`, since an owner's
+  `min` is checked against the entry's own `min` only (as `owner.json`'s
+  `owner-min-over-max` checks `max`).
 
 - **0.7.0** — A [pack choice](#pack-choices) may be a place on the map: a
   `point`, or a `path` with `min` and `max` on how many tiles, under any key

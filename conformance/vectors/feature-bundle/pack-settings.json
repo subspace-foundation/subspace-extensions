@@ -1,7 +1,7 @@
 {
   "$schema": "../../schema/vectors.schema.json",
   "spec": "feature-bundle",
-  "spec_version": "0.7.0",
+  "spec_version": "0.7.1",
   "description": "Pack choices: [pack_settings] in feature.toml, checked against the module and the embedded pack's layouts.",
   "cases": [
     {
@@ -1237,7 +1237,7 @@
           "valid": false,
           "code": "bad_pack_settings",
           "where": "pack_settings",
-          "message": "pack_settings.gates \"\"8\"\" is not allowed in [pack_settings]."
+          "message": "pack_settings.gates \"8\" is not allowed in [pack_settings]."
         }
       },
       "tags": [
@@ -1431,7 +1431,7 @@
     },
     {
       "id": "map-owner-over-max",
-      "description": "An owner's min, given alone, is at most the entry's max.",
+      "description": "An owner's min, given alone, above the entry's max: within the range, as min is checked against the entry's min only, but greater than max, the entry's.",
       "section": "pack-choices",
       "op": "check_feature",
       "input": {
@@ -1442,7 +1442,7 @@
           "valid": false,
           "code": "owner_mismatch",
           "where": "owner.settings",
-          "message": "[owner] settings \"gates\" does not fit the module: min is outside the setting's own range."
+          "message": "[owner] settings \"gates\" does not fit the module: min is greater than max."
         }
       },
       "tags": [
