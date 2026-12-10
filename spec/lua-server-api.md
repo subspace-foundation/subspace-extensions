@@ -1,7 +1,7 @@
 ---
 id: lua-server-api
 title: Lua server module API
-version: 0.7.0
+version: 0.8.0
 status: draft
 ops: [run, parse_settings]
 errors: [bad_manifest, unbound]
@@ -29,8 +29,11 @@ sets, and keep [per-player data](#per-player-data). Version 0.6.0 says which
 players are [bots](#bots), and the ledger refuses them. Version 0.7.0 adds
 what a shop needs: [large sends](#large-sends), the catalogue's
 [item numbers](#calls), and [transactions](#transactions) that apply several
-ledger changes all or nothing. Later versions add events and actions;
-existing ones keep their meaning.
+ledger changes all or nothing. Version 0.8.0 lets a module be a
+[matchmaking](#matchmaking) game mode: it plays the matches the zone's
+queues make, and the zone runs the queues, readiness, substitutes, ratings
+and the pack messages. Later versions add events and actions; existing ones
+keep their meaning.
 
 ## Compatibility
 
@@ -59,6 +62,7 @@ see nothing.
 | `items` | 0.5.0: `count`, `give`, `take`; 0.7.0: `info` ([Ledger](#ledger)) |
 | `ledger` | 0.7.0: `transact` ([Transactions](#transactions)) |
 | `pstore` | 0.5.0: `get`, `set` ([Per-player data](#per-player-data)) |
+| `mm` | 0.8.0: `play`, `score`, `lives`, `finish` ([Matchmaking](#matchmaking)); `nil` unless the module asks for it and the zone gives it ([Access](#access)) |
 
 Server scripts have no `oss` global. A module is tied to one pack id, set by
 the zone's configuration; its `DATA` traffic is that pack's.
@@ -456,9 +460,10 @@ pack, as it drops its HUD state.
 ### Action quota
 
 `player.*`, `server.prize_arena`, `score.add`, `flags.place`, `flags.give`,
-`flags.remove`, `balls.place` and `hud.*` (`hud.marker` and `hud.track`
-included) share a quota of **100 calls per
-second** of host time, counted as for sends. A call over it returns `false`
+`flags.remove`, `balls.place`, `hud.*` (`hud.marker` and `hud.track`
+included) and, since 0.8.0, `mm.score`, `mm.lives` and `mm.finish` share a quota of **100 calls per
+second** of host time, counted as for sends: in whole seconds (0–999 ms,
+1000–1999 ms, …). A call over it returns `false`
 and does nothing. `server.send` keeps its own quota.
 
 ## Saved data
@@ -693,6 +698,135 @@ streak or a chosen look follows the player anywhere the module runs.
   [`store = "none"`](feature-bundle.md#uses) has no saved data: `pstore.set`
   is a `runtime` error and `pstore.get` returns `nil`, as for `store`.
 
+## Matchmaking
+
+Since 0.8.0. A zone that runs [matchmaking](matchmaking.md) makes matches
+from its queues: it gathers the players, checks they are ready, puts them on
+their teams' frequencies and in ships, and handles lag-outs, substitutes,
+ratings and the pack messages. What the match *is* — how it is scored, when
+it is won — is its **game mode**, named by the queue. A module can be one,
+for a match type the zone doesn't already have.
+
+### Access
+
+`mm` is a table only for a module that asks for it and is given it:
+
+- its manifest lists `"matchmaking"` in [`uses`](#module-manifest), and
+- the zone runs matchmaking and its configuration doesn't withhold it from
+  the module.
+
+For any other module `mm` is `nil`, so `if mm then … end` is how a module
+checks.
+
+### Playing a match type
+
+`mm.play(type, handlers)` makes the module the game mode for `type` and
+returns `true`.
+
+- `type` is a string of 1–16 bytes of `a`–`z`, `0`–`9`, `_` and `-`, as a
+  queue's mode names it and `MATCH_STATE` shows it. Anything else is a
+  `runtime` error.
+- `handlers` is a table whose keys are among the callbacks below, each a
+  function; a value that isn't a table is a `runtime` error. It must have `on_start`. Another key, a value that isn't a
+  function, or no `on_start` is a `runtime` error.
+- A type the zone already has, built in or played by another module, is a
+  `runtime` error. Calling `play` again for a type this module plays replaces
+  its handlers; matches already running use the new ones.
+- A module plays at most 4 types; a 5th is a `limit` error.
+- `play` may be called from the main chunk or any later call.
+
+On [reload](#lifecycle), the new main chunk's `play` calls count as if the
+old version played nothing: the old version's types don't count towards its
+limit, and playing one of them is no error. They take effect only when the
+chunk succeeds, as for commands. Until then, and for good if it fails, the
+old version keeps its types, handlers and matches.
+
+It is not an action and does not count against the
+[quota](#action-quota). The zone may call a module's callbacks once its main
+chunk has run.
+
+### Callbacks
+
+Each callback runs as its own call, with its own budget. `id` is the match's
+id, `freq` a team's frequency, `pid` a player's id and `name` a player's name.
+Every number the zone passes a callback, in its arguments or in `match`, is a
+Lua integer.
+
+| Callback | Called |
+|---|---|
+| `on_start(match)` | When play starts, after the countdown: every player is on their team's frequency and in a ship. |
+| `on_return(id, pid)` | A lagged-out player came back to their slot. |
+| `on_lagout(id, freq, name)` | A player lagged out. Their slot waits for them to return. |
+| `on_slot_open(id, freq, name)` | `name`'s slot on `freq` is offered to substitutes: they didn't return in time, or asked for a substitute and play on until one comes. |
+| `on_sub(id, freq, replaced, pid)` | `pid` took the slot on `freq` that the player named `replaced` held. |
+| `on_tick(id)` | Once a second of host time while the match is played. |
+| `on_time_up(id)` | The queue's time limit ran out. A mode that breaks ties calls `mm.finish` here. |
+| `decided(id)` | Whether the outcome is already settled, so that a player who leaves earns no penalty for it. It must return `true` for yes; any other value, or an error, is no. |
+| `on_end(id, winner, reason)` | The match is over, however it ended. `winner` is a frequency, or `nil` for a draw; `reason` is a `MATCH_END` reason name: `"decided"`, `"time_limit"`, `"forfeit"` or `"cancelled"`. |
+
+`match` is a fresh table each time:
+
+| Field | Value |
+|---|---|
+| `id` | The match id, 1–4294967294, as `MATCH_STATE` has it. |
+| `type` | The match type, as `play` was given it. |
+| `arena` | The name of the arena it is played in. |
+| `time_limit` | Seconds until the time limit, an integer, or `nil` for none. |
+| `teams` | The teams in order, 2–8 of them, each `{ freq = …, players = { pid, … } }`. |
+
+A match is a module's **running** match from `on_start` until it ends. It
+ends when:
+
+- the module calls `mm.finish`;
+- the time limit runs out and `on_time_up` didn't finish it: it ends as a
+  draw, `"time_limit"`, **not rated**;
+- the zone ends it (a team forfeits, staff cancel it): `"forfeit"` or
+  `"cancelled"`, as the zone decides;
+- a callback for it ends in any outcome other than values (`runtime`,
+  `limit`, `budget` or `memory`): it ends at once as a draw, `"cancelled"`,
+  **not rated**, and the error is reported. This holds for `on_time_up` too.
+  `decided` is the exception: its error only means no;
+- the module is reloaded and the new version's main chunk succeeds, or the
+  module is disabled or stopped: every running match of it ends as a draw,
+  `"cancelled"`, **not rated**, in the order the matches started. A module
+  disabled by an overrun in a callback ends that callback's match first, as
+  above, then the rest; an overrun in `decided` ends no match of its own, so
+  then every running match ends in start order.
+
+However a match ends, the zone releases its players as it does for any match
+end, so a broken mode never leaves anyone stuck in one. `on_end` runs after
+the call that ended the match returns, as its own call, except after a reload
+or when the module is disabled or stopped: then no callback of the old
+version runs (a reload's `module.unload` handlers still do). An `on_end`
+that fails changes nothing more.
+
+### Match calls
+
+`id`, `freq`, `pid` and the numbers are integers, as for the
+[ledger](#calls): a Lua integer, or a float with no fractional part. `id` is
+1–4294967294, `freq` 0–9999, `pid` 0–65534, and each call's own values are
+given below. A wrong type or a value out of range is a `runtime` error,
+checked before anything else. Then the call counts against the [action quota](#action-quota): over it,
+it returns `false` and does nothing. Then the match is checked: a call for a
+match that isn't one of the module's running matches, or a `freq` or `pid`
+that isn't in it, returns `false` and does nothing.
+
+- `mm.score(id, freq, n)` sets team `freq`'s score to `n`, 0–65535, and
+  returns `true`. `freq` is 0–9999.
+- `mm.lives(id, pid, n)` sets the lives left of the player `pid`, who holds a
+  slot in the match, to `n`: 0–254, or 255 for no limit. It returns `true`.
+- `mm.finish(id, winner, reason)` ends the match and returns `true`.
+  `winner` is a team's frequency (0–9999) or `nil` for a draw. `reason` is
+  `"decided"`, `"time_limit"` or `"forfeit"`; anything else is a `runtime`
+  error. A `winner` that isn't one of the match's teams returns `false`. The
+  match ends when the call returns `true`, not after the current call as
+  other actions do: later calls for it, in the same callback too, answer
+  `false`, and `on_end` runs once the current call returns. A finished match
+  counts for ratings if its queue rates matches.
+
+Scores and lives are what the zone shows in `MATCH_STATE` and its own
+commands; the zone counts no kills or deaths for a module's matches itself.
+
 ## Module manifest
 
 Since 0.4.0. A module MAY have a manifest, `module.toml`, beside its
@@ -741,6 +875,7 @@ group = "Map"
 | `pack` | The pack id its `DATA` traffic uses when the zone's configuration names none. | no |
 | `hud` | The id of the [HUD pack](game-hud.md) it is drawn for, when the zone's configuration names none. | no |
 | `setting` | The settings, an array of tables, at most 64. | no |
+| `uses` | 0.8.0: what the module asks the zone for, an array of names without repeats. This version defines one, `"matchmaking"` ([Matchmaking](#matchmaking)). A name it doesn't define, a repeat, or a value that isn't an array of strings breaks this rule: unlike an unknown key, an unknown use is refused, because the module would run without something it needs. | no |
 
 `pack` and `hud` are pack ids as the [pack format](pack-format.md#manifest-fields)
 has them: 1–64 bytes of lower-case letters, digits, `.`, `_` and `-`.
@@ -846,7 +981,9 @@ handlers replace the old. If the new chunk fails, the old handlers stay.
 The same goes for [commands](#commands) and the [flag game](#flags): the
 new main chunk adds its own commands and takes the flags as if the old
 version had none, and only when it succeeds do the old version's commands
-and flag game end. If it fails, the old ones stay.
+and flag game end. If it fails, the old ones stay. Since 0.8.0 the same goes
+for [match types](#playing-a-match-type); when the new chunk succeeds, the old
+version's running matches end as unrated draws.
 A disabled module's handlers are not called, and its requests are allowed.
 If a module is disabled by an overrun during an event, its remaining handlers
 for that event are skipped.
@@ -1023,6 +1160,66 @@ records nothing. The test host checks the 20-per-second limit as the
 ledger does: each recorded change counts one, and a transaction that
 changed nothing counts one.
 
+### Operations since 0.8.0
+
+`host` may also have **`matchmaking`**, the test zone's matchmaking:
+
+| Member | Meaning | Default |
+|---|---|---|
+| `taken` | Match types the zone already has. | `[]` |
+| `withheld` | The zone's configuration withholds matchmaking from the module. | `false` |
+
+`mm` is a table when the manifest's `uses` has `"matchmaking"`, `host` has
+`matchmaking`, and `withheld` is `false`; otherwise it is `nil`.
+
+`game` steps hand the module's matches to it, as the zone's matchmaking
+would. Numbers in their `data` reach the module as Lua integers. `data.id`
+names the match, and the step's outcome is that of a notice
+(empty values), except for `match_decided`:
+
+- `{ "game": "match_start", "data": match }`: `match` as `on_start` gets it
+  (`time_limit` `null` for none), of a type the module plays (a vector that
+  starts any other type is invalid). The match is running from then, and
+  `on_start` runs.
+- `{ "game": "match_return", "data": { "id", "pid" } }`,
+  `{ "game": "match_lagout", "data": { "id", "freq", "name" } }`,
+  `{ "game": "match_slot_open", "data": { "id", "freq", "name" } }`,
+  `{ "game": "match_sub", "data": { "id", "freq", "replaced", "pid" } }`,
+  `{ "game": "match_tick", "data": { "id" } }` and
+  `{ "game": "match_time_up", "data": { "id" } }` run the callback of that
+  name. A match's slots are held by the pids in its `teams`.
+  `match_sub`'s `replaced` is the name, in `host.players`, of the player
+  whose slot `pid` takes: from `on_sub` on, calls name `pid`, not that
+  player.
+- `{ "game": "match_decided", "data": { "id" } }` runs `decided`; the
+  outcome's values are `[true]` or `[false]`.
+- `{ "game": "match_cancel", "data": { "id" } }`: the zone cancels the match.
+
+A step for a match that isn't running, or whose callback the mode doesn't
+have, runs nothing; `match_decided` then answers `[false]`. A
+`match_time_up` for a running match whose mode has no `on_time_up` still ends
+it. Calls record effects:
+
+- `{ "mm_score": { "id", "freq", "score" } }`
+- `{ "mm_lives": { "id", "pid", "lives" } }`, `lives` 255 for no limit
+- `{ "mm_end": { "id", "winner", "reason", "rated" } }` when a match ends,
+  however it ends, at the point it ends: `winner` `null` for a draw, `reason`
+  the name, and `rated` `true` for `mm.finish` (a result the queue may rate)
+  and `false` for the zone's unrated draws (`time_limit` without a finish, and
+  `cancelled`). The test host doesn't forfeit matches itself.
+
+A callback that fails adds `{ "handler_error": class }` and then the
+match's `mm_end`. For `on_end`, which runs after the match ended, and for
+`decided`, whose error only means no, it adds the `handler_error` alone. `on_end`'s effects follow the `mm_end` in the same step.
+A `reload` step whose new chunk succeeds records the running matches'
+`mm_end` effects after the old version's `module.unload` effects, in the
+order the matches started. A module disabled by a callback's overrun records
+that callback's `handler_error` and its match's `mm_end`, then the other
+running matches' `mm_end`, in the order they started. When the module is
+disabled during a step whose outcome is an error and has no effects (a
+`call` step, say), its matches end all the same but nothing records it; later
+steps for them run nothing.
+
 ### parse_settings
 
 **`parse_settings`** reads a module's settings by its manifest, as
@@ -1098,12 +1295,31 @@ implement, by the rule in [Module manifest](#module-manifest), is
   shared by every module, so modules can't use it to flood a client.
 - `pstore` is bounded per player and per module, and reaches only players in
   the module's arena; a module can't read another module's data.
+- A matchmaking mode is bounded like any module code: each callback is one
+  call with the per-call budget, all of them share the per-second budget,
+  and `mm.score`, `mm.lives` and `mm.finish` share the action quota. A
+  mode that fails, overruns or is reloaded ends its matches as unrated
+  draws, and the zone releases the players, so a broken mode costs no one a
+  rating and strands no one in a match. Scores and lives are bounded to what
+  `MATCH_STATE` carries.
+- A module plays only match types the zone doesn't already have, so it
+  can't take over a built-in mode or another module's, and it reaches only
+  its own running matches. The zone, not the module, runs queues,
+  readiness, substitutes and ratings, and `mm` is present only for modules
+  that ask for it in their manifest and that the zone allows.
 - `server.player` gives a module positions of every player in its arena.
   That is the server's own knowledge; a module sends a client only what its
   author chooses, and a zone owner installs modules knowingly.
 
 ## Changes
 
+- **0.8.0**: [Matchmaking](#matchmaking): `mm.play` with the `on_start`,
+  `on_return`, `on_lagout`, `on_slot_open`, `on_sub`, `on_tick`,
+  `on_time_up`, `decided` and `on_end` callbacks; `mm.score`, `mm.lives`
+  and `mm.finish`; matches ending as unrated draws on a failed callback, a
+  missing finish by the time limit, a reload or a disabled module; the
+  manifest's `uses`. The test host's `matchmaking` member, the `match_*`
+  game steps and the `mm_score`, `mm_lives` and `mm_end` effects.
 - **0.7.0**: [Large sends](#large-sends) (`server.send_large`, up to 256
   KiB, within a per-player budget of 512 KiB a second); `items.info`, the
   catalogue's item number and most per hull; [transactions](#transactions)
