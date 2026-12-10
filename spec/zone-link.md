@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.11.0
+version: 0.12.0
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link]
 errors: [malformed, oversize, unknown_type]
@@ -1994,6 +1994,7 @@ A **bot entry** is one bot as the bot ops show it:
 | `route` | Only for `patrol`: its waypoints, `[[x, y], ...]`, tiles 0–1023, in the order it flies them. |
 | `region` | Only for `guard`: the name of its map region. |
 | `skill` | Since 0.11.0: its [skill](bots.md#skill), `easy`, `normal`, `hard` or `expert`; left out when the bot plays at the arena's default level (bots' skill 0, `default`). |
+| `senses` | Since 0.12.0: its [senses](bots.md#senses), `human` or `machine`; left out when the bot has the arena's default senses (bots' senses 0, `default`). |
 
 #### `list_bots`
 
@@ -2009,6 +2010,7 @@ Arguments: `name`. Result:
 | `zone_bots` | The bots in every arena of the zone. |
 | `your_bots` | The bots this binding's player has added, in every arena. |
 | `skills` | Since 0.11.0: `{"default", "max"}`, the arena's default [skill](bots.md#skill) and the highest it allows, each `easy`, `normal`, `hard` or `expert`. A site offers a skill only when the answer has `skills`: a 0.10 zone has none, and refuses a `skill` member with `bad_request`. |
+| `senses` | Since 0.12.0: `{"default", "machine"}`, the arena's default [senses](bots.md#senses), `human` or `machine`, and whether it allows `machine`, a boolean. An arena that does not allow `machine` has the default `human`. A site offers senses only when the answer has `senses`: a 0.11 zone has none, and refuses a `senses` member with `bad_request`. |
 
 `list_bots` changes nothing and is not counted by `WritesPerMinute`.
 
@@ -2019,10 +2021,10 @@ Arguments: `name`, and `changes`, a list of 1–16 objects. Each has a member
 
 | `do` | Members | Like bots' |
 |---|---|---|
-| `add` | `bot` (the new bot's name), `ship`, `behaviour`, `team`, `priority`, `route` for `patrol` or `region` for `guard`, and optionally (since 0.11.0) `skill` | `ADD_REQ` |
+| `add` | `bot` (the new bot's name), `ship`, `behaviour`, `team`, `priority`, `route` for `patrol` or `region` for `guard`, and optionally (since 0.11.0) `skill` and (since 0.12.0) `senses` | `ADD_REQ` |
 | `remove` | `bot` | `REMOVE_REQ` |
 | `remove_all` | none | `REMOVE_ALL_REQ` |
-| `set` | `bot`, `team`, `priority`, and optionally (since 0.11.0) `skill` | `SET_REQ` |
+| `set` | `bot`, `team`, `priority`, and optionally (since 0.11.0) `skill` and (since 0.12.0) `senses` | `SET_REQ` |
 | `match` | `team`, and `size` 0–16, 0 to remove the team's match size | `MATCH_REQ` |
 
 Every member is bounded as a [bot entry](#bot-entries) gives it. `bot` is a
@@ -2033,7 +2035,11 @@ characters with no space at either end. `skill` is `default`, `easy`,
 in `set`, `default` puts the bot back on the arena's default, and leaving it
 out keeps the bot's skill. A skill above the arena's highest is not an
 error: the bot gets the highest, as [the bots page](bots.md#the-servers-rules)
-says. A `route` that is not `patrol`'s,
+says. `senses` is `default`, `human` or `machine`, and works the same way:
+in `add`, `default` is as if it were left out; in `set`, `default` puts the
+bot back on the arena's default senses, and leaving it out keeps the bot's.
+`machine` in an arena that does not allow it is not an error: the bot gets
+`human`. A `route` that is not `patrol`'s,
 a `region` that is not `guard`'s, a `patrol` without `route`, a `guard`
 without `region`, and a member the kind does not list are `bad_request`, at
 step 4 of [Authorizing a request](#authorizing-a-request). The site always
@@ -2095,7 +2101,7 @@ Result: what `list_bots` answers for the arena afterwards. When the arena
 has a record, the zone appends one `changed` event, with `by` the player and
 `change` `{"what": "bots", "added", "removed", "set", "matches"}`: the names
 added, the names removed (by `remove_all` too, each as the zone had it), the
-names given a new team or priority (or, since 0.11.0, a `skill`), and each match size set,
+names given a new team or priority (or, since 0.11.0, a `skill`, or since 0.12.0, `senses`), and each match size set,
 `{"team", "size"}`, size 0 for a removal, each list in the order of
 `changes`. An arena without a record has no log, and its changes append
 nothing.
@@ -2344,6 +2350,11 @@ The vectors drive seven pure functions, so a harness needs no network.
     default skill and highest (default `{"default": "normal", "max":
     "expert"}`), and an arena may have its own `skill` in the same shape,
     which replaces the zone's for that arena.
+  - since 0.12.0, `bots` may have `senses`, `{"default", "machine"}`, the
+    zone's default senses and whether it allows `machine` (default
+    `{"default": "human", "machine": true}`), and an arena may have its own
+    `senses` in the same shape, which replaces the zone's for that arena; an
+    arena's bots may have `senses`, as a [bot entry](#bot-entries) does.
 
   A [co-moderator op](#co-moderators) case has the inputs of the arena
   ops, with `policy`'s `writes_per_minute`, `begun` and `arena_changes`
@@ -2469,6 +2480,18 @@ it can check for itself.
   configuration, or denies those keys too.
 
 ## Changes
+
+- **0.12.0** — Bots' [senses](bots.md#senses) (bots 0.4.0): a [bot
+  entry](#bot-entries) has `senses` unless the bot has the arena's default;
+  `set_bots`' `add` and `set` take an optional `senses`; a `set` that
+  changes senses lists the bot in the `changed` event's `set`; and
+  `list_bots` has `senses`, the arena's default and whether it allows
+  `machine`, so a site knows the zone takes `senses` before it sends them.
+  `machine` where it is not allowed becomes `human`. The harness's `bots`,
+  and each arena, may have `senses`. Vectors in `bots.json`; every
+  `list_bots` answer in the vectors has `senses`. A minor version: a 0.11
+  site ignores the new members, and a 0.11 zone has no `senses`, so a site
+  sends it none.
 
 - **0.11.0** — Bots' [skill](bots.md#skill) (bots 0.3.0): a [bot
   entry](#bot-entries) has `skill` unless the bot plays at the arena's
