@@ -235,11 +235,17 @@ a player name; `by` a player name or `null`; `reason` a string of 1–120
 characters or `null`. Player names here are 1–24 characters, as in
 `bind`, with no upper-case letter `A`–`Z`. Whether `reason` is `null` is not
 checked against `kind`. With `kind` `changed`, `change` is also required, an
-object whose `what` is `settings`, `map`, `file_added`, `file_removed`,
-`pack`, since 0.5.0 `feature_installed`, `feature_settings` or
-`feature_removed`, or since 0.6.0 `bots`; its other members are not checked and are kept as sent, and a site
-shows what it understands of them. With any other kind, `change` is not looked at and is
-left out.
+object whose `what` is a string of 1–32 characters, each `a`–`z`, `0`–`9` or
+`_`; a `change` without `what`, or with a `what` that is not such a string, is
+`malformed`. The kinds this page defines are `settings`, `map`, `file_added`,
+`file_removed`, `pack`, since 0.5.0 `feature_installed`, `feature_settings`
+and `feature_removed`, and since 0.6.0 `bots`. Since 0.6.0 a `what` that is
+not one of them is not malformed: a site MUST accept the frame, keep the
+event and its `record`, and show the event generically from its own members
+(a change to the arena, by `by`, at `at`), so a later version's new kinds
+never cost a site an arena's record or state. The other members of `change`
+are not checked and are kept as sent, and a site shows what it understands
+of them. With any other kind, `change` is not looked at and is left out.
 
 `record`, when present, is `malformed` unless it has every member the
 records table lists, each of its type and range: `name` a requestable name
@@ -2231,14 +2237,18 @@ it can check for itself.
   `changed` event whose `what` is `bots`. The codes `not_running`,
   `bots_off`, `bad_team`, `no_such_bot` and `no_such_region`, the `limit`s
   `bots`, `bots_per_player` and `matches`, and the member `index` of an
-  error from one change. The `arena_event` check now lists every `what`,
-  0.5.0's feature kinds included, which 0.5.0 left out. A minor version: a
-  0.5 site ignores the new ops in `hello`. A site whose check knows fewer
-  kinds of `what` finds a `changed` event of a newer kind malformed, as a
-  0.5.0 site that checked to the letter found the feature kinds; it drops
-  that frame, so it sees a gap in `seq`, as for any event it was not sent,
-  and reads the arena again. A zone that does not serve the Bots pack does
-  not implement the ops.
+  error from one change. **`what` is open:** a `changed` event's
+  `change.what` is now any string of 1–32 of `a`–`z`, `0`–`9` and `_`, and a
+  site MUST accept a kind it does not know and show the event generically,
+  rather than call the frame malformed; only a missing or malformed `what`
+  makes it so. Under 0.4.0 and 0.5.0 an unknown `what` was malformed, which
+  would make a site drop the whole frame, the arena's record with it, on
+  every new kind (0.5.0's own feature kinds were missing from the list). The
+  list now names every kind this page defines. A minor version: the parse
+  accepts more than before, a 0.5 site ignores the new ops in `hello`, and a
+  zone that does not serve the Bots pack does not implement them. A site
+  still at 0.5 or earlier may drop a `bots` event's frame; it sees a gap in
+  `seq` and reads the arena again.
 
 - **0.5.0** — [Owner features](#owner-features): `install_arena_feature`,
   `set_arena_feature_settings` and `remove_arena_feature`, in scope

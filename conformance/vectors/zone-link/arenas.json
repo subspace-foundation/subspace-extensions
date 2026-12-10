@@ -150957,11 +150957,85 @@
     },
     {
       "id": "ow-frame-changed-what",
-      "description": "A change whose what is not one of the kinds this page defines is malformed.",
+      "description": "Since 0.6.0 a what this page does not define is accepted, the event kept as sent.",
       "section": "arena_event-z2s",
       "op": "parse_frame",
       "input": {
         "text": "{\"type\": \"arena_event\", \"event\": {\"seq\": 15, \"at\": 1765300000, \"arena\": \"skyhall\", \"kind\": \"changed\", \"owner\": \"nova pilot\", \"by\": \"nova pilot\", \"reason\": null, \"change\": {\"what\": \"rules\"}}}"
+      },
+      "expect": {
+        "ok": {
+          "type": "arena_event",
+          "event": {
+            "seq": 15,
+            "at": 1765300000,
+            "arena": "skyhall",
+            "kind": "changed",
+            "owner": "nova pilot",
+            "by": "nova pilot",
+            "reason": null,
+            "change": {
+              "what": "rules"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "ow-frame-changed-no-what",
+      "description": "A change without what is malformed.",
+      "section": "arena_event-z2s",
+      "op": "parse_frame",
+      "input": {
+        "text": "{\"type\": \"arena_event\", \"event\": {\"seq\": 15, \"at\": 1765300000, \"arena\": \"skyhall\", \"kind\": \"changed\", \"owner\": \"nova pilot\", \"by\": \"nova pilot\", \"reason\": null, \"change\": {\"name\": \"a.lvl\"}}}"
+      },
+      "expect": {
+        "error": "malformed"
+      }
+    },
+    {
+      "id": "ow-frame-changed-what-type",
+      "description": "A what that is not a string is malformed.",
+      "section": "arena_event-z2s",
+      "op": "parse_frame",
+      "input": {
+        "text": "{\"type\": \"arena_event\", \"event\": {\"seq\": 15, \"at\": 1765300000, \"arena\": \"skyhall\", \"kind\": \"changed\", \"owner\": \"nova pilot\", \"by\": \"nova pilot\", \"reason\": null, \"change\": {\"what\": 7}}}"
+      },
+      "expect": {
+        "error": "malformed"
+      }
+    },
+    {
+      "id": "ow-frame-changed-what-empty",
+      "description": "An empty what is malformed.",
+      "section": "arena_event-z2s",
+      "op": "parse_frame",
+      "input": {
+        "text": "{\"type\": \"arena_event\", \"event\": {\"seq\": 15, \"at\": 1765300000, \"arena\": \"skyhall\", \"kind\": \"changed\", \"owner\": \"nova pilot\", \"by\": \"nova pilot\", \"reason\": null, \"change\": {\"what\": \"\"}}}"
+      },
+      "expect": {
+        "error": "malformed"
+      }
+    },
+    {
+      "id": "ow-frame-changed-what-long",
+      "description": "A what of 33 characters is malformed.",
+      "section": "arena_event-z2s",
+      "op": "parse_frame",
+      "input": {
+        "text": "{\"type\": \"arena_event\", \"event\": {\"seq\": 15, \"at\": 1765300000, \"arena\": \"skyhall\", \"kind\": \"changed\", \"owner\": \"nova pilot\", \"by\": \"nova pilot\", \"reason\": null, \"change\": {\"what\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}}"
+      },
+      "expect": {
+        "error": "malformed"
+      }
+    },
+    {
+      "id": "ow-frame-changed-what-chars",
+      "description": "A what with a character outside a-z, 0-9 and _ is malformed.",
+      "section": "arena_event-z2s",
+      "op": "parse_frame",
+      "input": {
+        "text": "{\"type\": \"arena_event\", \"event\": {\"seq\": 15, \"at\": 1765300000, \"arena\": \"skyhall\", \"kind\": \"changed\", \"owner\": \"nova pilot\", \"by\": \"nova pilot\", \"reason\": null, \"change\": {\"what\": \"File-Added\"}}}"
       },
       "expect": {
         "error": "malformed"

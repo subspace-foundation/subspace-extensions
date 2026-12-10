@@ -46440,6 +46440,41 @@
           }
         }
       }
+    },
+    {
+      "id": "frame-changed-unknown",
+      "description": "A what no version of this page defines is accepted with its record, so a site keeps the arena's state and shows the event generically.",
+      "section": "arena_event-z2s",
+      "op": "parse_frame",
+      "input": {
+        "text": "{\"type\": \"arena_event\", \"event\": {\"seq\": 15, \"at\": 1765000000, \"arena\": \"skyhall\", \"kind\": \"changed\", \"owner\": \"nova pilot\", \"by\": \"zone mod\", \"reason\": null, \"change\": {\"what\": \"weather\", \"rain\": true}}, \"record\": {\"name\": \"skyhall\", \"owner\": \"nova pilot\", \"state\": \"active\", \"template\": \"default\", \"pitch\": \"Open sky, long lanes.\", \"reason\": null}}"
+      },
+      "expect": {
+        "ok": {
+          "type": "arena_event",
+          "event": {
+            "seq": 15,
+            "at": 1765000000,
+            "arena": "skyhall",
+            "kind": "changed",
+            "owner": "nova pilot",
+            "by": "zone mod",
+            "reason": null,
+            "change": {
+              "what": "weather",
+              "rain": true
+            }
+          },
+          "record": {
+            "name": "skyhall",
+            "owner": "nova pilot",
+            "state": "active",
+            "template": "default",
+            "pitch": "Open sky, long lanes.",
+            "reason": null
+          }
+        }
+      }
     }
   ]
 }
