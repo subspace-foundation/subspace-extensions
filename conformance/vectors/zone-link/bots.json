@@ -1,7 +1,7 @@
 {
   "$schema": "../../schema/vectors.schema.json",
   "spec": "zone-link",
-  "spec_version": "0.6.0",
+  "spec_version": "0.11.0",
   "description": "The bot ops (list_bots, set_bots) in the answer harness: who may, the bots' limits, names, regions and match sizes over the link, placement, all or nothing, and the changed event.",
   "cases": [
     {
@@ -368,7 +368,11 @@
                   "player": 8
                 },
                 "zone_bots": 4,
-                "your_bots": 3
+                "your_bots": 3,
+                "skills": {
+                  "default": "normal",
+                  "max": "expert"
+                }
               }
             }
           ],
@@ -455,7 +459,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 3
+              "your_bots": 3,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -825,7 +833,11 @@
                   "player": 8
                 },
                 "zone_bots": 4,
-                "your_bots": 3
+                "your_bots": 3,
+                "skills": {
+                  "default": "normal",
+                  "max": "expert"
+                }
               }
             }
           ],
@@ -912,7 +924,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 3
+              "your_bots": 3,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -1248,7 +1264,11 @@
                   "player": 8
                 },
                 "zone_bots": 4,
-                "your_bots": 1
+                "your_bots": 1,
+                "skills": {
+                  "default": "normal",
+                  "max": "expert"
+                }
               }
             }
           ],
@@ -1301,7 +1321,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 1
+              "your_bots": 1,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -1671,7 +1695,11 @@
                   "player": 8
                 },
                 "zone_bots": 4,
-                "your_bots": 1
+                "your_bots": 1,
+                "skills": {
+                  "default": "normal",
+                  "max": "expert"
+                }
               }
             }
           ],
@@ -1758,7 +1786,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 1
+              "your_bots": 1,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -2128,7 +2160,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 3
+              "your_bots": 3,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -2532,7 +2568,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 0
+              "your_bots": 0,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -2892,7 +2932,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 0
+              "your_bots": 0,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -3296,7 +3340,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 0
+              "your_bots": 0,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -3666,7 +3714,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 0
+              "your_bots": 0,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -3992,7 +4044,11 @@
                   "player": 8
                 },
                 "zone_bots": 4,
-                "your_bots": 0
+                "your_bots": 0,
+                "skills": {
+                  "default": "normal",
+                  "max": "expert"
+                }
               }
             }
           ],
@@ -4035,7 +4091,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 0
+              "your_bots": 0,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -6454,7 +6514,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 1
+              "your_bots": 1,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -6790,7 +6854,11 @@
                   "player": null
                 },
                 "zone_bots": 4,
-                "your_bots": 1
+                "your_bots": 1,
+                "skills": {
+                  "default": "normal",
+                  "max": "expert"
+                }
               }
             }
           ],
@@ -6843,7 +6911,11 @@
                 "player": null
               },
               "zone_bots": 4,
-              "your_bots": 1
+              "your_bots": 1,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -7213,7 +7285,11 @@
                   "player": 8
                 },
                 "zone_bots": 4,
-                "your_bots": 3
+                "your_bots": 3,
+                "skills": {
+                  "default": "normal",
+                  "max": "expert"
+                }
               }
             }
           ],
@@ -7300,7 +7376,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 3
+              "your_bots": 3,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -7689,7 +7769,11 @@
                   "player": 8
                 },
                 "zone_bots": 5,
-                "your_bots": 4
+                "your_bots": 4,
+                "skills": {
+                  "default": "normal",
+                  "max": "expert"
+                }
               }
             },
             {
@@ -7833,7 +7917,11 @@
                 "player": 8
               },
               "zone_bots": 5,
-              "your_bots": 4
+              "your_bots": 4,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -8222,7 +8310,11 @@
                   "player": 8
                 },
                 "zone_bots": 5,
-                "your_bots": 4
+                "your_bots": 4,
+                "skills": {
+                  "default": "normal",
+                  "max": "expert"
+                }
               }
             }
           ],
@@ -8337,7 +8429,11 @@
                 "player": 8
               },
               "zone_bots": 5,
-              "your_bots": 4
+              "your_bots": 4,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -8751,7 +8847,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 3
+              "your_bots": 3,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -9121,7 +9221,11 @@
                   "player": 8
                 },
                 "zone_bots": 4,
-                "your_bots": 3
+                "your_bots": 3,
+                "skills": {
+                  "default": "normal",
+                  "max": "expert"
+                }
               }
             }
           ],
@@ -9208,7 +9312,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 3
+              "your_bots": 3,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -9563,7 +9671,11 @@
                   "player": 8
                 },
                 "zone_bots": 5,
-                "your_bots": 2
+                "your_bots": 2,
+                "skills": {
+                  "default": "normal",
+                  "max": "expert"
+                }
               }
             }
           ],
@@ -9625,7 +9737,11 @@
                 "player": 8
               },
               "zone_bots": 5,
-              "your_bots": 2
+              "your_bots": 2,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -9991,7 +10107,11 @@
                   "player": 8
                 },
                 "zone_bots": 3,
-                "your_bots": 1
+                "your_bots": 1,
+                "skills": {
+                  "default": "normal",
+                  "max": "expert"
+                }
               }
             },
             {
@@ -10116,7 +10236,11 @@
                 "player": 8
               },
               "zone_bots": 3,
-              "your_bots": 1
+              "your_bots": 1,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -10491,7 +10615,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 3
+              "your_bots": 3,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -10900,7 +11028,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 0
+              "your_bots": 0,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -11309,7 +11441,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 0
+              "your_bots": 0,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -11679,7 +11815,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 0
+              "your_bots": 0,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -12049,7 +12189,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 1
+              "your_bots": 1,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -12419,7 +12563,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 0
+              "your_bots": 0,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -12841,7 +12989,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 3
+              "your_bots": 3,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -13237,7 +13389,11 @@
                   "player": 8
                 },
                 "zone_bots": 5,
-                "your_bots": 4
+                "your_bots": 4,
+                "skills": {
+                  "default": "normal",
+                  "max": "expert"
+                }
               }
             },
             {
@@ -13381,7 +13537,11 @@
                 "player": 8
               },
               "zone_bots": 5,
-              "your_bots": 4
+              "your_bots": 4,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -13802,7 +13962,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 1
+              "your_bots": 1,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -14225,7 +14389,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 3
+              "your_bots": 3,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -14638,7 +14806,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 3
+              "your_bots": 3,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -15051,7 +15223,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 3
+              "your_bots": 3,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -15463,7 +15639,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 3
+              "your_bots": 3,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -15878,7 +16058,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 3
+              "your_bots": 3,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -16259,7 +16443,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 1
+              "your_bots": 1,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -16640,7 +16828,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 1
+              "your_bots": 1,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -17056,7 +17248,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 3
+              "your_bots": 3,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -17472,7 +17668,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 3
+              "your_bots": 3,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -17896,7 +18096,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 3
+              "your_bots": 3,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -18270,7 +18474,11 @@
                   "player": 8
                 },
                 "zone_bots": 4,
-                "your_bots": 3
+                "your_bots": 3,
+                "skills": {
+                  "default": "normal",
+                  "max": "expert"
+                }
               }
             },
             {
@@ -18399,7 +18607,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 3
+              "your_bots": 3,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -18815,7 +19027,11 @@
                 "player": 3
               },
               "zone_bots": 4,
-              "your_bots": 3
+              "your_bots": 3,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -19204,7 +19420,11 @@
                   "player": 3
                 },
                 "zone_bots": 5,
-                "your_bots": 2
+                "your_bots": 2,
+                "skills": {
+                  "default": "normal",
+                  "max": "expert"
+                }
               }
             },
             {
@@ -19348,7 +19568,11 @@
                 "player": 3
               },
               "zone_bots": 5,
-              "your_bots": 2
+              "your_bots": 2,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -19764,7 +19988,11 @@
                 "player": 3
               },
               "zone_bots": 4,
-              "your_bots": 3
+              "your_bots": 3,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -20179,7 +20407,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 3
+              "your_bots": 3,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -20594,7 +20826,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 3
+              "your_bots": 3,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -21010,7 +21246,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 3
+              "your_bots": 3,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -21425,7 +21665,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 3
+              "your_bots": 3,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -21840,7 +22084,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 3
+              "your_bots": 3,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -22255,7 +22503,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 3
+              "your_bots": 3,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -22678,7 +22930,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 3
+              "your_bots": 3,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -23062,7 +23318,11 @@
                   "player": 8
                 },
                 "zone_bots": 4,
-                "your_bots": 3
+                "your_bots": 3,
+                "skills": {
+                  "default": "normal",
+                  "max": "expert"
+                }
               }
             },
             {
@@ -23201,7 +23461,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 3
+              "your_bots": 3,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -23592,7 +23856,11 @@
                   "player": 8
                 },
                 "zone_bots": 5,
-                "your_bots": 4
+                "your_bots": 4,
+                "skills": {
+                  "default": "normal",
+                  "max": "expert"
+                }
               }
             },
             {
@@ -23737,7 +24005,11 @@
                 "player": 8
               },
               "zone_bots": 5,
-              "your_bots": 4
+              "your_bots": 4,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -24153,7 +24425,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 3
+              "your_bots": 3,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -24569,7 +24845,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 3
+              "your_bots": 3,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -24985,7 +25265,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 3
+              "your_bots": 3,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -25402,7 +25686,11 @@
                   "player": 8
                 },
                 "zone_bots": 5,
-                "your_bots": 4
+                "your_bots": 4,
+                "skills": {
+                  "default": "normal",
+                  "max": "expert"
+                }
               }
             },
             {
@@ -25560,7 +25848,11 @@
                 "player": 8
               },
               "zone_bots": 5,
-              "your_bots": 4
+              "your_bots": 4,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -25926,7 +26218,11 @@
                   "player": 8
                 },
                 "zone_bots": 3,
-                "your_bots": 2
+                "your_bots": 2,
+                "skills": {
+                  "default": "normal",
+                  "max": "expert"
+                }
               }
             },
             {
@@ -26051,7 +26347,11 @@
                 "player": 8
               },
               "zone_bots": 3,
-              "your_bots": 2
+              "your_bots": 2,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -26462,7 +26762,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 3
+              "your_bots": 3,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -26840,7 +27144,11 @@
                   "player": 8
                 },
                 "zone_bots": 4,
-                "your_bots": 3
+                "your_bots": 3,
+                "skills": {
+                  "default": "normal",
+                  "max": "expert"
+                }
               }
             },
             {
@@ -26975,7 +27283,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 3
+              "your_bots": 3,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -27388,7 +27700,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 3
+              "your_bots": 3,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -27724,7 +28040,11 @@
                   "player": 8
                 },
                 "zone_bots": 1,
-                "your_bots": 0
+                "your_bots": 0,
+                "skills": {
+                  "default": "normal",
+                  "max": "expert"
+                }
               }
             },
             {
@@ -27824,7 +28144,11 @@
                 "player": 8
               },
               "zone_bots": 1,
-              "your_bots": 0
+              "your_bots": 0,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -28155,7 +28479,11 @@
                   "player": 8
                 },
                 "zone_bots": 4,
-                "your_bots": 1
+                "your_bots": 1,
+                "skills": {
+                  "default": "normal",
+                  "max": "expert"
+                }
               }
             }
           ],
@@ -28198,7 +28526,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 1
+              "your_bots": 1,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -28582,7 +28914,11 @@
                   "player": 8
                 },
                 "zone_bots": 4,
-                "your_bots": 3
+                "your_bots": 3,
+                "skills": {
+                  "default": "normal",
+                  "max": "expert"
+                }
               }
             },
             {
@@ -28721,7 +29057,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 3
+              "your_bots": 3,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -29098,7 +29438,11 @@
                   "player": 8
                 },
                 "zone_bots": 4,
-                "your_bots": 3
+                "your_bots": 3,
+                "skills": {
+                  "default": "normal",
+                  "max": "expert"
+                }
               }
             },
             {
@@ -29239,7 +29583,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 3
+              "your_bots": 3,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -29616,7 +29964,11 @@
                   "player": 8
                 },
                 "zone_bots": 4,
-                "your_bots": 3
+                "your_bots": 3,
+                "skills": {
+                  "default": "normal",
+                  "max": "expert"
+                }
               }
             },
             {
@@ -29757,7 +30109,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 3
+              "your_bots": 3,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -30129,7 +30485,11 @@
                   "player": 8
                 },
                 "zone_bots": 4,
-                "your_bots": 3
+                "your_bots": 3,
+                "skills": {
+                  "default": "normal",
+                  "max": "expert"
+                }
               }
             },
             {
@@ -30265,7 +30625,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 3
+              "your_bots": 3,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -30620,7 +30984,11 @@
                   "player": 8
                 },
                 "zone_bots": 3,
-                "your_bots": 2
+                "your_bots": 2,
+                "skills": {
+                  "default": "normal",
+                  "max": "expert"
+                }
               }
             },
             {
@@ -30751,7 +31119,11 @@
                 "player": 8
               },
               "zone_bots": 3,
-              "your_bots": 2
+              "your_bots": 2,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -31157,7 +31529,11 @@
                   "player": 8
                 },
                 "zone_bots": 6,
-                "your_bots": 5
+                "your_bots": 5,
+                "skills": {
+                  "default": "normal",
+                  "max": "expert"
+                }
               }
             },
             {
@@ -31312,7 +31688,11 @@
                 "player": 8
               },
               "zone_bots": 6,
-              "your_bots": 5
+              "your_bots": 5,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -31695,7 +32075,11 @@
                   "player": 8
                 },
                 "zone_bots": 4,
-                "your_bots": 3
+                "your_bots": 3,
+                "skills": {
+                  "default": "normal",
+                  "max": "expert"
+                }
               }
             },
             {
@@ -31840,7 +32224,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 3
+              "your_bots": 3,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -32218,7 +32606,11 @@
                   "player": 8
                 },
                 "zone_bots": 4,
-                "your_bots": 3
+                "your_bots": 3,
+                "skills": {
+                  "default": "normal",
+                  "max": "expert"
+                }
               }
             },
             {
@@ -32353,7 +32745,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 3
+              "your_bots": 3,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -32801,7 +33197,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 3
+              "your_bots": 3,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -33241,7 +33641,11 @@
                   "player": 8
                 },
                 "zone_bots": 4,
-                "your_bots": 3
+                "your_bots": 3,
+                "skills": {
+                  "default": "normal",
+                  "max": "expert"
+                }
               }
             },
             {
@@ -33466,7 +33870,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 3
+              "your_bots": 3,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -33843,7 +34251,11 @@
                   "player": 8
                 },
                 "zone_bots": 4,
-                "your_bots": 3
+                "your_bots": 3,
+                "skills": {
+                  "default": "normal",
+                  "max": "expert"
+                }
               }
             },
             {
@@ -33984,7 +34396,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 3
+              "your_bots": 3,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -34399,7 +34815,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 3
+              "your_bots": 3,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -45633,7 +46053,11 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 0
+              "your_bots": 0,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
           }
         }
@@ -45999,8 +46423,5231 @@
                 "player": 8
               },
               "zone_bots": 4,
-              "your_bots": 1
+              "your_bots": 1,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
             }
+          }
+        }
+      }
+    },
+    {
+      "id": "lb-skills",
+      "description": "An arena with its own default and highest skill; a bot with a skill shows it, the others play at the default.",
+      "section": "list_bots",
+      "op": "answer",
+      "input": {
+        "zone": {
+          "name": "Example Zone",
+          "software": {
+            "name": "example-server",
+            "version": "1.4.0"
+          },
+          "players": 7,
+          "arenas": [
+            {
+              "name": "0",
+              "live": true,
+              "players": 3,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "base",
+              "live": true,
+              "players": 2,
+              "settings": [],
+              "map": null,
+              "level_files": [],
+              "bots": [
+                {
+                  "name": "Warden",
+                  "ship": 3,
+                  "behaviour": "roam",
+                  "team": 1,
+                  "priority": 5,
+                  "state": "playing",
+                  "by": "zone mod"
+                }
+              ],
+              "matches": [],
+              "pilots": {
+                "0": 2
+              }
+            },
+            {
+              "name": "skyhall",
+              "live": true,
+              "players": 2,
+              "settings": [],
+              "map": null,
+              "level_files": [],
+              "bots": [
+                {
+                  "name": "Kestrel",
+                  "ship": 1,
+                  "behaviour": "chase",
+                  "team": 0,
+                  "priority": 7,
+                  "state": "playing",
+                  "by": "nova pilot"
+                },
+                {
+                  "name": "Heron",
+                  "ship": 2,
+                  "behaviour": "patrol",
+                  "team": 0,
+                  "priority": 3,
+                  "state": "playing",
+                  "by": "nova pilot",
+                  "route": [
+                    [
+                      100,
+                      200
+                    ],
+                    [
+                      300,
+                      200
+                    ]
+                  ],
+                  "skill": "hard"
+                },
+                {
+                  "name": "Osprey",
+                  "ship": 5,
+                  "behaviour": "guard",
+                  "team": 1,
+                  "priority": 5,
+                  "state": "playing",
+                  "by": "nova pilot",
+                  "region": "North Base"
+                }
+              ],
+              "matches": [
+                {
+                  "team": 0,
+                  "size": 3
+                }
+              ],
+              "pilots": {
+                "0": 1
+              },
+              "regions": [
+                "North Base",
+                "South Base"
+              ],
+              "skill": {
+                "default": "easy",
+                "max": "hard"
+              }
+            },
+            {
+              "name": "meadow",
+              "live": false,
+              "players": 0,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "frostbite",
+              "live": false,
+              "players": 0,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            }
+          ]
+        },
+        "scopes": [
+          "read",
+          "arenas"
+        ],
+        "bindings": {
+          "b_nova": "Nova Pilot",
+          "b_frost": "Frost Byte",
+          "b_gale": "Gale Runner",
+          "b_mod": "Zone Mod",
+          "b_sys": "Zone Sysop",
+          "b_kite": "Kite Flyer"
+        },
+        "groups": {
+          "zone mod": {
+            "global": [
+              "zonelink_arenas"
+            ],
+            "arenas": {}
+          },
+          "zone sysop": {
+            "global": [
+              "zonelink_zone",
+              "zonelink_features"
+            ],
+            "arenas": {}
+          },
+          "kite flyer": {
+            "global": [],
+            "arenas": {
+              "skyhall": [
+                "zonelink_arena",
+                "zonelink_arenas"
+              ]
+            }
+          }
+        },
+        "bots": {
+          "arena_limit": 8,
+          "zone_limit": 32,
+          "player_limit": 8,
+          "spectator_team": 8025
+        },
+        "policy": {
+          "owner_writes": "settings, bots"
+        },
+        "records": [
+          {
+            "name": "skyhall",
+            "owner": "nova pilot",
+            "state": "active",
+            "template": "default",
+            "pitch": "Open sky, long lanes.",
+            "reason": null
+          },
+          {
+            "name": "meadow",
+            "owner": "frost byte",
+            "state": "active",
+            "template": "default",
+            "pitch": "Grass and a few walls.",
+            "reason": null
+          },
+          {
+            "name": "frostbite",
+            "owner": "gale runner",
+            "state": "suspended",
+            "template": "default",
+            "pitch": "Ice map.",
+            "reason": "Pitch broke the zone rules."
+          }
+        ],
+        "log": [
+          {
+            "seq": 1,
+            "at": 1764400000,
+            "arena": "skyhall",
+            "kind": "requested",
+            "owner": "nova pilot",
+            "by": "nova pilot",
+            "reason": null
+          },
+          {
+            "seq": 2,
+            "at": 1764400000,
+            "arena": "skyhall",
+            "kind": "approved",
+            "owner": "nova pilot",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 3,
+            "at": 1764400000,
+            "arena": "skyhall",
+            "kind": "created",
+            "owner": "nova pilot",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 4,
+            "at": 1764500000,
+            "arena": "meadow",
+            "kind": "requested",
+            "owner": "frost byte",
+            "by": "frost byte",
+            "reason": null
+          },
+          {
+            "seq": 5,
+            "at": 1764500000,
+            "arena": "meadow",
+            "kind": "approved",
+            "owner": "frost byte",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 6,
+            "at": 1764500000,
+            "arena": "meadow",
+            "kind": "created",
+            "owner": "frost byte",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 7,
+            "at": 1764600000,
+            "arena": "frostbite",
+            "kind": "requested",
+            "owner": "gale runner",
+            "by": "gale runner",
+            "reason": null
+          },
+          {
+            "seq": 8,
+            "at": 1764600000,
+            "arena": "frostbite",
+            "kind": "approved",
+            "owner": "gale runner",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 9,
+            "at": 1764600000,
+            "arena": "frostbite",
+            "kind": "created",
+            "owner": "gale runner",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 10,
+            "at": 1764700000,
+            "arena": "frostbite",
+            "kind": "suspended",
+            "owner": "gale runner",
+            "by": "zone mod",
+            "reason": "Pitch broke the zone rules."
+          }
+        ],
+        "known": [
+          "ash vane",
+          "sparrow"
+        ],
+        "arena_changes": true,
+        "now": 1765000000,
+        "request": {
+          "type": "req",
+          "id": "r300",
+          "op": "list_bots",
+          "binding": "b_nova",
+          "args": {
+            "name": "skyhall"
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "frames": [
+            {
+              "type": "res",
+              "id": "r300",
+              "ok": {
+                "arena": "skyhall",
+                "bots": [
+                  {
+                    "name": "Kestrel",
+                    "ship": 1,
+                    "behaviour": "chase",
+                    "team": 0,
+                    "priority": 7,
+                    "state": "playing",
+                    "by": "nova pilot"
+                  },
+                  {
+                    "name": "Heron",
+                    "ship": 2,
+                    "behaviour": "patrol",
+                    "team": 0,
+                    "priority": 3,
+                    "state": "playing",
+                    "by": "nova pilot",
+                    "route": [
+                      [
+                        100,
+                        200
+                      ],
+                      [
+                        300,
+                        200
+                      ]
+                    ],
+                    "skill": "hard"
+                  },
+                  {
+                    "name": "Osprey",
+                    "ship": 5,
+                    "behaviour": "guard",
+                    "team": 1,
+                    "priority": 5,
+                    "state": "playing",
+                    "by": "nova pilot",
+                    "region": "North Base"
+                  }
+                ],
+                "matches": [
+                  {
+                    "team": 0,
+                    "size": 3
+                  }
+                ],
+                "max": 8,
+                "limits": {
+                  "arena": 8,
+                  "zone": 32,
+                  "player": 8
+                },
+                "zone_bots": 4,
+                "your_bots": 3,
+                "skills": {
+                  "default": "easy",
+                  "max": "hard"
+                }
+              }
+            }
+          ],
+          "after": {
+            "records": [
+              {
+                "name": "frostbite",
+                "owner": "gale runner",
+                "state": "suspended",
+                "template": "default",
+                "pitch": "Ice map.",
+                "reason": "Pitch broke the zone rules."
+              },
+              {
+                "name": "meadow",
+                "owner": "frost byte",
+                "state": "active",
+                "template": "default",
+                "pitch": "Grass and a few walls.",
+                "reason": null
+              },
+              {
+                "name": "skyhall",
+                "owner": "nova pilot",
+                "state": "active",
+                "template": "default",
+                "pitch": "Open sky, long lanes.",
+                "reason": null
+              }
+            ],
+            "events": [],
+            "bots": {
+              "arena": "skyhall",
+              "bots": [
+                {
+                  "name": "Kestrel",
+                  "ship": 1,
+                  "behaviour": "chase",
+                  "team": 0,
+                  "priority": 7,
+                  "state": "playing",
+                  "by": "nova pilot"
+                },
+                {
+                  "name": "Heron",
+                  "ship": 2,
+                  "behaviour": "patrol",
+                  "team": 0,
+                  "priority": 3,
+                  "state": "playing",
+                  "by": "nova pilot",
+                  "route": [
+                    [
+                      100,
+                      200
+                    ],
+                    [
+                      300,
+                      200
+                    ]
+                  ],
+                  "skill": "hard"
+                },
+                {
+                  "name": "Osprey",
+                  "ship": 5,
+                  "behaviour": "guard",
+                  "team": 1,
+                  "priority": 5,
+                  "state": "playing",
+                  "by": "nova pilot",
+                  "region": "North Base"
+                }
+              ],
+              "matches": [
+                {
+                  "team": 0,
+                  "size": 3
+                }
+              ],
+              "max": 8,
+              "limits": {
+                "arena": 8,
+                "zone": 32,
+                "player": 8
+              },
+              "zone_bots": 4,
+              "your_bots": 3,
+              "skills": {
+                "default": "easy",
+                "max": "hard"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "lb-skills-zone",
+      "description": "The zone's own default and highest skill, from the harness's bots.",
+      "section": "list_bots",
+      "op": "answer",
+      "input": {
+        "zone": {
+          "name": "Example Zone",
+          "software": {
+            "name": "example-server",
+            "version": "1.4.0"
+          },
+          "players": 7,
+          "arenas": [
+            {
+              "name": "0",
+              "live": true,
+              "players": 3,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "base",
+              "live": true,
+              "players": 2,
+              "settings": [],
+              "map": null,
+              "level_files": [],
+              "bots": [
+                {
+                  "name": "Warden",
+                  "ship": 3,
+                  "behaviour": "roam",
+                  "team": 1,
+                  "priority": 5,
+                  "state": "playing",
+                  "by": "zone mod"
+                }
+              ],
+              "matches": [],
+              "pilots": {
+                "0": 2
+              }
+            },
+            {
+              "name": "skyhall",
+              "live": true,
+              "players": 2,
+              "settings": [],
+              "map": null,
+              "level_files": [],
+              "bots": [
+                {
+                  "name": "Kestrel",
+                  "ship": 1,
+                  "behaviour": "chase",
+                  "team": 0,
+                  "priority": 7,
+                  "state": "playing",
+                  "by": "nova pilot"
+                },
+                {
+                  "name": "Heron",
+                  "ship": 2,
+                  "behaviour": "patrol",
+                  "team": 0,
+                  "priority": 3,
+                  "state": "playing",
+                  "by": "nova pilot",
+                  "route": [
+                    [
+                      100,
+                      200
+                    ],
+                    [
+                      300,
+                      200
+                    ]
+                  ]
+                },
+                {
+                  "name": "Osprey",
+                  "ship": 5,
+                  "behaviour": "guard",
+                  "team": 1,
+                  "priority": 5,
+                  "state": "playing",
+                  "by": "nova pilot",
+                  "region": "North Base"
+                }
+              ],
+              "matches": [
+                {
+                  "team": 0,
+                  "size": 3
+                }
+              ],
+              "pilots": {
+                "0": 1
+              },
+              "regions": [
+                "North Base",
+                "South Base"
+              ]
+            },
+            {
+              "name": "meadow",
+              "live": false,
+              "players": 0,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "frostbite",
+              "live": false,
+              "players": 0,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            }
+          ]
+        },
+        "scopes": [
+          "read",
+          "arenas"
+        ],
+        "bindings": {
+          "b_nova": "Nova Pilot",
+          "b_frost": "Frost Byte",
+          "b_gale": "Gale Runner",
+          "b_mod": "Zone Mod",
+          "b_sys": "Zone Sysop",
+          "b_kite": "Kite Flyer"
+        },
+        "groups": {
+          "zone mod": {
+            "global": [
+              "zonelink_arenas"
+            ],
+            "arenas": {}
+          },
+          "zone sysop": {
+            "global": [
+              "zonelink_zone",
+              "zonelink_features"
+            ],
+            "arenas": {}
+          },
+          "kite flyer": {
+            "global": [],
+            "arenas": {
+              "skyhall": [
+                "zonelink_arena",
+                "zonelink_arenas"
+              ]
+            }
+          }
+        },
+        "bots": {
+          "arena_limit": 8,
+          "zone_limit": 32,
+          "player_limit": 8,
+          "spectator_team": 8025,
+          "skill": {
+            "default": "hard",
+            "max": "hard"
+          }
+        },
+        "policy": {
+          "owner_writes": "settings, bots"
+        },
+        "records": [
+          {
+            "name": "skyhall",
+            "owner": "nova pilot",
+            "state": "active",
+            "template": "default",
+            "pitch": "Open sky, long lanes.",
+            "reason": null
+          },
+          {
+            "name": "meadow",
+            "owner": "frost byte",
+            "state": "active",
+            "template": "default",
+            "pitch": "Grass and a few walls.",
+            "reason": null
+          },
+          {
+            "name": "frostbite",
+            "owner": "gale runner",
+            "state": "suspended",
+            "template": "default",
+            "pitch": "Ice map.",
+            "reason": "Pitch broke the zone rules."
+          }
+        ],
+        "log": [
+          {
+            "seq": 1,
+            "at": 1764400000,
+            "arena": "skyhall",
+            "kind": "requested",
+            "owner": "nova pilot",
+            "by": "nova pilot",
+            "reason": null
+          },
+          {
+            "seq": 2,
+            "at": 1764400000,
+            "arena": "skyhall",
+            "kind": "approved",
+            "owner": "nova pilot",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 3,
+            "at": 1764400000,
+            "arena": "skyhall",
+            "kind": "created",
+            "owner": "nova pilot",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 4,
+            "at": 1764500000,
+            "arena": "meadow",
+            "kind": "requested",
+            "owner": "frost byte",
+            "by": "frost byte",
+            "reason": null
+          },
+          {
+            "seq": 5,
+            "at": 1764500000,
+            "arena": "meadow",
+            "kind": "approved",
+            "owner": "frost byte",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 6,
+            "at": 1764500000,
+            "arena": "meadow",
+            "kind": "created",
+            "owner": "frost byte",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 7,
+            "at": 1764600000,
+            "arena": "frostbite",
+            "kind": "requested",
+            "owner": "gale runner",
+            "by": "gale runner",
+            "reason": null
+          },
+          {
+            "seq": 8,
+            "at": 1764600000,
+            "arena": "frostbite",
+            "kind": "approved",
+            "owner": "gale runner",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 9,
+            "at": 1764600000,
+            "arena": "frostbite",
+            "kind": "created",
+            "owner": "gale runner",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 10,
+            "at": 1764700000,
+            "arena": "frostbite",
+            "kind": "suspended",
+            "owner": "gale runner",
+            "by": "zone mod",
+            "reason": "Pitch broke the zone rules."
+          }
+        ],
+        "known": [
+          "ash vane",
+          "sparrow"
+        ],
+        "arena_changes": true,
+        "now": 1765000000,
+        "request": {
+          "type": "req",
+          "id": "r301",
+          "op": "list_bots",
+          "binding": "b_nova",
+          "args": {
+            "name": "skyhall"
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "frames": [
+            {
+              "type": "res",
+              "id": "r301",
+              "ok": {
+                "arena": "skyhall",
+                "bots": [
+                  {
+                    "name": "Kestrel",
+                    "ship": 1,
+                    "behaviour": "chase",
+                    "team": 0,
+                    "priority": 7,
+                    "state": "playing",
+                    "by": "nova pilot"
+                  },
+                  {
+                    "name": "Heron",
+                    "ship": 2,
+                    "behaviour": "patrol",
+                    "team": 0,
+                    "priority": 3,
+                    "state": "playing",
+                    "by": "nova pilot",
+                    "route": [
+                      [
+                        100,
+                        200
+                      ],
+                      [
+                        300,
+                        200
+                      ]
+                    ]
+                  },
+                  {
+                    "name": "Osprey",
+                    "ship": 5,
+                    "behaviour": "guard",
+                    "team": 1,
+                    "priority": 5,
+                    "state": "playing",
+                    "by": "nova pilot",
+                    "region": "North Base"
+                  }
+                ],
+                "matches": [
+                  {
+                    "team": 0,
+                    "size": 3
+                  }
+                ],
+                "max": 8,
+                "limits": {
+                  "arena": 8,
+                  "zone": 32,
+                  "player": 8
+                },
+                "zone_bots": 4,
+                "your_bots": 3,
+                "skills": {
+                  "default": "hard",
+                  "max": "hard"
+                }
+              }
+            }
+          ],
+          "after": {
+            "records": [
+              {
+                "name": "frostbite",
+                "owner": "gale runner",
+                "state": "suspended",
+                "template": "default",
+                "pitch": "Ice map.",
+                "reason": "Pitch broke the zone rules."
+              },
+              {
+                "name": "meadow",
+                "owner": "frost byte",
+                "state": "active",
+                "template": "default",
+                "pitch": "Grass and a few walls.",
+                "reason": null
+              },
+              {
+                "name": "skyhall",
+                "owner": "nova pilot",
+                "state": "active",
+                "template": "default",
+                "pitch": "Open sky, long lanes.",
+                "reason": null
+              }
+            ],
+            "events": [],
+            "bots": {
+              "arena": "skyhall",
+              "bots": [
+                {
+                  "name": "Kestrel",
+                  "ship": 1,
+                  "behaviour": "chase",
+                  "team": 0,
+                  "priority": 7,
+                  "state": "playing",
+                  "by": "nova pilot"
+                },
+                {
+                  "name": "Heron",
+                  "ship": 2,
+                  "behaviour": "patrol",
+                  "team": 0,
+                  "priority": 3,
+                  "state": "playing",
+                  "by": "nova pilot",
+                  "route": [
+                    [
+                      100,
+                      200
+                    ],
+                    [
+                      300,
+                      200
+                    ]
+                  ]
+                },
+                {
+                  "name": "Osprey",
+                  "ship": 5,
+                  "behaviour": "guard",
+                  "team": 1,
+                  "priority": 5,
+                  "state": "playing",
+                  "by": "nova pilot",
+                  "region": "North Base"
+                }
+              ],
+              "matches": [
+                {
+                  "team": 0,
+                  "size": 3
+                }
+              ],
+              "max": 8,
+              "limits": {
+                "arena": 8,
+                "zone": 32,
+                "player": 8
+              },
+              "zone_bots": 4,
+              "your_bots": 3,
+              "skills": {
+                "default": "hard",
+                "max": "hard"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "sb-add-skill",
+      "description": "An add with skill hard: the new bot's entry has it.",
+      "section": "set_bots",
+      "op": "answer",
+      "input": {
+        "zone": {
+          "name": "Example Zone",
+          "software": {
+            "name": "example-server",
+            "version": "1.4.0"
+          },
+          "players": 7,
+          "arenas": [
+            {
+              "name": "0",
+              "live": true,
+              "players": 3,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "base",
+              "live": true,
+              "players": 2,
+              "settings": [],
+              "map": null,
+              "level_files": [],
+              "bots": [
+                {
+                  "name": "Warden",
+                  "ship": 3,
+                  "behaviour": "roam",
+                  "team": 1,
+                  "priority": 5,
+                  "state": "playing",
+                  "by": "zone mod"
+                }
+              ],
+              "matches": [],
+              "pilots": {
+                "0": 2
+              }
+            },
+            {
+              "name": "skyhall",
+              "live": true,
+              "players": 2,
+              "settings": [],
+              "map": null,
+              "level_files": [],
+              "bots": [
+                {
+                  "name": "Kestrel",
+                  "ship": 1,
+                  "behaviour": "chase",
+                  "team": 0,
+                  "priority": 7,
+                  "state": "playing",
+                  "by": "nova pilot"
+                },
+                {
+                  "name": "Heron",
+                  "ship": 2,
+                  "behaviour": "patrol",
+                  "team": 0,
+                  "priority": 3,
+                  "state": "playing",
+                  "by": "nova pilot",
+                  "route": [
+                    [
+                      100,
+                      200
+                    ],
+                    [
+                      300,
+                      200
+                    ]
+                  ]
+                },
+                {
+                  "name": "Osprey",
+                  "ship": 5,
+                  "behaviour": "guard",
+                  "team": 1,
+                  "priority": 5,
+                  "state": "playing",
+                  "by": "nova pilot",
+                  "region": "North Base"
+                }
+              ],
+              "matches": [
+                {
+                  "team": 0,
+                  "size": 3
+                }
+              ],
+              "pilots": {
+                "0": 1
+              },
+              "regions": [
+                "North Base",
+                "South Base"
+              ]
+            },
+            {
+              "name": "meadow",
+              "live": false,
+              "players": 0,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "frostbite",
+              "live": false,
+              "players": 0,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            }
+          ]
+        },
+        "scopes": [
+          "read",
+          "arenas"
+        ],
+        "bindings": {
+          "b_nova": "Nova Pilot",
+          "b_frost": "Frost Byte",
+          "b_gale": "Gale Runner",
+          "b_mod": "Zone Mod",
+          "b_sys": "Zone Sysop",
+          "b_kite": "Kite Flyer"
+        },
+        "groups": {
+          "zone mod": {
+            "global": [
+              "zonelink_arenas"
+            ],
+            "arenas": {}
+          },
+          "zone sysop": {
+            "global": [
+              "zonelink_zone",
+              "zonelink_features"
+            ],
+            "arenas": {}
+          },
+          "kite flyer": {
+            "global": [],
+            "arenas": {
+              "skyhall": [
+                "zonelink_arena",
+                "zonelink_arenas"
+              ]
+            }
+          }
+        },
+        "bots": {
+          "arena_limit": 8,
+          "zone_limit": 32,
+          "player_limit": 8,
+          "spectator_team": 8025
+        },
+        "policy": {
+          "owner_writes": "settings, bots"
+        },
+        "records": [
+          {
+            "name": "skyhall",
+            "owner": "nova pilot",
+            "state": "active",
+            "template": "default",
+            "pitch": "Open sky, long lanes.",
+            "reason": null
+          },
+          {
+            "name": "meadow",
+            "owner": "frost byte",
+            "state": "active",
+            "template": "default",
+            "pitch": "Grass and a few walls.",
+            "reason": null
+          },
+          {
+            "name": "frostbite",
+            "owner": "gale runner",
+            "state": "suspended",
+            "template": "default",
+            "pitch": "Ice map.",
+            "reason": "Pitch broke the zone rules."
+          }
+        ],
+        "log": [
+          {
+            "seq": 1,
+            "at": 1764400000,
+            "arena": "skyhall",
+            "kind": "requested",
+            "owner": "nova pilot",
+            "by": "nova pilot",
+            "reason": null
+          },
+          {
+            "seq": 2,
+            "at": 1764400000,
+            "arena": "skyhall",
+            "kind": "approved",
+            "owner": "nova pilot",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 3,
+            "at": 1764400000,
+            "arena": "skyhall",
+            "kind": "created",
+            "owner": "nova pilot",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 4,
+            "at": 1764500000,
+            "arena": "meadow",
+            "kind": "requested",
+            "owner": "frost byte",
+            "by": "frost byte",
+            "reason": null
+          },
+          {
+            "seq": 5,
+            "at": 1764500000,
+            "arena": "meadow",
+            "kind": "approved",
+            "owner": "frost byte",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 6,
+            "at": 1764500000,
+            "arena": "meadow",
+            "kind": "created",
+            "owner": "frost byte",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 7,
+            "at": 1764600000,
+            "arena": "frostbite",
+            "kind": "requested",
+            "owner": "gale runner",
+            "by": "gale runner",
+            "reason": null
+          },
+          {
+            "seq": 8,
+            "at": 1764600000,
+            "arena": "frostbite",
+            "kind": "approved",
+            "owner": "gale runner",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 9,
+            "at": 1764600000,
+            "arena": "frostbite",
+            "kind": "created",
+            "owner": "gale runner",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 10,
+            "at": 1764700000,
+            "arena": "frostbite",
+            "kind": "suspended",
+            "owner": "gale runner",
+            "by": "zone mod",
+            "reason": "Pitch broke the zone rules."
+          }
+        ],
+        "known": [
+          "ash vane",
+          "sparrow"
+        ],
+        "arena_changes": true,
+        "now": 1765000000,
+        "request": {
+          "type": "req",
+          "id": "r302",
+          "op": "set_bots",
+          "binding": "b_nova",
+          "args": {
+            "name": "skyhall",
+            "changes": [
+              {
+                "do": "add",
+                "bot": "Swift",
+                "ship": 2,
+                "behaviour": "roam",
+                "team": 1,
+                "priority": 5,
+                "skill": "hard"
+              }
+            ]
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "frames": [
+            {
+              "type": "res",
+              "id": "r302",
+              "ok": {
+                "arena": "skyhall",
+                "bots": [
+                  {
+                    "name": "Kestrel",
+                    "ship": 1,
+                    "behaviour": "chase",
+                    "team": 0,
+                    "priority": 7,
+                    "state": "playing",
+                    "by": "nova pilot"
+                  },
+                  {
+                    "name": "Heron",
+                    "ship": 2,
+                    "behaviour": "patrol",
+                    "team": 0,
+                    "priority": 3,
+                    "state": "playing",
+                    "by": "nova pilot",
+                    "route": [
+                      [
+                        100,
+                        200
+                      ],
+                      [
+                        300,
+                        200
+                      ]
+                    ]
+                  },
+                  {
+                    "name": "Osprey",
+                    "ship": 5,
+                    "behaviour": "guard",
+                    "team": 1,
+                    "priority": 5,
+                    "state": "playing",
+                    "by": "nova pilot",
+                    "region": "North Base"
+                  },
+                  {
+                    "name": "Swift",
+                    "ship": 2,
+                    "behaviour": "roam",
+                    "team": 1,
+                    "priority": 5,
+                    "state": "joining",
+                    "by": "nova pilot",
+                    "skill": "hard"
+                  }
+                ],
+                "matches": [
+                  {
+                    "team": 0,
+                    "size": 3
+                  }
+                ],
+                "max": 8,
+                "limits": {
+                  "arena": 8,
+                  "zone": 32,
+                  "player": 8
+                },
+                "zone_bots": 5,
+                "your_bots": 4,
+                "skills": {
+                  "default": "normal",
+                  "max": "expert"
+                }
+              }
+            },
+            {
+              "type": "arena_event",
+              "event": {
+                "seq": 11,
+                "at": 1765000000,
+                "arena": "skyhall",
+                "kind": "changed",
+                "owner": "nova pilot",
+                "by": "nova pilot",
+                "reason": null,
+                "change": {
+                  "what": "bots",
+                  "added": [
+                    "Swift"
+                  ],
+                  "removed": [],
+                  "set": [],
+                  "matches": []
+                }
+              },
+              "record": {
+                "name": "skyhall",
+                "owner": "nova pilot",
+                "state": "active",
+                "template": "default",
+                "pitch": "Open sky, long lanes.",
+                "reason": null
+              }
+            }
+          ],
+          "after": {
+            "records": [
+              {
+                "name": "frostbite",
+                "owner": "gale runner",
+                "state": "suspended",
+                "template": "default",
+                "pitch": "Ice map.",
+                "reason": "Pitch broke the zone rules."
+              },
+              {
+                "name": "meadow",
+                "owner": "frost byte",
+                "state": "active",
+                "template": "default",
+                "pitch": "Grass and a few walls.",
+                "reason": null
+              },
+              {
+                "name": "skyhall",
+                "owner": "nova pilot",
+                "state": "active",
+                "template": "default",
+                "pitch": "Open sky, long lanes.",
+                "reason": null
+              }
+            ],
+            "events": [
+              {
+                "seq": 11,
+                "at": 1765000000,
+                "arena": "skyhall",
+                "kind": "changed",
+                "owner": "nova pilot",
+                "by": "nova pilot",
+                "reason": null,
+                "change": {
+                  "what": "bots",
+                  "added": [
+                    "Swift"
+                  ],
+                  "removed": [],
+                  "set": [],
+                  "matches": []
+                }
+              }
+            ],
+            "bots": {
+              "arena": "skyhall",
+              "bots": [
+                {
+                  "name": "Kestrel",
+                  "ship": 1,
+                  "behaviour": "chase",
+                  "team": 0,
+                  "priority": 7,
+                  "state": "playing",
+                  "by": "nova pilot"
+                },
+                {
+                  "name": "Heron",
+                  "ship": 2,
+                  "behaviour": "patrol",
+                  "team": 0,
+                  "priority": 3,
+                  "state": "playing",
+                  "by": "nova pilot",
+                  "route": [
+                    [
+                      100,
+                      200
+                    ],
+                    [
+                      300,
+                      200
+                    ]
+                  ]
+                },
+                {
+                  "name": "Osprey",
+                  "ship": 5,
+                  "behaviour": "guard",
+                  "team": 1,
+                  "priority": 5,
+                  "state": "playing",
+                  "by": "nova pilot",
+                  "region": "North Base"
+                },
+                {
+                  "name": "Swift",
+                  "ship": 2,
+                  "behaviour": "roam",
+                  "team": 1,
+                  "priority": 5,
+                  "state": "joining",
+                  "by": "nova pilot",
+                  "skill": "hard"
+                }
+              ],
+              "matches": [
+                {
+                  "team": 0,
+                  "size": 3
+                }
+              ],
+              "max": 8,
+              "limits": {
+                "arena": 8,
+                "zone": 32,
+                "player": 8
+              },
+              "zone_bots": 5,
+              "your_bots": 4,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "sb-add-skill-default",
+      "description": "An add with skill default is as one without: the entry has no skill.",
+      "section": "set_bots",
+      "op": "answer",
+      "input": {
+        "zone": {
+          "name": "Example Zone",
+          "software": {
+            "name": "example-server",
+            "version": "1.4.0"
+          },
+          "players": 7,
+          "arenas": [
+            {
+              "name": "0",
+              "live": true,
+              "players": 3,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "base",
+              "live": true,
+              "players": 2,
+              "settings": [],
+              "map": null,
+              "level_files": [],
+              "bots": [
+                {
+                  "name": "Warden",
+                  "ship": 3,
+                  "behaviour": "roam",
+                  "team": 1,
+                  "priority": 5,
+                  "state": "playing",
+                  "by": "zone mod"
+                }
+              ],
+              "matches": [],
+              "pilots": {
+                "0": 2
+              }
+            },
+            {
+              "name": "skyhall",
+              "live": true,
+              "players": 2,
+              "settings": [],
+              "map": null,
+              "level_files": [],
+              "bots": [
+                {
+                  "name": "Kestrel",
+                  "ship": 1,
+                  "behaviour": "chase",
+                  "team": 0,
+                  "priority": 7,
+                  "state": "playing",
+                  "by": "nova pilot"
+                },
+                {
+                  "name": "Heron",
+                  "ship": 2,
+                  "behaviour": "patrol",
+                  "team": 0,
+                  "priority": 3,
+                  "state": "playing",
+                  "by": "nova pilot",
+                  "route": [
+                    [
+                      100,
+                      200
+                    ],
+                    [
+                      300,
+                      200
+                    ]
+                  ]
+                },
+                {
+                  "name": "Osprey",
+                  "ship": 5,
+                  "behaviour": "guard",
+                  "team": 1,
+                  "priority": 5,
+                  "state": "playing",
+                  "by": "nova pilot",
+                  "region": "North Base"
+                }
+              ],
+              "matches": [
+                {
+                  "team": 0,
+                  "size": 3
+                }
+              ],
+              "pilots": {
+                "0": 1
+              },
+              "regions": [
+                "North Base",
+                "South Base"
+              ]
+            },
+            {
+              "name": "meadow",
+              "live": false,
+              "players": 0,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "frostbite",
+              "live": false,
+              "players": 0,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            }
+          ]
+        },
+        "scopes": [
+          "read",
+          "arenas"
+        ],
+        "bindings": {
+          "b_nova": "Nova Pilot",
+          "b_frost": "Frost Byte",
+          "b_gale": "Gale Runner",
+          "b_mod": "Zone Mod",
+          "b_sys": "Zone Sysop",
+          "b_kite": "Kite Flyer"
+        },
+        "groups": {
+          "zone mod": {
+            "global": [
+              "zonelink_arenas"
+            ],
+            "arenas": {}
+          },
+          "zone sysop": {
+            "global": [
+              "zonelink_zone",
+              "zonelink_features"
+            ],
+            "arenas": {}
+          },
+          "kite flyer": {
+            "global": [],
+            "arenas": {
+              "skyhall": [
+                "zonelink_arena",
+                "zonelink_arenas"
+              ]
+            }
+          }
+        },
+        "bots": {
+          "arena_limit": 8,
+          "zone_limit": 32,
+          "player_limit": 8,
+          "spectator_team": 8025
+        },
+        "policy": {
+          "owner_writes": "settings, bots"
+        },
+        "records": [
+          {
+            "name": "skyhall",
+            "owner": "nova pilot",
+            "state": "active",
+            "template": "default",
+            "pitch": "Open sky, long lanes.",
+            "reason": null
+          },
+          {
+            "name": "meadow",
+            "owner": "frost byte",
+            "state": "active",
+            "template": "default",
+            "pitch": "Grass and a few walls.",
+            "reason": null
+          },
+          {
+            "name": "frostbite",
+            "owner": "gale runner",
+            "state": "suspended",
+            "template": "default",
+            "pitch": "Ice map.",
+            "reason": "Pitch broke the zone rules."
+          }
+        ],
+        "log": [
+          {
+            "seq": 1,
+            "at": 1764400000,
+            "arena": "skyhall",
+            "kind": "requested",
+            "owner": "nova pilot",
+            "by": "nova pilot",
+            "reason": null
+          },
+          {
+            "seq": 2,
+            "at": 1764400000,
+            "arena": "skyhall",
+            "kind": "approved",
+            "owner": "nova pilot",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 3,
+            "at": 1764400000,
+            "arena": "skyhall",
+            "kind": "created",
+            "owner": "nova pilot",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 4,
+            "at": 1764500000,
+            "arena": "meadow",
+            "kind": "requested",
+            "owner": "frost byte",
+            "by": "frost byte",
+            "reason": null
+          },
+          {
+            "seq": 5,
+            "at": 1764500000,
+            "arena": "meadow",
+            "kind": "approved",
+            "owner": "frost byte",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 6,
+            "at": 1764500000,
+            "arena": "meadow",
+            "kind": "created",
+            "owner": "frost byte",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 7,
+            "at": 1764600000,
+            "arena": "frostbite",
+            "kind": "requested",
+            "owner": "gale runner",
+            "by": "gale runner",
+            "reason": null
+          },
+          {
+            "seq": 8,
+            "at": 1764600000,
+            "arena": "frostbite",
+            "kind": "approved",
+            "owner": "gale runner",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 9,
+            "at": 1764600000,
+            "arena": "frostbite",
+            "kind": "created",
+            "owner": "gale runner",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 10,
+            "at": 1764700000,
+            "arena": "frostbite",
+            "kind": "suspended",
+            "owner": "gale runner",
+            "by": "zone mod",
+            "reason": "Pitch broke the zone rules."
+          }
+        ],
+        "known": [
+          "ash vane",
+          "sparrow"
+        ],
+        "arena_changes": true,
+        "now": 1765000000,
+        "request": {
+          "type": "req",
+          "id": "r303",
+          "op": "set_bots",
+          "binding": "b_nova",
+          "args": {
+            "name": "skyhall",
+            "changes": [
+              {
+                "do": "add",
+                "bot": "Swift",
+                "ship": 2,
+                "behaviour": "roam",
+                "team": 1,
+                "priority": 5,
+                "skill": "default"
+              }
+            ]
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "frames": [
+            {
+              "type": "res",
+              "id": "r303",
+              "ok": {
+                "arena": "skyhall",
+                "bots": [
+                  {
+                    "name": "Kestrel",
+                    "ship": 1,
+                    "behaviour": "chase",
+                    "team": 0,
+                    "priority": 7,
+                    "state": "playing",
+                    "by": "nova pilot"
+                  },
+                  {
+                    "name": "Heron",
+                    "ship": 2,
+                    "behaviour": "patrol",
+                    "team": 0,
+                    "priority": 3,
+                    "state": "playing",
+                    "by": "nova pilot",
+                    "route": [
+                      [
+                        100,
+                        200
+                      ],
+                      [
+                        300,
+                        200
+                      ]
+                    ]
+                  },
+                  {
+                    "name": "Osprey",
+                    "ship": 5,
+                    "behaviour": "guard",
+                    "team": 1,
+                    "priority": 5,
+                    "state": "playing",
+                    "by": "nova pilot",
+                    "region": "North Base"
+                  },
+                  {
+                    "name": "Swift",
+                    "ship": 2,
+                    "behaviour": "roam",
+                    "team": 1,
+                    "priority": 5,
+                    "state": "joining",
+                    "by": "nova pilot"
+                  }
+                ],
+                "matches": [
+                  {
+                    "team": 0,
+                    "size": 3
+                  }
+                ],
+                "max": 8,
+                "limits": {
+                  "arena": 8,
+                  "zone": 32,
+                  "player": 8
+                },
+                "zone_bots": 5,
+                "your_bots": 4,
+                "skills": {
+                  "default": "normal",
+                  "max": "expert"
+                }
+              }
+            },
+            {
+              "type": "arena_event",
+              "event": {
+                "seq": 11,
+                "at": 1765000000,
+                "arena": "skyhall",
+                "kind": "changed",
+                "owner": "nova pilot",
+                "by": "nova pilot",
+                "reason": null,
+                "change": {
+                  "what": "bots",
+                  "added": [
+                    "Swift"
+                  ],
+                  "removed": [],
+                  "set": [],
+                  "matches": []
+                }
+              },
+              "record": {
+                "name": "skyhall",
+                "owner": "nova pilot",
+                "state": "active",
+                "template": "default",
+                "pitch": "Open sky, long lanes.",
+                "reason": null
+              }
+            }
+          ],
+          "after": {
+            "records": [
+              {
+                "name": "frostbite",
+                "owner": "gale runner",
+                "state": "suspended",
+                "template": "default",
+                "pitch": "Ice map.",
+                "reason": "Pitch broke the zone rules."
+              },
+              {
+                "name": "meadow",
+                "owner": "frost byte",
+                "state": "active",
+                "template": "default",
+                "pitch": "Grass and a few walls.",
+                "reason": null
+              },
+              {
+                "name": "skyhall",
+                "owner": "nova pilot",
+                "state": "active",
+                "template": "default",
+                "pitch": "Open sky, long lanes.",
+                "reason": null
+              }
+            ],
+            "events": [
+              {
+                "seq": 11,
+                "at": 1765000000,
+                "arena": "skyhall",
+                "kind": "changed",
+                "owner": "nova pilot",
+                "by": "nova pilot",
+                "reason": null,
+                "change": {
+                  "what": "bots",
+                  "added": [
+                    "Swift"
+                  ],
+                  "removed": [],
+                  "set": [],
+                  "matches": []
+                }
+              }
+            ],
+            "bots": {
+              "arena": "skyhall",
+              "bots": [
+                {
+                  "name": "Kestrel",
+                  "ship": 1,
+                  "behaviour": "chase",
+                  "team": 0,
+                  "priority": 7,
+                  "state": "playing",
+                  "by": "nova pilot"
+                },
+                {
+                  "name": "Heron",
+                  "ship": 2,
+                  "behaviour": "patrol",
+                  "team": 0,
+                  "priority": 3,
+                  "state": "playing",
+                  "by": "nova pilot",
+                  "route": [
+                    [
+                      100,
+                      200
+                    ],
+                    [
+                      300,
+                      200
+                    ]
+                  ]
+                },
+                {
+                  "name": "Osprey",
+                  "ship": 5,
+                  "behaviour": "guard",
+                  "team": 1,
+                  "priority": 5,
+                  "state": "playing",
+                  "by": "nova pilot",
+                  "region": "North Base"
+                },
+                {
+                  "name": "Swift",
+                  "ship": 2,
+                  "behaviour": "roam",
+                  "team": 1,
+                  "priority": 5,
+                  "state": "joining",
+                  "by": "nova pilot"
+                }
+              ],
+              "matches": [
+                {
+                  "team": 0,
+                  "size": 3
+                }
+              ],
+              "max": 8,
+              "limits": {
+                "arena": 8,
+                "zone": 32,
+                "player": 8
+              },
+              "zone_bots": 5,
+              "your_bots": 4,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "sb-add-skill-capped",
+      "description": "An add above the arena's highest skill gets the highest, and is not an error.",
+      "section": "set_bots",
+      "op": "answer",
+      "input": {
+        "zone": {
+          "name": "Example Zone",
+          "software": {
+            "name": "example-server",
+            "version": "1.4.0"
+          },
+          "players": 7,
+          "arenas": [
+            {
+              "name": "0",
+              "live": true,
+              "players": 3,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "base",
+              "live": true,
+              "players": 2,
+              "settings": [],
+              "map": null,
+              "level_files": [],
+              "bots": [
+                {
+                  "name": "Warden",
+                  "ship": 3,
+                  "behaviour": "roam",
+                  "team": 1,
+                  "priority": 5,
+                  "state": "playing",
+                  "by": "zone mod"
+                }
+              ],
+              "matches": [],
+              "pilots": {
+                "0": 2
+              }
+            },
+            {
+              "name": "skyhall",
+              "live": true,
+              "players": 2,
+              "settings": [],
+              "map": null,
+              "level_files": [],
+              "bots": [
+                {
+                  "name": "Kestrel",
+                  "ship": 1,
+                  "behaviour": "chase",
+                  "team": 0,
+                  "priority": 7,
+                  "state": "playing",
+                  "by": "nova pilot"
+                },
+                {
+                  "name": "Heron",
+                  "ship": 2,
+                  "behaviour": "patrol",
+                  "team": 0,
+                  "priority": 3,
+                  "state": "playing",
+                  "by": "nova pilot",
+                  "route": [
+                    [
+                      100,
+                      200
+                    ],
+                    [
+                      300,
+                      200
+                    ]
+                  ]
+                },
+                {
+                  "name": "Osprey",
+                  "ship": 5,
+                  "behaviour": "guard",
+                  "team": 1,
+                  "priority": 5,
+                  "state": "playing",
+                  "by": "nova pilot",
+                  "region": "North Base"
+                }
+              ],
+              "matches": [
+                {
+                  "team": 0,
+                  "size": 3
+                }
+              ],
+              "pilots": {
+                "0": 1
+              },
+              "regions": [
+                "North Base",
+                "South Base"
+              ],
+              "skill": {
+                "default": "easy",
+                "max": "hard"
+              }
+            },
+            {
+              "name": "meadow",
+              "live": false,
+              "players": 0,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "frostbite",
+              "live": false,
+              "players": 0,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            }
+          ]
+        },
+        "scopes": [
+          "read",
+          "arenas"
+        ],
+        "bindings": {
+          "b_nova": "Nova Pilot",
+          "b_frost": "Frost Byte",
+          "b_gale": "Gale Runner",
+          "b_mod": "Zone Mod",
+          "b_sys": "Zone Sysop",
+          "b_kite": "Kite Flyer"
+        },
+        "groups": {
+          "zone mod": {
+            "global": [
+              "zonelink_arenas"
+            ],
+            "arenas": {}
+          },
+          "zone sysop": {
+            "global": [
+              "zonelink_zone",
+              "zonelink_features"
+            ],
+            "arenas": {}
+          },
+          "kite flyer": {
+            "global": [],
+            "arenas": {
+              "skyhall": [
+                "zonelink_arena",
+                "zonelink_arenas"
+              ]
+            }
+          }
+        },
+        "bots": {
+          "arena_limit": 8,
+          "zone_limit": 32,
+          "player_limit": 8,
+          "spectator_team": 8025
+        },
+        "policy": {
+          "owner_writes": "settings, bots"
+        },
+        "records": [
+          {
+            "name": "skyhall",
+            "owner": "nova pilot",
+            "state": "active",
+            "template": "default",
+            "pitch": "Open sky, long lanes.",
+            "reason": null
+          },
+          {
+            "name": "meadow",
+            "owner": "frost byte",
+            "state": "active",
+            "template": "default",
+            "pitch": "Grass and a few walls.",
+            "reason": null
+          },
+          {
+            "name": "frostbite",
+            "owner": "gale runner",
+            "state": "suspended",
+            "template": "default",
+            "pitch": "Ice map.",
+            "reason": "Pitch broke the zone rules."
+          }
+        ],
+        "log": [
+          {
+            "seq": 1,
+            "at": 1764400000,
+            "arena": "skyhall",
+            "kind": "requested",
+            "owner": "nova pilot",
+            "by": "nova pilot",
+            "reason": null
+          },
+          {
+            "seq": 2,
+            "at": 1764400000,
+            "arena": "skyhall",
+            "kind": "approved",
+            "owner": "nova pilot",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 3,
+            "at": 1764400000,
+            "arena": "skyhall",
+            "kind": "created",
+            "owner": "nova pilot",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 4,
+            "at": 1764500000,
+            "arena": "meadow",
+            "kind": "requested",
+            "owner": "frost byte",
+            "by": "frost byte",
+            "reason": null
+          },
+          {
+            "seq": 5,
+            "at": 1764500000,
+            "arena": "meadow",
+            "kind": "approved",
+            "owner": "frost byte",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 6,
+            "at": 1764500000,
+            "arena": "meadow",
+            "kind": "created",
+            "owner": "frost byte",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 7,
+            "at": 1764600000,
+            "arena": "frostbite",
+            "kind": "requested",
+            "owner": "gale runner",
+            "by": "gale runner",
+            "reason": null
+          },
+          {
+            "seq": 8,
+            "at": 1764600000,
+            "arena": "frostbite",
+            "kind": "approved",
+            "owner": "gale runner",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 9,
+            "at": 1764600000,
+            "arena": "frostbite",
+            "kind": "created",
+            "owner": "gale runner",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 10,
+            "at": 1764700000,
+            "arena": "frostbite",
+            "kind": "suspended",
+            "owner": "gale runner",
+            "by": "zone mod",
+            "reason": "Pitch broke the zone rules."
+          }
+        ],
+        "known": [
+          "ash vane",
+          "sparrow"
+        ],
+        "arena_changes": true,
+        "now": 1765000000,
+        "request": {
+          "type": "req",
+          "id": "r304",
+          "op": "set_bots",
+          "binding": "b_nova",
+          "args": {
+            "name": "skyhall",
+            "changes": [
+              {
+                "do": "add",
+                "bot": "Swift",
+                "ship": 2,
+                "behaviour": "roam",
+                "team": 1,
+                "priority": 5,
+                "skill": "expert"
+              }
+            ]
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "frames": [
+            {
+              "type": "res",
+              "id": "r304",
+              "ok": {
+                "arena": "skyhall",
+                "bots": [
+                  {
+                    "name": "Kestrel",
+                    "ship": 1,
+                    "behaviour": "chase",
+                    "team": 0,
+                    "priority": 7,
+                    "state": "playing",
+                    "by": "nova pilot"
+                  },
+                  {
+                    "name": "Heron",
+                    "ship": 2,
+                    "behaviour": "patrol",
+                    "team": 0,
+                    "priority": 3,
+                    "state": "playing",
+                    "by": "nova pilot",
+                    "route": [
+                      [
+                        100,
+                        200
+                      ],
+                      [
+                        300,
+                        200
+                      ]
+                    ]
+                  },
+                  {
+                    "name": "Osprey",
+                    "ship": 5,
+                    "behaviour": "guard",
+                    "team": 1,
+                    "priority": 5,
+                    "state": "playing",
+                    "by": "nova pilot",
+                    "region": "North Base"
+                  },
+                  {
+                    "name": "Swift",
+                    "ship": 2,
+                    "behaviour": "roam",
+                    "team": 1,
+                    "priority": 5,
+                    "state": "joining",
+                    "by": "nova pilot",
+                    "skill": "hard"
+                  }
+                ],
+                "matches": [
+                  {
+                    "team": 0,
+                    "size": 3
+                  }
+                ],
+                "max": 8,
+                "limits": {
+                  "arena": 8,
+                  "zone": 32,
+                  "player": 8
+                },
+                "zone_bots": 5,
+                "your_bots": 4,
+                "skills": {
+                  "default": "easy",
+                  "max": "hard"
+                }
+              }
+            },
+            {
+              "type": "arena_event",
+              "event": {
+                "seq": 11,
+                "at": 1765000000,
+                "arena": "skyhall",
+                "kind": "changed",
+                "owner": "nova pilot",
+                "by": "nova pilot",
+                "reason": null,
+                "change": {
+                  "what": "bots",
+                  "added": [
+                    "Swift"
+                  ],
+                  "removed": [],
+                  "set": [],
+                  "matches": []
+                }
+              },
+              "record": {
+                "name": "skyhall",
+                "owner": "nova pilot",
+                "state": "active",
+                "template": "default",
+                "pitch": "Open sky, long lanes.",
+                "reason": null
+              }
+            }
+          ],
+          "after": {
+            "records": [
+              {
+                "name": "frostbite",
+                "owner": "gale runner",
+                "state": "suspended",
+                "template": "default",
+                "pitch": "Ice map.",
+                "reason": "Pitch broke the zone rules."
+              },
+              {
+                "name": "meadow",
+                "owner": "frost byte",
+                "state": "active",
+                "template": "default",
+                "pitch": "Grass and a few walls.",
+                "reason": null
+              },
+              {
+                "name": "skyhall",
+                "owner": "nova pilot",
+                "state": "active",
+                "template": "default",
+                "pitch": "Open sky, long lanes.",
+                "reason": null
+              }
+            ],
+            "events": [
+              {
+                "seq": 11,
+                "at": 1765000000,
+                "arena": "skyhall",
+                "kind": "changed",
+                "owner": "nova pilot",
+                "by": "nova pilot",
+                "reason": null,
+                "change": {
+                  "what": "bots",
+                  "added": [
+                    "Swift"
+                  ],
+                  "removed": [],
+                  "set": [],
+                  "matches": []
+                }
+              }
+            ],
+            "bots": {
+              "arena": "skyhall",
+              "bots": [
+                {
+                  "name": "Kestrel",
+                  "ship": 1,
+                  "behaviour": "chase",
+                  "team": 0,
+                  "priority": 7,
+                  "state": "playing",
+                  "by": "nova pilot"
+                },
+                {
+                  "name": "Heron",
+                  "ship": 2,
+                  "behaviour": "patrol",
+                  "team": 0,
+                  "priority": 3,
+                  "state": "playing",
+                  "by": "nova pilot",
+                  "route": [
+                    [
+                      100,
+                      200
+                    ],
+                    [
+                      300,
+                      200
+                    ]
+                  ]
+                },
+                {
+                  "name": "Osprey",
+                  "ship": 5,
+                  "behaviour": "guard",
+                  "team": 1,
+                  "priority": 5,
+                  "state": "playing",
+                  "by": "nova pilot",
+                  "region": "North Base"
+                },
+                {
+                  "name": "Swift",
+                  "ship": 2,
+                  "behaviour": "roam",
+                  "team": 1,
+                  "priority": 5,
+                  "state": "joining",
+                  "by": "nova pilot",
+                  "skill": "hard"
+                }
+              ],
+              "matches": [
+                {
+                  "team": 0,
+                  "size": 3
+                }
+              ],
+              "max": 8,
+              "limits": {
+                "arena": 8,
+                "zone": 32,
+                "player": 8
+              },
+              "zone_bots": 5,
+              "your_bots": 4,
+              "skills": {
+                "default": "easy",
+                "max": "hard"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "sb-set-skill",
+      "description": "A set with a skill gives the bot it, and lists it in the event's set.",
+      "section": "set_bots",
+      "op": "answer",
+      "input": {
+        "zone": {
+          "name": "Example Zone",
+          "software": {
+            "name": "example-server",
+            "version": "1.4.0"
+          },
+          "players": 7,
+          "arenas": [
+            {
+              "name": "0",
+              "live": true,
+              "players": 3,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "base",
+              "live": true,
+              "players": 2,
+              "settings": [],
+              "map": null,
+              "level_files": [],
+              "bots": [
+                {
+                  "name": "Warden",
+                  "ship": 3,
+                  "behaviour": "roam",
+                  "team": 1,
+                  "priority": 5,
+                  "state": "playing",
+                  "by": "zone mod"
+                }
+              ],
+              "matches": [],
+              "pilots": {
+                "0": 2
+              }
+            },
+            {
+              "name": "skyhall",
+              "live": true,
+              "players": 2,
+              "settings": [],
+              "map": null,
+              "level_files": [],
+              "bots": [
+                {
+                  "name": "Kestrel",
+                  "ship": 1,
+                  "behaviour": "chase",
+                  "team": 0,
+                  "priority": 7,
+                  "state": "playing",
+                  "by": "nova pilot"
+                },
+                {
+                  "name": "Heron",
+                  "ship": 2,
+                  "behaviour": "patrol",
+                  "team": 0,
+                  "priority": 3,
+                  "state": "playing",
+                  "by": "nova pilot",
+                  "route": [
+                    [
+                      100,
+                      200
+                    ],
+                    [
+                      300,
+                      200
+                    ]
+                  ]
+                },
+                {
+                  "name": "Osprey",
+                  "ship": 5,
+                  "behaviour": "guard",
+                  "team": 1,
+                  "priority": 5,
+                  "state": "playing",
+                  "by": "nova pilot",
+                  "region": "North Base"
+                }
+              ],
+              "matches": [
+                {
+                  "team": 0,
+                  "size": 3
+                }
+              ],
+              "pilots": {
+                "0": 1
+              },
+              "regions": [
+                "North Base",
+                "South Base"
+              ]
+            },
+            {
+              "name": "meadow",
+              "live": false,
+              "players": 0,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "frostbite",
+              "live": false,
+              "players": 0,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            }
+          ]
+        },
+        "scopes": [
+          "read",
+          "arenas"
+        ],
+        "bindings": {
+          "b_nova": "Nova Pilot",
+          "b_frost": "Frost Byte",
+          "b_gale": "Gale Runner",
+          "b_mod": "Zone Mod",
+          "b_sys": "Zone Sysop",
+          "b_kite": "Kite Flyer"
+        },
+        "groups": {
+          "zone mod": {
+            "global": [
+              "zonelink_arenas"
+            ],
+            "arenas": {}
+          },
+          "zone sysop": {
+            "global": [
+              "zonelink_zone",
+              "zonelink_features"
+            ],
+            "arenas": {}
+          },
+          "kite flyer": {
+            "global": [],
+            "arenas": {
+              "skyhall": [
+                "zonelink_arena",
+                "zonelink_arenas"
+              ]
+            }
+          }
+        },
+        "bots": {
+          "arena_limit": 8,
+          "zone_limit": 32,
+          "player_limit": 8,
+          "spectator_team": 8025
+        },
+        "policy": {
+          "owner_writes": "settings, bots"
+        },
+        "records": [
+          {
+            "name": "skyhall",
+            "owner": "nova pilot",
+            "state": "active",
+            "template": "default",
+            "pitch": "Open sky, long lanes.",
+            "reason": null
+          },
+          {
+            "name": "meadow",
+            "owner": "frost byte",
+            "state": "active",
+            "template": "default",
+            "pitch": "Grass and a few walls.",
+            "reason": null
+          },
+          {
+            "name": "frostbite",
+            "owner": "gale runner",
+            "state": "suspended",
+            "template": "default",
+            "pitch": "Ice map.",
+            "reason": "Pitch broke the zone rules."
+          }
+        ],
+        "log": [
+          {
+            "seq": 1,
+            "at": 1764400000,
+            "arena": "skyhall",
+            "kind": "requested",
+            "owner": "nova pilot",
+            "by": "nova pilot",
+            "reason": null
+          },
+          {
+            "seq": 2,
+            "at": 1764400000,
+            "arena": "skyhall",
+            "kind": "approved",
+            "owner": "nova pilot",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 3,
+            "at": 1764400000,
+            "arena": "skyhall",
+            "kind": "created",
+            "owner": "nova pilot",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 4,
+            "at": 1764500000,
+            "arena": "meadow",
+            "kind": "requested",
+            "owner": "frost byte",
+            "by": "frost byte",
+            "reason": null
+          },
+          {
+            "seq": 5,
+            "at": 1764500000,
+            "arena": "meadow",
+            "kind": "approved",
+            "owner": "frost byte",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 6,
+            "at": 1764500000,
+            "arena": "meadow",
+            "kind": "created",
+            "owner": "frost byte",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 7,
+            "at": 1764600000,
+            "arena": "frostbite",
+            "kind": "requested",
+            "owner": "gale runner",
+            "by": "gale runner",
+            "reason": null
+          },
+          {
+            "seq": 8,
+            "at": 1764600000,
+            "arena": "frostbite",
+            "kind": "approved",
+            "owner": "gale runner",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 9,
+            "at": 1764600000,
+            "arena": "frostbite",
+            "kind": "created",
+            "owner": "gale runner",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 10,
+            "at": 1764700000,
+            "arena": "frostbite",
+            "kind": "suspended",
+            "owner": "gale runner",
+            "by": "zone mod",
+            "reason": "Pitch broke the zone rules."
+          }
+        ],
+        "known": [
+          "ash vane",
+          "sparrow"
+        ],
+        "arena_changes": true,
+        "now": 1765000000,
+        "request": {
+          "type": "req",
+          "id": "r305",
+          "op": "set_bots",
+          "binding": "b_nova",
+          "args": {
+            "name": "skyhall",
+            "changes": [
+              {
+                "do": "set",
+                "bot": "osprey",
+                "team": 2,
+                "priority": 9,
+                "skill": "expert"
+              }
+            ]
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "frames": [
+            {
+              "type": "res",
+              "id": "r305",
+              "ok": {
+                "arena": "skyhall",
+                "bots": [
+                  {
+                    "name": "Kestrel",
+                    "ship": 1,
+                    "behaviour": "chase",
+                    "team": 0,
+                    "priority": 7,
+                    "state": "playing",
+                    "by": "nova pilot"
+                  },
+                  {
+                    "name": "Heron",
+                    "ship": 2,
+                    "behaviour": "patrol",
+                    "team": 0,
+                    "priority": 3,
+                    "state": "playing",
+                    "by": "nova pilot",
+                    "route": [
+                      [
+                        100,
+                        200
+                      ],
+                      [
+                        300,
+                        200
+                      ]
+                    ]
+                  },
+                  {
+                    "name": "Osprey",
+                    "ship": 5,
+                    "behaviour": "guard",
+                    "team": 2,
+                    "priority": 9,
+                    "state": "playing",
+                    "by": "nova pilot",
+                    "region": "North Base",
+                    "skill": "expert"
+                  }
+                ],
+                "matches": [
+                  {
+                    "team": 0,
+                    "size": 3
+                  }
+                ],
+                "max": 8,
+                "limits": {
+                  "arena": 8,
+                  "zone": 32,
+                  "player": 8
+                },
+                "zone_bots": 4,
+                "your_bots": 3,
+                "skills": {
+                  "default": "normal",
+                  "max": "expert"
+                }
+              }
+            },
+            {
+              "type": "arena_event",
+              "event": {
+                "seq": 11,
+                "at": 1765000000,
+                "arena": "skyhall",
+                "kind": "changed",
+                "owner": "nova pilot",
+                "by": "nova pilot",
+                "reason": null,
+                "change": {
+                  "what": "bots",
+                  "added": [],
+                  "removed": [],
+                  "set": [
+                    "Osprey"
+                  ],
+                  "matches": []
+                }
+              },
+              "record": {
+                "name": "skyhall",
+                "owner": "nova pilot",
+                "state": "active",
+                "template": "default",
+                "pitch": "Open sky, long lanes.",
+                "reason": null
+              }
+            }
+          ],
+          "after": {
+            "records": [
+              {
+                "name": "frostbite",
+                "owner": "gale runner",
+                "state": "suspended",
+                "template": "default",
+                "pitch": "Ice map.",
+                "reason": "Pitch broke the zone rules."
+              },
+              {
+                "name": "meadow",
+                "owner": "frost byte",
+                "state": "active",
+                "template": "default",
+                "pitch": "Grass and a few walls.",
+                "reason": null
+              },
+              {
+                "name": "skyhall",
+                "owner": "nova pilot",
+                "state": "active",
+                "template": "default",
+                "pitch": "Open sky, long lanes.",
+                "reason": null
+              }
+            ],
+            "events": [
+              {
+                "seq": 11,
+                "at": 1765000000,
+                "arena": "skyhall",
+                "kind": "changed",
+                "owner": "nova pilot",
+                "by": "nova pilot",
+                "reason": null,
+                "change": {
+                  "what": "bots",
+                  "added": [],
+                  "removed": [],
+                  "set": [
+                    "Osprey"
+                  ],
+                  "matches": []
+                }
+              }
+            ],
+            "bots": {
+              "arena": "skyhall",
+              "bots": [
+                {
+                  "name": "Kestrel",
+                  "ship": 1,
+                  "behaviour": "chase",
+                  "team": 0,
+                  "priority": 7,
+                  "state": "playing",
+                  "by": "nova pilot"
+                },
+                {
+                  "name": "Heron",
+                  "ship": 2,
+                  "behaviour": "patrol",
+                  "team": 0,
+                  "priority": 3,
+                  "state": "playing",
+                  "by": "nova pilot",
+                  "route": [
+                    [
+                      100,
+                      200
+                    ],
+                    [
+                      300,
+                      200
+                    ]
+                  ]
+                },
+                {
+                  "name": "Osprey",
+                  "ship": 5,
+                  "behaviour": "guard",
+                  "team": 2,
+                  "priority": 9,
+                  "state": "playing",
+                  "by": "nova pilot",
+                  "region": "North Base",
+                  "skill": "expert"
+                }
+              ],
+              "matches": [
+                {
+                  "team": 0,
+                  "size": 3
+                }
+              ],
+              "max": 8,
+              "limits": {
+                "arena": 8,
+                "zone": 32,
+                "player": 8
+              },
+              "zone_bots": 4,
+              "your_bots": 3,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "sb-set-keeps-skill",
+      "description": "A set without skill keeps the bot's skill.",
+      "section": "set_bots",
+      "op": "answer",
+      "input": {
+        "zone": {
+          "name": "Example Zone",
+          "software": {
+            "name": "example-server",
+            "version": "1.4.0"
+          },
+          "players": 7,
+          "arenas": [
+            {
+              "name": "0",
+              "live": true,
+              "players": 3,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "base",
+              "live": true,
+              "players": 2,
+              "settings": [],
+              "map": null,
+              "level_files": [],
+              "bots": [
+                {
+                  "name": "Warden",
+                  "ship": 3,
+                  "behaviour": "roam",
+                  "team": 1,
+                  "priority": 5,
+                  "state": "playing",
+                  "by": "zone mod"
+                }
+              ],
+              "matches": [],
+              "pilots": {
+                "0": 2
+              }
+            },
+            {
+              "name": "skyhall",
+              "live": true,
+              "players": 2,
+              "settings": [],
+              "map": null,
+              "level_files": [],
+              "bots": [
+                {
+                  "name": "Kestrel",
+                  "ship": 1,
+                  "behaviour": "chase",
+                  "team": 0,
+                  "priority": 7,
+                  "state": "playing",
+                  "by": "nova pilot"
+                },
+                {
+                  "name": "Heron",
+                  "ship": 2,
+                  "behaviour": "patrol",
+                  "team": 0,
+                  "priority": 3,
+                  "state": "playing",
+                  "by": "nova pilot",
+                  "route": [
+                    [
+                      100,
+                      200
+                    ],
+                    [
+                      300,
+                      200
+                    ]
+                  ]
+                },
+                {
+                  "name": "Osprey",
+                  "ship": 5,
+                  "behaviour": "guard",
+                  "team": 1,
+                  "priority": 5,
+                  "state": "playing",
+                  "by": "nova pilot",
+                  "region": "North Base",
+                  "skill": "hard"
+                }
+              ],
+              "matches": [
+                {
+                  "team": 0,
+                  "size": 3
+                }
+              ],
+              "pilots": {
+                "0": 1
+              },
+              "regions": [
+                "North Base",
+                "South Base"
+              ]
+            },
+            {
+              "name": "meadow",
+              "live": false,
+              "players": 0,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "frostbite",
+              "live": false,
+              "players": 0,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            }
+          ]
+        },
+        "scopes": [
+          "read",
+          "arenas"
+        ],
+        "bindings": {
+          "b_nova": "Nova Pilot",
+          "b_frost": "Frost Byte",
+          "b_gale": "Gale Runner",
+          "b_mod": "Zone Mod",
+          "b_sys": "Zone Sysop",
+          "b_kite": "Kite Flyer"
+        },
+        "groups": {
+          "zone mod": {
+            "global": [
+              "zonelink_arenas"
+            ],
+            "arenas": {}
+          },
+          "zone sysop": {
+            "global": [
+              "zonelink_zone",
+              "zonelink_features"
+            ],
+            "arenas": {}
+          },
+          "kite flyer": {
+            "global": [],
+            "arenas": {
+              "skyhall": [
+                "zonelink_arena",
+                "zonelink_arenas"
+              ]
+            }
+          }
+        },
+        "bots": {
+          "arena_limit": 8,
+          "zone_limit": 32,
+          "player_limit": 8,
+          "spectator_team": 8025
+        },
+        "policy": {
+          "owner_writes": "settings, bots"
+        },
+        "records": [
+          {
+            "name": "skyhall",
+            "owner": "nova pilot",
+            "state": "active",
+            "template": "default",
+            "pitch": "Open sky, long lanes.",
+            "reason": null
+          },
+          {
+            "name": "meadow",
+            "owner": "frost byte",
+            "state": "active",
+            "template": "default",
+            "pitch": "Grass and a few walls.",
+            "reason": null
+          },
+          {
+            "name": "frostbite",
+            "owner": "gale runner",
+            "state": "suspended",
+            "template": "default",
+            "pitch": "Ice map.",
+            "reason": "Pitch broke the zone rules."
+          }
+        ],
+        "log": [
+          {
+            "seq": 1,
+            "at": 1764400000,
+            "arena": "skyhall",
+            "kind": "requested",
+            "owner": "nova pilot",
+            "by": "nova pilot",
+            "reason": null
+          },
+          {
+            "seq": 2,
+            "at": 1764400000,
+            "arena": "skyhall",
+            "kind": "approved",
+            "owner": "nova pilot",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 3,
+            "at": 1764400000,
+            "arena": "skyhall",
+            "kind": "created",
+            "owner": "nova pilot",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 4,
+            "at": 1764500000,
+            "arena": "meadow",
+            "kind": "requested",
+            "owner": "frost byte",
+            "by": "frost byte",
+            "reason": null
+          },
+          {
+            "seq": 5,
+            "at": 1764500000,
+            "arena": "meadow",
+            "kind": "approved",
+            "owner": "frost byte",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 6,
+            "at": 1764500000,
+            "arena": "meadow",
+            "kind": "created",
+            "owner": "frost byte",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 7,
+            "at": 1764600000,
+            "arena": "frostbite",
+            "kind": "requested",
+            "owner": "gale runner",
+            "by": "gale runner",
+            "reason": null
+          },
+          {
+            "seq": 8,
+            "at": 1764600000,
+            "arena": "frostbite",
+            "kind": "approved",
+            "owner": "gale runner",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 9,
+            "at": 1764600000,
+            "arena": "frostbite",
+            "kind": "created",
+            "owner": "gale runner",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 10,
+            "at": 1764700000,
+            "arena": "frostbite",
+            "kind": "suspended",
+            "owner": "gale runner",
+            "by": "zone mod",
+            "reason": "Pitch broke the zone rules."
+          }
+        ],
+        "known": [
+          "ash vane",
+          "sparrow"
+        ],
+        "arena_changes": true,
+        "now": 1765000000,
+        "request": {
+          "type": "req",
+          "id": "r306",
+          "op": "set_bots",
+          "binding": "b_nova",
+          "args": {
+            "name": "skyhall",
+            "changes": [
+              {
+                "do": "set",
+                "bot": "osprey",
+                "team": 2,
+                "priority": 9
+              }
+            ]
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "frames": [
+            {
+              "type": "res",
+              "id": "r306",
+              "ok": {
+                "arena": "skyhall",
+                "bots": [
+                  {
+                    "name": "Kestrel",
+                    "ship": 1,
+                    "behaviour": "chase",
+                    "team": 0,
+                    "priority": 7,
+                    "state": "playing",
+                    "by": "nova pilot"
+                  },
+                  {
+                    "name": "Heron",
+                    "ship": 2,
+                    "behaviour": "patrol",
+                    "team": 0,
+                    "priority": 3,
+                    "state": "playing",
+                    "by": "nova pilot",
+                    "route": [
+                      [
+                        100,
+                        200
+                      ],
+                      [
+                        300,
+                        200
+                      ]
+                    ]
+                  },
+                  {
+                    "name": "Osprey",
+                    "ship": 5,
+                    "behaviour": "guard",
+                    "team": 2,
+                    "priority": 9,
+                    "state": "playing",
+                    "by": "nova pilot",
+                    "region": "North Base",
+                    "skill": "hard"
+                  }
+                ],
+                "matches": [
+                  {
+                    "team": 0,
+                    "size": 3
+                  }
+                ],
+                "max": 8,
+                "limits": {
+                  "arena": 8,
+                  "zone": 32,
+                  "player": 8
+                },
+                "zone_bots": 4,
+                "your_bots": 3,
+                "skills": {
+                  "default": "normal",
+                  "max": "expert"
+                }
+              }
+            },
+            {
+              "type": "arena_event",
+              "event": {
+                "seq": 11,
+                "at": 1765000000,
+                "arena": "skyhall",
+                "kind": "changed",
+                "owner": "nova pilot",
+                "by": "nova pilot",
+                "reason": null,
+                "change": {
+                  "what": "bots",
+                  "added": [],
+                  "removed": [],
+                  "set": [
+                    "Osprey"
+                  ],
+                  "matches": []
+                }
+              },
+              "record": {
+                "name": "skyhall",
+                "owner": "nova pilot",
+                "state": "active",
+                "template": "default",
+                "pitch": "Open sky, long lanes.",
+                "reason": null
+              }
+            }
+          ],
+          "after": {
+            "records": [
+              {
+                "name": "frostbite",
+                "owner": "gale runner",
+                "state": "suspended",
+                "template": "default",
+                "pitch": "Ice map.",
+                "reason": "Pitch broke the zone rules."
+              },
+              {
+                "name": "meadow",
+                "owner": "frost byte",
+                "state": "active",
+                "template": "default",
+                "pitch": "Grass and a few walls.",
+                "reason": null
+              },
+              {
+                "name": "skyhall",
+                "owner": "nova pilot",
+                "state": "active",
+                "template": "default",
+                "pitch": "Open sky, long lanes.",
+                "reason": null
+              }
+            ],
+            "events": [
+              {
+                "seq": 11,
+                "at": 1765000000,
+                "arena": "skyhall",
+                "kind": "changed",
+                "owner": "nova pilot",
+                "by": "nova pilot",
+                "reason": null,
+                "change": {
+                  "what": "bots",
+                  "added": [],
+                  "removed": [],
+                  "set": [
+                    "Osprey"
+                  ],
+                  "matches": []
+                }
+              }
+            ],
+            "bots": {
+              "arena": "skyhall",
+              "bots": [
+                {
+                  "name": "Kestrel",
+                  "ship": 1,
+                  "behaviour": "chase",
+                  "team": 0,
+                  "priority": 7,
+                  "state": "playing",
+                  "by": "nova pilot"
+                },
+                {
+                  "name": "Heron",
+                  "ship": 2,
+                  "behaviour": "patrol",
+                  "team": 0,
+                  "priority": 3,
+                  "state": "playing",
+                  "by": "nova pilot",
+                  "route": [
+                    [
+                      100,
+                      200
+                    ],
+                    [
+                      300,
+                      200
+                    ]
+                  ]
+                },
+                {
+                  "name": "Osprey",
+                  "ship": 5,
+                  "behaviour": "guard",
+                  "team": 2,
+                  "priority": 9,
+                  "state": "playing",
+                  "by": "nova pilot",
+                  "region": "North Base",
+                  "skill": "hard"
+                }
+              ],
+              "matches": [
+                {
+                  "team": 0,
+                  "size": 3
+                }
+              ],
+              "max": 8,
+              "limits": {
+                "arena": 8,
+                "zone": 32,
+                "player": 8
+              },
+              "zone_bots": 4,
+              "your_bots": 3,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "sb-set-skill-default",
+      "description": "A set with skill default puts the bot back on the arena's default: its entry has no skill.",
+      "section": "set_bots",
+      "op": "answer",
+      "input": {
+        "zone": {
+          "name": "Example Zone",
+          "software": {
+            "name": "example-server",
+            "version": "1.4.0"
+          },
+          "players": 7,
+          "arenas": [
+            {
+              "name": "0",
+              "live": true,
+              "players": 3,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "base",
+              "live": true,
+              "players": 2,
+              "settings": [],
+              "map": null,
+              "level_files": [],
+              "bots": [
+                {
+                  "name": "Warden",
+                  "ship": 3,
+                  "behaviour": "roam",
+                  "team": 1,
+                  "priority": 5,
+                  "state": "playing",
+                  "by": "zone mod"
+                }
+              ],
+              "matches": [],
+              "pilots": {
+                "0": 2
+              }
+            },
+            {
+              "name": "skyhall",
+              "live": true,
+              "players": 2,
+              "settings": [],
+              "map": null,
+              "level_files": [],
+              "bots": [
+                {
+                  "name": "Kestrel",
+                  "ship": 1,
+                  "behaviour": "chase",
+                  "team": 0,
+                  "priority": 7,
+                  "state": "playing",
+                  "by": "nova pilot"
+                },
+                {
+                  "name": "Heron",
+                  "ship": 2,
+                  "behaviour": "patrol",
+                  "team": 0,
+                  "priority": 3,
+                  "state": "playing",
+                  "by": "nova pilot",
+                  "route": [
+                    [
+                      100,
+                      200
+                    ],
+                    [
+                      300,
+                      200
+                    ]
+                  ]
+                },
+                {
+                  "name": "Osprey",
+                  "ship": 5,
+                  "behaviour": "guard",
+                  "team": 1,
+                  "priority": 5,
+                  "state": "playing",
+                  "by": "nova pilot",
+                  "region": "North Base",
+                  "skill": "hard"
+                }
+              ],
+              "matches": [
+                {
+                  "team": 0,
+                  "size": 3
+                }
+              ],
+              "pilots": {
+                "0": 1
+              },
+              "regions": [
+                "North Base",
+                "South Base"
+              ]
+            },
+            {
+              "name": "meadow",
+              "live": false,
+              "players": 0,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "frostbite",
+              "live": false,
+              "players": 0,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            }
+          ]
+        },
+        "scopes": [
+          "read",
+          "arenas"
+        ],
+        "bindings": {
+          "b_nova": "Nova Pilot",
+          "b_frost": "Frost Byte",
+          "b_gale": "Gale Runner",
+          "b_mod": "Zone Mod",
+          "b_sys": "Zone Sysop",
+          "b_kite": "Kite Flyer"
+        },
+        "groups": {
+          "zone mod": {
+            "global": [
+              "zonelink_arenas"
+            ],
+            "arenas": {}
+          },
+          "zone sysop": {
+            "global": [
+              "zonelink_zone",
+              "zonelink_features"
+            ],
+            "arenas": {}
+          },
+          "kite flyer": {
+            "global": [],
+            "arenas": {
+              "skyhall": [
+                "zonelink_arena",
+                "zonelink_arenas"
+              ]
+            }
+          }
+        },
+        "bots": {
+          "arena_limit": 8,
+          "zone_limit": 32,
+          "player_limit": 8,
+          "spectator_team": 8025
+        },
+        "policy": {
+          "owner_writes": "settings, bots"
+        },
+        "records": [
+          {
+            "name": "skyhall",
+            "owner": "nova pilot",
+            "state": "active",
+            "template": "default",
+            "pitch": "Open sky, long lanes.",
+            "reason": null
+          },
+          {
+            "name": "meadow",
+            "owner": "frost byte",
+            "state": "active",
+            "template": "default",
+            "pitch": "Grass and a few walls.",
+            "reason": null
+          },
+          {
+            "name": "frostbite",
+            "owner": "gale runner",
+            "state": "suspended",
+            "template": "default",
+            "pitch": "Ice map.",
+            "reason": "Pitch broke the zone rules."
+          }
+        ],
+        "log": [
+          {
+            "seq": 1,
+            "at": 1764400000,
+            "arena": "skyhall",
+            "kind": "requested",
+            "owner": "nova pilot",
+            "by": "nova pilot",
+            "reason": null
+          },
+          {
+            "seq": 2,
+            "at": 1764400000,
+            "arena": "skyhall",
+            "kind": "approved",
+            "owner": "nova pilot",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 3,
+            "at": 1764400000,
+            "arena": "skyhall",
+            "kind": "created",
+            "owner": "nova pilot",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 4,
+            "at": 1764500000,
+            "arena": "meadow",
+            "kind": "requested",
+            "owner": "frost byte",
+            "by": "frost byte",
+            "reason": null
+          },
+          {
+            "seq": 5,
+            "at": 1764500000,
+            "arena": "meadow",
+            "kind": "approved",
+            "owner": "frost byte",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 6,
+            "at": 1764500000,
+            "arena": "meadow",
+            "kind": "created",
+            "owner": "frost byte",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 7,
+            "at": 1764600000,
+            "arena": "frostbite",
+            "kind": "requested",
+            "owner": "gale runner",
+            "by": "gale runner",
+            "reason": null
+          },
+          {
+            "seq": 8,
+            "at": 1764600000,
+            "arena": "frostbite",
+            "kind": "approved",
+            "owner": "gale runner",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 9,
+            "at": 1764600000,
+            "arena": "frostbite",
+            "kind": "created",
+            "owner": "gale runner",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 10,
+            "at": 1764700000,
+            "arena": "frostbite",
+            "kind": "suspended",
+            "owner": "gale runner",
+            "by": "zone mod",
+            "reason": "Pitch broke the zone rules."
+          }
+        ],
+        "known": [
+          "ash vane",
+          "sparrow"
+        ],
+        "arena_changes": true,
+        "now": 1765000000,
+        "request": {
+          "type": "req",
+          "id": "r307",
+          "op": "set_bots",
+          "binding": "b_nova",
+          "args": {
+            "name": "skyhall",
+            "changes": [
+              {
+                "do": "set",
+                "bot": "osprey",
+                "team": 2,
+                "priority": 9,
+                "skill": "default"
+              }
+            ]
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "frames": [
+            {
+              "type": "res",
+              "id": "r307",
+              "ok": {
+                "arena": "skyhall",
+                "bots": [
+                  {
+                    "name": "Kestrel",
+                    "ship": 1,
+                    "behaviour": "chase",
+                    "team": 0,
+                    "priority": 7,
+                    "state": "playing",
+                    "by": "nova pilot"
+                  },
+                  {
+                    "name": "Heron",
+                    "ship": 2,
+                    "behaviour": "patrol",
+                    "team": 0,
+                    "priority": 3,
+                    "state": "playing",
+                    "by": "nova pilot",
+                    "route": [
+                      [
+                        100,
+                        200
+                      ],
+                      [
+                        300,
+                        200
+                      ]
+                    ]
+                  },
+                  {
+                    "name": "Osprey",
+                    "ship": 5,
+                    "behaviour": "guard",
+                    "team": 2,
+                    "priority": 9,
+                    "state": "playing",
+                    "by": "nova pilot",
+                    "region": "North Base"
+                  }
+                ],
+                "matches": [
+                  {
+                    "team": 0,
+                    "size": 3
+                  }
+                ],
+                "max": 8,
+                "limits": {
+                  "arena": 8,
+                  "zone": 32,
+                  "player": 8
+                },
+                "zone_bots": 4,
+                "your_bots": 3,
+                "skills": {
+                  "default": "normal",
+                  "max": "expert"
+                }
+              }
+            },
+            {
+              "type": "arena_event",
+              "event": {
+                "seq": 11,
+                "at": 1765000000,
+                "arena": "skyhall",
+                "kind": "changed",
+                "owner": "nova pilot",
+                "by": "nova pilot",
+                "reason": null,
+                "change": {
+                  "what": "bots",
+                  "added": [],
+                  "removed": [],
+                  "set": [
+                    "Osprey"
+                  ],
+                  "matches": []
+                }
+              },
+              "record": {
+                "name": "skyhall",
+                "owner": "nova pilot",
+                "state": "active",
+                "template": "default",
+                "pitch": "Open sky, long lanes.",
+                "reason": null
+              }
+            }
+          ],
+          "after": {
+            "records": [
+              {
+                "name": "frostbite",
+                "owner": "gale runner",
+                "state": "suspended",
+                "template": "default",
+                "pitch": "Ice map.",
+                "reason": "Pitch broke the zone rules."
+              },
+              {
+                "name": "meadow",
+                "owner": "frost byte",
+                "state": "active",
+                "template": "default",
+                "pitch": "Grass and a few walls.",
+                "reason": null
+              },
+              {
+                "name": "skyhall",
+                "owner": "nova pilot",
+                "state": "active",
+                "template": "default",
+                "pitch": "Open sky, long lanes.",
+                "reason": null
+              }
+            ],
+            "events": [
+              {
+                "seq": 11,
+                "at": 1765000000,
+                "arena": "skyhall",
+                "kind": "changed",
+                "owner": "nova pilot",
+                "by": "nova pilot",
+                "reason": null,
+                "change": {
+                  "what": "bots",
+                  "added": [],
+                  "removed": [],
+                  "set": [
+                    "Osprey"
+                  ],
+                  "matches": []
+                }
+              }
+            ],
+            "bots": {
+              "arena": "skyhall",
+              "bots": [
+                {
+                  "name": "Kestrel",
+                  "ship": 1,
+                  "behaviour": "chase",
+                  "team": 0,
+                  "priority": 7,
+                  "state": "playing",
+                  "by": "nova pilot"
+                },
+                {
+                  "name": "Heron",
+                  "ship": 2,
+                  "behaviour": "patrol",
+                  "team": 0,
+                  "priority": 3,
+                  "state": "playing",
+                  "by": "nova pilot",
+                  "route": [
+                    [
+                      100,
+                      200
+                    ],
+                    [
+                      300,
+                      200
+                    ]
+                  ]
+                },
+                {
+                  "name": "Osprey",
+                  "ship": 5,
+                  "behaviour": "guard",
+                  "team": 2,
+                  "priority": 9,
+                  "state": "playing",
+                  "by": "nova pilot",
+                  "region": "North Base"
+                }
+              ],
+              "matches": [
+                {
+                  "team": 0,
+                  "size": 3
+                }
+              ],
+              "max": 8,
+              "limits": {
+                "arena": 8,
+                "zone": 32,
+                "player": 8
+              },
+              "zone_bots": 4,
+              "your_bots": 3,
+              "skills": {
+                "default": "normal",
+                "max": "expert"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "sb-bad-skill",
+      "description": "A skill that is not a level's name. bad_request.",
+      "section": "set_bots",
+      "op": "answer",
+      "input": {
+        "zone": {
+          "name": "Example Zone",
+          "software": {
+            "name": "example-server",
+            "version": "1.4.0"
+          },
+          "players": 7,
+          "arenas": [
+            {
+              "name": "0",
+              "live": true,
+              "players": 3,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "base",
+              "live": true,
+              "players": 2,
+              "settings": [],
+              "map": null,
+              "level_files": [],
+              "bots": [
+                {
+                  "name": "Warden",
+                  "ship": 3,
+                  "behaviour": "roam",
+                  "team": 1,
+                  "priority": 5,
+                  "state": "playing",
+                  "by": "zone mod"
+                }
+              ],
+              "matches": [],
+              "pilots": {
+                "0": 2
+              }
+            },
+            {
+              "name": "skyhall",
+              "live": true,
+              "players": 2,
+              "settings": [],
+              "map": null,
+              "level_files": [],
+              "bots": [
+                {
+                  "name": "Kestrel",
+                  "ship": 1,
+                  "behaviour": "chase",
+                  "team": 0,
+                  "priority": 7,
+                  "state": "playing",
+                  "by": "nova pilot"
+                },
+                {
+                  "name": "Heron",
+                  "ship": 2,
+                  "behaviour": "patrol",
+                  "team": 0,
+                  "priority": 3,
+                  "state": "playing",
+                  "by": "nova pilot",
+                  "route": [
+                    [
+                      100,
+                      200
+                    ],
+                    [
+                      300,
+                      200
+                    ]
+                  ]
+                },
+                {
+                  "name": "Osprey",
+                  "ship": 5,
+                  "behaviour": "guard",
+                  "team": 1,
+                  "priority": 5,
+                  "state": "playing",
+                  "by": "nova pilot",
+                  "region": "North Base"
+                }
+              ],
+              "matches": [
+                {
+                  "team": 0,
+                  "size": 3
+                }
+              ],
+              "pilots": {
+                "0": 1
+              },
+              "regions": [
+                "North Base",
+                "South Base"
+              ]
+            },
+            {
+              "name": "meadow",
+              "live": false,
+              "players": 0,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "frostbite",
+              "live": false,
+              "players": 0,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            }
+          ]
+        },
+        "scopes": [
+          "read",
+          "arenas"
+        ],
+        "bindings": {
+          "b_nova": "Nova Pilot",
+          "b_frost": "Frost Byte",
+          "b_gale": "Gale Runner",
+          "b_mod": "Zone Mod",
+          "b_sys": "Zone Sysop",
+          "b_kite": "Kite Flyer"
+        },
+        "groups": {
+          "zone mod": {
+            "global": [
+              "zonelink_arenas"
+            ],
+            "arenas": {}
+          },
+          "zone sysop": {
+            "global": [
+              "zonelink_zone",
+              "zonelink_features"
+            ],
+            "arenas": {}
+          },
+          "kite flyer": {
+            "global": [],
+            "arenas": {
+              "skyhall": [
+                "zonelink_arena",
+                "zonelink_arenas"
+              ]
+            }
+          }
+        },
+        "bots": {
+          "arena_limit": 8,
+          "zone_limit": 32,
+          "player_limit": 8,
+          "spectator_team": 8025
+        },
+        "policy": {
+          "owner_writes": "settings, bots"
+        },
+        "records": [
+          {
+            "name": "skyhall",
+            "owner": "nova pilot",
+            "state": "active",
+            "template": "default",
+            "pitch": "Open sky, long lanes.",
+            "reason": null
+          },
+          {
+            "name": "meadow",
+            "owner": "frost byte",
+            "state": "active",
+            "template": "default",
+            "pitch": "Grass and a few walls.",
+            "reason": null
+          },
+          {
+            "name": "frostbite",
+            "owner": "gale runner",
+            "state": "suspended",
+            "template": "default",
+            "pitch": "Ice map.",
+            "reason": "Pitch broke the zone rules."
+          }
+        ],
+        "log": [
+          {
+            "seq": 1,
+            "at": 1764400000,
+            "arena": "skyhall",
+            "kind": "requested",
+            "owner": "nova pilot",
+            "by": "nova pilot",
+            "reason": null
+          },
+          {
+            "seq": 2,
+            "at": 1764400000,
+            "arena": "skyhall",
+            "kind": "approved",
+            "owner": "nova pilot",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 3,
+            "at": 1764400000,
+            "arena": "skyhall",
+            "kind": "created",
+            "owner": "nova pilot",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 4,
+            "at": 1764500000,
+            "arena": "meadow",
+            "kind": "requested",
+            "owner": "frost byte",
+            "by": "frost byte",
+            "reason": null
+          },
+          {
+            "seq": 5,
+            "at": 1764500000,
+            "arena": "meadow",
+            "kind": "approved",
+            "owner": "frost byte",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 6,
+            "at": 1764500000,
+            "arena": "meadow",
+            "kind": "created",
+            "owner": "frost byte",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 7,
+            "at": 1764600000,
+            "arena": "frostbite",
+            "kind": "requested",
+            "owner": "gale runner",
+            "by": "gale runner",
+            "reason": null
+          },
+          {
+            "seq": 8,
+            "at": 1764600000,
+            "arena": "frostbite",
+            "kind": "approved",
+            "owner": "gale runner",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 9,
+            "at": 1764600000,
+            "arena": "frostbite",
+            "kind": "created",
+            "owner": "gale runner",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 10,
+            "at": 1764700000,
+            "arena": "frostbite",
+            "kind": "suspended",
+            "owner": "gale runner",
+            "by": "zone mod",
+            "reason": "Pitch broke the zone rules."
+          }
+        ],
+        "known": [
+          "ash vane",
+          "sparrow"
+        ],
+        "arena_changes": true,
+        "now": 1765000000,
+        "request": {
+          "type": "req",
+          "id": "r308",
+          "op": "set_bots",
+          "binding": "b_nova",
+          "args": {
+            "name": "skyhall",
+            "changes": [
+              {
+                "do": "add",
+                "bot": "Swift",
+                "ship": 2,
+                "behaviour": "idle",
+                "team": 0,
+                "priority": 5,
+                "skill": "superb"
+              }
+            ]
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "frames": [
+            {
+              "type": "res",
+              "id": "r308",
+              "error": {
+                "code": "bad_request",
+                "message": ""
+              }
+            }
+          ],
+          "after": {
+            "records": [
+              {
+                "name": "frostbite",
+                "owner": "gale runner",
+                "state": "suspended",
+                "template": "default",
+                "pitch": "Ice map.",
+                "reason": "Pitch broke the zone rules."
+              },
+              {
+                "name": "meadow",
+                "owner": "frost byte",
+                "state": "active",
+                "template": "default",
+                "pitch": "Grass and a few walls.",
+                "reason": null
+              },
+              {
+                "name": "skyhall",
+                "owner": "nova pilot",
+                "state": "active",
+                "template": "default",
+                "pitch": "Open sky, long lanes.",
+                "reason": null
+              }
+            ],
+            "events": [],
+            "bots": null
+          }
+        }
+      }
+    },
+    {
+      "id": "sb-bad-skill-number",
+      "description": "A skill given as bots' number, not its name. bad_request.",
+      "section": "set_bots",
+      "op": "answer",
+      "input": {
+        "zone": {
+          "name": "Example Zone",
+          "software": {
+            "name": "example-server",
+            "version": "1.4.0"
+          },
+          "players": 7,
+          "arenas": [
+            {
+              "name": "0",
+              "live": true,
+              "players": 3,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "base",
+              "live": true,
+              "players": 2,
+              "settings": [],
+              "map": null,
+              "level_files": [],
+              "bots": [
+                {
+                  "name": "Warden",
+                  "ship": 3,
+                  "behaviour": "roam",
+                  "team": 1,
+                  "priority": 5,
+                  "state": "playing",
+                  "by": "zone mod"
+                }
+              ],
+              "matches": [],
+              "pilots": {
+                "0": 2
+              }
+            },
+            {
+              "name": "skyhall",
+              "live": true,
+              "players": 2,
+              "settings": [],
+              "map": null,
+              "level_files": [],
+              "bots": [
+                {
+                  "name": "Kestrel",
+                  "ship": 1,
+                  "behaviour": "chase",
+                  "team": 0,
+                  "priority": 7,
+                  "state": "playing",
+                  "by": "nova pilot"
+                },
+                {
+                  "name": "Heron",
+                  "ship": 2,
+                  "behaviour": "patrol",
+                  "team": 0,
+                  "priority": 3,
+                  "state": "playing",
+                  "by": "nova pilot",
+                  "route": [
+                    [
+                      100,
+                      200
+                    ],
+                    [
+                      300,
+                      200
+                    ]
+                  ]
+                },
+                {
+                  "name": "Osprey",
+                  "ship": 5,
+                  "behaviour": "guard",
+                  "team": 1,
+                  "priority": 5,
+                  "state": "playing",
+                  "by": "nova pilot",
+                  "region": "North Base"
+                }
+              ],
+              "matches": [
+                {
+                  "team": 0,
+                  "size": 3
+                }
+              ],
+              "pilots": {
+                "0": 1
+              },
+              "regions": [
+                "North Base",
+                "South Base"
+              ]
+            },
+            {
+              "name": "meadow",
+              "live": false,
+              "players": 0,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "frostbite",
+              "live": false,
+              "players": 0,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            }
+          ]
+        },
+        "scopes": [
+          "read",
+          "arenas"
+        ],
+        "bindings": {
+          "b_nova": "Nova Pilot",
+          "b_frost": "Frost Byte",
+          "b_gale": "Gale Runner",
+          "b_mod": "Zone Mod",
+          "b_sys": "Zone Sysop",
+          "b_kite": "Kite Flyer"
+        },
+        "groups": {
+          "zone mod": {
+            "global": [
+              "zonelink_arenas"
+            ],
+            "arenas": {}
+          },
+          "zone sysop": {
+            "global": [
+              "zonelink_zone",
+              "zonelink_features"
+            ],
+            "arenas": {}
+          },
+          "kite flyer": {
+            "global": [],
+            "arenas": {
+              "skyhall": [
+                "zonelink_arena",
+                "zonelink_arenas"
+              ]
+            }
+          }
+        },
+        "bots": {
+          "arena_limit": 8,
+          "zone_limit": 32,
+          "player_limit": 8,
+          "spectator_team": 8025
+        },
+        "policy": {
+          "owner_writes": "settings, bots"
+        },
+        "records": [
+          {
+            "name": "skyhall",
+            "owner": "nova pilot",
+            "state": "active",
+            "template": "default",
+            "pitch": "Open sky, long lanes.",
+            "reason": null
+          },
+          {
+            "name": "meadow",
+            "owner": "frost byte",
+            "state": "active",
+            "template": "default",
+            "pitch": "Grass and a few walls.",
+            "reason": null
+          },
+          {
+            "name": "frostbite",
+            "owner": "gale runner",
+            "state": "suspended",
+            "template": "default",
+            "pitch": "Ice map.",
+            "reason": "Pitch broke the zone rules."
+          }
+        ],
+        "log": [
+          {
+            "seq": 1,
+            "at": 1764400000,
+            "arena": "skyhall",
+            "kind": "requested",
+            "owner": "nova pilot",
+            "by": "nova pilot",
+            "reason": null
+          },
+          {
+            "seq": 2,
+            "at": 1764400000,
+            "arena": "skyhall",
+            "kind": "approved",
+            "owner": "nova pilot",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 3,
+            "at": 1764400000,
+            "arena": "skyhall",
+            "kind": "created",
+            "owner": "nova pilot",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 4,
+            "at": 1764500000,
+            "arena": "meadow",
+            "kind": "requested",
+            "owner": "frost byte",
+            "by": "frost byte",
+            "reason": null
+          },
+          {
+            "seq": 5,
+            "at": 1764500000,
+            "arena": "meadow",
+            "kind": "approved",
+            "owner": "frost byte",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 6,
+            "at": 1764500000,
+            "arena": "meadow",
+            "kind": "created",
+            "owner": "frost byte",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 7,
+            "at": 1764600000,
+            "arena": "frostbite",
+            "kind": "requested",
+            "owner": "gale runner",
+            "by": "gale runner",
+            "reason": null
+          },
+          {
+            "seq": 8,
+            "at": 1764600000,
+            "arena": "frostbite",
+            "kind": "approved",
+            "owner": "gale runner",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 9,
+            "at": 1764600000,
+            "arena": "frostbite",
+            "kind": "created",
+            "owner": "gale runner",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 10,
+            "at": 1764700000,
+            "arena": "frostbite",
+            "kind": "suspended",
+            "owner": "gale runner",
+            "by": "zone mod",
+            "reason": "Pitch broke the zone rules."
+          }
+        ],
+        "known": [
+          "ash vane",
+          "sparrow"
+        ],
+        "arena_changes": true,
+        "now": 1765000000,
+        "request": {
+          "type": "req",
+          "id": "r309",
+          "op": "set_bots",
+          "binding": "b_nova",
+          "args": {
+            "name": "skyhall",
+            "changes": [
+              {
+                "do": "add",
+                "bot": "Swift",
+                "ship": 2,
+                "behaviour": "idle",
+                "team": 0,
+                "priority": 5,
+                "skill": 3
+              }
+            ]
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "frames": [
+            {
+              "type": "res",
+              "id": "r309",
+              "error": {
+                "code": "bad_request",
+                "message": ""
+              }
+            }
+          ],
+          "after": {
+            "records": [
+              {
+                "name": "frostbite",
+                "owner": "gale runner",
+                "state": "suspended",
+                "template": "default",
+                "pitch": "Ice map.",
+                "reason": "Pitch broke the zone rules."
+              },
+              {
+                "name": "meadow",
+                "owner": "frost byte",
+                "state": "active",
+                "template": "default",
+                "pitch": "Grass and a few walls.",
+                "reason": null
+              },
+              {
+                "name": "skyhall",
+                "owner": "nova pilot",
+                "state": "active",
+                "template": "default",
+                "pitch": "Open sky, long lanes.",
+                "reason": null
+              }
+            ],
+            "events": [],
+            "bots": null
+          }
+        }
+      }
+    },
+    {
+      "id": "sb-bad-skill-remove",
+      "description": "A skill on a remove, which does not list it. bad_request.",
+      "section": "set_bots",
+      "op": "answer",
+      "input": {
+        "zone": {
+          "name": "Example Zone",
+          "software": {
+            "name": "example-server",
+            "version": "1.4.0"
+          },
+          "players": 7,
+          "arenas": [
+            {
+              "name": "0",
+              "live": true,
+              "players": 3,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "base",
+              "live": true,
+              "players": 2,
+              "settings": [],
+              "map": null,
+              "level_files": [],
+              "bots": [
+                {
+                  "name": "Warden",
+                  "ship": 3,
+                  "behaviour": "roam",
+                  "team": 1,
+                  "priority": 5,
+                  "state": "playing",
+                  "by": "zone mod"
+                }
+              ],
+              "matches": [],
+              "pilots": {
+                "0": 2
+              }
+            },
+            {
+              "name": "skyhall",
+              "live": true,
+              "players": 2,
+              "settings": [],
+              "map": null,
+              "level_files": [],
+              "bots": [
+                {
+                  "name": "Kestrel",
+                  "ship": 1,
+                  "behaviour": "chase",
+                  "team": 0,
+                  "priority": 7,
+                  "state": "playing",
+                  "by": "nova pilot"
+                },
+                {
+                  "name": "Heron",
+                  "ship": 2,
+                  "behaviour": "patrol",
+                  "team": 0,
+                  "priority": 3,
+                  "state": "playing",
+                  "by": "nova pilot",
+                  "route": [
+                    [
+                      100,
+                      200
+                    ],
+                    [
+                      300,
+                      200
+                    ]
+                  ]
+                },
+                {
+                  "name": "Osprey",
+                  "ship": 5,
+                  "behaviour": "guard",
+                  "team": 1,
+                  "priority": 5,
+                  "state": "playing",
+                  "by": "nova pilot",
+                  "region": "North Base"
+                }
+              ],
+              "matches": [
+                {
+                  "team": 0,
+                  "size": 3
+                }
+              ],
+              "pilots": {
+                "0": 1
+              },
+              "regions": [
+                "North Base",
+                "South Base"
+              ]
+            },
+            {
+              "name": "meadow",
+              "live": false,
+              "players": 0,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "frostbite",
+              "live": false,
+              "players": 0,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            }
+          ]
+        },
+        "scopes": [
+          "read",
+          "arenas"
+        ],
+        "bindings": {
+          "b_nova": "Nova Pilot",
+          "b_frost": "Frost Byte",
+          "b_gale": "Gale Runner",
+          "b_mod": "Zone Mod",
+          "b_sys": "Zone Sysop",
+          "b_kite": "Kite Flyer"
+        },
+        "groups": {
+          "zone mod": {
+            "global": [
+              "zonelink_arenas"
+            ],
+            "arenas": {}
+          },
+          "zone sysop": {
+            "global": [
+              "zonelink_zone",
+              "zonelink_features"
+            ],
+            "arenas": {}
+          },
+          "kite flyer": {
+            "global": [],
+            "arenas": {
+              "skyhall": [
+                "zonelink_arena",
+                "zonelink_arenas"
+              ]
+            }
+          }
+        },
+        "bots": {
+          "arena_limit": 8,
+          "zone_limit": 32,
+          "player_limit": 8,
+          "spectator_team": 8025
+        },
+        "policy": {
+          "owner_writes": "settings, bots"
+        },
+        "records": [
+          {
+            "name": "skyhall",
+            "owner": "nova pilot",
+            "state": "active",
+            "template": "default",
+            "pitch": "Open sky, long lanes.",
+            "reason": null
+          },
+          {
+            "name": "meadow",
+            "owner": "frost byte",
+            "state": "active",
+            "template": "default",
+            "pitch": "Grass and a few walls.",
+            "reason": null
+          },
+          {
+            "name": "frostbite",
+            "owner": "gale runner",
+            "state": "suspended",
+            "template": "default",
+            "pitch": "Ice map.",
+            "reason": "Pitch broke the zone rules."
+          }
+        ],
+        "log": [
+          {
+            "seq": 1,
+            "at": 1764400000,
+            "arena": "skyhall",
+            "kind": "requested",
+            "owner": "nova pilot",
+            "by": "nova pilot",
+            "reason": null
+          },
+          {
+            "seq": 2,
+            "at": 1764400000,
+            "arena": "skyhall",
+            "kind": "approved",
+            "owner": "nova pilot",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 3,
+            "at": 1764400000,
+            "arena": "skyhall",
+            "kind": "created",
+            "owner": "nova pilot",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 4,
+            "at": 1764500000,
+            "arena": "meadow",
+            "kind": "requested",
+            "owner": "frost byte",
+            "by": "frost byte",
+            "reason": null
+          },
+          {
+            "seq": 5,
+            "at": 1764500000,
+            "arena": "meadow",
+            "kind": "approved",
+            "owner": "frost byte",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 6,
+            "at": 1764500000,
+            "arena": "meadow",
+            "kind": "created",
+            "owner": "frost byte",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 7,
+            "at": 1764600000,
+            "arena": "frostbite",
+            "kind": "requested",
+            "owner": "gale runner",
+            "by": "gale runner",
+            "reason": null
+          },
+          {
+            "seq": 8,
+            "at": 1764600000,
+            "arena": "frostbite",
+            "kind": "approved",
+            "owner": "gale runner",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 9,
+            "at": 1764600000,
+            "arena": "frostbite",
+            "kind": "created",
+            "owner": "gale runner",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 10,
+            "at": 1764700000,
+            "arena": "frostbite",
+            "kind": "suspended",
+            "owner": "gale runner",
+            "by": "zone mod",
+            "reason": "Pitch broke the zone rules."
+          }
+        ],
+        "known": [
+          "ash vane",
+          "sparrow"
+        ],
+        "arena_changes": true,
+        "now": 1765000000,
+        "request": {
+          "type": "req",
+          "id": "r310",
+          "op": "set_bots",
+          "binding": "b_nova",
+          "args": {
+            "name": "skyhall",
+            "changes": [
+              {
+                "do": "remove",
+                "bot": "Osprey",
+                "skill": "easy"
+              }
+            ]
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "frames": [
+            {
+              "type": "res",
+              "id": "r310",
+              "error": {
+                "code": "bad_request",
+                "message": ""
+              }
+            }
+          ],
+          "after": {
+            "records": [
+              {
+                "name": "frostbite",
+                "owner": "gale runner",
+                "state": "suspended",
+                "template": "default",
+                "pitch": "Ice map.",
+                "reason": "Pitch broke the zone rules."
+              },
+              {
+                "name": "meadow",
+                "owner": "frost byte",
+                "state": "active",
+                "template": "default",
+                "pitch": "Grass and a few walls.",
+                "reason": null
+              },
+              {
+                "name": "skyhall",
+                "owner": "nova pilot",
+                "state": "active",
+                "template": "default",
+                "pitch": "Open sky, long lanes.",
+                "reason": null
+              }
+            ],
+            "events": [],
+            "bots": null
           }
         }
       }
