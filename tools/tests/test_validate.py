@@ -185,6 +185,38 @@ class ValidatorTest(unittest.TestCase):
         self.vectors["spec_version"] = "0.3.0"
         self.assertProblem("not compatible")
 
+    def newer_case(self, case_id: str, api: str) -> None:
+        self.vectors["cases"].append(
+            {
+                "id": case_id,
+                "description": "A manifest for another version of the page.",
+                "op": "decode",
+                "input": {"manifest": f'id = "x"\napi = "{api}"\n'},
+                "expect": {"error": "truncated"},
+            }
+        )
+
+    def test_newer_minor_naming_the_page_version(self) -> None:
+        # the case left behind when lua-server-api went to 0.8.0
+        self.newer_case("bad-manifest-api-newer-minor", "0.2.0")
+        self.assertProblem("is not a newer minor version than the page's 0.2.0")
+
+    def test_newer_minor_above_the_page_version(self) -> None:
+        self.newer_case("bad-manifest-api-newer-minor", "0.3.0")
+        self.assertEqual(self.run_validator(), [])
+
+    def test_newer_patch_of_an_older_minor(self) -> None:
+        self.newer_case("api-newer-patch", "0.1.1")
+        self.assertProblem("is not a newer patch version than the page's 0.2.0")
+
+    def test_newer_patch_of_the_page_minor(self) -> None:
+        self.newer_case("api-newer-patch", "0.2.1")
+        self.assertEqual(self.run_validator(), [])
+
+    def test_newer_major(self) -> None:
+        self.newer_case("api-newer-major", "0.9.0")
+        self.assertProblem("is not a newer major version")
+
     def test_other_major(self) -> None:
         self.vectors["spec_version"] = "1.0.0"
         self.assertProblem("not compatible")
