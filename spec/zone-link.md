@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.10.0
+version: 0.11.0
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link]
 errors: [malformed, oversize, unknown_type]
@@ -1993,6 +1993,7 @@ A **bot entry** is one bot as the bot ops show it:
 | `by` | The player whose request added it, in lower case: the one it counts against for the per-player limit. |
 | `route` | Only for `patrol`: its waypoints, `[[x, y], ...]`, tiles 0–1023, in the order it flies them. |
 | `region` | Only for `guard`: the name of its map region. |
+| `skill` | Since 0.11.0: its [skill](bots.md#skill), `easy`, `normal`, `hard` or `expert`; left out when the bot plays at the arena's default level (bots' skill 0, `default`). |
 
 #### `list_bots`
 
@@ -2007,6 +2008,7 @@ Arguments: `name`. Result:
 | `limits` | `{"arena", "zone", "player"}`: the per-arena, zone-wide and per-player limits, `player` `null` when the zone states none. |
 | `zone_bots` | The bots in every arena of the zone. |
 | `your_bots` | The bots this binding's player has added, in every arena. |
+| `skills` | Since 0.11.0: `{"default", "max"}`, the arena's default [skill](bots.md#skill) and the highest it allows, each `easy`, `normal`, `hard` or `expert`. A site offers a skill only when the answer has `skills`: a 0.10 zone has none, and refuses a `skill` member with `bad_request`. |
 
 `list_bots` changes nothing and is not counted by `WritesPerMinute`.
 
@@ -2017,16 +2019,21 @@ Arguments: `name`, and `changes`, a list of 1–16 objects. Each has a member
 
 | `do` | Members | Like bots' |
 |---|---|---|
-| `add` | `bot` (the new bot's name), `ship`, `behaviour`, `team`, `priority`, and `route` for `patrol` or `region` for `guard` | `ADD_REQ` |
+| `add` | `bot` (the new bot's name), `ship`, `behaviour`, `team`, `priority`, `route` for `patrol` or `region` for `guard`, and optionally (since 0.11.0) `skill` | `ADD_REQ` |
 | `remove` | `bot` | `REMOVE_REQ` |
 | `remove_all` | none | `REMOVE_ALL_REQ` |
-| `set` | `bot`, `team`, `priority` | `SET_REQ` |
+| `set` | `bot`, `team`, `priority`, and optionally (since 0.11.0) `skill` | `SET_REQ` |
 | `match` | `team`, and `size` 0–16, 0 to remove the team's match size | `MATCH_REQ` |
 
 Every member is bounded as a [bot entry](#bot-entries) gives it. `bot` is a
 string of 1–20 printable ASCII characters; `route` is 1–16 waypoints, each a
 list of two whole numbers 0–1023; `region` is 1–32 printable ASCII
-characters with no space at either end. A `route` that is not `patrol`'s,
+characters with no space at either end. `skill` is `default`, `easy`,
+`normal`, `hard` or `expert`: in `add`, `default` is as if it were left out;
+in `set`, `default` puts the bot back on the arena's default, and leaving it
+out keeps the bot's skill. A skill above the arena's highest is not an
+error: the bot gets the highest, as [the bots page](bots.md#the-servers-rules)
+says. A `route` that is not `patrol`'s,
 a `region` that is not `guard`'s, a `patrol` without `route`, a `guard`
 without `region`, and a member the kind does not list are `bad_request`, at
 step 4 of [Authorizing a request](#authorizing-a-request). The site always
@@ -2088,7 +2095,7 @@ Result: what `list_bots` answers for the arena afterwards. When the arena
 has a record, the zone appends one `changed` event, with `by` the player and
 `change` `{"what": "bots", "added", "removed", "set", "matches"}`: the names
 added, the names removed (by `remove_all` too, each as the zone had it), the
-names given a new team or priority, and each match size set,
+names given a new team or priority (or, since 0.11.0, a `skill`), and each match size set,
 `{"team", "size"}`, size 0 for a removal, each list in the order of
 `changes`. An arena without a record has no log, and its changes append
 nothing.
@@ -2333,6 +2340,10 @@ The vectors drive seven pure functions, so a harness needs no network.
     the pilots in a ship on it (default `{}`); and `regions`, its map's
     region names (default `[]`). An arena that is not live has none of the
     first three.
+  - since 0.11.0, `bots` may have `skill`, `{"default", "max"}`, the zone's
+    default skill and highest (default `{"default": "normal", "max":
+    "expert"}`), and an arena may have its own `skill` in the same shape,
+    which replaces the zone's for that arena.
 
   A [co-moderator op](#co-moderators) case has the inputs of the arena
   ops, with `policy`'s `writes_per_minute`, `begun` and `arena_changes`
@@ -2458,6 +2469,17 @@ it can check for itself.
   configuration, or denies those keys too.
 
 ## Changes
+
+- **0.11.0** — Bots' [skill](bots.md#skill) (bots 0.3.0): a [bot
+  entry](#bot-entries) has `skill` unless the bot plays at the arena's
+  default; `set_bots`' `add` and `set` take an optional `skill`; a `set`
+  that changes a skill lists the bot in the `changed` event's `set`; and
+  `list_bots` has `skills`, the arena's default and highest levels, so a
+  site knows the zone takes `skill` before it sends one. A skill above the
+  highest is lowered to it. The harness's `bots`, and each arena, may have
+  `skill`. Vectors in `bots.json`; every `list_bots` answer in the vectors
+  has `skills`. A minor version: a 0.10 site ignores the new members, and a
+  0.10 zone has no `skills`, so a site sends it no `skill`.
 
 - **0.10.0** — [Co-moderators](#co-moderators): an owner names up to
   `CoModsMax` (default 5, 0–16) players who look after the arena with

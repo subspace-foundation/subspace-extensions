@@ -1,7 +1,7 @@
 ---
 id: bots
 title: Bots DATA messages
-version: 0.2.0
+version: 0.3.0
 status: draft
 ops: [decode, encode, check_name, who_plays, room]
 errors: [truncated, unknown_msg, malformed, too_many, bad_name]
@@ -38,6 +38,12 @@ needs nothing from this page.
 The pack's client script and the server's module MUST speak the same version
 of this page; a server offers the pack whose version matches its module, so a
 client that holds the server's pack always does.
+
+0.3.0 adds a bot's [skill](#skill) as optional fields at the ends of
+`ADD_REQ`, `SET_REQ` and `LIST`, so it reads both ways with 0.2.0: a 0.2.0
+reader ignores the bytes after the fields it knows, and a 0.2.0 message,
+which has none, reads as the arena's default skill (and, in `SET_REQ`, as no
+change to it).
 
 ## Payload
 
@@ -91,6 +97,13 @@ A `priority` is 1–9; 0, or more than 9, is `malformed`. When a team has no roo
 all its bots, lower priorities step aside first (see [Making room for
 pilots](#making-room-for-pilots)).
 
+<a id="skill"></a>**Skill.** A `skill` is how well a bot plays: 1 `easy`, 2 `normal`, 3 `hard`
+or 4 `expert`, or 0 `default`, the arena's own level, which the server sets.
+More than 4 is `malformed`. How each level plays is the server's choice; a
+higher level plays better, but never by knowing more than a player in its
+place would. A server MAY hold an arena's bots to a highest level it allows
+(see [the server's rules](#the-servers-rules)).
+
 **Waypoints and regions.** A waypoint is a tile, `x` and `y` each 0–1023 (u16;
 more is `malformed`). A `patrol` bot has 1 to 16 waypoints, in the order it
 flies them; with one, it holds that tile. A `guard` bot names one region of
@@ -125,9 +138,10 @@ the pack does not poll.
 | 7 | `len` | ASCII | `name` | The bot's name. |
 | | | | `route` | Only for `patrol`: a u8 `count`, 1–16 (0, or more than 16, is `malformed`), then `count` waypoints, each u16 `x` and u16 `y`. |
 | | | | `region` | Only for `guard`: a u8 length, 1–32 (0, or more than 32, is `malformed`), then the region's name. |
+| | 1 | u8 | `skill` | Optional (0.3.0): the bot's [skill](#skill), 0–4. A payload that ends before it asks for 0, the arena's default. |
 
 The route or region follows the name directly. The other behaviours have
-neither.
+neither. `skill` comes last, after the route or region if there is one.
 
 ```
 02 03 02 01 00 05 07 53 70 61 72 72 6f 77
@@ -140,6 +154,8 @@ neither.
 02 05 05 00 00 03 00 04 62 61 73 65
                ADD_REQ, Leviathan, guard, team 0, priority 3, the server
                picks the name, region "base"
+02 03 02 01 00 05 07 53 70 61 72 72 6f 77 03
+               ADD_REQ, Spider, roam, team 1, priority 5, "Sparrow", hard
 ```
 
 ### `REMOVE_REQ` (C2S, 0x03)
@@ -175,14 +191,18 @@ Removes every bot in the requester's arena.
 | 2 | `len` | ASCII | `name` | The bot, as `LIST` names it. |
 | 2+`len` | 2 | u16 | `team` | Its new team, 0–9999. |
 | 4+`len` | 1 | u8 | `priority` | Its new priority, 1–9. |
+| 5+`len` | 1 | u8 | `skill` | Optional (0.3.0): its new [skill](#skill), 0–4. A payload that ends before it leaves the skill as it is. |
 
-Sets both; to change one, a pack sends the other as `LIST` has it. Ship,
-behaviour, route and region stay as added; to change them, a pack removes the
-bot and adds it again.
+Sets team and priority; to change one, a pack sends the other as `LIST` has
+it. With `skill`, it sets that too; 0 puts the bot back on the arena's
+default. Ship, behaviour, route and region stay as added; to change them, a
+pack removes the bot and adds it again.
 
 ```
 05 07 53 70 61 72 72 6f 77 02 00 08
                SET_REQ, "Sparrow", team 2, priority 8
+05 07 53 70 61 72 72 6f 77 02 00 08 04
+               SET_REQ, "Sparrow", team 2, priority 8, expert
 ```
 
 ### `MATCH_REQ` (C2S, 0x06)
@@ -208,6 +228,7 @@ bot and adds it again.
 | 4 | … | | `bots` | `count` entries, below. |
 | | 1 | u8 | `matches` | The match sizes that follow, 0–8. More is `too_many`. |
 | | … | | | `matches` entries, each u16 `team` (0–9999) and u8 `size` (1–16; anything else is `malformed`), in increasing order of team; a team twice, or out of order, is `malformed`. |
+| | … | | `skills` | Optional (0.3.0): each bot's [skill](#skill), two to a byte, `count` / 2 bytes rounded up. The first bot's is the low four bits of the first byte, the second's the high four, the third's the low four bits of the next byte, and so on; when `count` is odd the last byte's high four bits are 0 and ignored. Each is 0–4; more is `malformed`. With no bytes after the match sizes, or when `count` is 0, there are none and every bot shows as `default`; with some, but fewer than `count` / 2 rounded up, the payload is `truncated`. |
 
 Each bot entry:
 
@@ -223,8 +244,11 @@ Each bot entry:
 
 Entries come in the order the bots were added. Routes and regions are not
 listed. At most 16 entries of at most 27 bytes each after the 4-byte head,
-and 8 match sizes of 3 bytes each after the count byte, make at most 461
-bytes: a `LIST` fits one `DATA` frame.
+8 match sizes of 3 bytes each after the count byte, and 8 bytes of skills
+make at most 469 bytes: with the 8-byte frame header, a `LIST` fits one
+`DATA` frame under the default frame limit of 480 bytes. (So skills are
+four bits each: a byte each would not fit.) A server speaking 0.3.0 always
+sends the skills when `count` is more than 0.
 
 ```
 10 01 08 01 02 03 02 01 00 05 07 53 70 61 72 72 6f 77 00
@@ -232,6 +256,10 @@ bytes: a `LIST` fits one `DATA` frame.
                team 1, priority 5, "Sparrow"; no match sizes
 10 00 08 00 01 02 00 04
                LIST, read only, max 8, no bots; team 2 fields 4
+10 01 08 01 02 03 02 01 00 05 07 53 70 61 72 72 6f 77 00 03
+               LIST, manage, max 8, one bot: playing, Spider, roam,
+               team 1, priority 5, "Sparrow"; no match sizes; skills:
+               Sparrow hard
 ```
 
 ### `RESULT` (S2C, 0x11)
@@ -306,8 +334,8 @@ a player who is in an arena and holds the pack:
    account the server keeps is answered with code 5.
 5. **The bot.** For a `guard` bot whose region the arena's map does not have,
    the server answers code 8 and adds nothing. For a valid `ADD_REQ` it adds
-   the bot with the ship, behaviour, team, priority, route or region asked
-   for, and answers code 0. The arena's bots are then placed again, with the
+   the bot with the ship, behaviour, team, priority, route or region and
+   [skill](#skill) asked for, and answers code 0. The arena's bots are then placed again, with the
    new one, as [Making room for pilots](#making-room-for-pilots) says: if it
    is to play, the server starts it as a pilot of its own (how is the
    server's choice) and puts it in the arena, the ship and the team;
@@ -318,13 +346,21 @@ a player who is in an arena and holds the pack:
    that expires if unused (by default after 30 seconds). That login MUST NOT
    be treated as the account of the same name: a bot never has staff rights.
    While the bot exists, any other login under its name MUST be refused.
+   **Skill:** a bot with skill 0 plays at the arena's default level, and
+   follows it if the server's operator changes it. A server MAY hold an
+   arena to a highest level: it then answers code 0 and gives the bot that
+   level in place of a higher one asked for, and `LIST` shows the skill the
+   bot has. A changed skill takes effect when the bot next starts: the
+   server MAY restart a playing bot at once to give it its new skill, as a
+   bot that steps aside and comes back.
 6. **Removing.** A `REMOVE_REQ` takes the named bot out of the arena and the
    zone (code 0), or answers code 6 if the arena has no bot of that name.
    `REMOVE_ALL_REQ` takes out every bot in the arena and answers code 0. A
    removed bot is gone, waiting or not; the arena's match sizes stay.
 7. **Changing.** A `SET_REQ` for a bot the arena does not have is answered
-   with code 6. Otherwise the server gives the bot its new team and priority
-   and answers code 0; a playing bot moves to its new team at once, and the
+   with code 6. Otherwise the server gives the bot its new team and priority,
+   and its new skill when the request has one (as for `ADD_REQ`), and
+   answers code 0; a playing bot moves to its new team at once, and the
    arena's bots are then placed again as [Making room for
    pilots](#making-room-for-pilots) says.
 8. **Match sizes.** A `MATCH_REQ` sets or removes one team's match size and
@@ -440,21 +476,25 @@ region as before.
   - `{ "msg": "add_req", "ship", "behaviour", "team", "priority", "name" }`,
     with `behaviour` its name from the table above and `name` `""` when `len`
     is 0, plus `"route": [[x, y], ...]` for `patrol` or `"region"` for
-    `guard`;
+    `guard`, and `"skill"` when the payload has it;
   - `{ "msg": "remove_req", "name" }`;
   - `{ "msg": "remove_all_req" }`;
-  - `{ "msg": "set_req", "name", "team", "priority" }`;
+  - `{ "msg": "set_req", "name", "team", "priority" }`, plus `"skill"` when
+    the payload has it;
   - `{ "msg": "match_req", "team", "size" }`, `size` 0 to remove;
   - `{ "msg": "list", "manage", "max", "bots": [{ "state", "ship",
     "behaviour", "team", "priority", "name" }], "matches": [{ "team", "size"
     }] }`, with `manage` a boolean and `state` `"joining"`, `"playing"`,
-    `"leaving"` or `"waiting"`;
+    `"leaving"` or `"waiting"`, and each bot with `"skill"` when the payload
+    has the skills;
   - `{ "msg": "result", "request", "code" }`, plus `"seconds"` when the
     payload has it, with `request` the request's message name
     (`"list_req"`, `"add_req"`, `"remove_req"`, `"remove_all_req"`,
     `"set_req"` or `"match_req"`).
 - **`encode`** — input `{ "message" }` in the shape `decode` returns; the
-  result is `{ "payload_hex" }`. Encoding refuses a value that decoding would
+  result is `{ "payload_hex" }`. A `skill` is written when the message has
+  it, and a `list` writes the skills when its bots have them: some bots with
+  `skill` and others without is `malformed`. Encoding refuses a value that decoding would
   call `malformed` or `too_many`, and writes `seconds` when, and only when,
   the message has it, whatever the code (that a server sends it only with
   code 2 is the server's rule, not the encoding's). It writes 0 for the `flags` bits other than `manage`. An `add_req`
@@ -463,6 +503,8 @@ region as before.
   with a character outside printable ASCII. A `msg` that is not one of these
   is `unknown_msg`. Names and regions are counted in characters, which for
   printable ASCII are bytes.
+  A `skill` in these shapes is its name: `"default"`, `"easy"`, `"normal"`,
+  `"hard"` or `"expert"`, for 0 to 4.
 - **`check_name`** — input `{ "name" }`; the result is `{ "name" }`, the same
   name, or the error `bad_name`.
 - **`who_plays`** — the placement of [Making room for
@@ -489,7 +531,7 @@ no errors, and no case gives them input outside those ranges.
 - **`truncated`** — the payload ended before a field the message has (but see
   `RESULT`'s optional `seconds`).
 - **`unknown_msg`** — the first byte is not a bots message type.
-- **`malformed`** — a `ship`, `behaviour`, `team`, `priority`, `size`,
+- **`malformed`** — a `ship`, `behaviour`, `team`, `priority`, `skill`, `size`,
   `state`, `max`, `request`, waypoint, waypoint count, name length or region
   length out of range; a byte in a name or region that is not printable
   ASCII; or `LIST` match sizes out of order or with a team twice.
@@ -527,6 +569,15 @@ no errors, and no case gives them input outside those ranges.
 
 ## Changes
 
+- **0.3.0**: A bot's [skill](#skill): `default` (the arena's level),
+  `easy`, `normal`, `hard` or `expert`. `ADD_REQ` and `SET_REQ` end with an
+  optional `skill` byte, and `LIST` ends with optional skills, four bits a
+  bot, so the largest `LIST` (469 bytes) still fits one frame. A server MAY
+  hold an arena to a highest level. Compatible with 0.2.0 both ways: a
+  0.2.0 reader ignores the new bytes, and a 0.2.0 message reads as the
+  default skill (in `SET_REQ`, no change). A byte after the fields 0.2.0
+  defined, which 0.2.0 ignored, is now the skill: the `decode-add-req-extra`
+  vector puts its extra bytes after one. Vectors in `messages.json`.
 - **0.2.0**: Teams that make room for pilots, and more behaviours.
   - New behaviours `chase`, `patrol` (a route of waypoints) and `guard` (a
     region of the map).
