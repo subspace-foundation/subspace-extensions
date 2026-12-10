@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.4.0
+version: 0.5.0
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up]
 errors: [malformed, oversize, unknown_type]
@@ -23,9 +23,10 @@ install, configure, update and remove [feature bundles](feature-bundle.md)
 from the site: the zone fetches and checks each bundle itself, and nothing
 changes unless every check passes. Since 0.3.0 the **arena** operations let
 players ask for an arena of their own and staff decide, with every decision in
-a public log; an arena's owner may then add the features the zone lists for
-owners, and since 0.4.0 change their arena's settings, map, level files and
-cosmetic pack as the zone allows. Each group of operations is under a scope the zone switches on itself.
+a public log; since 0.4.0 an arena's owner may change their arena's
+settings, map, level files and cosmetic pack as the zone allows, and since
+0.5.0 install and configure in it the signed features that the zone lists
+for owners and whose publisher allows it. Each group of operations is under a scope the zone switches on itself.
 
 Its conformance vectors are in
 [`conformance/vectors/zone-link/`](../conformance/vectors/zone-link/).
@@ -369,22 +370,25 @@ applies:
 3. **`unknown_binding`:** the zone has no binding with that id.
 4. **`bad_request`:** `args` are missing or wrong for the op.
 5. **`not_found`:** the arena the op names does not exist. For the [arena
-   ops](#arena-ownership), the owner writes and `arena_content` included,
+   ops](#arena-ownership), the owner writes, the [owner feature
+   ops](#owner-features) and `arena_content` included,
    the arena the op names has no [record](#records); `request_arena` names a
    new arena and skips this step.
 6. **`bad_request`:** for feature ops, `pack_required` with an arena that is
    [public](#arguments).
 7. **`forbidden`:** the binding's player may not do this (below).
 8. **`busy`:** the zone already has 8 requests from this connection in
-   progress, or the op [changes features](#feature-operations) and another
-   op that changes features is in progress in the zone, from any connection.
+   progress, or the op [changes features](#feature-operations) (an [owner
+   feature op](#owner-features) included) and another op that changes
+   features is in progress in the zone, from any connection.
 9. For feature ops: `blocked`, when the op changes features and the zone
    is [blocked](#rollback) after a failed rollback; then the state the op
    needs: `not_installed`, `already_installed`, `not_newer`, `not_placed`,
    `in_use` (each op says which). For arena ops: the state the op needs:
    `name_refused`, `name_taken`, `limit_reached`, `wrong_state`,
    `unknown_player`, `occupied` (each op says which, in its order). For owner
-   writes: as [Carrying out a write](#carrying-out-a-write) says.
+   writes: as [Carrying out a write](#carrying-out-a-write) says; for owner
+   feature ops, as [Owner features](#owner-features) says.
 
 The player of a binding may use a read op that names an arena when their group has
 `zonelink_zone` globally, or when their group **in that arena** has
@@ -425,40 +429,25 @@ arenas](#arena-ownership) may do with features. This version defines two
 values:
 
 - **`none`**, the default: nothing.
-- **`listed`** (since 0.3.0): an owner may add, change and remove the
-  features on the zone's list, in their own arena only. The list is
-  `[Features] OwnerList`, a comma-separated list of feature ids, empty by
-  default; an entry that is not a feature id is ignored, and the zone tells
-  its operator.
+- **`listed`** (since 0.3.0): owners may have the features on the zone's
+  list, in their own arena only. The list is `[Features] OwnerList`, a
+  comma-separated list of feature ids, empty by default; an entry that is
+  not a feature id is ignored, and the zone tells its operator. Since 0.5.0
+  an owner installs, configures and removes them only through the [owner
+  feature ops](#owner-features), and only those whose bundle has an
+  [`[owner]`](feature-bundle.md#owner) table.
 
 `any` is reserved for a later version, and a zone implementing this version
 treats it as `none`. A zone that finds any other value also treats it as
 `none` and tells its operator.
 
-With `listed`, a player who owns an arena whose [record](#records) is
-`active` (an arena of theirs, below) may also use these feature ops, besides
-what their global group allows, when the feature's `id` is on `OwnerList`:
-
-- `check_feature` and `install_feature`, with scope `"arena"` and `arenas`
-  naming exactly one arena, an arena of theirs;
-- `update_feature` and `remove_feature`, for an installed feature whose
-  scope is `"arena"` and whose `arenas` are exactly one arena of theirs;
-- `configure_feature`, for such an installed feature, with `target` that
-  arena;
-- `feature_log`, for such an installed feature, with no `arena` or with
-  `arena` that arena;
-- `list_features`, whose result is the same as for any other player who
-  may use it.
-
-Any other feature op from an owner, one for a feature that is not on
-`OwnerList`, and one for a feature that is not installed (other than
-`check_feature` and `install_feature`) is `forbidden`. Arena group
-capabilities still never allow a feature op: an owner's right comes from
-the zone's record, and only for features the zone's operator listed. Every
-other check (sources, keys, signatures, settings and the stages) is the same
-as for a sysop, and the audit log records an owner's ops like any other. An
-operator SHOULD list only features whose [`[uses]`](feature-bundle.md#uses)
-they would accept in any owner's arena.
+Since 0.5.0, owning an arena never allows a feature op. A feature op from a
+player whose global group does not allow it is `forbidden`, except that
+when `OwnerMay` is `listed` and the player owns a record that is `active`,
+the zone answers **`owner_route_removed`** instead, at the same step. A
+site written for 0.3 or 0.4, which sent an owner's feature requests here,
+can then tell them to use the owner feature ops. Arena group capabilities
+still never allow a feature op.
 
 ## Operations
 
@@ -521,6 +510,7 @@ zone's [arena policy](#policy) as a site shows it to players:
 | `owner_writes` | Since 0.4.0. The kinds of [owner write](#owner-policy) the zone allows, each once, in the order `settings`, `map`, `files`, `pack`. |
 | `owner_settings` | Since 0.4.0. The owner settings, in `OwnerSettings` order, each `{"section", "key", "type"}` as [`arena_content`](#arena_content) gives them. |
 | `writes_per_minute`, `map_max_bytes`, `files_max`, `file_max_bytes` | Since 0.4.0. As in the owner policy. |
+| `features_max` | Since 0.5.0. As in the owner policy. |
 | `sources` | Since 0.4.0. The origins of `[Arenas] Sources` that the zone uses, in order, each as `https://` and the host, with `:` and the port unless it is 443. |
 
 ### `list_arenas`
@@ -709,7 +699,8 @@ values checked for an arena are the zone's settings for the feature with
 that arena's own on top, key by key. Problems are listed in this order:
 
 1. Each key that the schema does not declare (`unknown`), in byte order,
-   with `arena` `null`.
+   with `arena` `null`; for the [owner feature ops](#owner-features), then
+   each key that `[owner]` does not name (`not_owner`), the same way.
 2. For each arena the feature runs in, in name order, each declared setting
    in manifest order: a value that is there but not valid (`invalid`), or a
    map-bound setting with no valid value and no valid default (`unbound`).
@@ -1200,8 +1191,8 @@ some of its settings, its map, its level files (LVZ) and a cosmetic pack of
 art and sounds with no scripts.
 These ops are in scope `arenas`. What an owner may put in their arena this
 way is cosmetic content and the settings the zone's operator lists; an owner
-adds game rules only through the features the zone lists for owners, as
-[`OwnerMay`](#who-may-change-features) says.
+adds game rules only through the [owner feature ops](#owner-features), with
+signed features the zone lists for owners.
 
 `set_arena_settings`, `set_arena_map`, `add_arena_file`, `remove_arena_file`
 and `set_arena_pack` are the **owner writes**; `arena_content` reads what
@@ -1216,13 +1207,15 @@ the [policy](#policy):
 |---|---|---|
 | `OwnerWrites` | empty | Comma-separated, any of `settings`, `map`, `files` and `pack`: the kinds of owner write the zone allows. `files` allows both `add_arena_file` and `remove_arena_file`. Empty: none. |
 | `OwnerSettings` | empty | Comma-separated [owner settings](#owner-settings): the only settings `set_arena_settings` may change. |
-| `WritesPerMinute` | `20` | The most owner writes the zone begins for one arena in any 60 seconds, whether they succeed or fail. `0`: none. |
+| `WritesPerMinute` | `20` | The most owner writes and, since 0.5.0, [owner feature ops](#owner-features) the zone begins for one arena in any 60 seconds, together, whether they succeed or fail. `0`: none. |
 | `MapMaxBytes` | `2097152` | The largest map file an owner may set, in bytes. |
 | `FilesMax` | `10` | The most level files an owner may add to one arena. |
 | `FileMaxBytes` | `5242880` | The largest level file an owner may add, in bytes. |
 | `Sources` | `https://subspacefoundation.com` | The origins the zone fetches owners' files and packs from, under the same rules as [`[Features] Sources`](#sources). |
+| `FeaturesMax` | `5` | Since 0.5.0. The most [owner features](#owner-features) one arena may have. |
 
 `WritesPerMinute` and `FilesMax` are whole numbers from 0 to 65535,
+`FeaturesMax` from 0 to 64,
 `MapMaxBytes` from 0 to 2097152 (the [`get_map`](#get_map) limit), and
 `FileMaxBytes` from 0 to 8388608. A value that is not is the default, and an
 entry of `OwnerWrites` that is not one of the four words is ignored; either
@@ -1341,9 +1334,9 @@ After the checks of
 this order, stopping at the first that fails:
 
 1. the record is `active` (`wrong_state`);
-2. the zone has begun fewer than `WritesPerMinute` owner writes for the
-   arena within the last 60 seconds (`limit_reached`, `limit`
-   `"per_minute"`). A write is **begun** when it passes this step, so a
+2. the zone has begun fewer than `WritesPerMinute` owner writes and [owner
+   feature ops](#owner-features), together, for the arena within the last 60
+   seconds (`limit_reached`, `limit` `"per_minute"`). A write is **begun** when it passes this step, so a
    write that then fails counts, and one refused here does not. Staff
    writes count too, since the limit is the arena's;
 3. what the op itself checks, in the order it says.
@@ -1478,10 +1471,225 @@ Arguments: `name`. Result:
 | `pending_map` | The same for a pending map, or `null`. |
 | `files` | The owner files, as `add_arena_file` gives them. |
 | `pack` | The owner pack, `{"id", "version", "sha256"}`, or `null`. |
+| `features` | Since 0.5.0. The arena's [owner features](#owner-features), in the order they were first installed in it, each an [owner feature entry](#owner-feature-entries). |
 
 A record whose arena does not exist yet (one that is `requested`) has no
-values, map, files or pack. `arena_content` works in every state of the
+values, map, files, pack or features. `arena_content` works in every state of the
 record, changes nothing and is not counted by `WritesPerMinute`.
+
+### Owner features
+
+Since 0.5.0. An arena's owner may install in their own arena a signed
+feature from the zone's sources, set the settings its publisher lets owners
+set, and remove it again: `install_arena_feature`,
+`set_arena_feature_settings` and `remove_arena_feature`, the **owner
+feature ops**, in scope `arenas`. They change features, as the [feature
+operations](#feature-operations) do, and they are owner writes in all but
+name: they count towards `WritesPerMinute`, take their turn with the arena
+ops and append `changed` events.
+
+A feature may be installed this way when all of these hold:
+
+- the zone's [`OwnerMay`](#who-may-change-features) is `listed`, and the
+  feature's id is on `OwnerList`: the operator's choice;
+- its bundle has an [`[owner]`](feature-bundle.md#owner) table: the
+  publisher's;
+- it passes every check a sysop's install does: [sources](#sources), the
+  hash, the [signature](#signatures-and-keys), the bundle's checks, the
+  [stages](#stages) and the [settings](#settings).
+
+An arena's **owner features** are those installed in it with
+`install_arena_feature`, until they are removed. An arena where the feature
+already runs, however it got there, is `already_installed`.
+
+**Shared installs.** A zone has one installed version of each feature, as
+the feature ops say. The first owner to install a feature installs it, with
+scope `"arena"` and that one arena; a later owner adds their arena to the
+same install, at the same version. So an owner never changes the version
+another arena runs: the request MUST name the installed version and archive
+(`wrong_version`), and only staff [update](#update_feature) a feature. When
+the feature is installed with scope `"zone"`, it already runs in every
+arena (`already_installed`).
+
+**Packs.** A feature that needs a client pack brings it in its bundle, as
+every feature does, so an owner arena only ever offers the signed bundle's
+pack, never a pack the owner supplies. In an arena where it is an owner
+feature, the pack is listed under `Optional`, whatever `pack_required` the
+feature was installed with, so an owner feature cannot keep anyone out of
+an arena.
+
+#### Who may use the owner feature ops
+
+- `install_arena_feature` and `set_arena_feature_settings`: the owner of
+  the arena's record, or a player whose **global** group has
+  `zonelink_features`. Both are `forbidden` when `OwnerMay` is not
+  `listed` or the feature's id is not on `OwnerList`, for sysops too.
+- `remove_arena_feature`: the owner, or a player whose **global** group has
+  `zonelink_arenas` or `zonelink_features`, so staff who look after arenas
+  can take a feature out of one. It is allowed whatever `OwnerMay` and
+  `OwnerList` say now, so an owner can always remove what they installed.
+
+Anyone else is `forbidden`. A sysop's own feature ops act on owner arenas
+as on any other: `update_feature` moves every arena to the new version,
+`configure_feature` sets any setting, and `remove_feature` removes the
+feature from every arena, owner arenas included. Those appear in the
+[audit log](#audit-log), not in the arena log.
+
+#### Carrying out an owner feature op
+
+After the checks of [Authorizing a request](#authorizing-a-request) up to
+`busy`, the zone checks, in this order, stopping at the first that fails:
+
+1. the record is `active` (`wrong_state`); for `remove_arena_feature`,
+   `active`, `suspended` or `archived`;
+2. the `WritesPerMinute` limit, as for [owner
+   writes](#carrying-out-a-write), which this op counts towards when it is
+   begun here (`limit_reached`, `limit` `"per_minute"`);
+3. the zone is not [blocked](#rollback) (`blocked`);
+4. what the op itself checks, in the order it says.
+
+The fetch and the `checking` stage come before the op's turn, so staff ops
+never wait for them. The `installing` stage is its turn: the zone checks
+step 1 again (`wrong_state`) and the op's own state checks again, then
+writes the config transaction; the `starting` stage follows. A failure in
+`installing` or `starting` is [rolled back](#rollback) as for any feature
+op, and the [journal](#journal) covers them as it covers the feature ops.
+Their errors have the members of [feature
+errors](#errors-of-the-feature-ops). The [audit log](#audit-log) records an
+op that got past step 4, as it records the ops that change features: `from`
+is the version installed before it, or `null`; `to` is the version the arena
+runs after it, `null` after a removal, and for a failed install the version
+asked for; `sha256` is the request's archive, or the installed one.
+
+An op that succeeds appends one `changed` event, with `by` the player and
+`change` as the op says; one that fails appends nothing.
+
+#### Owner feature settings
+
+An owner sets only the settings that the bundle's `[owner] settings` names,
+within the limits given there. A `settings` argument is an object of
+setting key → text, at most 64 keys, each value at most 1024 characters,
+and in `set_arena_feature_settings` a value may also be `null`. Two keys
+that differ only in case are `bad_request`. They are checked as
+[Settings](#settings) says, for the one arena, with these problems first:
+
+1. each key the module's schema does not declare (`unknown`), in byte
+   order;
+2. each key of `settings` that the schema declares and `[owner] settings`
+   does not name (`not_owner`), in byte order;
+
+and then a value an owner gives is `invalid` when it is outside the limits
+`[owner]` gives it, as well as when the schema refuses it. Any problem is
+`bad_settings`, listed as Settings lists them.
+
+A `region` setting that `[owner]` names takes, besides the name of a region
+the arena's map has, a **rectangle**, whoever wrote it: `rect:` followed by four whole numbers
+separated by `,`, with no spaces or leading zeros, `tx1,ty1,tx2,ty2`, each
+from 0 to 1023, with `tx1` at most `tx2` and `ty1` at most `ty2`. It is the
+tiles from (`tx1`, `ty1`) to (`tx2`, `ty2`), both included. The zone
+writes the text as given; when the module reads the setting, the zone gives
+the arena a region named `<module id>:<key>`, the key as the module's
+manifest spells it, of exactly those tiles, and gives the module that name
+as the setting's value. That region is the arena's like a region of its map,
+for that module only, and replaces a map region of that name. So an owner
+can mark a flag base or a goal on any map, their own included, without
+writing regions into it.
+
+#### Owner feature entries
+
+An **owner feature entry** is what an owner sees of one of their arena's
+owner features:
+
+| Member | Meaning |
+|---|---|
+| `id`, `version`, `sha256` | The installed bundle. |
+| `name` | Its `name`. |
+| `module` | Its module's id, or `null`. |
+| `pack` | `{"id", "version", "sha256"}`, or `null`. |
+| `settings` | `{key: text}`: the arena's own settings for the feature, sorted, whoever set them. |
+| `state`, `error` | As in the feature's `status` for this arena in [`list_features`](#list_features). |
+
+#### `install_arena_feature`
+
+Arguments: `name`, `id`, `version`, `url`, `sha256`, `signature`, and
+`settings` (default `{}`, no `null` values). In order, as step 4 of
+[Carrying out an owner feature op](#carrying-out-an-owner-feature-op):
+
+1. the feature does not already run in the arena, and is not installed
+   with scope `"zone"` (`already_installed`);
+2. when it is installed, the request's `version` and `sha256` are the
+   installed ones (`wrong_version`), and it runs in fewer than 64 arenas
+   (`limit_reached`, `limit` `"arenas"`);
+3. the arena has fewer than `FeaturesMax` owner features (`limit_reached`,
+   `limit` `"features"`).
+
+Then the [stages](#stages), with a `progress` frame as each begins:
+
+- **`fetching`**: as for `install_feature`. When the feature is installed,
+  the zone already holds the archive the request names, checked and
+  verified: it fetches nothing, and checks `signature` against the archive's
+  hash and `[Features] Keys` as they are now (`signature_rejected`).
+- **`checking`**, for scope `"arena"` and this arena, in this order: the
+  bundle's checks (`invalid_bundle`); its `id` and `version`
+  (`bundle_mismatch`); it has an `[owner]` table (`not_for_owners`); it
+  resolves against the zone, only when the feature is not yet installed
+  (`unmet`); the settings, as [Owner feature
+  settings](#owner-feature-settings) says (`bad_settings`); and the
+  throwaway load in this arena (`load_failed`).
+- **`installing`**: the config transaction names the module in the arena,
+  writes `settings` to its section there, lists the pack in the arena under
+  `Optional`, and adds the arena at the end of the feature's `arenas` and
+  of its owner arenas. A feature that was not installed is installed with
+  scope `"arena"`, this one arena and `pack_required` `false`.
+- **`starting`**: in this arena only.
+
+Result `{"arena": <name>, "feature": <owner feature entry>}`. The event's
+`change` is `{"what": "feature_installed", "id", "version"}`.
+
+#### `set_arena_feature_settings`
+
+Arguments: `name`, `id`, `settings` (at least one key). The feature MUST be
+an owner feature of the arena (`not_installed`, at step 4). The arena's new
+settings for it are its own with `settings` applied, a `null` removing the
+key, checked as [Owner feature settings](#owner-feature-settings) says
+(`bad_settings`, stage `checking`). The zone applies them in a config
+transaction, reloads the module in the arena if it is running and waits as
+in `starting` (`start_failed`, rolled back), as `configure_feature` does,
+without `progress` frames.
+
+Result `{"arena": <name>, "changes": [...], "feature": <owner feature
+entry>}`, `changes` as for `configure_feature`. The event's `change` is
+`{"what": "feature_settings", "id", "settings": {key: text or null}}`,
+the `settings` argument with keys as the request spelled them.
+
+#### `remove_arena_feature`
+
+Arguments: `name`, `id`. The feature MUST be an owner feature of the arena
+(`not_installed`, at step 4); when it is the last arena the feature runs in,
+no other installed feature may require it (`in_use`).
+
+In one config transaction the zone takes the module out of the arena, its
+settings from the arena's section, and its pack from the arena's list, and
+takes the arena off the feature's arenas; when it was the last one, it
+removes the feature as `remove_feature` does without `delete_data`, keeping
+its saved data. It then reloads the arena's modules. The errors have
+`stage` `null`. Result `{"arena": <name>, "removed": <id>}`. The event's
+`change` is `{"what": "feature_removed", "id"}`.
+
+#### Owner features over an arena's life
+
+- **Suspended and archived:** the arena does not run, so neither do its
+  features; they stay installed in it, with their settings, and show
+  `stopped`. Staff may remove them; the owner may remove them too.
+- **Revived:** they run again as they were.
+- **Transferred:** they stay, and the new owner may change them.
+- **Taken off the list:** when the operator takes a feature off `OwnerList`,
+  or sets `OwnerMay` to `none`, owner features keep running; owners may no
+  longer install or configure it, and may still remove it.
+- **Updated by staff:** every arena moves to the new version, with its
+  settings migrated. An owner then sets only what the new version's
+  `[owner]` names; a version without `[owner]` keeps running in their
+  arena, and they may only remove it.
 
 ## Errors
 
@@ -1521,7 +1729,7 @@ Errors in `res` and the handshake, carried in [error objects](#error-objects):
 | `blocked` | The zone is blocked after a failed rollback until its operator clears it. |
 | `name_refused` | The name is not a requestable name, or it is reserved. Since 0.3.0. |
 | `name_taken` | The name clashes with an arena or a record. |
-| `limit_reached` | A limit of the policy is reached; `limit` says which, `"per_player"` or `"per_day"`, or since 0.4.0 `"per_minute"` or `"files"`. |
+| `limit_reached` | A limit of the policy is reached; `limit` says which, `"per_player"` or `"per_day"`, since 0.4.0 `"per_minute"` or `"files"`, or since 0.5.0 `"features"` or `"arenas"`. |
 | `wrong_state` | The record is not in a state the op acts on, or a transfer names the owner. |
 | `unknown_player` | The zone knows no player of that name. |
 | `occupied` | Players are in the arena. |
@@ -1532,6 +1740,9 @@ Errors in `res` and the handshake, carried in [error objects](#error-objects):
 | `not_cosmetic` | The pack's manifest does not say `cosmetic = true`. |
 | `pack_conflict` | The arena lists another pack with that id, or the zone serves a different archive under that name. |
 | `no_such_file` | The arena has no owner file of that name. |
+| `owner_route_removed` | An owner sent a feature op; since 0.5.0 owners use the [owner feature ops](#owner-features). |
+| `not_for_owners` | The bundle has no `[owner]` table, so its publisher does not allow owners to install it. |
+| `wrong_version` | The feature is installed at another version or from another archive; an owner arena uses the installed one. |
 
 Errors the [harness operations](#harness-operations) report, as the
 conformance vectors expect them:
@@ -1579,7 +1790,7 @@ The vectors drive six pure functions, so a harness needs no network.
   - `in_flight`: requests already in progress (0 when absent);
   - `request`: a `req` frame.
 
-  Result: the `res` frame. `ops` in `zone_info` is the twenty-eight ops of
+  Result: the `res` frame. `ops` in `zone_info` is the thirty-one ops of
   this page, in the order of their headings. A `zone_info` case whose `scopes`
   include `features` also has the feature op inputs `server`, `installed`
   and `modules` below, from which the zone reports `server_api`,
@@ -1677,6 +1888,16 @@ The vectors drive six pure functions, so a harness needs no network.
   request](#authorizing-a-request). `catch_up` and
   `arena_log` cases may have `changed` events in `log`.
 
+  An [owner feature op](#owner-features) case has the inputs of both the
+  feature ops and the owner writes. `policy` may also have `features_max`;
+  each `installed` feature may have `owner_arenas`, the arenas it is an
+  owner feature of, in the order first installed (default `[]`); and an
+  arena's `regions` are its map's. The result is `{"frames": [...],
+  "after": {"records", "events", "features", "blocked", "audit",
+  "content"}}`: the `progress`, `res` and `arena_event` frames in order,
+  then each member as above. `arena_content` cases may have `installed`
+  too.
+
 ## Security considerations
 
 The link is remote control of a zone, so the zone trusts the site with nothing
@@ -1747,8 +1968,9 @@ it can check for itself.
   reserved and look-alike names, and staff able to suspend at once and see
   everything in the log. An owner's group works in their arena only and
   never carries `zonelink_features` or `zonelink_arenas`; an owner can put
-  code on the server only through features the operator listed, by the same
-  checks as a sysop.
+  code on the server only through the owner feature ops, in their own
+  arena, with a signed feature that the operator listed and whose publisher
+  marked it for owners, by every check a sysop's install gets.
 - **Owners write only what the operator allows.** Owner writes are off
   until the operator lists them, and then reach only the owner's arena:
   settings on the operator's list, each checked by its type and never a
@@ -1761,6 +1983,14 @@ it can check for itself.
   minute, failed ones included, each fetch gets 30 seconds, and a fetch
   never holds up staff, who can suspend an arena at once. Writes are swapped
   in whole, and each one is in the public log.
+- **One way in for owners.** Since 0.5.0 an owner's rights never reach the
+  feature ops (`owner_route_removed`), so what an owner may do with features
+  is one set of rules: the owner feature ops. They never change the version
+  another arena runs, never make a pack Required, and set only the settings
+  the publisher named, within its limits; a rectangle region is checked as
+  numbers and named by the zone, never by the owner. Each is limited per
+  minute with the owner writes, fetches before its turn so staff never wait
+  on it, rolls back whole, and is in the audit log and the public log.
 - **The log is public.** Pitches, owners, decisions and reasons are shown
   to everyone, so a site SHOULD tell a player so before they request, and
   staff SHOULD write reasons fit to be read by the player.
@@ -1770,6 +2000,27 @@ it can check for itself.
 
 ## Changes
 
+- **0.5.0** — [Owner features](#owner-features): `install_arena_feature`,
+  `set_arena_feature_settings` and `remove_arena_feature`, in scope
+  `arenas`; a feature is installable by owners when it is on `OwnerList`
+  and its bundle has feature-bundle 0.4.0's [`[owner]`](feature-bundle.md#owner)
+  table, and owners set only the settings it names, within its limits, with
+  rectangles for regions. `FeaturesMax` and its report, `features_max`;
+  `arena_content`'s `features`; the codes `owner_route_removed`,
+  `not_for_owners` and `wrong_version`, the problem `not_owner`, and the
+  `limit`s `features` and `arenas`; owner feature ops count towards
+  `WritesPerMinute`. **A deliberate tightening:** the 0.3.0 route, where an
+  owner used `check_feature`, `install_feature`, `configure_feature`,
+  `update_feature`, `remove_feature`, `feature_log` and `list_features` for
+  their own arena, is closed: a zone at 0.5.0 answers an owner's feature op
+  with `owner_route_removed`, and staff use of those ops is unchanged. One
+  route for owners is easier to keep safe than two. **Migrating:** a site
+  sends an owner's install, settings and removal as the owner feature ops
+  instead, reads the arena's owner features from `arena_content`, and
+  shows `owner_route_removed` as "update the site"; a feature an owner
+  installed the old way keeps running and is staff's to change, and its
+  publisher adds `[owner]` for owners to install it again. A zone keeps the
+  same `OwnerMay` and `OwnerList`.
 - **0.4.0** — [Owner writes](#owner-writes): `set_arena_settings`,
   `set_arena_map`, `add_arena_file`, `remove_arena_file` and
   `set_arena_pack`, and the read op `arena_content`; the [owner
