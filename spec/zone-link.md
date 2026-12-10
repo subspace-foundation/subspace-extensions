@@ -1,9 +1,9 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.6.0
+version: 0.7.0
 status: draft
-ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up]
+ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link]
 errors: [malformed, oversize, unknown_type]
 ---
 
@@ -484,6 +484,31 @@ No arguments. Result:
 | `ops` | As in `hello`. |
 | `scopes` | As in `hello`. |
 | `players` | Players connected now. |
+
+Since 0.7.0 the result may also have `play_url`, in any scope: where a player
+plays in the zone from a web page, so a site can link a player straight into
+one of its arenas. The zone sets it from `[ZoneLink] PlayUrl` (in ASSS-style
+servers), which has no default; without it, or when it breaks the rules
+below, the zone leaves `play_url` out, and in the second case tells its
+operator. A valid `play_url` is a string that:
+
+- is 9 to 512 bytes long, each byte from `0x21` to `0x7E` (printable ASCII, no
+  space: anything else already percent-encoded);
+- starts with `https://`, in lower case;
+- has an authority, the part after `https://` up to the first `/`, `?` or the
+  end, that is a host of 1–253 of `a`–`z`, `A`–`Z`, `0`–`9`, `.` and `-`,
+  optionally followed by `:` and a port from 1 to 65535 without leading zeros
+  (so no `@` and no credentials);
+- has no `#` (no fragment).
+
+A site MUST check `play_url` by these rules and ignore one that breaks them,
+as if the zone had sent none; it is never a reason to refuse the rest of the
+result. The link into an arena is `play_url`, then `?arena=` (or `&arena=`
+when `play_url` already has a `?`), then the arena's name with every byte of
+its UTF-8 percent-encoded as `%XX`, in upper-case hex, except `A`–`Z`,
+`a`–`z`, `0`–`9`, `-`, `.`, `_` and `~`. The harness op `join_link` is this
+check and this link. The page at `play_url` decides what a link does; a zone
+that has no web client leaves `play_url` out.
 
 When the zone allows the scope `features`, the result also has what a site
 needs to [resolve](feature-bundle.md#resolving-against-a-zone) a catalogue's
@@ -1956,7 +1981,7 @@ conformance vectors expect them:
 
 ## Harness operations
 
-The vectors drive six pure functions, so a harness needs no network.
+The vectors drive seven pure functions, so a harness needs no network.
 
 - **`parse_frame`**: input `{"text": <string>, "max_bytes": <integer, optional>}`.
   Parse one frame as a receiver would, with a limit of `max_bytes` (4 194 304
@@ -1979,6 +2004,11 @@ The vectors drive six pure functions, so a harness needs no network.
   when none is present. One or two of them present, or any of them invalid,
   is the error `malformed`, which a site treats as not reported. Other
   members are not looked at.
+- **`join_link`**: since 0.7.0, the link a site gives a player to join an
+  arena. Input `{"info": <a zone_info result>, "arena": <an arena name>}`.
+  Result `{"url": <the link>}` by [`zone_info`](#zone_info)'s `play_url`
+  rules, or `{"url": null}` when `play_url` is absent, not a string, or
+  breaks them. It is never an error. Other members are not looked at.
 - **`answer`**: a zone's answer to one `req`. Input:
   - `zone`: `{"name", "software", "players", "arenas": [...]}`; each arena
     `{"name", "live", "players", "settings": [{"section", "key", "value"}],
@@ -2226,6 +2256,15 @@ it can check for itself.
   configuration, or denies those keys too.
 
 ## Changes
+
+- **0.7.0** — `zone_info` may have `play_url`: where a player plays in the
+  zone from a web page, from the zone's `[ZoneLink] PlayUrl` (no default), so
+  a site can link a player straight into an arena as
+  `play_url?arena=<name>`. It is an `https` URL of at most 512 printable ASCII
+  bytes with a plain host and optional port, no credentials and no fragment.
+  A site MUST ignore an invalid one and keep the rest of the result. The
+  harness op `join_link` and its vectors in `join.json`. A minor version: a
+  member a 0.6 site does not read, which a 0.6 zone does not send.
 
 - **0.6.0** — [Bots](#bots): `list_bots` and `set_bots`, in scope
   `arenas`, so an arena's owner, in their own `active` arena, and staff
