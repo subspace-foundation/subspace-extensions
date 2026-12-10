@@ -1,7 +1,7 @@
 ---
 id: feature-bundle
 title: Feature bundles
-version: 0.2.0
+version: 0.3.0
 status: draft
 ops: [parse_feature, check_feature, resolve, migrate, verify_signature]
 errors: []
@@ -43,6 +43,11 @@ separately, as before.
 A pack inside a bundle can also be used on its own, and the same pack can be
 inside several bundles.
 
+A reader of an earlier version of this page refuses a [pack-only
+bundle](#pack-only-bundles) with `no_server_half`. A site that offers one to a
+zone can ask first with the zone link's `check_feature`, and explain that
+answer as a server that is too old for pack-only features.
+
 ## Archive layout
 
 A bundle is a zip archive, named `<id>-<version>.feature.zip` where a file
@@ -65,9 +70,18 @@ Nothing else may appear at the root (`unexpected_path`), and nothing else may
 appear in `server/` (`unexpected_path`). Directory entries in the zip are
 allowed and ignored.
 
-A bundle has a module, a pack, or both. A bundle without a module MUST name at
-least one native capability in [`[requires]`](#requires) `server`: that
-capability is its server half, built into the zone (`no_server_half`).
+A bundle is one of three kinds, by what it holds:
+
+- a **bundle with a module**: `server/`, with or without a pack;
+- a **bundle with a native server half**: no module, and at least one
+  native capability in [`[requires]`](#requires) `server`, which is its
+  server half, built into the zone; with or without a pack;
+- a **pack-only bundle** (since 0.3.0): a pack, no module, and an empty
+  `[requires] server`. It is a client-only feature: a HUD, a sound set, a
+  window. See [Pack-only bundles](#pack-only-bundles).
+
+A bundle with no module, no pack and an empty `[requires] server` has nothing
+to install (`no_server_half`).
 
 ### File types
 
@@ -189,8 +203,10 @@ module's id would read and write that module's data, so:
   module of another feature, or by a module the zone runs without a feature,
   native modules included (`module_taken` in
   [Resolving](#resolving-against-a-zone)).
-- An update MUST keep the module id of the installed version, and a bundle
-  whose installed version had a module MUST still have one (`module_changed`).
+- When the installed version has a module, an update MUST keep its module id,
+  and MUST still have a module (`module_changed`). When it has none (a
+  [pack-only bundle](#pack-only-bundles)), there is no id to keep: an update
+  that adds a module is checked as an install is, for `module_taken`.
 
 ### Data on update and removal
 
@@ -201,6 +217,36 @@ module's id would read and write that module's data, so:
   change ledger balances or items. The zone keeps the module's saved data
   under its module id, so reinstalling the feature finds it; deleting that
   data is a separate act of the zone's owner, outside this page.
+
+### Pack-only bundles
+
+Since 0.3.0. A pack-only bundle installs, updates and is removed like any
+other bundle, through the same [checks](#checking-a-bundle),
+[signature](#signatures) and [resolving](#resolving-against-a-zone); what it
+does in a zone is only its pack:
+
+- **Installing** copies the pack into the zone and lists it, for the arenas
+  chosen or for the whole zone as `[uses] scope` allows, as Required or
+  Optional as the install request says. Nothing runs on the server.
+- **Configuring**: it has no settings. A setting given to it is unknown, as
+  for any bundle without a module.
+- **Updating** lists the new version's pack in place of the old one, where
+  the old one was listed, Required or Optional as before. When the installed
+  version has no pack, the new pack is listed as the install asked: Required
+  if it was installed with its pack Required, Optional otherwise. A pack that did not
+  change keeps its hash, so clients that hold it download nothing. An update
+  to a version with a module is allowed: there is no installed module id to
+  keep, so only `module_taken` can stop it; an update of a feature whose
+  installed version has a module to a pack-only version is `module_changed`.
+- **Removing** takes the pack off every list it was on. There is no saved
+  data and no ledger use to keep.
+
+Its `[requires]` may name a `client_api` and other `features`; `server_api`
+is not allowed without a module (`bad_requires`), and `[uses] ledger` needs
+`ledger` in `[requires] server` (`ledger_not_required`), so a pack-only
+bundle never has ledger access. `[uses] store` and `[migrate]` change nothing
+for it: there is no module to keep data and no settings to move. `[uses]
+scope` still decides where it may be installed.
 
 ### Requires
 
@@ -328,6 +374,10 @@ interrupted leaves the old version and the old settings, and is run again from
 the same `I`; it never runs a second time from an `I` the settings have
 already moved past.
 
+A feature without a module has no settings. Its `[migrate]` entries are still
+checked, and updating applies them to an empty set, so nothing is renamed,
+dropped or in conflict.
+
 ## Checking a bundle
 
 A bundle archive is checked in this order, stopping at the first problem.
@@ -425,7 +475,7 @@ files in media/; bundles may have at most 16 there." and reports `where` as
 | `module_undeclared` | `module` | The bundle has a server/ folder, but feature.toml does not set module = "server/". |
 | `pack_missing` | `{p}` | feature.toml names the pack {v}, but the bundle has no {p}. |
 | `pack_undeclared` | `{p}` | {p} is in pack/, but feature.toml does not name it as the bundle's pack. |
-| `no_server_half` | `requires.server` | The bundle has no module, so [requires] server must name the capability that is its server half. |
+| `no_server_half` | `requires.server` | The bundle has no module and no pack, so [requires] server must name the capability that is its server half. |
 | `missing_module_manifest` | `server/module.toml` | The bundle has no server/module.toml. |
 | `missing_main` | `server/main.lua` | The bundle has no server/main.lua. |
 | `module_invalid` | `server/module.toml` | server/module.toml is not a valid module manifest ({d}). |
@@ -572,9 +622,11 @@ A bundle can run in the zone, in a scope, when all of these hold:
 1. **`server_api`**: with a module, the zone's `server_api` is in
    `[requires] server_api`, and the zone implements the module's `api` by the
    rule in [Module manifest](lua-server-api.md#module-manifest) (same major,
-   minor no newer).
+   minor no newer). A bundle without a module has nothing to check here.
 2. **`module_taken`**, **`module_changed`**: the [module identity](#module-identity)
-   rules hold. A zone lists every module it runs by id, with the feature that
+   rules hold. A bundle without a module takes no module id, but an update
+   of a feature whose installed version has a module to one without is
+   `module_changed`. A zone lists every module it runs by id, with the feature that
    installed it, or none.
 3. **`capability`**: each `[requires] server` entry is satisfied: the zone has
    the capability, at the version given or newer.
@@ -671,6 +723,9 @@ result that says it is invalid. So this page defines no error codes.
 - The module still runs in the [Lua sandbox](lua-sandbox.md) under the
   server's budgets: no files, network or processes, whatever the bundle
   declares.
+- A [pack-only bundle](#pack-only-bundles) runs nothing on the server: what
+  it adds to a zone is a pack, checked by the pack format's own rules, which
+  clients check again and run in their own sandbox.
 - Requirements are matched, never fetched: resolving does not download or
   install another bundle, so one bundle cannot pull in others on its own.
 - `[migrate]` only renames and drops keys in the feature's own section; it
@@ -696,6 +751,17 @@ result that says it is invalid. So this page defines no error codes.
 
 ## Changes
 
+- **0.3.0** — Adds [pack-only bundles](#pack-only-bundles): a pack with no
+  module and no native capability is now a valid bundle, a client-only
+  feature, where 0.2.0 refused it with `no_server_half`. `no_server_half` is
+  now only for a bundle with no module, no pack and no native capability, and
+  its message says so. What installing, configuring, updating and removing
+  one does, and that resolving such a bundle checks no server API and takes
+  no module id. Signatures are unchanged. The vectors that 0.2.0 called
+  "pack-only" (a pack with a native server half) are renamed
+  `pack-native...`, and their fixture `pack-native.feature.zip`; the fixture
+  that 0.2.0 named `no-server-half.feature.zip` is a valid pack-only bundle
+  now, `pack-only.feature.zip`.
 - **0.2.0** — Adds [signatures](#signatures): a detached Ed25519 signature
   file over the archive's hash, the `verify_signature` operation and its
   three codes. Archives and their checks are unchanged.

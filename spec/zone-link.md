@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.2.1
+version: 0.2.2
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts]
 errors: [malformed, oversize, unknown_type]
@@ -593,7 +593,9 @@ two and stops. Each problem stops the op at once.
    and the zone [rolls back](#rollback). Target arenas that are not running
    were loaded in a throwaway host at `checking`, and count as started.
 
-A bundle without a module skips 2.5 and has nothing to start.
+A bundle without a module, such as a [pack-only
+bundle](feature-bundle.md#pack-only-bundles), skips 2.5 and has nothing to
+start: its `starting` stage ends at once.
 
 ### Settings
 
@@ -627,7 +629,11 @@ without restarting.
   `<pack_id>-<version>.zip`, and the pack is listed for every arena the
   feature runs in (for scope `"zone"`, in the zone's defaults and in every
   arena that sets its own list), as Required when `pack_required` and
-  Optional otherwise.
+  Optional otherwise. An update lists the new version's pack in place of the
+  installed version's, in the same lists and as Required or Optional as
+  before, and takes the installed pack off them when the new version has
+  none. When the installed version has no pack, the new one is listed as
+  `pack_required` was given at install.
 - The module is named for every arena it runs in (in ASSS-style servers, in
   `[Lua] Modules`), and its settings are written to the arena's
   `[<module id>]` section, or for scope `"zone"` to that section in the
@@ -740,7 +746,7 @@ the zone is [blocked](#rollback), and the features sorted by id, each:
 | `scope`, `arenas` | Where it runs; `arenas` is `[]` for scope `"zone"`. |
 | `uses` | Its `[uses]`, as [`parse_feature`](feature-bundle.md#operations) gives it: what the zone lets it do. |
 | `settings` | `{target: {key: text}}`: `"zone"` and arena names, each with the keys set there, sorted. |
-| `status` | For each arena it runs in, in name order, `{"arena", "state", "error"}`: `state` is `running`, `stopped` (the arena is not running) or `failed` (it is running and the module is not), and `error` the module status's last error or `null`. |
+| `status` | For each arena it runs in, in name order, `{"arena", "state", "error"}`: `state` is `running`, `stopped` (the arena is not running) or `failed` (it is running and the module is not), and `error` the module status's last error or `null`. A feature without a module is `running` in each arena that is running and `stopped` in the others, with `error` `null`. |
 
 ### `check_feature`
 
@@ -788,7 +794,8 @@ installed one (`not_newer`). Scope, arenas and `pack_required` stay as
 installed.
 
 The zone goes through the [stages](#stages). At `checking`, the bundle
-resolves as an update (its module id MUST be the installed one), and each
+resolves as an update (when the installed version has a module, the
+bundle's module id MUST be that one), and each
 target's settings are [migrated](feature-bundle.md#migrate) from the
 installed version and then checked. The module's saved data and any ledger
 balances are not touched. Result `{"feature": <entry>, "migrated":
@@ -818,6 +825,7 @@ Arguments: `id`, and optionally `arena`. The feature MUST be installed
 `{"lines": [...]}`: the last at most 200 lines its module wrote to the
 zone's log and its load errors, oldest first, each `{"arena", "level",
 "text"}`, `level` `info`, `warn` or `error`, `text` at most 300 characters.
+A feature without a module has no lines: `{"lines": []}`.
 
 ## Errors
 
@@ -1005,6 +1013,15 @@ it can check for itself.
 
 ## Changes
 
+- **0.2.2** — Clarifies features without a module, which feature-bundle
+  0.3.0's [pack-only bundles](feature-bundle.md#pack-only-bundles) are: their
+  `starting` stage ends at once, `list_features` reports each arena
+  `running` or `stopped` by the arena, and `feature_log` has no lines. Says
+  how an update replaces the installed pack in the lists, and that an update
+  keeps the installed module id only when the installed version has a
+  module. The text only changes: the new vectors, for installing, checking,
+  configuring, updating and removing a pack-only feature, need a reader of
+  feature-bundle 0.3.0, as a zone that takes pack-only features is.
 - **0.2.1** — With the scope `features`, `zone_info` also reports
   `server_api`, `capabilities` and `modules`, so a site can resolve a
   catalogue against the zone; the harness op `zone_facts`. Additive: a site
