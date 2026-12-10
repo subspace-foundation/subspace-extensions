@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.9.0
+version: 0.10.0
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link]
 errors: [malformed, oversize, unknown_type]
@@ -26,7 +26,8 @@ players ask for an arena of their own and staff decide, with every decision in
 a public log; since 0.4.0 an arena's owner may change their arena's
 settings, map, level files and cosmetic pack as the zone allows, and since
 0.5.0 install and configure in it the signed features that the zone lists
-for owners and whose publisher allows it. Each group of operations is under a scope the zone switches on itself.
+for owners and whose publisher allows it. Since 0.10.0 an owner may name a
+few co-moderators who look after the arena with them. Each group of operations is under a scope the zone switches on itself.
 
 Its conformance vectors are in
 [`conformance/vectors/zone-link/`](../conformance/vectors/zone-link/).
@@ -239,7 +240,7 @@ object whose `what` is a string of 1–32 characters, each `a`–`z`, `0`–`9` 
 `_`; a `change` without `what`, or with a `what` that is not such a string, is
 `malformed`. The kinds this page defines are `settings`, `map`, `file_added`,
 `file_removed`, `pack`, since 0.5.0 `feature_installed`, `feature_settings`
-and `feature_removed`, and since 0.6.0 `bots`. Since 0.6.0 a `what` that is
+and `feature_removed`, since 0.6.0 `bots`, and since 0.10.0 `comods`. Since 0.6.0 a `what` that is
 not one of them is not malformed: a site MUST accept the frame, keep the
 event and its `record`, and show the event generically from its own members
 (a change to the arena, by `by`, at `at`), so a later version's new kinds
@@ -252,7 +253,9 @@ records table lists, each of its type and range: `name` a requestable name
 equal to the event's `arena`; `owner` a player name as above; `state` one of
 the five states; `template` a requestable name; `pitch` a string of 1–120
 characters, none of them a control character; `reason` a string of 1–120
-characters or `null`. Whether `reason` is `null` is not checked against
+characters or `null`; and since 0.10.0 `comods`, when present, a list of
+1–16 player names as above, none twice. A record without `comods` has none.
+Whether `reason` is `null` is not checked against
 `state`, nor `owner` against the event's `owner`. A frame without `record`
 is not malformed. A site that
 does not know the frame ignores it, as any unknown frame, and one that knows
@@ -545,6 +548,7 @@ zone's [arena policy](#policy) as a site shows it to players:
 | `owner_settings` | Since 0.4.0. The owner settings, in `OwnerSettings` order, each `{"section", "key", "type"}` as [`arena_content`](#arena_content) gives them. |
 | `writes_per_minute`, `map_max_bytes`, `files_max`, `file_max_bytes` | Since 0.4.0. As in the owner policy. |
 | `features_max` | Since 0.5.0. As in the owner policy. |
+| `comods_max` | Since 0.10.0. `CoModsMax`, as in the policy. |
 | `sources` | Since 0.4.0. The origins of `[Arenas] Sources` that the zone uses, in order, each as `https://` and the host, with `:` and the port unless it is 443. |
 
 ### `list_arenas`
@@ -1031,9 +1035,11 @@ policy](#owner-policy)):
 | `Templates` | `default` | Comma-separated template names, each a [requestable name](#names). A template is an arena configuration that the zone copies to make a new arena. The first is the default. |
 | `ArchiveAfterDays` | `30` | An active owned arena that no player has entered for this many days is [archived](#states). `0`: never. |
 | `Reserved` | empty | Comma-separated names nobody may request, besides the [built-in ones](#names). |
+| `CoModsMax` | `5` | Since 0.10.0. The most [co-moderators](#co-moderators) one arena may have. `0`: owners name none. |
 
 `PerPlayer`, `PerDay` and `ArchiveAfterDays` are whole numbers from 0 to
-65535; a value that is not is the default, and the zone tells its operator.
+65535, and `CoModsMax` from 0 to 16; a value that is not is the default, and
+the zone tells its operator.
 `PerPlayer` or `PerDay` `0` means no one may request an arena. An entry of
 `Templates` or `Reserved` that is not a requestable name is ignored, and the
 zone tells its operator.
@@ -1074,6 +1080,7 @@ storage:
 | `template` | The template it was made from. |
 | `pitch` | The owner's one-line description, 1–120 characters. |
 | `reason` | The public reason of the last `decline_arena` or `suspend_arena` while it is `declined` or `suspended`, otherwise `null`. |
+| `comods` | Since 0.10.0. The arena's [co-moderators](#co-moderators): player names in lower case, in the order they were added. Left out when there are none. |
 
 A record that is `declined` frees its name: a later `request_arena` for that
 name replaces it.
@@ -1098,8 +1105,12 @@ name replaces it.
   list already gives them a group there (what that group may do is then the
   operator's own choice, as for any staff entry). The zone's operator decides what
   `arenaowner` may do, except that it MUST NOT have `zonelink_features` or
-  `zonelink_arenas`. In every other state the owner has no group from the
-  record.
+  `zonelink_arenas`. Since 0.10.0 the zone gives each of the record's
+  [co-moderators](#co-moderators) the group **`arenacomod`** in that arena
+  only, on the same terms: not when the staff list gives them a group
+  there, chosen by the operator, and never with `zonelink_features` or
+  `zonelink_arenas`. In every other state the owner and co-moderators have
+  no group from the record.
 - **`suspended`** and **`archived`:** the arena does not run and no one may
   enter it; players in it when it is suspended are sent to the zone's
   default arena. Its files and configuration are kept.
@@ -1116,7 +1127,7 @@ appended and never changed or deleted through the link. Each event:
 | `seq` | 1 for the zone's first event, then one more for each. |
 | `at` | When, in whole seconds since 1970-01-01 UTC. |
 | `arena` | The record's name. |
-| `kind` | `requested`, `approved`, `declined`, `created`, `suspended`, `archived`, `revived`, `transferred`, or since 0.4.0 `changed`: an [owner write](#owner-writes), since 0.5.0 an [owner feature op](#owner-features), or since 0.6.0 a [`set_bots`](#set_bots). |
+| `kind` | `requested`, `approved`, `declined`, `created`, `suspended`, `archived`, `revived`, `transferred`, or since 0.4.0 `changed`: an [owner write](#owner-writes), since 0.5.0 an [owner feature op](#owner-features), since 0.6.0 a [`set_bots`](#set_bots), or since 0.10.0 a change of [co-moderators](#co-moderators). |
 | `owner` | The record's owner after the event, in lower case. |
 | `by` | The player whose request caused it, in lower case, or `null` when the zone did it on its own (approving in mode `auto`, `created`, archiving after `ArchiveAfterDays`). |
 | `reason` | For `declined` and `suspended`, the public reason; otherwise `null`. |
@@ -1173,6 +1184,8 @@ zone checked.
 
 `approve_arena`, `decline_arena`, `suspend_arena`, `archive_arena` and
 `transfer_arena` need `zonelink_arenas` in the player's **global** group.
+The [co-moderator ops](#co-moderators) have their own rule, in their
+section.
 `revive_arena` needs the same, except that the owner of an `archived` record
 may revive their own arena; the owner of a record in any other state, without
 `zonelink_arenas`, is `forbidden`. Arena groups never allow a staff op: being an
@@ -1187,6 +1200,7 @@ owner, or staff in one arena, gives no right over other arenas' records.
 | `template` | A string; MUST be one of the zone's templates. |
 | `reason` | A string of 1–120 characters, none of them a control character: shown to players in the log. |
 | `to` | A player [name](#frames). |
+| `player` | A player [name](#frames). Since 0.10.0. |
 | `after` | A whole number from 0, default 0. |
 | `with_changes` | Boolean, default `false`. Since 0.4.0. |
 | `changes` | For `set_arena_settings`: as [that op](#set_arena_settings) says. Each change has exactly the three members. |
@@ -1225,7 +1239,9 @@ Arguments: `name`. Result `{"arena": <record>}`.
 ### `list_my_arenas`
 
 No arguments. Result `{"arenas": [...]}`: every record the binding's player
-owns, `declined` ones included, sorted by name.
+owns, `declined` ones included, sorted by name. Since 0.10.0 the result also
+has `helping` when the player is a [co-moderator](#co-moderators) of any
+record: those records, sorted by name; it is left out otherwise.
 
 ### `arena_log`
 
@@ -1267,8 +1283,83 @@ Arguments: `name`, `to`. The zone checks, in this order: the record is
 regard to case, that is one who has logged in to it (`unknown_player`); and
 `to` owns fewer than `PerPlayer` records that are not `declined`
 (`limit_reached`, `limit` `"per_player"`). The record's `owner` becomes `to`
-in lower case, and in an active arena the group moves with it. Result
-`{"arena": <record>}`.
+in lower case, and in an active arena the group moves with it. Since 0.10.0
+the record's co-moderators are removed, and their groups with them: the new
+owner names their own. Result `{"arena": <record>}`.
+
+### Co-moderators
+
+Since 0.10.0. An arena's owner may name up to `CoModsMax` other players as
+its **co-moderators** (co-mods), who look after the arena with them. A
+co-mod may change what an owner may change in the arena's settings, its
+owner features' settings and its bots, but uploads nothing and decides
+nothing about the arena itself:
+
+| A co-mod of an `active` record may | A co-mod may not |
+|---|---|
+| [`set_arena_settings`](#set_arena_settings) | [`set_arena_map`](#set_arena_map), [`add_arena_file`](#add_arena_file), [`remove_arena_file`](#remove_arena_file), [`set_arena_pack`](#set_arena_pack) |
+| [`set_arena_feature_settings`](#set_arena_feature_settings) | [`install_arena_feature`](#install_arena_feature), [`remove_arena_feature`](#remove_arena_feature) |
+| [`list_bots`](#list_bots), [`set_bots`](#set_bots) | [`revive_arena`](#revive_arena), or any other arena op on the record |
+| [`arena_content`](#arena_content), and the read ops [`get_settings`](#get_settings), [`get_map`](#get_map) and [`list_files`](#list_files) for the arena | [`add_arena_comod`](#add_arena_comod), or [`remove_arena_comod`](#remove_arena_comod) for anyone but themselves |
+
+Each op a co-mod may use is allowed to them exactly as to the owner, under
+every rule the owner meets: `OwnerWrites`, `OwnerSettings`, `OwnerMay`,
+`OwnerList`, `WritesPerMinute`. A co-mod's rights hold only while the
+record is `active`; in any other state the ops in the left column are
+`forbidden` to them, and `arena_content` with them. Being a co-mod counts
+towards no one's `PerPlayer`, and a player may be a co-mod of any number of
+arenas. Every change a co-mod makes is one event in the [arena
+log](#log-and-events), with `by` the co-mod, so the log tells their changes
+from the owner's.
+
+#### Who may use the co-moderator ops
+
+- `add_arena_comod`: the owner of the arena's record, or a player whose
+  **global** group has `zonelink_arenas`.
+- `remove_arena_comod`: the same, or the player it names, when that is the
+  binding's player: a co-mod steps down without the owner.
+
+Anyone else is `forbidden`. Arena groups never allow a co-moderator op.
+
+#### `add_arena_comod`
+
+Arguments: `name`, `player`. After the checks of [Authorizing a
+request](#authorizing-a-request) up to `busy`, the zone checks, in this
+order, stopping at the first that fails:
+
+1. the record is `active` (`wrong_state`);
+2. the zone has begun fewer than `WritesPerMinute` owner writes, owner
+   feature ops, `set_bots` and `add_arena_comod` for the arena within the
+   last 60 seconds (`limit_reached`, `limit` `"per_minute"`), counted as
+   for [owner writes](#carrying-out-a-write), whose limit this is;
+3. `player` is not the record's owner and not already one of its co-mods,
+   compared without regard to case (`wrong_state`);
+4. the zone knows a player called `player`, compared without regard to
+   case, that is one who has logged in to it (`unknown_player`);
+5. the record has fewer than `CoModsMax` co-mods (`limit_reached`, `limit`
+   `"comods"`).
+
+`player` is added, in lower case, at the end of the record's `comods`, and
+the zone gives them the group `arenacomod` in the arena. Result `{"arena":
+<record>}`. The op appends one `changed` event, with `by` the binding's
+player and `change` `{"what": "comods", "added": <the name in lower
+case>}`.
+
+#### `remove_arena_comod`
+
+Arguments: `name`, `player`. After the checks of [Authorizing a
+request](#authorizing-a-request) up to `busy`, the zone checks, in this
+order:
+
+1. the record is `active`, `suspended` or `archived` (`wrong_state`);
+2. `player` is one of the record's co-mods, compared without regard to case
+   (`not_comod`).
+
+`player` is removed from the record's `comods`, and their group with it.
+Result `{"arena": <record>}`. The op appends one `changed` event, with `by`
+the binding's player and `change` `{"what": "comods", "removed": <the name
+in lower case>}`. It is not counted by `WritesPerMinute`, so a co-mod can
+always step down.
 
 ### Owner writes
 
@@ -1293,7 +1384,7 @@ the [policy](#policy):
 |---|---|---|
 | `OwnerWrites` | empty | Comma-separated, any of `settings`, `map`, `files`, `pack` and, since 0.6.0, `bots`: the kinds of owner write the zone allows. `files` allows both `add_arena_file` and `remove_arena_file`; `bots` allows owners [`set_bots`](#set_bots). Empty: none. |
 | `OwnerSettings` | empty | Comma-separated [owner settings](#owner-settings): the only settings `set_arena_settings` may change. |
-| `WritesPerMinute` | `20` | The most owner writes and, since 0.5.0, [owner feature ops](#owner-features) and, since 0.6.0, [`set_bots`](#set_bots) the zone begins for one arena in any 60 seconds, together, whether they succeed or fail. `0`: none. |
+| `WritesPerMinute` | `20` | The most owner writes and, since 0.5.0, [owner feature ops](#owner-features) and, since 0.6.0, [`set_bots`](#set_bots) and, since 0.10.0, [`add_arena_comod`](#add_arena_comod) the zone begins for one arena in any 60 seconds, together, whether they succeed or fail. `0`: none. |
 | `MapMaxBytes` | `2097152` | The largest map file an owner may set, in bytes. |
 | `FilesMax` | `10` | The most level files an owner may add to one arena. |
 | `FileMaxBytes` | `5242880` | The largest level file an owner may add, in bytes. |
@@ -1395,7 +1486,9 @@ anything, and may then also check it as its own server loads such files.
 
 The player of a binding may use an owner write, and `arena_content`, for an
 arena whose record they own; a player whose **global** group has
-`zonelink_arenas` may use them for any record. Anyone else is `forbidden`.
+`zonelink_arenas` may use them for any record. Since 0.10.0 a
+[co-mod](#co-moderators) of a record that is `active` may use
+`set_arena_settings` and `arena_content` for it. Anyone else is `forbidden`.
 The owner writes are also `forbidden` when their kind is not on
 `OwnerWrites`, for staff too: the operator decides what may be written into
 owned arenas. `set_arena_settings` with a change whose section and key are not
@@ -1404,7 +1497,7 @@ an owner setting is `forbidden`.
 In a zone that allows the scope `arenas`, an owner may also use the read ops
 [`get_settings`](#get_settings), [`get_map`](#get_map) and
 [`list_files`](#list_files) for an arena whose record they own and is
-`active`, besides what their groups allow. `list_files` lists the owner
+`active`, besides what their groups allow, and so may its co-mods. `list_files` lists the owner
 files with the arena's other level files.
 
 #### Carrying out a write
@@ -1421,7 +1514,8 @@ this order, stopping at the first that fails:
 
 1. the record is `active` (`wrong_state`);
 2. the zone has begun fewer than `WritesPerMinute` owner writes, [owner
-   feature ops](#owner-features) and [`set_bots`](#set_bots), together, for the arena within the last 60
+   feature ops](#owner-features), [`set_bots`](#set_bots) and
+   [`add_arena_comod`](#add_arena_comod), together, for the arena within the last 60
    seconds (`limit_reached`, `limit` `"per_minute"`). A write is **begun** when it passes this step, so a
    write that then fails counts, and one refused here does not. Staff
    writes count too, since the limit is the arena's;
@@ -1663,7 +1757,9 @@ any pack is.
 
 - `install_arena_feature` and `set_arena_feature_settings`: the owner of
   the arena's record, or a player whose **global** group has
-  `zonelink_features`. Both are `forbidden` when `OwnerMay` is not
+  `zonelink_features`; and since 0.10.0 `set_arena_feature_settings` also a
+  [co-mod](#co-moderators) of a record that is `active`. Both are
+  `forbidden` when `OwnerMay` is not
   `listed` or the feature's id is not on `OwnerList`, for sysops too.
 - `remove_arena_feature`: the owner, or a player whose **global** group has
   `zonelink_arenas` or `zonelink_features`, so staff who look after arenas
@@ -1865,8 +1961,9 @@ answers no bots and no match sizes, and `set_bots` on one is `not_running`.
 
 #### Who may use the bot ops
 
-- The owner of the arena's record, while it is `active`. `set_bots` from an
-  owner is also `forbidden` unless `OwnerWrites` has **`bots`**: the operator
+- The owner of the arena's record, and since 0.10.0 its
+  [co-mods](#co-moderators), while it is `active`. `set_bots` from an
+  owner or co-mod is also `forbidden` unless `OwnerWrites` has **`bots`**: the operator
   decides whether owners manage bots, as for every [owner
   write](#owner-policy).
 - A player whose **global** group has `zonelink_arenas`, in any arena, owned
@@ -1941,7 +2038,8 @@ After the checks of [Authorizing a request](#authorizing-a-request) up to
 
 1. the arena is live (`not_running`);
 2. the zone has begun fewer than `WritesPerMinute` owner writes, owner
-   feature ops and `set_bots` for the arena within the last 60 seconds
+   feature ops, `set_bots` and `add_arena_comod` for the arena within the
+   last 60 seconds
    (`limit_reached`, `limit` `"per_minute"`), counted as for [owner
    writes](#carrying-out-a-write): a `set_bots` that passes here is begun,
    from staff too;
@@ -2033,8 +2131,8 @@ Errors in `res` and the handshake, carried in [error objects](#error-objects):
 | `blocked` | The zone is blocked after a failed rollback until its operator clears it. |
 | `name_refused` | The name is not a requestable name, or it is reserved. Since 0.3.0. |
 | `name_taken` | The name clashes with an arena or a record. |
-| `limit_reached` | A limit of the policy is reached; `limit` says which, `"per_player"` or `"per_day"`, since 0.4.0 `"per_minute"` or `"files"`, since 0.5.0 `"features"` or `"arenas"`, or since 0.6.0 one of the [bots' limits](#set_bots), `"bots"`, `"bots_per_player"` or `"matches"`. |
-| `wrong_state` | The record is not in a state the op acts on, or a transfer names the owner. |
+| `limit_reached` | A limit of the policy is reached; `limit` says which, `"per_player"` or `"per_day"`, since 0.4.0 `"per_minute"` or `"files"`, since 0.5.0 `"features"` or `"arenas"`, since 0.6.0 one of the [bots' limits](#set_bots), `"bots"`, `"bots_per_player"` or `"matches"`, or since 0.10.0 `"comods"`. |
+| `wrong_state` | The record is not in a state the op acts on, a transfer names the owner, or since 0.10.0 `add_arena_comod` names the owner or a co-mod. |
 | `unknown_player` | The zone knows no player of that name. |
 | `occupied` | Players are in the arena. |
 | `bad_value` | A setting's value does not fit its type; `section` and `key` say which. Since 0.4.0. |
@@ -2052,6 +2150,7 @@ Errors in `res` and the handshake, carried in [error objects](#error-objects):
 | `bad_team` | The team is the spectators'. |
 | `no_such_bot` | The arena has no bot of that name. |
 | `no_such_region` | The arena's map has no region of that name. |
+| `not_comod` | The player is not a co-moderator of the arena. Since 0.10.0. |
 
 Errors the [harness operations](#harness-operations) report, as the
 conformance vectors expect them:
@@ -2104,9 +2203,10 @@ The vectors drive seven pure functions, so a harness needs no network.
   - `in_flight`: requests already in progress (0 when absent);
   - `request`: a `req` frame.
 
-  Result: the `res` frame. `ops` in `zone_info` is the thirty-one ops of
+  Result: the `res` frame. `ops` in `zone_info` is the thirty-three ops of
   this page other than the [bot ops](#bots), in the order of their
-  headings, followed by `list_bots` and `set_bots` when the input has
+  headings (since 0.10.0 `add_arena_comod` and `remove_arena_comod` follow
+  `transfer_arena`), followed by `list_bots` and `set_bots` when the input has
   `bots` (below). A `zone_info` case whose `scopes`
   include `features` also has the feature op inputs `server`, `installed`
   and `modules` below, from which the zone reports `server_api`,
@@ -2156,11 +2256,11 @@ The vectors drive seven pure functions, so a harness needs no network.
   For an [arena op](#arena-ownership), and for `zone_info` when `scopes`
   include `arenas`, the input also has:
   - `policy`: `{"mode", "per_player", "per_day", "templates",
-    "archive_after_days", "reserved"}`, each member optional with the
-    [policy](#policy)'s default (`templates` `["default"]`, `reserved`
-    `[]`);
+    "archive_after_days", "reserved", "comods_max"}`, each member optional
+    with the [policy](#policy)'s default (`templates` `["default"]`,
+    `reserved` `[]`);
   - `records`: the zone's records, as [Records](#records) shows them
-    (default `[]`);
+    (default `[]`), `comods` left out when there are none;
   - `log`: the arena log's events, oldest first (default `[]`);
   - `known`: the player names the zone knows, in lower case (default `[]`;
     every name in `bindings` and `records` is known too);
@@ -2233,6 +2333,11 @@ The vectors drive seven pure functions, so a harness needs no network.
     the pilots in a ship on it (default `{}`); and `regions`, its map's
     region names (default `[]`). An arena that is not live has none of the
     first three.
+
+  A [co-moderator op](#co-moderators) case has the inputs of the arena
+  ops, with `policy`'s `writes_per_minute`, `begun` and `arena_changes`
+  as for the owner writes; its result is as for the arena ops. A case of an
+  op a co-mod uses has the inputs and result of that op.
 
   `known`, `bindings` and the records' owners are the players the zone
   knows, for `name_taken`. The result is `{"frames": [...], "after":
@@ -2335,6 +2440,16 @@ it can check for itself.
   numbers and named by the zone, never by the owner. Each is limited per
   minute with the owner writes, fetches before its turn so staff never wait
   on it, rolls back whole, and is in the audit log and the public log.
+- **Co-moderators change, never upload.** A co-mod is named by the owner
+  or staff, from players who logged in to the zone, at most `CoModsMax` per
+  arena. They have no right the owner lacks and fewer than the owner has:
+  settings, owner feature settings and bots, within the same operator
+  limits and the same `WritesPerMinute` as the owner, and nothing that
+  fetches a file, installs code or changes the record. Their group works in
+  that arena only and never carries `zonelink_features` or
+  `zonelink_arenas`. Every change they make, and every change of who they
+  are, is in the public log by name; a transfer removes them all, and a
+  co-mod can always step down.
 - **The log is public.** Pitches, owners, decisions and reasons are shown
   to everyone, so a site SHOULD tell a player so before they request, and
   staff SHOULD write reasons fit to be read by the player.
@@ -2343,6 +2458,26 @@ it can check for itself.
   configuration, or denies those keys too.
 
 ## Changes
+
+- **0.10.0** — [Co-moderators](#co-moderators): an owner names up to
+  `CoModsMax` (default 5, 0–16) players who look after the arena with
+  them, with `add_arena_comod` and `remove_arena_comod`. A co-mod of an
+  `active` record may use `set_arena_settings`,
+  `set_arena_feature_settings`, `list_bots`, `set_bots`, `arena_content`
+  and the arena's read ops, as the owner may and under the same rules, and
+  nothing that uploads, installs or removes a feature, or changes the
+  record. A co-mod may remove themselves. Records gain `comods`, left out
+  when empty; `list_my_arenas` gains `helping`, left out when empty; the
+  in-game group `arenacomod`; the argument `player`; the code
+  `not_comod`; the `limit` `comods`; and the `changed` kind `comods`, so a
+  co-mod change is a `changed` event that 0.6 and later sites already
+  accept. `add_arena_comod` counts towards `WritesPerMinute`;
+  `remove_arena_comod` does not. `transfer_arena` removes the co-mods.
+  `zone_info`'s `ops` lists the two new ops after `transfer_arena`, and its
+  `arenas` has `comods_max`. Vectors
+  in `comods.json`; the `zone_info` vectors list the new ops. A minor
+  version: a 0.9 site ignores the new ops, members and kind, and a 0.9 zone
+  has no co-mods.
 
 - **0.9.0** — [Pack choices](#settings) from feature-bundle 0.5.0 are
   settings of a feature, under the rules of [Settings](#settings) and
