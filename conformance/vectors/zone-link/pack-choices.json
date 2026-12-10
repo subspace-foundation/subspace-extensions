@@ -1,7 +1,7 @@
 {
   "$schema": "../../schema/vectors.schema.json",
   "spec": "zone-link",
-  "spec_version": "0.14.0",
+  "spec_version": "0.15.0",
   "description": "Pack choices: a feature's layout as a setting, and the feature.layout key the zone writes to the pack's store.",
   "cases": [
     {

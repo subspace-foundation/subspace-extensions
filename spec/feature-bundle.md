@@ -961,7 +961,7 @@ result that says it is invalid. So this page defines no error codes.
   at most 8 pack choices. An arena's owner may set one when `[owner]` names
   it, a `path` narrowed by `min` and `max`. The zone writes its value to the
   pack's store as `feature.<key>` ([zone link](zone-link.md#pack-choices-in-the-store)
-  from 0.14.0, [pack settings](pack-settings.md#zone-keys) from 0.3.0), so
+  from 0.15.0, [pack settings](pack-settings.md#zone-keys) from 0.3.0), so
   a pack with no module, a time trial say, can take its course from the
   arena's owner. `parse_feature` gives `{ "type" }` and `{ "type", "min",
   "max" }` for them. Bundles of 0.6.0 read the same.
