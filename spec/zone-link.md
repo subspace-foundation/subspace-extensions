@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.12.0
+version: 0.13.0
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link]
 errors: [malformed, oversize, unknown_type]
@@ -1844,6 +1844,21 @@ for that module only, and replaces a map region of that name. So an owner
 can mark a flag base or a goal on any map, their own included, without
 writing regions into it.
 
+Since 0.13.0 the same goes for each name in a stage of a `staged_regions`
+setting that `[owner]` names (feature-bundle 0.6.0). A stage is split at
+`,` as its type says, except that a name beginning `rect:` runs to the
+third `,` after it: `rect:` and its four numbers are one name, with the
+form above, no spaces inside it. So `rect:0,0,9,9, gate; rect:40,40,49,49`
+is two stages, the first a rectangle and the region `gate`, the second a
+rectangle. Spaces around a whole name are ignored, as around any name. A
+value that does not split that way, or with a `rect:` name that lacks the
+form, is `invalid`; so is a stage with the same rectangle twice, as with
+any name twice. When the module reads the setting, the zone gives the arena
+a region named `<module id>:<key>:<stage>:<n>` for each rectangle, `<stage>`
+the stage's place in the value and `<n>` the name's place in its stage, both
+counted from 1, and gives the module that name in its place. In the example
+the module reads `[["<module id>:<key>:1:1", "gate"], ["<module id>:<key>:2:1"]]`.
+
 #### Owner feature entries
 
 An **owner feature entry** is what an owner sees of one of their arena's
@@ -2480,6 +2495,17 @@ it can check for itself.
   configuration, or denies those keys too.
 
 ## Changes
+
+- **0.13.0** — A `staged_regions` setting that `[owner]` names
+  (feature-bundle 0.6.0) takes [rectangles](#owner-feature-settings) as
+  names in its stages, as a `region` setting does: a name beginning `rect:`
+  runs to the third `,` after it, and the zone gives each rectangle a
+  region named `<module id>:<key>:<stage>:<n>`, both counted from 1. So an
+  owner can set staged spawns on any map. No new ops, members or codes: a
+  0.12 zone refuses a rectangle in a stage as `invalid`, and a 0.12 site
+  sends none. No new vectors: the zone-link vectors install only signed
+  bundles, and none of the signed fixtures has a staged setting; the
+  feature-bundle vectors cover the `[owner]` side.
 
 - **0.12.0** — Bots' [senses](bots.md#senses) (bots 0.4.0): a [bot
   entry](#bot-entries) has `senses` unless the bot has the arena's default;

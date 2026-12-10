@@ -1,7 +1,7 @@
 ---
 id: feature-bundle
 title: Feature bundles
-version: 0.5.0
+version: 0.6.0
 status: draft
 ops: [parse_feature, check_feature, resolve, migrate, verify_signature]
 errors: []
@@ -448,14 +448,16 @@ allows, for an owner only:
 
 | Member | Type | For the types | Rule |
 |---|---|---|---|
-| `min` | integer, or for `number` integer or float | `int`, `number`, `regions`, `path`, `stops` | At least the setting's own `min`. |
-| `max` | the same | `int`, `number`, `text`, `regions`, `path`, `stops` | At most the setting's own `max`. |
+| `min` | integer, or for `number` integer or float | `int`, `number`, `regions`, `staged_regions`, `path`, `stops` | At least the setting's own `min`. |
+| `max` | the same | `int`, `number`, `text`, `regions`, `staged_regions`, `path`, `stops` | At most the setting's own `max`. |
 | `choices` | list of text | `choice` | Some of the setting's own `choices`, as it spells them, no repeats. |
 
 An empty table, `{}`, narrows nothing. A `region` setting an owner may set
 takes either the name of a region the arena's map has or a rectangle of
 tiles, as the [zone link](zone-link.md#owner-feature-settings) says; it takes
-no members. A `staged_regions` setting can never be an owner setting.
+no members. Since 0.6.0 a `staged_regions` setting may be an owner setting
+too: its `min` and `max` count stages, as its own do, and each name in a
+stage may also be a rectangle of tiles, as the zone link says.
 
 The manifest alone is checked for the shape (`bad_owner`): `[owner]` is a
 table whose only key is `settings`; `settings` is a table of at most 64
@@ -471,8 +473,7 @@ module declares, matched without regard to case, or, since 0.5.0, a [pack
 choice](#pack-choices) of the bundle, matched the same way; each member is
 allowed for the setting's type, and within its own range keys (their
 defaults when it gives none); `min` is at most `max`, also when only one is
-given and the other is the setting's own; and the setting is not
-`staged_regions`. A pack choice is a `choice` setting whose choices are the
+given and the other is the setting's own. A pack choice is a `choice` setting whose choices are the
 pack's layout ids: it takes `choices` only, each one of those ids, checked
 once the pack has been (step 13). A bundle without a module has no module
 settings, so its `[owner] settings` may name only its pack choices.
@@ -622,7 +623,6 @@ are checked in byte order of their keys and each in the order of
 - `{m} is outside the setting's own range.`
 - `min is greater than max.`
 - `"{c}" is not one of the setting's choices.`, `{c}` as written;
-- `a staged_regions setting cannot be an owner setting.`
 - since 0.5.0, for a pack choice: `{m} is not allowed for a choice
   setting.` for `min` or `max`, and `"{c}" is not one of the pack's
   layouts.`, `{c}` as written.
@@ -920,6 +920,17 @@ result that says it is invalid. So this page defines no error codes.
 
 ## Changes
 
+- **0.6.0** — A `staged_regions` setting may be an [owner](#owner) setting,
+  with `min` and `max` on how many stages, so an owner can set staged spawns
+  (an escort's attackers and defenders, say). Each name in such a stage may
+  be a rectangle of tiles, as the [zone
+  link](zone-link.md#owner-feature-settings) says from 0.13.0. The
+  `owner_mismatch` reason `a staged_regions setting cannot be an owner
+  setting.` is gone. The fixture `owner-staged.feature.zip` is now accepted,
+  with limits, and `owner-staged-range.feature.zip` is refused for a `max`
+  above 16. A 0.5 checker refuses such a bundle with `owner_mismatch`, so a
+  publisher who needs 0.5 checkers to accept it leaves the setting out of
+  `[owner]`.
 - **0.5.0** — Adds [pack choices](#pack-choices): `[pack_settings]`, whose
   one entry in this version, `layout`, is a choice among the embedded pack's
   [layouts](pack-format.md#layouts) (pack-format 0.4.0). A pack-only bundle
