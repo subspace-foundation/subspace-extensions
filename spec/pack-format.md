@@ -1,9 +1,9 @@
 ---
 id: pack-format
 title: Pack format, zone declaration, download and cache
-version: 0.3.1
+version: 0.4.0
 status: draft
-ops: [validate_manifest, validate_archive, content_hash, parse_packs_setting, personal_packs]
+ops: [validate_manifest, validate_archive, content_hash, parse_packs_setting, personal_packs, load_layouts]
 errors: []
 ---
 
@@ -98,6 +98,7 @@ not bytes.
 | `conflicts` | no | list of text | Pack ids it cannot run beside. At most 32, not its own id. Default `[]`. |
 | `cosmetic` | no | boolean | `true` if the pack only changes how players look; see [Cosmetic packs](#cosmetic-packs). Default `false`. |
 | `[files]` | in archives | table | Pack path → lower-case hex SHA-256; see [Files and hashes](#files-and-hashes). |
+| `[[layout]]` | no | list of tables | The named layouts the pack offers; see [Layouts](#layouts). |
 
 Fields this page does not define are ignored, so later versions can add them.
 `[[ship_sheet]]` tables are defined by the [ship visuals](ship-visual.md#ship-sheets)
@@ -126,6 +127,62 @@ license = "MIT"
 "sounds/clip2.wav" = "2c38a492492775ea68e4f3b70f761f664bb995e3870d82d21f14247d3f0af87c"
 "sounds/clip3.wav" = "45a898eca997314f690c10e116a6311e416d7431f861ad777beadbb84f9d1fab"
 ```
+
+### Layouts
+
+Since 0.4.0. A pack that draws a game's HUD can offer a few ready-made
+**layouts** of it, for example `classic`, `minimal` and `big-score`, so a
+zone picks one from a list instead of editing a layout format. The pack's
+scripts draw each layout; the manifest names them, for catalogues, tools and
+the pages that let a zone pick one:
+
+```toml
+[[layout]]
+id = "classic"
+name = "Classic"
+description = "Score at the top, flag carriers on the radar."
+
+[[layout]]
+id = "big-score"
+name = "Big score"
+description = "The score large in the middle, for watching from far away."
+```
+
+| Field | Type | Rule |
+|---|---|---|
+| `id` | text | 1–32 of `a`–`z`, `0`–`9`, `_`, `-`. No two layouts of a pack share one. |
+| `name` | text | 1–64 characters, shown to whoever picks a layout. |
+| `description` | text | 1–280 characters. |
+
+- A pack offers 1–16 layouts. **The first is the pack's default**: the one
+  it draws when nothing has picked another, and whenever what was picked is
+  not one of its layouts.
+- Each layout is checked in order, its fields in the order of the table
+  above, and the first problem is reported as in [Validation
+  messages](#validation-messages), with the codes below. A field this page
+  does not define is ignored.
+- **A `[[layout]]` that breaks a rule does not make the pack invalid.** The
+  pack offers no layouts at all, as if it had none, and draws its own
+  default. A tool SHOULD show the problem to the pack's author.
+  `validate_manifest` and `validate_archive` do not report layouts.
+- How a zone picks a layout, and how the pack learns which, are for other
+  pages. A layout is the pack's own code and art: picking one never gives a
+  zone a way to change what the pack draws beyond choosing among them.
+
+| Code | Message |
+|---|---|
+| `layout_type` | layout must be a list of tables, each with the text fields id, name and description. |
+| `layout_count` | layout must list 1 to 16 layouts. |
+| `layout_missing` | layout {i} is missing the field "{f}". |
+| `layout_id` | layout {i} id "{v}" is not valid: use lowercase letters, digits, "_" or "-" (at most 32). |
+| `layout_length` | layout {i} {f} must be {lo} to {hi} characters long. |
+| `layout_duplicate` | layout {i} id "{v}" is already used by an earlier layout. |
+
+`{i}` is the layout's place in the list, from 1. `where` is `layout` for the
+first two codes and `layout.{i}.{f}` otherwise (`layout.{i}.id` for
+`layout_duplicate`). A field of the wrong type, or a `layout` that is not a
+list of tables, is `layout_type`, with `where` `layout`. The list's length is
+checked before its entries.
 
 ### Cosmetic packs
 
@@ -532,6 +589,13 @@ cannot add, require or remove one. A zone's own packs stay the zone's choice.
   (the zone offers a pack with that id) or `duplicate` (an earlier entry has
   that id). When more than one applies, the first in that order is given.
 
+- **`load_layouts`** — input `{ "layout" }`: the manifest's `layout` value
+  as JSON (a list of objects for `[[layout]]`), or `null` for a manifest
+  without one. Result `{ "layouts": [ { "id", "name", "description" } ],
+  "problem": null }` in the manifest's order, or `{ "layouts": [], "problem":
+  { "code", "where", "message" } }` when the table breaks a rule. A manifest
+  without `layout` gives no layouts and no problem.
+
 Validation never fails as an operation: a bad manifest or archive is a valid
 result that says it is invalid. So this page defines no error codes.
 
@@ -556,6 +620,9 @@ result that says it is invalid. So this page defines no error codes.
   decoders.
 - A player can always turn off cosmetic packs, so a zone cannot use one to
   force looks on players who do not want them.
+- Layouts are names in a manifest, and the code that draws them is the
+  pack's, checked like the rest of it. Picking a layout chooses among what
+  the pack's author wrote; it carries no code or format of its own.
 - Signing is not in this version. A later version may add a signature over the
   content hash.
 - Personal packs come from the player's own disk, but are checked and
@@ -565,6 +632,13 @@ result that says it is invalid. So this page defines no error codes.
 
 ## Changes
 
+- **0.4.0** — Adds the optional `[[layout]]` manifest table and
+  [layouts](#layouts): the named, ready-made layouts a HUD pack offers, the
+  first being its default, with their limits, the `layout_*` codes and the
+  `load_layouts` operation. A `[[layout]]` that breaks a rule leaves the pack
+  valid and offering no layouts. Additive: a reader of 0.3 ignores the
+  table, as it ignores any field it does not define, and `validate_manifest`
+  and `validate_archive` results are unchanged.
 - **0.3.1** — Says which API 2 game state a [cosmetic pack](#cosmetic-packs)
   should not use, and that the `visible_players()` fields describing what is
   drawn on screen are not among it. No change to behaviour or vectors.
