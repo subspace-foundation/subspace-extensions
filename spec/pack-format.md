@@ -1,9 +1,9 @@
 ---
 id: pack-format
 title: Pack format, zone declaration, download and cache
-version: 0.4.0
+version: 0.5.0
 status: draft
-ops: [validate_manifest, validate_archive, content_hash, parse_packs_setting, personal_packs, load_layouts]
+ops: [validate_manifest, validate_archive, content_hash, parse_packs_setting, personal_packs, load_layouts, stock_sheets]
 errors: []
 ---
 
@@ -99,6 +99,7 @@ not bytes.
 | `cosmetic` | no | boolean | `true` if the pack only changes how players look; see [Cosmetic packs](#cosmetic-packs). Default `false`. |
 | `[files]` | in archives | table | Pack path → lower-case hex SHA-256; see [Files and hashes](#files-and-hashes). |
 | `[[layout]]` | no | list of tables | The named layouts the pack offers; see [Layouts](#layouts). |
+| `[stock_sheets]` | no | table | The game's standard images the pack replaces; see [Stock sheets](#stock-sheets). |
 
 Fields this page does not define are ignored, so later versions can add them.
 `[[ship_sheet]]` tables are defined by the [ship visuals](ship-visual.md#ship-sheets)
@@ -210,6 +211,96 @@ describe the ships and name labels drawn on screen, which is what a cosmetic
 pack decorates, so it may read them; [name effects](name-effects.md) do.
 
 A client that does not know the field ignores it, as any unknown field.
+
+### Stock sheets
+
+Since 0.5.0. A pack can replace the game's standard images, the **stock
+sheets** (ships, bombs, explosions, the flag and so on), on the screen of
+the player whose client runs it. A zone's level files can already do this
+for everyone in an arena; this lets a pack do it too, and lets a player do
+it for themselves with a [personal pack](#personal-packs). The manifest
+names each replacement:
+
+```toml
+[stock_sheets]
+ship3 = "assets/graphics/ship3.png"
+bombs = "assets/graphics/heavy-bombs.bmp"
+```
+
+Each key is a stock sheet's name, and each value is the pack path of the
+image that replaces it. Only the images the table names replace anything, so
+a pack that holds `assets/graphics/bombs.png` for its own scripts to draw
+changes no stock sheet.
+
+**The sheets and their sizes.** A replacement MUST be exactly its sheet's
+size, in pixels, so that every frame lands where the game expects it:
+
+| Sheet | Width × height | Sheet | Width × height |
+|---|---|---|---|
+| `ships` | 360 × 1152 | `explode2` | 320 × 880 |
+| `ship1` … `ship8` | 360 × 144 | `empburst` | 400 × 160 |
+| `bullets` | 20 × 50 | `warp` | 288 × 144 |
+| `bombs` | 160 × 208 | `exhaust` | 304 × 32 |
+| `mines` | 160 × 128 | `trail` | 160 × 80 |
+| `shrapnel` | 80 × 48 | `rocket` | 312 × 48 |
+| `prizes` | 160 × 16 | `repel` | 480 × 192 |
+| `explode0` | 112 × 16 | `shield` | 160 × 16 |
+| `explode1` | 288 × 288 | `super` | 160 × 16 |
+| `powerb` | 160 × 48 | `over1` | 240 × 32 |
+| `goal` | 144 × 32 | `over2` | 320 × 96 |
+| `flag` | 160 × 32 | `over3` | 240 × 32 |
+| `warppnt` | 160 × 16 | `over4` | 480 × 192 |
+| `wall` | 160 × 32 | `over5` | 320 × 480 |
+| `gradient` | 14 × 8 | | |
+
+Some sheets share a size, `flag` and `wall` for one. The key says which is
+meant, never the size.
+
+**Each entry is checked on its own**, in the byte order of the keys, and one
+that breaks a rule is ignored. The client tells the player which pack, which
+sheet and why, with the codes below. **An entry that breaks a rule does not
+make the pack invalid**, and the pack's other entries still apply.
+`validate_manifest` and `validate_archive` do not report stock sheets.
+
+| Code | Message |
+|---|---|
+| `sheet_type` | stock_sheets must be a table of text values. |
+| `sheet_unknown` | stock_sheets.{k} is not a stock sheet. |
+| `sheet_path` | stock_sheets.{k} must be a pack path under assets/ ending .png, .bmp or .bm2. |
+| `sheet_missing` | stock_sheets.{k} names {v}, which is not in the pack. |
+| `sheet_size` | stock_sheets.{k} must be a {w}×{h} image. |
+
+`{k}` is the key and `{v}` the value. A `stock_sheets` that is not a table
+is `sheet_type` and replaces nothing; so is a table with a value that is not
+text, and then only that entry is ignored. The rules apply in the order of
+the table: the key, then the path (as under [Paths](#paths), with one of the
+three extensions), then that the file is in `[files]`, then that it is an
+image of the sheet's size. An image that does not decode is `sheet_size`.
+
+**Only the player who runs the pack sees it.** A replacement changes what is
+drawn on that player's own screen and nothing else. It sends nothing to the
+zone, and every other player keeps seeing the stock sheets, or the zone's
+own replacements, exactly as before. For a personal pack, that means only
+the player wearing it.
+
+**The zone decides about personal packs.** A personal pack's replacements
+apply only while the pack runs, which is offline or in a zone whose
+`CAPS_ACK` grants [`personal_packs`](#personal-packs). A zone that grants
+nothing, which is every zone by default, shows its players the stock sheets
+and its own replacements only.
+
+**Which replacement is drawn.** For each sheet, the first of these that
+replaces it:
+
+1. a running personal pack, the first in the byte order of entry names, as
+   [`personal_packs`](#operations) orders them;
+2. the zone's level files;
+3. a pack the zone offered, the first in `CAPS_ACK` order;
+4. the stock sheet.
+
+A replacement from a [cosmetic pack](#cosmetic-packs) is drawn only while
+"Show cosmetics" is on. A pack whose only purpose is to replace stock sheets
+SHOULD set `cosmetic = true`, so that the player can see the plain game.
 
 ### Compatibility gates
 
@@ -484,7 +575,8 @@ the server keeps the player out of that arena; the connection stays up.
 
 A **personal pack** is one the player adds to their own client, rather than
 one a zone offers. Players use them to change their own game: a waypoint
-marker, a menu, a different HUD. A zone decides whether they may run there,
+marker, a menu, a different HUD, the look of the ships ([stock
+sheets](#stock-sheets)). A zone decides whether they may run there,
 and the default is no.
 
 **Where they come from.** A client MAY load personal packs from a folder in
@@ -596,6 +688,24 @@ cannot add, require or remove one. A zone's own packs stay the zone's choice.
   { "code", "where", "message" } }` when the table breaks a rule. A manifest
   without `layout` gives no layouts and no problem.
 
+- **`stock_sheets`** — input `{ "zone_files", "zone_packs", "personal" }`.
+  `zone_files` lists the stock sheets the zone's level files replace.
+  `zone_packs` lists the packs the zone's `CAPS_ACK` offered, in that order,
+  and `personal` the personal packs that run (as `personal_packs` decides),
+  in any order. Each pack is `{ "source", "stock_sheets", "images" }`:
+  `source` is its `pack_id` for a zone pack and its entry name for a
+  personal pack, `stock_sheets` is the manifest's value as JSON or `null`
+  without one, and `images` maps each path in `[files]` to its
+  `{ "width", "height" }`, or to `null` when it is not an image that
+  decodes. Result `{ "sheets": { sheet: { "from", "source", "path" } },
+  "ignored": [ { "source", "sheet", "code", "message" } ] }`. `from` is
+  `personal`, `zone_files` or `zone_pack`; for `zone_files`, `source` and
+  `path` are `null`. A sheet nothing replaces is absent. `ignored` lists
+  every entry that broke a rule, personal packs first in the byte order of
+  their names, then zone packs in order, each pack's entries in the byte
+  order of their keys; `sheet` is `null` for a `sheet_type` of the whole
+  table.
+
 Validation never fails as an operation: a bad manifest or archive is a valid
 result that says it is invalid. So this page defines no error codes.
 
@@ -629,9 +739,26 @@ result that says it is invalid. So this page defines no error codes.
   sandboxed like any other pack: a pack the player was given by someone else
   is untrusted input. They cannot reach the zone, and the zone cannot see
   them.
+- A [stock sheet](#stock-sheets) replacement changes only the screen of the
+  player who runs the pack, and draws nothing the game does not already
+  draw for that player; other players see what they saw before. An
+  operator who does not want players restyling, say, mines for themselves
+  leaves `personal_packs` off, which is the default. A narrower scope for
+  personal packs is the way to allow some replacements and not others.
+- A replacement must be exactly its sheet's size, so a pack cannot make a
+  sheet's frames land anywhere the game does not expect.
 
 ## Changes
 
+- **0.5.0** — Adds the optional `[stock_sheets]` manifest table and
+  [stock sheets](#stock-sheets): a pack, a personal pack included, replaces
+  the game's standard images on the screen of the player who runs it, at
+  their exact sizes, with the `sheet_*` codes and the `stock_sheets`
+  operation. A personal pack's replacements apply only where personal packs
+  run, and come before the zone's own; an entry that breaks a rule is
+  ignored and leaves the pack valid. Additive: a reader of 0.4 ignores the
+  table, and `validate_manifest` and `validate_archive` results are
+  unchanged.
 - **0.4.0** — Adds the optional `[[layout]]` manifest table and
   [layouts](#layouts): the named, ready-made layouts a HUD pack offers, the
   first being its default, with their limits, the `layout_*` codes and the

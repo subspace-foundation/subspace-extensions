@@ -1,0 +1,717 @@
+{
+  "$schema": "../../schema/vectors.schema.json",
+  "spec": "pack-format",
+  "spec_version": "0.5.0",
+  "description": "Which stock sheets packs replace, and the entries they ignore.",
+  "cases": [
+    {
+      "id": "personal-replaces-stock",
+      "description": "A personal pack replaces ship3 offline; nothing else is replaced.",
+      "section": "stock-sheets",
+      "op": "stock_sheets",
+      "input": {
+        "zone_files": [],
+        "zone_packs": [],
+        "personal": [
+          {
+            "source": "my-ships.zip",
+            "stock_sheets": {
+              "ship3": "assets/graphics/ship3.png"
+            },
+            "images": {
+              "assets/graphics/ship3.png": {
+                "width": 360,
+                "height": 144
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "ok": {
+          "sheets": {
+            "ship3": {
+              "from": "personal",
+              "source": "my-ships.zip",
+              "path": "assets/graphics/ship3.png"
+            }
+          },
+          "ignored": []
+        }
+      }
+    },
+    {
+      "id": "no-table-no-change",
+      "description": "Packs without the table, or with an empty one, replace nothing.",
+      "section": "stock-sheets",
+      "op": "stock_sheets",
+      "input": {
+        "zone_files": [],
+        "zone_packs": [
+          {
+            "source": "zone.hud",
+            "stock_sheets": null,
+            "images": {
+              "assets/graphics/bombs.png": {
+                "width": 160,
+                "height": 208
+              }
+            }
+          }
+        ],
+        "personal": [
+          {
+            "source": "empty",
+            "stock_sheets": {},
+            "images": {}
+          }
+        ]
+      },
+      "expect": {
+        "ok": {
+          "sheets": {},
+          "ignored": []
+        }
+      }
+    },
+    {
+      "id": "personal-over-zone-files",
+      "description": "A personal pack's bombs come before the zone's level files.",
+      "section": "stock-sheets",
+      "op": "stock_sheets",
+      "input": {
+        "zone_files": [
+          "bombs"
+        ],
+        "zone_packs": [],
+        "personal": [
+          {
+            "source": "heavy",
+            "stock_sheets": {
+              "bombs": "assets/b.png"
+            },
+            "images": {
+              "assets/b.png": {
+                "width": 160,
+                "height": 208
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "ok": {
+          "sheets": {
+            "bombs": {
+              "from": "personal",
+              "source": "heavy",
+              "path": "assets/b.png"
+            }
+          },
+          "ignored": []
+        }
+      }
+    },
+    {
+      "id": "zone-files-over-zone-pack",
+      "description": "The zone's level files come before a pack the zone offered.",
+      "section": "stock-sheets",
+      "op": "stock_sheets",
+      "input": {
+        "zone_files": [
+          "wall"
+        ],
+        "zone_packs": [
+          {
+            "source": "zone.walls",
+            "stock_sheets": {
+              "wall": "assets/wall.bmp",
+              "flag": "assets/flag.bmp"
+            },
+            "images": {
+              "assets/wall.bmp": {
+                "width": 160,
+                "height": 32
+              },
+              "assets/flag.bmp": {
+                "width": 160,
+                "height": 32
+              }
+            }
+          }
+        ],
+        "personal": []
+      },
+      "expect": {
+        "ok": {
+          "sheets": {
+            "flag": {
+              "from": "zone_pack",
+              "source": "zone.walls",
+              "path": "assets/flag.bmp"
+            },
+            "wall": {
+              "from": "zone_files",
+              "source": null,
+              "path": null
+            }
+          },
+          "ignored": []
+        }
+      }
+    },
+    {
+      "id": "zone-packs-in-caps-order",
+      "description": "Two zone packs replace mines; the first offered is drawn.",
+      "section": "stock-sheets",
+      "op": "stock_sheets",
+      "input": {
+        "zone_files": [],
+        "zone_packs": [
+          {
+            "source": "zone.b",
+            "stock_sheets": {
+              "mines": "assets/m.png"
+            },
+            "images": {
+              "assets/m.png": {
+                "width": 160,
+                "height": 128
+              }
+            }
+          },
+          {
+            "source": "zone.a",
+            "stock_sheets": {
+              "mines": "assets/m.png"
+            },
+            "images": {
+              "assets/m.png": {
+                "width": 160,
+                "height": 128
+              }
+            }
+          }
+        ],
+        "personal": []
+      },
+      "expect": {
+        "ok": {
+          "sheets": {
+            "mines": {
+              "from": "zone_pack",
+              "source": "zone.b",
+              "path": "assets/m.png"
+            }
+          },
+          "ignored": []
+        }
+      }
+    },
+    {
+      "id": "personal-first-by-name",
+      "description": "Two personal packs replace flag; the first by byte order of names is drawn.",
+      "section": "stock-sheets",
+      "op": "stock_sheets",
+      "input": {
+        "zone_files": [],
+        "zone_packs": [],
+        "personal": [
+          {
+            "source": "b-flags",
+            "stock_sheets": {
+              "flag": "assets/f.png"
+            },
+            "images": {
+              "assets/f.png": {
+                "width": 160,
+                "height": 32
+              }
+            }
+          },
+          {
+            "source": "a-flags.zip",
+            "stock_sheets": {
+              "flag": "assets/f.png"
+            },
+            "images": {
+              "assets/f.png": {
+                "width": 160,
+                "height": 32
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "ok": {
+          "sheets": {
+            "flag": {
+              "from": "personal",
+              "source": "a-flags.zip",
+              "path": "assets/f.png"
+            }
+          },
+          "ignored": []
+        }
+      }
+    },
+    {
+      "id": "shared-size-by-name",
+      "description": "flag and wall share a size; each image replaces the sheet its key names.",
+      "section": "stock-sheets",
+      "op": "stock_sheets",
+      "input": {
+        "zone_files": [],
+        "zone_packs": [],
+        "personal": [
+          {
+            "source": "mine",
+            "stock_sheets": {
+              "flag": "assets/one.png",
+              "wall": "assets/two.png"
+            },
+            "images": {
+              "assets/one.png": {
+                "width": 160,
+                "height": 32
+              },
+              "assets/two.png": {
+                "width": 160,
+                "height": 32
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "ok": {
+          "sheets": {
+            "flag": {
+              "from": "personal",
+              "source": "mine",
+              "path": "assets/one.png"
+            },
+            "wall": {
+              "from": "personal",
+              "source": "mine",
+              "path": "assets/two.png"
+            }
+          },
+          "ignored": []
+        }
+      }
+    },
+    {
+      "id": "wrong-size-ignored",
+      "description": "A ship1 the size of the ships sheet is ignored, and the zone's pack is drawn instead.",
+      "section": "stock-sheets",
+      "op": "stock_sheets",
+      "input": {
+        "zone_files": [],
+        "zone_packs": [
+          {
+            "source": "zone.ships",
+            "stock_sheets": {
+              "ship1": "assets/s1.png"
+            },
+            "images": {
+              "assets/s1.png": {
+                "width": 360,
+                "height": 144
+              }
+            }
+          }
+        ],
+        "personal": [
+          {
+            "source": "big",
+            "stock_sheets": {
+              "ship1": "assets/s.png"
+            },
+            "images": {
+              "assets/s.png": {
+                "width": 360,
+                "height": 1152
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "ok": {
+          "sheets": {
+            "ship1": {
+              "from": "zone_pack",
+              "source": "zone.ships",
+              "path": "assets/s1.png"
+            }
+          },
+          "ignored": [
+            {
+              "source": "big",
+              "sheet": "ship1",
+              "code": "sheet_size",
+              "message": "stock_sheets.ship1 must be a 360×144 image."
+            }
+          ]
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "undecodable-image-ignored",
+      "description": "An image that does not decode is sheet_size.",
+      "section": "stock-sheets",
+      "op": "stock_sheets",
+      "input": {
+        "zone_files": [],
+        "zone_packs": [],
+        "personal": [
+          {
+            "source": "broken",
+            "stock_sheets": {
+              "gradient": "assets/g.bmp"
+            },
+            "images": {
+              "assets/g.bmp": null
+            }
+          }
+        ]
+      },
+      "expect": {
+        "ok": {
+          "sheets": {},
+          "ignored": [
+            {
+              "source": "broken",
+              "sheet": "gradient",
+              "code": "sheet_size",
+              "message": "stock_sheets.gradient must be a 14×8 image."
+            }
+          ]
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "unknown-sheet-ignored",
+      "description": "ship9 and a name in another case are not stock sheets; the valid entry still applies.",
+      "section": "stock-sheets",
+      "op": "stock_sheets",
+      "input": {
+        "zone_files": [],
+        "zone_packs": [],
+        "personal": [
+          {
+            "source": "odd",
+            "stock_sheets": {
+              "ship9": "assets/x.png",
+              "Bombs": "assets/x.png",
+              "trail": "assets/t.png"
+            },
+            "images": {
+              "assets/x.png": {
+                "width": 160,
+                "height": 208
+              },
+              "assets/t.png": {
+                "width": 160,
+                "height": 80
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "ok": {
+          "sheets": {
+            "trail": {
+              "from": "personal",
+              "source": "odd",
+              "path": "assets/t.png"
+            }
+          },
+          "ignored": [
+            {
+              "source": "odd",
+              "sheet": "Bombs",
+              "code": "sheet_unknown",
+              "message": "stock_sheets.Bombs is not a stock sheet."
+            },
+            {
+              "source": "odd",
+              "sheet": "ship9",
+              "code": "sheet_unknown",
+              "message": "stock_sheets.ship9 is not a stock sheet."
+            }
+          ]
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "bad-path-ignored",
+      "description": "A path outside assets/, a .jpg, a parent reference and an upper-case path are ignored.",
+      "section": "stock-sheets",
+      "op": "stock_sheets",
+      "input": {
+        "zone_files": [],
+        "zone_packs": [],
+        "personal": [
+          {
+            "source": "paths",
+            "stock_sheets": {
+              "bombs": "scripts/b.png",
+              "mines": "assets/m.jpg",
+              "warp": "assets/../w.png",
+              "prizes": "assets/Prizes.png"
+            },
+            "images": {
+              "scripts/b.png": {
+                "width": 160,
+                "height": 208
+              },
+              "assets/m.jpg": {
+                "width": 160,
+                "height": 128
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "ok": {
+          "sheets": {},
+          "ignored": [
+            {
+              "source": "paths",
+              "sheet": "bombs",
+              "code": "sheet_path",
+              "message": "stock_sheets.bombs must be a pack path under assets/ ending .png, .bmp or .bm2."
+            },
+            {
+              "source": "paths",
+              "sheet": "mines",
+              "code": "sheet_path",
+              "message": "stock_sheets.mines must be a pack path under assets/ ending .png, .bmp or .bm2."
+            },
+            {
+              "source": "paths",
+              "sheet": "prizes",
+              "code": "sheet_path",
+              "message": "stock_sheets.prizes must be a pack path under assets/ ending .png, .bmp or .bm2."
+            },
+            {
+              "source": "paths",
+              "sheet": "warp",
+              "code": "sheet_path",
+              "message": "stock_sheets.warp must be a pack path under assets/ ending .png, .bmp or .bm2."
+            }
+          ]
+        }
+      },
+      "tags": [
+        "negative",
+        "security"
+      ]
+    },
+    {
+      "id": "missing-file-ignored",
+      "description": "A path that is not in [files] is ignored.",
+      "section": "stock-sheets",
+      "op": "stock_sheets",
+      "input": {
+        "zone_files": [],
+        "zone_packs": [],
+        "personal": [
+          {
+            "source": "gone",
+            "stock_sheets": {
+              "repel": "assets/repel.png"
+            },
+            "images": {}
+          }
+        ]
+      },
+      "expect": {
+        "ok": {
+          "sheets": {},
+          "ignored": [
+            {
+              "source": "gone",
+              "sheet": "repel",
+              "code": "sheet_missing",
+              "message": "stock_sheets.repel names assets/repel.png, which is not in the pack."
+            }
+          ]
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "not-a-table",
+      "description": "A stock_sheets that is not a table replaces nothing.",
+      "section": "stock-sheets",
+      "op": "stock_sheets",
+      "input": {
+        "zone_files": [],
+        "zone_packs": [
+          {
+            "source": "zone.odd",
+            "stock_sheets": [
+              "assets/a.png"
+            ],
+            "images": {
+              "assets/a.png": {
+                "width": 160,
+                "height": 208
+              }
+            }
+          }
+        ],
+        "personal": []
+      },
+      "expect": {
+        "ok": {
+          "sheets": {},
+          "ignored": [
+            {
+              "source": "zone.odd",
+              "sheet": null,
+              "code": "sheet_type",
+              "message": "stock_sheets must be a table of text values."
+            }
+          ]
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "value-not-text",
+      "description": "A value that is not text is ignored on its own; the other entries apply.",
+      "section": "stock-sheets",
+      "op": "stock_sheets",
+      "input": {
+        "zone_files": [],
+        "zone_packs": [],
+        "personal": [
+          {
+            "source": "mixed",
+            "stock_sheets": {
+              "bombs": 7,
+              "mines": "assets/m.png"
+            },
+            "images": {
+              "assets/m.png": {
+                "width": 160,
+                "height": 128
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "ok": {
+          "sheets": {
+            "mines": {
+              "from": "personal",
+              "source": "mixed",
+              "path": "assets/m.png"
+            }
+          },
+          "ignored": [
+            {
+              "source": "mixed",
+              "sheet": "bombs",
+              "code": "sheet_type",
+              "message": "stock_sheets must be a table of text values."
+            }
+          ]
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "ignored-order",
+      "description": "Ignored entries list personal packs by name, then zone packs in order, keys in byte order.",
+      "section": "stock-sheets",
+      "op": "stock_sheets",
+      "input": {
+        "zone_files": [],
+        "zone_packs": [
+          {
+            "source": "zone.z",
+            "stock_sheets": {
+              "shield": "assets/x.png"
+            },
+            "images": {}
+          }
+        ],
+        "personal": [
+          {
+            "source": "b",
+            "stock_sheets": {
+              "super": "assets/x.png",
+              "over1": "assets/x.png"
+            },
+            "images": {}
+          },
+          {
+            "source": "a",
+            "stock_sheets": {
+              "goal": "assets/x.png"
+            },
+            "images": {}
+          }
+        ]
+      },
+      "expect": {
+        "ok": {
+          "sheets": {},
+          "ignored": [
+            {
+              "source": "a",
+              "sheet": "goal",
+              "code": "sheet_missing",
+              "message": "stock_sheets.goal names assets/x.png, which is not in the pack."
+            },
+            {
+              "source": "b",
+              "sheet": "over1",
+              "code": "sheet_missing",
+              "message": "stock_sheets.over1 names assets/x.png, which is not in the pack."
+            },
+            {
+              "source": "b",
+              "sheet": "super",
+              "code": "sheet_missing",
+              "message": "stock_sheets.super names assets/x.png, which is not in the pack."
+            },
+            {
+              "source": "zone.z",
+              "sheet": "shield",
+              "code": "sheet_missing",
+              "message": "stock_sheets.shield names assets/x.png, which is not in the pack."
+            }
+          ]
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    }
+  ]
+}
