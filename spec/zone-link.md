@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.16.1
+version: 0.17.0
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link]
 errors: [malformed, oversize, unknown_type]
@@ -716,7 +716,9 @@ two and stops. Each problem stops the op at once.
    2. its `id` and `version` equal the request's: `bundle_mismatch`;
    3. since 0.8.0, its pack, if it has one, has a `pack_id` that does not
       start with `owner.`, which [owner packs](#owner-pack-ids) keep for
-      themselves: `pack_conflict`;
+      themselves; and since 0.17.0, the zone's own pack list does not list
+      that `pack_id` at another version ([One pack per id](#one-pack-per-id)):
+      `pack_conflict`;
    4. it [resolves](feature-bundle.md#resolving-against-a-zone) against the
       zone, for the scope asked: `unmet`;
    5. the settings, as [Settings](#settings) says: `bad_settings`;
@@ -1846,6 +1848,39 @@ zone stops naming it when the player leaves, and adds nothing more for
 them. A pack that the zone's defaults or a staff arena list is offered as
 any pack is.
 
+Since 0.17.0 the zone never offers an arena-only pack whose `pack_id` its
+own pack list offers, at any version ([One pack per id](#one-pack-per-id)):
+players in that arena keep the zone-wide one. The rule applies whenever the
+zone would offer the pack, so once its own list stops offering that id, the
+arena's pack is offered again.
+
+#### One pack per id
+
+Since 0.17.0. A session's [pack list](extension-packet.md#pack_list-s2c-0x17)
+holds the zone's own packs from login and can never lose an entry, and a
+client runs every pack on its list. So a second pack with the same
+`pack_id` would run beside the first: an arena cannot take the zone's pack
+away for its players, only keep a second one from being offered. The
+**zone's own pack list** is the list of packs its configuration offers to
+every player (in `oss-server`, global `[Packs]`), without the entries the
+zone adds for installed features' packs.
+
+- `checking` refuses a feature whose pack has a `pack_id` that the zone's
+  own pack list has at another version, with `pack_conflict`: for
+  `install_feature`, `update_feature`, `check_feature`, and
+  `install_arena_feature` of a feature that is not installed yet. The
+  message says both versions. The operator takes the entry off the zone's
+  list, or installs the version of the feature whose pack matches.
+- The same `pack_id` at the same version is no conflict: the zone already
+  serves that archive, and the feature uses it.
+- The entry a zone added for an installed feature's pack is not on its own
+  list, so an update that brings that pack at a new version is not
+  refused because of it.
+- An [arena-only pack](#arena-only-packs) whose `pack_id` the zone's own
+  list offers is never offered, as above. A zone whose configuration
+  already lists both, because it was written by hand or before 0.17.0,
+  gives its players one copy: the zone's own.
+
 #### Who may use the owner feature ops
 
 - `install_arena_feature` and `set_arena_feature_settings`: the owner of
@@ -2467,7 +2502,7 @@ Errors in `res` and the handshake, carried in [error objects](#error-objects):
 | `invalid_pack` | A fetched pack fails its archive checks; `check` says how. |
 | `has_scripts` | The pack has scripts; an owner pack may not. |
 | `not_cosmetic` | The pack's manifest does not say `cosmetic = true`. |
-| `pack_conflict` | The arena lists another pack with that id, or the zone serves a different archive under that name. Since 0.8.0 also a pack id that breaks the [owner pack id](#owner-pack-ids) rule: a feature's pack that starts with `owner.`, or an owner pack that does not start with its own arena's `owner.<arena>.`. |
+| `pack_conflict` | The arena lists another pack with that id, or the zone serves a different archive under that name. Since 0.8.0 also a pack id that breaks the [owner pack id](#owner-pack-ids) rule: a feature's pack that starts with `owner.`, or an owner pack that does not start with its own arena's `owner.<arena>.`. Since 0.17.0 also a feature's pack whose id the zone's own pack list has at another version ([One pack per id](#one-pack-per-id)). |
 | `no_such_file` | The arena has no owner file of that name. |
 | `owner_route_removed` | An owner sent a feature op; since 0.5.0 owners use the [owner feature ops](#owner-features). |
 | `not_for_owners` | The bundle has no `[owner]` table, so its publisher does not allow owners to install it. |
@@ -2581,7 +2616,11 @@ The vectors drive seven pure functions, so a harness needs no network.
 
   A feature op case may also have `owner_may` (`"none"` when absent) and
   `owner_list` (`[]` when absent), the zone's [`OwnerMay` and
-  `OwnerList`](#who-may-change-features), and `records`, below.
+  `OwnerList`](#who-may-change-features), and `records`, below. Since
+  0.17.0 it may also have `zone_packs`, the zone's [own pack
+  list](#one-pack-per-id): `{"required": [...], "optional": [...]}`, each
+  entry `"<pack_id> <version>"` (both `[]` when absent). The zone serves
+  those packs; they are not features.
 
   For an [arena op](#arena-ownership), and for `zone_info` when `scopes`
   include `arenas`, the input also has:
@@ -2826,6 +2865,18 @@ it can check for itself.
   configuration, or denies those keys too.
 
 ## Changes
+
+- **0.17.0** — [One pack per id](#one-pack-per-id). `checking` refuses a
+  feature whose pack the zone's own pack list has at another version
+  (`pack_conflict`, step 3), and a zone never offers an
+  [arena-only pack](#arena-only-packs) whose id its own list offers. Before
+  this, a player entering such an arena got both packs, and clients ran
+  both. The same version is no conflict, and neither is the entry the
+  zone added for an installed feature's earlier version. A 0.16 zone
+  installs such a feature and offers both. Feature op cases may have
+  `zone_packs`. New vectors in `one-pack.json`. The offer rule has no
+  vectors, as arena-only packs have had none since 0.5.0: no vector op
+  models what a session is offered.
 
 - **0.16.1** — A vector fixed, no change in behaviour: in `pack-choices`,
   `map-configure-path`'s value has its spaces inside it, not at either end,
