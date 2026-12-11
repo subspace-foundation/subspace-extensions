@@ -1,7 +1,7 @@
 ---
 id: feature-bundle
 title: Feature bundles
-version: 0.7.1
+version: 0.8.0
 status: draft
 ops: [parse_feature, check_feature, resolve, migrate, verify_signature]
 errors: []
@@ -465,7 +465,9 @@ It has one key:
 |---|---|---|
 | `settings` | table | Setting key → a table of limits, at most 64 entries. The settings an owner may set; every other setting keeps what the zone gives it. Default `{}`: the owner may install the feature and set nothing. |
 
-Each key is a setting key, 1–64 of letters, digits and `_`, and no two
+Each key is a setting key, 1–64 of letters, digits and `_`, or, since
+0.8.0, `look.` and the key of one of the pack's [look
+settings](pack-format.md#look-settings) (`look.team_colors`), and no two
 differ only in case. Each value is a table with any of these members, which
 narrow what the module's [settings schema](lua-server-api.md#settings-schema)
 allows, for an owner only:
@@ -485,8 +487,8 @@ stage may also be a rectangle of tiles, as the zone link says.
 
 The manifest alone is checked for the shape (`bad_owner`): `[owner]` is a
 table whose only key is `settings`; `settings` is a table of at most 64
-entries; each key is a setting key and not a second spelling of an earlier
-one; each value is a table whose only members are `min`, `max` and
+entries; each key is a setting key, or `look.` and 1–24 of letters, digits and
+`_`, and not a second spelling of an earlier one; each value is a table whose only members are `min`, `max` and
 `choices`, with `min` and `max` numbers and `choices` a list of 1–32 texts,
 each 1–32 characters, no repeats. Entries are checked in byte order of their
 keys, and within one in the order `min`, `max`, `choices`.
@@ -503,7 +505,20 @@ given and the other is the setting's own. A `layout` pack choice is a
 (step 13). Since 0.7.0 a `point` pack choice is a `point` setting and takes
 no members, and a `path` pack choice is a `path` setting whose own `min`
 and `max` are its entry's: it takes `min` and `max`. A bundle without a module has no module
-settings, so its `[owner] settings` may name only its pack choices.
+settings, so its `[owner] settings` may name only its pack choices and,
+since 0.8.0, its pack's look settings.
+
+Since 0.8.0 a key `look.<key>` names a look setting of the bundle's pack,
+`<key>` matched without regard to case, and is checked once the pack has
+been (step 13), against the pack's manifest: the pack declares that setting;
+`choices` is allowed only for a `choice` setting, each one of its choices'
+ids, and for a `variant` setting, each the id of a variant of its set
+`from`; `min` and `max` only for an `int`, `number` or `scale` setting,
+within the setting's own (their defaults when it gives none); `min` is at
+most `max`, as above. Every other type takes no members: an owner may set
+it, or not. A `per_team` setting's limits hold for each team's value. The
+zone's operator may still keep owners from setting `text` settings
+([`OwnerLookText`](zone-link.md#who-may-change-features)).
 
 `[migrate]` does not change `[owner]`: each version names its own owner
 settings, by its own keys.
@@ -548,11 +563,13 @@ Publishers' tools, catalogues and zones all apply the same checks.
        equal (`module_pack_mismatch`);
     6. since 0.4.0, `[owner] settings` fit the module's settings, as
        [Owner](#owner) says (`owner_mismatch`), the entries that name a
-       pack choice aside;
+       pack choice aside, and since 0.8.0, when the bundle has a pack, those
+       whose key starts with `look.`, without regard to case;
     7. since 0.5.0, no module setting has the key of a pack choice
        (`pack_setting_clash`).
 12. Since 0.4.0, without a module, `[owner] settings` names nothing but
-    pack choices (`owner_mismatch`).
+    pack choices and, since 0.8.0 when the bundle has a pack, keys that
+    start with `look.` (`owner_mismatch`).
 13. With a pack:
     1. the archive's SHA-256 equals `pack.sha256` (`pack_hash`);
     2. the archive passes the pack format's [archive checks](pack-format.md#archive-checks)
@@ -568,7 +585,11 @@ Publishers' tools, catalogues and zones all apply the same checks.
        `from = "layouts"`, in byte order of the keys, the pack offers
        layouts (`no_layouts`);
     5. since 0.5.0, the `[owner] settings` entries that name a pack choice
-       fit it, as [Owner](#owner) says (`owner_mismatch`).
+       fit it, as [Owner](#owner) says (`owner_mismatch`);
+    6. since 0.8.0, the `[owner] settings` entries whose key starts with
+       `look.` fit the pack's look settings, as [Owner](#owner) says
+       (`owner_mismatch`). A pack whose `[[setting]]` the pack format
+       refused has failed step 2.
 
 The order makes a cheap problem show before an expensive one, and the hash
 before anything in the pack is read.
@@ -654,7 +675,10 @@ are checked in byte order of their keys and each in the order of
   setting.` for `min` or `max`, and `"{c}" is not one of the pack's
   layouts.`, `{c}` as written; since 0.7.0, for a `point` or `path` pack
   choice, the messages above with `{t}` `point` or `path`, the path's own
-  range being its entry's `min` and `max`.
+  range being its entry's `min` and `max`;
+- since 0.8.0, for a `look.` key: `the pack has no such look setting.`, the
+  messages above with `{t}` the look setting's type, and for a `variant`
+  setting `"{c}" is not a variant of the set "{s}".`, `{s}` its `from`.
 
 For a bundle without a module, `{k}` is the first key in byte order that is
 not a pack choice, and `{d}` is `the module has no such setting.` For
@@ -955,6 +979,15 @@ result that says it is invalid. So this page defines no error codes.
   `feature.toml` and the embedded pack included.
 
 ## Changes
+
+- **0.8.0** — `[owner] settings` may name a pack's [look
+  settings](pack-format.md#look-settings) (pack-format 0.5.0) as
+  `look.<key>`: an owner may then set them in their arena, a `choice` or
+  `variant` narrowed by `choices` (ids), an `int`, `number` or `scale` by
+  `min` and `max`. They are checked against the pack as step 13.6
+  (`owner_mismatch`, with the reasons `the pack has no such look setting.`
+  and `"{c}" is not a variant of the set "{s}".`). A 0.7 checker refuses a
+  `look.` key as `bad_owner`, so a bundle that uses it needs a 0.8 zone.
 
 - **0.7.1** — Two vectors fixed, no change in behaviour: in
   `pack-settings`, `map-path-max-text` writes the string `"8"` bare in its
