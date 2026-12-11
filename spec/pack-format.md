@@ -1,9 +1,9 @@
 ---
 id: pack-format
 title: Pack format, zone declaration, download and cache
-version: 0.4.0
+version: 0.5.0
 status: draft
-ops: [validate_manifest, validate_archive, content_hash, parse_packs_setting, personal_packs, load_layouts]
+ops: [validate_manifest, validate_archive, content_hash, parse_packs_setting, personal_packs, load_layouts, load_look, read_look_value]
 errors: []
 ---
 
@@ -99,6 +99,8 @@ not bytes.
 | `cosmetic` | no | boolean | `true` if the pack only changes how players look; see [Cosmetic packs](#cosmetic-packs). Default `false`. |
 | `[files]` | in archives | table | Pack path → lower-case hex SHA-256; see [Files and hashes](#files-and-hashes). |
 | `[[layout]]` | no | list of tables | The named layouts the pack offers; see [Layouts](#layouts). |
+| `[[variant]]` | no | list of tables | The pack's art, sound and font variants; see [Look](#look). |
+| `[[setting]]` | no | list of tables | The pack's look settings; see [Look](#look). |
 
 Fields this page does not define are ignored, so later versions can add them.
 `[[ship_sheet]]` tables are defined by the [ship visuals](ship-visual.md#ship-sheets)
@@ -183,6 +185,222 @@ first two codes and `layout.{i}.{f}` otherwise (`layout.{i}.id` for
 `layout_duplicate`). A field of the wrong type, or a `layout` that is not a
 list of tables, is `layout_type`, with `where` `layout`. The list's length is
 checked before its entries.
+
+### Look
+
+Since 0.5.0. A pack can declare its **look**: the knobs a zone's staff, an
+arena's owner and, for readability, a player may turn to restyle it without a
+new version. The knobs are **look settings**, `[[setting]]`, and the art,
+sound and font they switch between are **variants**, `[[variant]]`: folders
+of files the pack already carries. A change of look is a change of values,
+never of files, so it reaches players live and costs no download.
+
+```toml
+[[variant]]
+set = "banner"
+id = "classic"
+name = "Classic"
+dir = "assets/banners/classic"
+preview = "assets/banners/classic/preview.png"
+
+[[variant]]
+set = "banner"
+id = "neon"
+name = "Neon"
+description = "Thin glowing lines."
+dir = "assets/banners/neon"
+
+[[setting]]
+key = "team_colors"
+type = "color"
+name = "Team colours"
+group = "Colours"
+per_team = 4
+player = true
+default = ["#F5D04A", "#4AA8F5", "#E8503A", "#5BD49A"]
+
+[[setting]]
+key = "banner"
+type = "variant"
+from = "banner"
+name = "Banner style"
+group = "Banners"
+
+[[setting]]
+key = "capture_text"
+type = "text"
+max = 32
+tokens = ["team", "player"]
+default = "{team} CAPTURES!"
+name = "Capture text"
+group = "Banners"
+```
+
+- **What a look can and cannot do.** A look setting is data that the client
+  checks before the pack sees it. It chooses among what the pack's own code
+  and files already draw and play; it runs nothing and adds no file. A pack's
+  drawing stays bound by its [draw cost](lua-client-api.md#draw-cost) and its
+  drawing calls whatever its look.
+- **Where values come from.** This page defines the tables, their values and
+  their text forms. How a zone stores a look's values for an arena and sends
+  them to players is for the [pack settings](pack-settings.md) page; how a
+  pack reads them, and a player's own overrides, is for the
+  [client API](lua-client-api.md). Who among a zone's staff and an arena's
+  owner may set which, for a pack a feature brings, is the feature's
+  [`[owner]`](feature-bundle.md#owner).
+- **A bad table does not make the pack invalid.** As with
+  [layouts](#layouts), a `[[variant]]` that breaks a rule leaves the pack with
+  no variants, and a `[[setting]]` that breaks one leaves it with no look
+  settings: the pack runs on its own defaults. The two tables are checked
+  separately, `[[variant]]` first, and the settings are checked against the
+  variants that were loaded, none if `[[variant]]` was refused. Each table's
+  first problem is reported as in [Validation messages](#validation-messages),
+  with the codes below. A tool SHOULD show them to the pack's author.
+  `validate_manifest` and `validate_archive` do not report them.
+- **Types first.** Each table is checked first for its shape: a list of
+  tables, and each field this page defines for it of the right type, text,
+  `true or false`, a whole number or a table as the tables below say. A
+  field of a type's own, `default` and the range keys, is checked with its
+  setting. Then the list's length, then each entry in order, its fields in
+  the order of the tables below. A field this page does not define is
+  ignored.
+
+#### Variants
+
+| Field | Type | Rule |
+|---|---|---|
+| `set` | text | The set the variant belongs to: 1–24 of `a`–`z`, `0`–`9` and `_`, beginning with a letter. |
+| `id` | text | 1–32 of `a`–`z`, `0`–`9`, `_`, `-`. No two variants of a set share one; two sets may. |
+| `name` | text | 1–64 characters, shown to whoever picks a variant. |
+| `description` | text | Optional, 1–280 characters. |
+| `dir` | text | A [pack path](#paths) of a folder the archive has: at least one file's path begins with `dir` and `/`. |
+| `preview` | text | Optional. The pack path of a `.png` file in the archive: a still of the variant, for the pages that let a zone pick one. |
+
+- A pack offers 1–128 variants in at most 8 sets of at most 16. **A set's
+  first variant is its default.**
+- A variant's `dir` holds the files it changes, under the same names in every
+  variant of its set. A file a variant lacks is the default variant's: the
+  [client API](lua-client-api.md) resolves it so. A variant may so change
+  only a few files.
+
+| Code | Message |
+|---|---|
+| `variant_type` | variant must be a list of tables, each with the text fields set, id, name and dir. |
+| `variant_count` | variant must list 1 to 128 variants. |
+| `variant_missing` | variant {i} is missing the field "{f}". |
+| `variant_set` | variant {i} set "{v}" is not valid: use lowercase letters, digits or "_", starting with a letter (at most 24). |
+| `variant_sets` | variant {i} set "{v}" would be a ninth set: a pack has at most 8. |
+| `variant_id` | variant {i} id "{v}" is not valid: use lowercase letters, digits, "_" or "-" (at most 32). |
+| `variant_duplicate` | variant {i} id "{v}" is already used by an earlier variant of set "{s}". |
+| `variant_set_full` | variant {i} would be the 17th variant of set "{v}": a set has at most 16. |
+| `variant_length` | variant {i} {f} must be {lo} to {hi} characters long. |
+| `variant_dir` | variant {i} dir "{v}" is not a folder of the pack. |
+| `variant_preview` | variant {i} preview "{v}" is not a .png file of the pack. |
+
+`{i}` is the variant's place in the list, from 1, and `{s}` its set. `where`
+is `variant` for the first two codes and `variant.{i}.{f}` otherwise:
+`variant.{i}.set` for `variant_sets`, and `variant.{i}.id` for
+`variant_duplicate` and `variant_set_full`. A set is checked against the
+limit of 8 when its first variant comes; a variant is checked against its
+set's limit of 16 after its id.
+
+#### Look settings
+
+| Field | Type | Rule |
+|---|---|---|
+| `key` | text | 1–24 of `a`–`z`, `0`–`9` and `_`, beginning with a letter. No two settings share one. |
+| `type` | text | One of the types below. |
+| `name` | text | 1–64 characters, shown to whoever sets it. |
+| `group` | text | Optional, 1–32 characters: the heading a page shows it under. |
+| `help` | text | Optional, 1–200 characters. |
+| `player` | `true or false` | Optional, default `false`. `true` lets a player override the value for themself, for readability; only on a `color`, `bool`, `scale` or `volume` setting. |
+| `per_team` | whole number | Optional, 1–8, only on a `color`, `bool`, `int` or `number` setting: the value is that many values, one per team. |
+| | | The type's range keys, below, in the order the table gives them. |
+| `default` | the type's | The value when nothing sets it. Required for `color`, `text`, `int`, `number` and `anchor`. |
+| `show_if` | table | Optional, `{ key, equals }`: show the setting only while another one has a value. |
+
+A pack has 1–32 look settings.
+
+| Type | Value | Range keys | Default when absent |
+|---|---|---|---|
+| `color` | `"#RRGGBB"` or `"#RRGGBBAA"`, hexadecimal in either case; read upper-case | `palette`: 1–32 distinct colours, the only ones allowed | required |
+| `text` | text of at most `max` bytes of UTF-8, no control character (U+0000–U+001F, U+007F–U+009F), and no `{` or `}` but in one of its tokens | `max`: 1–64, default 32; `tokens`: some of `team`, `player`, `score`, no repeats, default none | required |
+| `int` | a whole number from `min` to `max`, a whole number of `step`s above `min` | `min`, `max`: default −2147483648 and 2147483647; `step`: at least 1, default 1; `unit`: 1–16 bytes | required |
+| `number` | a number from `min` to `max`, with at most 6 digits after the point | `min`, `max`: at most a billion either way, with at most 6 digits after the point, default ±1000000000; `step`: above 0, with at most 6 digits after the point, a hint for the control only; `unit`: 1–16 bytes | required |
+| `bool` | `true` or `false` | | `false` |
+| `choice` | the id of one of `choices` | `choices`, required: 1–16 tables `{ id, name }`, the id as a variant's, the name 1–64 characters, no id twice | the first choice |
+| `variant` | the id of a variant of set `from` | `from`, required: a set the pack's `[[variant]]` has | the set's first variant |
+| `anchor` | a table `{ anchor, dx, dy }`: `anchor` one of `tl`, `tc`, `tr`, `ml`, `mc`, `mr`, `bl`, `bc`, `br` (top, middle or bottom; left, centre or right), `dx` and `dy` whole numbers from −200 to 200 in [HUD units](lua-client-api.md#units), each default 0 | | required |
+| `scale` | a number from `min` to `max`, with at most 2 digits after the point | `min`, `max`: 0.5–2.0, each with at most 2 digits after the point, default 0.5 and 2.0 | `1.0` |
+| `volume` | a whole number from 0 to 100 | | `100` |
+
+- `min` is at most `max`. A range key's own value breaks a rule as
+  `setting_range`, a missing `choices` or `from` is `setting_missing`, and a
+  `from` that names no set the pack has is `setting_from`.
+- **A `per_team` setting's value** is a list of `per_team` values, the first
+  for team 0. Its `default` is either one value, for every team, or a list of
+  exactly `per_team` values. A team above the last uses the last value.
+- **A default** is checked as a value of its setting: within its range keys,
+  in the palette, one of the choices, a variant of its set. The default of a
+  `scale` without one, 1.0, must be within its `min` and `max`.
+- **`show_if`** is checked after every setting has been: its `key` names
+  another setting, a `bool`, `choice` or `variant` that is not `per_team`, and
+  its `equals` is a value of that setting. It may name a later setting. A
+  page that shows the settings hides this one while the other's value is not
+  `equals`; the value still applies.
+- **The player's overrides are for readability only**: colour-blind team
+  colours, a larger or smaller element, a quieter sound, an effect turned
+  off. A player never picks another variant or writes another text.
+- **Room.** A look setting's value is at most 135 bytes in its
+  [text form](#look-values) (a `per_team` `number` of 8 teams), and its
+  store key, `look.` and its `key`, at most 29. So a whole look fits in 32
+  keys and 5248 bytes of a pack's settings store, beside a feature's pack
+  choices, within the store's [limits](pack-settings.md#limits).
+
+| Code | Message |
+|---|---|
+| `setting_type` | setting must be a list of tables, each with the text fields key, type and name. |
+| `setting_count` | setting must list 1 to 32 settings. |
+| `setting_missing` | setting {i} is missing the field "{f}". |
+| `setting_key` | setting {i} key "{v}" is not valid: use lowercase letters, digits or "_", starting with a letter (at most 24). |
+| `setting_duplicate` | setting {i} key "{v}" is already used by an earlier setting. |
+| `setting_kind` | setting {i} type "{v}" is not a setting type. |
+| `setting_length` | setting {i} {f} must be {lo} to {hi} characters long. |
+| `setting_player` | setting {i} player may be true only on a color, bool, scale or volume setting. |
+| `setting_per_team` | setting {i} per_team must be a whole number from 1 to 8, on a color, bool, int or number setting. |
+| `setting_range` | setting {i} {f} is not valid for a {t} setting. |
+| `setting_from` | setting {i} from "{v}" names no variant set of the pack. |
+| `setting_default` | setting {i} default is not a valid value for it. |
+| `setting_show_if` | setting {i} show_if must name another setting that is a bool, choice or variant, and one of its values. |
+
+`{i}` is the setting's place in the list, from 1, and `{t}` its type. `where`
+is `setting` for the first two codes and `setting.{i}.{f}` otherwise, `{f}`
+being the field: `setting.{i}.key` for `setting_duplicate`,
+`setting.{i}.type` for `setting_kind`, `setting.{i}.palette` (or the range
+key) for `setting_range`.
+
+#### Look values
+
+A look setting's value travels as text, the **text form**, in the pack
+settings store's `look.` keys:
+
+| Type | Text form |
+|---|---|
+| `color` | `#` and 6 or 8 hexadecimal digits, either case. |
+| `text` | The text itself. |
+| `int`, `volume` | An optional `-` and decimal digits, no leading zero (`0` alone is zero). |
+| `number` | As an int, then optionally `.` and 1–6 digits. At most 16 bytes. No exponent, no `+`. |
+| `scale` | Decimal digits, then optionally `.` and 1–2 digits. |
+| `bool` | `1` or `0`. |
+| `choice`, `variant` | The id. |
+| `anchor` | The anchor, or the anchor, `,`, `dx`, `,`, `dy`: `br` or `br,-16,8`. |
+
+A `per_team` value is its values' text forms in team order, separated by
+`;`, exactly `per_team` of them. No spaces anywhere. Text that is not a
+setting's text form, or whose value breaks the setting's rules, is not a
+value of it, and a reader uses the setting's default instead. A writer
+writes colours upper-case, an anchor alone when both offsets are 0, and a
+number with no trailing zeros after the point.
 
 ### Cosmetic packs
 
@@ -337,6 +555,11 @@ report no `where` (`null`).
 | One script | 256 KiB (262 144 bytes), declared size | `script_too_large` |
 | Unpacked total | 16 MiB (16 777 216 bytes), declared sizes | `too_large_unpacked` |
 
+**A size to aim for** (since 0.5.0). A pack that an arena requires, or that
+draws a game mode's HUD, SHOULD be at most **2.5 MiB** (2 621 440 bytes), so
+that it downloads in a few seconds while a player enters the arena. Ogg Vorbis keeps sounds small. A tool that builds or lists
+packs SHOULD warn about one over it.
+
 ### Sound limits
 
 The archive checks see only a file's path, type and size. What a sound
@@ -367,9 +590,19 @@ alike, in `sounds/` and `assets/`:
   memory for one second and decoding at the speed it plays. A track whose
   decoding falls behind its playing SHOULD be stopped.
 
-Images are bound only by the decoders that load them in this version. A
-client SHOULD refuse an image wider or taller than 4096 pixels before
-decoding it. A later version will make an image limit normative.
+### Image limits
+
+Since 0.5.0, a client bounds the images a pack loads, in `assets/`:
+
+| Limit | Value |
+|---|---|
+| One image | 2048 × 2048 pixels |
+| A pack's decoded images held at once | 64 MiB (67 108 864 bytes) as RGBA |
+
+A client MUST read an image's width and height from its header before
+decoding it, and MUST refuse one over the limit. A refused image draws
+nothing, and a client SHOULD tell the pack's author once. An image that would
+take a pack's decoded images past 64 MiB is not loaded.
 
 ## Files and hashes
 
@@ -470,8 +703,9 @@ example `<cache dir>/packs/<sha256 hex>.zip`. A pack whose hash is already
 cached is not downloaded again, on reconnect or from another zone. A new
 version or a changed archive has a new hash and is downloaded. A client MUST
 check the hash again when it reads an archive from the cache and treat a
-mismatch as a miss. It SHOULD bound the cache (for example 256 MiB, least
-recently used first).
+mismatch as a miss. It SHOULD bound the cache, least recently used first, and
+SHOULD give it at least 256 MiB, in a browser as natively, so that the packs
+of the zones a player visits stay cached between visits.
 
 **Failures.** A hash mismatch, a failed archive check, `PACK_UNAVAILABLE`, or a
 refused compatibility gate leaves that pack **inactive**: it is not loaded,
@@ -595,6 +829,30 @@ cannot add, require or remove one. A zone's own packs stay the zone's choice.
   "problem": null }` in the manifest's order, or `{ "layouts": [], "problem":
   { "code", "where", "message" } }` when the table breaks a rule. A manifest
   without `layout` gives no layouts and no problem.
+- **`load_look`** — input `{ "variant", "setting", "files" }`: the
+  manifest's `variant` and `setting` values as JSON (lists of objects for
+  `[[variant]]` and `[[setting]]`), each `null` for a manifest without one,
+  and `files`, the archive's file paths. Result `{ "variants", "settings",
+  "problems" }`:
+  - `variants`: `{ "set", "id", "name", "description", "dir", "preview" }`
+    in the manifest's order, `description` and `preview` `null` when absent;
+  - `settings`: `{ "key", "type", "name", "group", "help", "player",
+    "per_team", "default", "show_if" }` in the manifest's order, with the
+    type's range keys: `palette` for `color` (`null` when absent); `max` and
+    `tokens` for `text`; `min`, `max`, `step` and `unit` for `int` and
+    `number`; `choices` for `choice`; `from` for `variant`; `min` and `max`
+    for `scale`. Absent optional fields are `null`, `player` is `false`, and
+    range keys and `default` take the defaults the tables above give.
+    Colours are upper-case, an anchor has `dx` and `dy`, and a `per_team`
+    default is a list of `per_team` values;
+  - `problems`: `{ "code", "where", "message" }` for `[[variant]]`'s first
+    problem, then for `[[setting]]`'s, none, one or both. A table with a
+    problem gives an empty list.
+- **`read_look_value`** — input `{ "setting", "variants", "text" }`: a
+  setting as `load_look` gives it, the pack's variants as `load_look` gives
+  them, and a text. Result `{ "value" }`: the value as `load_look` gives a
+  default, or `null` when the text is not a [value](#look-values) of the
+  setting.
 
 Validation never fails as an operation: a bad manifest or archive is a valid
 result that says it is invalid. So this page defines no error codes.
@@ -632,6 +890,20 @@ result that says it is invalid. So this page defines no error codes.
 
 ## Changes
 
+- **0.5.0** — Adds the optional `[[variant]]` and `[[setting]]` manifest
+  tables and a pack's [look](#look): variants of its art, sound and fonts,
+  and look settings of ten types (`color`, `text`, `int`, `number`, `bool`,
+  `choice`, `variant`, `anchor`, `scale`, `volume`), per team where it makes
+  sense, with a player's readability overrides, and the text form a value
+  travels in. A bad table leaves the pack valid without it. Adds the
+  `variant_*` and `setting_*` codes and the `load_look` and
+  `read_look_value` operations. Makes [image limits](#image-limits)
+  normative: 2048 × 2048 per image and 64 MiB of decoded images per pack, in
+  place of 0.4's advice of 4096. Recommends at most 2.5 MiB for a required
+  pack or a mode's HUD, and a cache of at least 256 MiB, in a browser too.
+  Additive for manifests: a reader of 0.4 ignores the tables, and
+  `validate_manifest` and `validate_archive` results are unchanged. A client
+  that loaded images up to 4096 pixels now refuses those over 2048.
 - **0.4.0** — Adds the optional `[[layout]]` manifest table and
   [layouts](#layouts): the named, ready-made layouts a HUD pack offers, the
   first being its default, with their limits, the `layout_*` codes and the
