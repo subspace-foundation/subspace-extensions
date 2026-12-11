@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.17.0
+version: 0.18.0
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link]
 errors: [malformed, oversize, unknown_type]
@@ -450,6 +450,12 @@ values:
   feature ops](#owner-features), and only those whose bundle has an
   [`[owner]`](feature-bundle.md#owner) table.
 
+Since 0.18.0, `[Features] OwnerLookText`, `on` by default, says whether
+owners may set a pack's `text` [look settings](#look-settings) that a
+bundle's `[owner]` names: with `off`, the zone treats such a key as one
+`[owner]` does not name (`not_owner`). Any other value is `on`, and the zone
+tells its operator. Staff are not affected.
+
 `any` is reserved for a later version, and a zone implementing this version
 treats it as `none`. A zone that finds any other value also treats it as
 `none` and tells its operator.
@@ -773,6 +779,57 @@ tiles. It names no region, so the arena's map does not change whether it
 is valid. Unset, the pack uses its default, or its own place. The zone passes each arena's value to the pack as
 [Pack choices in the store](#pack-choices-in-the-store) says.
 
+### Look settings
+
+Since 0.18.0. When a bundle's pack declares a [look](pack-format.md#look),
+each of its look settings is a setting of the feature too, in a bundle with
+or without a module, named `look.` and its key (`look.team_colors`): a key
+that starts with `look.`, without regard to case, and names one of the
+pack's look settings is declared, and one that names none is `unknown`. Each
+is checked after the pack choices in step 2, in the order of the pack's
+`[[setting]]`, and listed, set and removed as the module's settings are.
+
+A value is the setting's [text form](pack-format.md#look-values): a
+`per_team` value is its teams' values separated by `;`, a `bool` is `1` or
+`0`, an anchor `br` or `br,-16,8`. It is `invalid` when pack-format's
+`read_look_value` reads no value from it: it is not in the text form, or
+breaks the setting's rules (outside its range, not in its palette, not one
+of its choices, not a variant of its set, too long a text). A look setting
+is never `unbound`: unset, it takes the zone's value, then the setting's
+`default`. The zone keeps the value as it was given, and writes it to the
+pack in the form a writer writes ([Look in the store](#look-in-the-store)).
+
+[`list_features`](#list_features) and the [owner feature
+entries](#owner-feature-entries) carry the pack's look, so a site can draw
+its controls without the pack: `look` is `{"settings", "variants"}` as
+pack-format's `load_look` gives them. It is there only when the feature's
+pack declares a look, so an entry is unchanged for every other feature.
+
+### Look in the store
+
+Since 0.18.0. The zone tells a feature's pack its look through the [pack
+settings](pack-settings.md) store, as it tells it its pack choices, with the
+same transactions, journal, rollback and sending: for each arena the
+feature runs in, and each look setting of its pack that the zone's value
+or the arena's own sets, it writes the key `look.<key>`, the key as the
+pack spells it, in that arena's store for the pack's `pack_id`, and deletes
+the key when neither sets it. It writes the value as pack-format's [look
+values](pack-format.md#look-values) say a writer does, whatever form it was
+given in: colours upper-case, an anchor alone when both offsets are 0, a
+number with no trailing zeros after the point. `look.team_colors` given as
+`#f5d04a; #4aa8f5`, with a space, is `invalid`; given as `#f5d04a;#4aa8f5`
+it is written `#F5D04A;#4AA8F5`. Players cannot write `look.` keys
+([zone keys](pack-settings.md#zone-keys)), and the store keeps room for
+them.
+
+On `update_feature`, after migrating and before checking, a look setting
+whose value in a target the new version's pack does not read (the setting
+is gone, or the value is not valid for it) is removed from that target as
+a pack choice is: listed in that target's `dropped`, and logged for each
+arena of the target the feature runs in, in name order, as the `warn` line
+`<key> "<value>" does not fit <pack_id> <version>; using the zone's or the default.`,
+`<key>` as the target spelled it.
+
 ### Pack choices in the store
 
 Since 0.9.0. The zone tells a feature's pack its choices through the
@@ -934,6 +991,7 @@ the zone is [blocked](#rollback), and the features sorted by id, each:
 | `scope`, `arenas` | Where it runs; `arenas` is `[]` for scope `"zone"`. |
 | `uses` | Its `[uses]`, as [`parse_feature`](feature-bundle.md#operations) gives it: what the zone lets it do. |
 | `settings` | `{target: {key: text}}`: `"zone"` and arena names, each with the keys set there, sorted, [pack choices](#settings) included. |
+| `look` | Since 0.18.0, only when the pack declares one: the pack's [look](#look-settings), `{"settings", "variants"}`. |
 | `status` | For each arena it runs in, in name order, `{"arena", "state", "error"}`: `state` is `running`, `stopped` (the arena is not running) or `failed` (it is running and the module is not), and `error` the module status's last error or `null`. A feature without a module is `running` in each arena that is running and `stopped` in the others, with `error` `null`. |
 
 ### `check_feature`
@@ -1953,11 +2011,18 @@ that differ only in case are `bad_request`. They are checked as
 2. each other key of `settings` that `[owner] settings` does not name
    (`not_owner`), in byte order;
 
-and then a value an owner gives is `invalid` when it is outside the limits
+Since 0.18.0 a [look setting](#look-settings) is named by `[owner]` as
+`look.<key>`, and is `not_owner` when `[owner]` does not name it, or it is
+a `text` setting and the zone's `OwnerLookText` is `off`.
+
+And then a value an owner gives is `invalid` when it is outside the limits
 `[owner]` gives it, as well as when the schema refuses it: for a pack
 choice, a value that is not one of `[owner]`'s `choices`, as well as one
 that is not a layout of the pack; since 0.15.0, for a `path` pack choice,
-one with fewer tiles than `[owner]`'s `min` or more than its `max`. Any problem is
+one with fewer tiles than `[owner]`'s `min` or more than its `max`; since
+0.18.0, for a look setting, a `choice` or `variant` not one of `[owner]`'s
+`choices`, and an `int`, `number` or `scale` below its `min` or above its
+`max`, for any team of a `per_team` value. Any problem is
 `bad_settings`, listed as Settings lists them.
 
 A `region` setting that `[owner]` names takes, besides the name of a region
@@ -2000,6 +2065,7 @@ owner features:
 | `module` | Its module's id, or `null`. |
 | `pack` | `{"id", "version", "sha256", "required"}`, or `null`; `required` is how the arena lists it, always `false`. |
 | `settings` | `{key: text}`: the arena's own settings for the feature, sorted, whoever set them, pack choices included. |
+| `look` | Since 0.18.0, only when the pack declares one: the pack's [look](#look-settings). |
 | `state`, `error` | As in the feature's `status` for this arena in [`list_features`](#list_features). |
 
 #### `install_arena_feature`
@@ -2609,7 +2675,7 @@ The vectors drive seven pure functions, so a harness needs no network.
   log](#audit-log) entries the op wrote, each `{"binding", "name", "op",
   "id", "from", "to", "sha256", "result"}` (`from` and `to` versions or
   `null`; `name` in lower case). `stores` is `{arena: {pack_id: {key:
-  value}}}`: the `feature.` keys in every arena's
+  value}}}`: the `feature.` keys and, since 0.18.0, `look.` keys in every arena's
   [stores](#pack-choices-in-the-store) after the op, listing only the arenas
   and packs that have one. Before the op, the stores hold the keys that the
   `installed` features' settings give.
@@ -2865,6 +2931,18 @@ it can check for itself.
   configuration, or denies those keys too.
 
 ## Changes
+
+- **0.18.0** — A feature's pack's [look](#look-settings) (pack-format
+  0.5.0): each look setting is a setting of the feature named
+  `look.<key>`, its value the setting's text form, checked as pack-format's
+  `read_look_value` reads it (`invalid`), never `unbound`. The zone writes
+  each arena's value to the pack's store as `look.<key>` in the writer's
+  form ([look in the store](#look-in-the-store), pack-settings 0.4.0), and
+  an update drops one the new pack does not read, as it drops a layout. An
+  owner sets one that `[owner]` names (feature-bundle 0.8.0) within its
+  `choices`, `min` and `max`, and a `text` one only while `[Features]
+  OwnerLookText` is `on`, the default. `list_features` and owner feature
+  entries carry `look`. Frames and ops are unchanged.
 
 - **0.17.0** — [One pack per id](#one-pack-per-id). `checking` refuses a
   feature whose pack the zone's own pack list has at another version
