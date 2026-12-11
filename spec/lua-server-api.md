@@ -1,7 +1,7 @@
 ---
 id: lua-server-api
 title: Lua server module API
-version: 0.9.0
+version: 0.9.1
 status: draft
 ops: [run, parse_settings]
 errors: [bad_manifest, unbound]
@@ -400,9 +400,25 @@ settings there and reads them, checked and typed, from
 ### HUD
 
 `hud` sends [game HUD](game-hud.md) messages to every player in the arena
-who holds the arena's HUD pack, which the server's configuration names.
-The host builds the bytes; a module never needs to. Each call returns `true`,
-or `false` over the [action quota](#action-quota).
+who holds the module's HUD pack. The host builds the bytes; a module never
+needs to. Each call returns `true`, or `false` over the
+[action quota](#action-quota).
+
+The zone's configuration says which pack is a module's HUD pack in an
+arena. A server takes the first of these that names a valid pack id:
+
+1. the HUD pack the zone's configuration names for the arena;
+2. the `hud` of the module's [manifest](#module-manifest);
+3. the pack of the [feature bundle](feature-bundle.md) the zone installed
+   to run the module in that arena, one installed in the arena before one
+   installed zone-wide;
+4. the server's default HUD pack.
+
+Step 3 is what lets a mode whose bundle ships its own HUD draw in it with
+no line of configuration and no `hud` in its manifest. A bundle whose pack
+draws no HUD gets messages it ignores; its module names the pack it means
+in `hud`. Each module's messages go to its own HUD pack, so two modules in
+one arena naming different packs each reach only the holders of theirs.
 
 - `hud.state(t)` replaces the arena's HUD state, which the server then sends
   as the game HUD page says (on change, at most 10 a second, a refresh every
@@ -883,7 +899,7 @@ group = "Map"
 | `api` | The version of this page the module is written for, `MAJOR.MINOR.PATCH`. | yes |
 | `summary` | One line on what it does, at most 200 bytes. | no |
 | `pack` | The pack id its `DATA` traffic uses when the zone's configuration names none. | no |
-| `hud` | The id of the [HUD pack](game-hud.md) it is drawn for, when the zone's configuration names none. | no |
+| `hud` | The id of the [HUD pack](game-hud.md) it is drawn for, when the zone's configuration names none for the arena ([HUD](#hud) has the order). | no |
 | `setting` | The settings, an array of tables, at most 64. | no |
 | `uses` | 0.8.0: what the module asks the zone for, an array of names without repeats. This version defines one, `"matchmaking"` ([Matchmaking](#matchmaking)). A name it doesn't define, a repeat, or a value that isn't an array of strings breaks this rule: unlike an unknown key, an unknown use is refused, because the module would run without something it needs. | no |
 
@@ -1323,6 +1339,12 @@ implement, by the rule in [Module manifest](#module-manifest), is
 
 ## Changes
 
+- **0.9.1**: [HUD](#hud) states the order a server picks a module's HUD
+  pack in: the arena's configured pack, the manifest's `hud`, the pack of
+  the feature bundle installed to run the module, the server's default.
+  The third step is new in writing: an installed bundle is part of the
+  zone's configuration, which the page always left the choice to. No call,
+  event or manifest rule changes, so a module's `api` is unaffected.
 - **0.9.0**: [Map regions](#map-regions) a zone gives a module from an
   owner's rectangle, named `<module id>:<key>`. Additive: a module reads
   them as any region, and a zone without owner features gives none.
