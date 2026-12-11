@@ -2682,7 +2682,8 @@ The vectors drive seven pure functions, so a harness needs no network.
 
   A feature op case may also have `owner_may` (`"none"` when absent) and
   `owner_list` (`[]` when absent), the zone's [`OwnerMay` and
-  `OwnerList`](#who-may-change-features), and `records`, below. Since
+  `OwnerList`](#who-may-change-features), since 0.18.0 `owner_look_text`
+  (`"on"` when absent), the zone's `OwnerLookText`, and `records`, below. Since
   0.17.0 it may also have `zone_packs`, the zone's [own pack
   list](#one-pack-per-id): `{"required": [...], "optional": [...]}`, each
   entry `"<pack_id> <version>"` (both `[]` when absent). The zone serves
@@ -2942,7 +2943,10 @@ it can check for itself.
   owner sets one that `[owner]` names (feature-bundle 0.8.0) within its
   `choices`, `min` and `max`, and a `text` one only while `[Features]
   OwnerLookText` is `on`, the default. `list_features` and owner feature
-  entries carry `look`. Frames and ops are unchanged.
+  entries carry `look`. The harness takes `owner_look_text`, and `stores`
+  lists `look.` keys. Frames and ops are unchanged. Vectors `look.json`,
+  their bundles signed with a published test key
+  (`conformance/test-keys/`).
 
 - **0.17.0** — [One pack per id](#one-pack-per-id). `checking` refuses a
   feature whose pack the zone's own pack list has at another version
