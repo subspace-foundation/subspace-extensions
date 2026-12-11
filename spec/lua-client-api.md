@@ -1,7 +1,7 @@
 ---
 id: lua-client-api
 title: Lua client pack API
-version: 0.14.0
+version: 0.15.0
 status: draft
 ops: [run]
 errors: []
@@ -54,6 +54,7 @@ with its own budget. All are optional.
 | `on_commands()` | What `oss.commands()` returns changed. | |
 | `on_settings()` | What [`oss.settings()` or `oss.can_configure()`](#pack-settings) returns changed. | |
 | `on_configured(ok, reason)` | The zone answered the pack's [`oss.configure`](#pack-settings). | `true`, or `false` and a reason |
+| `on_look(changed)` | A value of the pack's [look](#look) changed. | list of keys |
 | `on_goal(ev)` | API 2: a goal was [announced](#events-api-2). | `{ freq, pid }` |
 | `on_flag_victory(ev)` | API 2: a team's flag victory was [announced](#events-api-2). | `{ freq, points }` |
 
@@ -1204,6 +1205,72 @@ in what you write ([versions](pack-settings.md#versions)).
 A client that predates this section has no `oss.settings`: a pack meant to
 run there checks `if oss.settings then` before using it.
 
+## Look
+
+A pack that declares a [look](pack-format.md#look), `[[setting]]` and
+`[[variant]]`, reads it here as values the client has already checked and
+resolved, and redraws when one changes. The zone's staff, or an arena's
+owner, set the look for an arena through the zone; the zone stores each
+value as the setting's `look.<key>` in the pack's [settings](#pack-settings),
+in its [text form](pack-format.md#look-values). A player may override a
+setting with `player = true` for themself, for readability, in the client's
+own page for the pack.
+
+- `oss.look()` returns a new table, key to value, with an entry for every
+  look setting the pack loaded, in these shapes:
+
+  | Type | Lua value |
+  |---|---|
+  | `color` | a string, `"#RRGGBB"` or `"#RRGGBBAA"`, upper case |
+  | `text` | a string |
+  | `int`, `volume` | an integer |
+  | `number`, `scale` | a number |
+  | `bool` | a boolean |
+  | `choice`, `variant` | the id, a string |
+  | `anchor` | a table `{ anchor = "br", dx = -16, dy = 8 }` |
+
+  A `per_team` setting's value is a list of its values, `[1]` for team 0. A
+  pack without look settings, or whose `[[setting]]` was refused, gets an
+  empty table.
+- **Each value is resolved** from the first of these that gives a valid
+  value of the setting, as pack-format's `read_look_value` reads one:
+  1. the player's override, only for a setting with `player = true`;
+  2. `look.<key>` in the pack's settings, when the client holds settings;
+  3. the setting's `default`.
+
+  A value that is not valid is skipped, never an error, so a pack never sees
+  one, whoever wrote it and whichever version of the pack it was written for.
+- `on_look(changed)` is called when what `oss.look()` returns has changed:
+  after settings arrive, after the settings are dropped on leaving the arena
+  (the values fall back to the overrides and defaults), and after the player
+  changes or clears an override. `changed` is a list of the keys whose value
+  changed, in the order of the manifest's `[[setting]]`. It is not called at
+  load: a pack reads `oss.look()` in `on_load`. When settings arrive and
+  `on_settings` is called too, `on_settings` comes first.
+- `oss.variant_path(set, file)` returns the path of `file` in the variant
+  chosen for `set`, for `oss.read`, `ui.image` or `oss.sound`: the variant's
+  `dir`, `/` and `file`, when the pack has that file. Otherwise, the default
+  variant's (the set's first), when the pack has that file; otherwise
+  `nil`. The variant chosen for a set is the value of the first look setting
+  of type `variant` whose `from` is the set, or the set's default when none
+  is. `set` must be a set the pack loaded and `file` a non-empty string, or
+  it is a runtime error; a `file` that is not a [pack
+  path](pack-format.md#paths) gives `nil`.
+- **The player's overrides** are the player's own: the client keeps them on
+  the player's machine, per zone and pack as [saved data](#saved-data) is
+  but apart from its 16 KiB, never sends them, and keeps them across
+  versions of the pack, ignoring one that is no longer a valid value. The
+  client gives the player a page for each pack with a setting with
+  `player = true`, offering only those settings, and a way to clear them all
+  ("Reset to the zone's look").
+
+`look.` keys are the zone's, as `feature.` keys are: the zone refuses an
+`oss.configure` that names one as `"denied"`
+([zone keys](pack-settings.md#zone-keys)).
+
+A client that predates this section has no `oss.look`: a pack meant to run
+there checks `if oss.look then`, and otherwise draws its defaults.
+
 ## Lifecycle
 
 A pack starts when it is loaded (on connect, or after download) and stops when
@@ -1287,6 +1354,7 @@ The [`run`](lua-sandbox.md#operations) operation with `profile` `"client"`.
 | `windows` | Optional, API 2: the window places the client remembers at start, an object of window `id` to `[x, y]`. Absent means none. |
 | `chat_open` | Optional, API 2, default `false`: whether the chat line is open at start. A field's click closes it and `oss.chat_input` opens it. |
 | `settings` | Optional: the [pack settings](#pack-settings) the client holds at start, `{ "revision", "entries", "can_configure" }` with `entries` an object of key to value. Absent or `null` means none held. |
+| `look` | Optional: the pack's [look](#look), `{ "settings", "variants", "files", "overrides" }`. `settings` and `variants` are as pack-format's `load_look` gives them; `files` is the list of the pack's file paths; `overrides` is the player's overrides at start, an object of key to a value in `load_look`'s form of a default. Absent means the pack has no look and no overrides. |
 
 The load step runs the main chunk, then `on_load`, then `on_arena_enter` with
 `arena_name` when that is not `null` ([starting inside an arena](#hooks)); its
@@ -1418,7 +1486,13 @@ effects.
   on. If they are not `null` and differ from what it held (revision,
   entries or `can_configure`), it calls `on_settings`. If they are `null`
   and a request is waiting, it ends the wait and calls
-  `on_configured(false, "unavailable")`. Otherwise nothing is delivered.
+  `on_configured(false, "unavailable")`. Then, if what `oss.look()` returns
+  changed, it calls `on_look`. Otherwise nothing is delivered.
+- `{ "game": "look_override", "data": { "key", "value" } }`: the player
+  set an override of the look setting `key` to `value`, in `load_look`'s
+  form of a default, or cleared it (`null`). The host keeps it, valid or
+  not, and calls `on_look` if what `oss.look()` returns changed; otherwise
+  nothing is delivered.
 - `{ "game": "configured", "data": { "status" } }`: the zone answered the
   request waiting, `status` being `"ok"` or a reason, or `"timeout"`. With a
   request waiting, the host calls `on_configured` (`true`, or `false` and
@@ -1551,6 +1625,7 @@ effects.
 
 ## Changes
 
+- **0.15.0**: [Look](#look): `oss.look()`, the `on_look` hook and `oss.variant_path`, for the look a pack declares ([pack-format 0.5.0](pack-format.md#look)); each value resolved from the player's override (settings with `player = true` only), the arena's `look.<key>`, then the default, skipping one that is not valid; the player's overrides kept on their machine and never sent. The host's `look`, and the `look_override` game step. Vectors `look.json`.
 - **0.14.0**: [Following a ship](#following-a-ship): the `follow` option places a world or under shape relative to a player's ship every frame, and is a runtime error on the HUD. When the followed player leaves the arena the shape is dropped. [When draw hooks run](#when-draw-hooks-run) (API 2 only; API 1 packs draw as before): after any call to the pack, after anything the client would call a hook for whether or not the pack defines it (arena changes included), on start and reload, after a screen change, and on every tick only while the hook's last run read state the client may change without a call, or failed. A shape without a key keeps its `spin` and `pulse` clock from the run that drew it. Vectors `follow.json`.
 - **0.13.0**: [Sound and music (API 2)](#sound-and-music-api-2): pack audio never drowns out the game's (a "Pack sounds" level under the sound-effects volume, 100 % by default, a "Pack music" level defaulting to 30 %, an "Allow pack music" option, game sounds take voices first); placed sounds, in every pack, are held to the screen; sounds follow pack-format's [sound limits](pack-format.md#sound-limits); `oss.sound(asset, opts)` with `volume`, `x`, `y`, `pitch` and `key` ([sound options](#sound-options)); keyed sounds and `oss.stop_sound`; at most 16 sounds of a pack at once; [music](#music) with `oss.music` (`volume`, `loop`, `fade`, `crossfade`), one track a pack, the most recent heard, 2 changes a second, streamed; `ogg` sounds; the `pitch` and `key` of the `sound` effect and the `stop_sound` and `music` effects.
 - **0.12.0**: [Widgets (API 2)](#widgets-api-2): `ui.window`, `ui.toggle`, `ui.slider`, `ui.input` and `ui.list` on the HUD context, their events (`change`, `submit`, `pick`, `move`, `close`, `collapse`, `focus`), [focus](#focus) and its rules (`focus = true` only after a fresh press of a bound key; `Esc`, `Enter`, `Tab`, `Shift`, `Ctrl` and `Alt` can never be bound), window places (data keys, 64 a pack, held to the screen), the player's way past widgets (transparent widgets, and those past half the HUD, take no clicks; a key or option hides them all), the [widget style](#widget-style) and [limits](#widget-limits); `oss.capture_keys` returns `false` while a field has focus; the host's `windows` and `chat_open`, the widget `ui` effects and the `widget` and `focus` game steps.
