@@ -1,7 +1,7 @@
 ---
 id: lua-server-api
 title: Lua server module API
-version: 0.10.0
+version: 0.11.0
 status: draft
 ops: [run, parse_settings]
 errors: [bad_manifest, unbound]
@@ -66,6 +66,7 @@ see nothing.
 | `npc` | 0.10.0: `spawn`, `spawn_group`, `spawner`, `find`, `on`, `on_group_cleared`, `roll_loot` ([NPCs, RPG and quests](#npcs-rpg-and-quests)); `nil` without [NPC access](#npc-access) |
 | `rpg` | 0.10.0: `xp`, `level`, `grant`, `flag`, `set_flag`, `on` ([RPG](#rpg)); as `npc` |
 | `quest` | 0.10.0: `start`, `state`, `fire`, `world_flag`, `standing`, `on` ([Quests](#quests)); as `npc` |
+| `grants` | 0.11.0: `give`, `take`, `has` ([Grants](#grants)) |
 
 Server scripts have no `oss` global. A module is tied to one pack id, set by
 the zone's configuration; its `DATA` traffic is that pack's.
@@ -492,9 +493,10 @@ pack, as it drops its HUD state.
 `flags.remove`, `balls.place`, `hud.*` (`hud.marker` and `hud.track`
 included) and, since 0.8.0, `mm.score`, `mm.lives` and `mm.finish` share a
 quota of **100 calls per second** of host time, which since 0.10.0 the
-changing NPC calls share too, at their [costs](#costs), counted as for
+changing NPC calls share too, at their [costs](#costs), and since 0.11.0
+`grants.give` and `grants.take` ([Grants](#grants)), counted as for
 sends: in whole seconds (0–999 ms, 1000–1999 ms, …). A call over it returns
-`false` (an NPC call, `nil, "quota"`) and does nothing. `server.send` keeps
+`false` (an NPC call or a grants call, `nil, "quota"`) and does nothing. `server.send` keeps
 its own quota.
 
 ## Saved data
@@ -1098,6 +1100,58 @@ nothing. Reads, hooks and callbacks' answers cost nothing.
 | `quest.start` | 2 |
 | `quest.fire`, setting a world flag, changing standing | 1 |
 
+## Grants
+
+Since 0.11.0. A zone keeps a **grant store**: what each player holds of the
+things a zone hands out by name, such as the `banner`, `skin` and `title`
+grants of the [NPC page](npc.md#pack-rewards) and the
+[banner page](banners.md#grants-and-choosing). Staff, quests and shops grant
+them; with `grants` a module can too. A shop script, for example, can sell a
+banner and give it.
+
+`grants` is a table for every module, with three calls:
+
+- `grants.give(pid, kind, item[, reason])` gives the player `item` of grant
+  kind `kind`. It answers `true`, or `false` when they held it already and
+  nothing changed.
+- `grants.take(pid, kind, item[, reason])` takes it back. It answers `true`,
+  or `false` when they did not hold it.
+- `grants.has(pid, kind, item)` answers whether they hold it.
+
+`kind` is a grant kind's name. `item` is the item's id in that kind: for
+`banner`, its ref `<pack_id>/<key>`, or the bare `<key>` where only one of
+the zone's banner packs has that key. `reason`, 0–64 bytes, goes to the
+zone's log with the change.
+
+**What a module may touch.** The zone lists the kinds modules may use in
+`[Grants] ScriptKinds`, words separated by spaces, for example `banner skin`.
+It is empty by default, so a zone that lists nothing lets no module grant
+anything. A call for a kind it does not list answers `nil, "not_allowed"`,
+`has` included.
+
+**Answers.** A call that is refused answers `nil` and a code, and changes
+nothing:
+
+| Code | Meaning |
+|---|---|
+| `not_allowed` | `[Grants] ScriptKinds` does not list the kind. |
+| `unknown` | No such player in the arena, or no such item of the kind (a bare key two banner packs have included). |
+| `bot` | `give` to a bot. `has` answers `false` for a bot, and `take` takes as for anyone. |
+| `quota` | Over the [action quota](#action-quota). |
+
+A pid that is not an integer, a `kind` or `item` that is not a string, or a
+`reason` that is not a string of 0–64 bytes is a `runtime` error. A call is
+checked in this order: its arguments, the kind against `ScriptKinds`, the
+quota, then the rest.
+
+`give` and `take` cost 1 against the [action quota](#action-quota), whatever
+they answer once past it. `has` is a read and costs nothing.
+
+What follows a change is the zone's, as for a grant made any other way: a
+player granted a banner while wearing only a still banner wears it at once,
+and taking the banner a player wears puts them back on their own sequence
+([banners](banners.md#grants-and-choosing)).
+
 ## Module manifest
 
 Since 0.4.0. A module MAY have a manifest, `module.toml`, beside its
@@ -1568,6 +1622,26 @@ records nothing.
   `{ "game": "quest", "data": { "event", ... } }` call the `rpg.on` and
   `quest.on` functions, with the members of their tables.
 
+### Operations since 0.11.0
+
+`host` may also have **`grants`**, the test zone's grant store. Without it
+the store holds nothing and no kind is listed, so every grants call is
+`not_allowed`.
+
+| Member | Meaning | Default |
+|---|---|---|
+| `items` | Kind → the ids of the items the zone has of it, in full (`<pack_id>/<key>` for a banner). A bare key is matched against the `banner` ids. | `{}` |
+| `script_kinds` | The kinds `[Grants] ScriptKinds` lists. | `[]` |
+| `held` | pid (as a string) → what the player holds, each `<kind>:<item>`. | `{}` |
+
+The test host keeps what `give` and `take` change, so later calls see it.
+They record effects, with `item` in full and `reason` `null` when left out:
+
+- `{ "grant_give": { "pid", "kind", "item", "reason" } }`
+- `{ "grant_take": { "pid", "kind", "item", "reason" } }`
+
+A call that answers `false` or is refused records nothing.
+
 ### parse_settings
 
 **`parse_settings`** reads a module's settings by its manifest, as
@@ -1655,11 +1729,20 @@ implement, by the rule in [Module manifest](#module-manifest), is
   its own running matches. The zone, not the module, runs queues,
   readiness, substitutes and ratings, and `mm` is present only for modules
   that ask for it in their manifest and that the zone allows.
+- `grants` reaches only the grant kinds the zone lists in `[Grants]
+  ScriptKinds`, which is empty by default, and only players in the module's
+  arena. A zone that lists a kind trusts every module it runs with it.
+  `give` and `take` share the action quota, and bots are never granted.
 - `server.player` gives a module positions of every player in its arena.
   That is the server's own knowledge; a module sends a client only what its
   author chooses, and a zone owner installs modules knowingly.
 
 ## Changes
+
+- **0.11.0**: [Grants](#grants): `grants.give`, `grants.take` and
+  `grants.has`, limited to the kinds in the zone's `[Grants] ScriptKinds`,
+  with `give` and `take` on the action quota. The test host's `grants`
+  member and the `grant_give` and `grant_take` effects.
 
 - **0.10.0**: [NPCs, RPG and quests](#npcs-rpg-and-quests): `npc.spawn`,
   `spawn_group`, `spawner`, `find`, `on`, `on_group_cleared` and
