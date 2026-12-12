@@ -351,7 +351,12 @@ def read_png(data: bytes) -> dict:
     expected = h * (stride + 1)
     inflate = zlib.decompressobj()
     raw = inflate.decompress(idat, expected)
-    if inflate.unconsumed_tail or len(raw) < expected:
+    if len(raw) < expected:
+        raise ValueError("the image data doesn't match the PNG's size")
+    # The zlib stream must end exactly here: one more byte of output, a stream with no end
+    # (eof), or anything after its end (unused_data) is refused.
+    more = inflate.decompress(inflate.unconsumed_tail, 1)
+    if more or not inflate.eof or inflate.unused_data:
         raise ValueError("the image data doesn't match the PNG's size")
     rows, prev = [], bytearray(stride)
     for y in range(h):

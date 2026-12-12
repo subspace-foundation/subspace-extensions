@@ -140,6 +140,22 @@ class Files(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "doesn't match"):
             kit.read_png(png)
 
+    def test_png_data_must_end_with_the_zlib_stream(self):
+        def png(idat: bytes) -> bytes:
+            return (b"\x89PNG\r\n\x1a\n" + kit._chunk(b"IHDR", struct.pack(">IIBBBBB", 12, 8, 8, 3, 0, 0, 0))
+                    + kit._chunk(b"PLTE", bytes(768)) + kit._chunk(b"IDAT", idat) + kit._chunk(b"IEND", b""))
+        stream = zlib.compress(bytes(13 * 8))
+        self.assertEqual(kit.read_png(png(stream))["pixels"], bytes(96))
+        # Junk after the end of the zlib stream, inside IDAT.
+        with self.assertRaisesRegex(ValueError, "doesn't match"):
+            kit.read_png(png(stream + b"junk"))
+        # A second stream after the first.
+        with self.assertRaisesRegex(ValueError, "doesn't match"):
+            kit.read_png(png(stream + stream))
+        # A stream cut before its end (the Adler-32 check is missing).
+        with self.assertRaisesRegex(ValueError, "doesn't match"):
+            kit.read_png(png(stream[:-4]))
+
     def test_png_too_large_refused(self):
         png = (b"\x89PNG\r\n\x1a\n" + kit._chunk(b"IHDR", struct.pack(">IIBBBBB", 4096, 8, 8, 3, 0, 0, 0))
                + kit._chunk(b"IEND", b""))
