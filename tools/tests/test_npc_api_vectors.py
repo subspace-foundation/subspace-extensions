@@ -10,7 +10,7 @@ import gen_feature_bundle_npc  # noqa: E402
 import gen_lua_server_api_npc  # noqa: E402
 
 LUA_REFUSALS = {"not_allowed", "unknown", "missing_param", "full", "dead", "bot", "quota"}
-BUNDLE_CODES = {"bad_kind", "npc_not_required", "npc_files_undeclared", "arena_in_npc_pack",
+BUNDLE_CODES = {"bad_kind", "npc_not_required", "npc_files_undeclared", "npc_pack_scripts", "arena_in_npc_pack",
                 "npc_kind_mismatch", "npcs_not_required", "npc_pack_invalid", "banners_not_used", "too_many_maps",
                 "arena_file_invalid"}
 

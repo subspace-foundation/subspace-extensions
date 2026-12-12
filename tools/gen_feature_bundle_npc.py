@@ -56,16 +56,20 @@ on_complete = [ { do = "title", id = "riftwalker" } ]
 
 
 def feature_toml(fid=PACK_ID, kind="npcs", server=('npc>=1',), features=(), banners=None, module=True,
-                 api=">=0.10"):
+                 api=">=0.10", pack=None):
     t = (f'id = "{fid}"\nversion = "1.0.0"\nname = "Rift NPCs"\nsummary = "The drones of the rift."\n'
          f'license = "MIT"\n')
     if module:
         t += 'module = "server/"\n'
+    if pack is not None:
+        t += f'pack = {{ id = "{pack[0]}", version = "{pack[1]}", sha256 = "{pack[2]}" }}\n'
     if kind is not None:
         t += f'kind = "{kind}"\n'
     t += "\n[requires]\n"
     if module:
         t += f'server_api = "{api}"\n'
+    if pack is not None:
+        t += 'client_api = ">=0.14"\n'
     t += "server = " + json.dumps(list(server)) + "\n"
     t += "features = " + json.dumps(list(features)) + "\n"
     if banners is not None:
@@ -223,6 +227,16 @@ def build():
     first = next(p for p in res["problems"] if p["severity"] == "error")
     inner = dict(bad("npc_pack_invalid", first["file"], f'{first["file"]} is not a valid NPC pack file: '
                                                          f'{first["message"]}'), inner=first["code"])
+    # A client half with a script: the pack of the archive vectors' full.feature.zip, reused as it is.
+    hud = zipfile.ZipFile(FIX / "full.feature.zip").read("pack/example.beacon-hud-0.2.0.zip")
+    scripted = dict(data, **{"feature.toml": feature_toml(module=False, pack=(
+        "example.beacon-hud", "0.2.0", hashlib.sha256(hud).hexdigest())),
+        "pack/example.beacon-hud-0.2.0.zip": hud})
+    check_case("data-only-pack-scripts", "A data-only pack's pack may hold art and sounds only: one with "
+               "scripts/main.lua would run client Lua unsigned.", L, scripted,
+               bad("npc_pack_scripts", "pack/example.beacon-hud-0.2.0.zip",
+                   "pack/example.beacon-hud-0.2.0.zip holds client scripts, which a data-only NPC pack's pack "
+                   "may not have."), ["negative", "security"])
     check_case("npc-pack-invalid", "An NPC file with an error: the bundle is invalid, with the NPC checker's "
                "first error.", L, broken, inner, ["negative"])
     check_case("npc-files-undeclared", "NPC files in a bundle that is not of kind npcs.", L,

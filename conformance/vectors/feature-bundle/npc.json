@@ -294,6 +294,27 @@
       ]
     },
     {
+      "id": "data-only-pack-scripts",
+      "description": "A data-only pack's pack may hold art and sounds only: one with scripts/main.lua would run client Lua unsigned.",
+      "section": "npc-packs",
+      "op": "check_feature",
+      "input": {
+        "archive_file": "feature-bundle/npc-data-only-pack-scripts.feature.zip"
+      },
+      "expect": {
+        "ok": {
+          "valid": false,
+          "code": "npc_pack_scripts",
+          "where": "pack/example.beacon-hud-0.2.0.zip",
+          "message": "pack/example.beacon-hud-0.2.0.zip holds client scripts, which a data-only NPC pack's pack may not have."
+        }
+      },
+      "tags": [
+        "negative",
+        "security"
+      ]
+    },
+    {
       "id": "npc-pack-invalid",
       "description": "An NPC file with an error: the bundle is invalid, with the NPC checker's first error.",
       "section": "npc-packs",

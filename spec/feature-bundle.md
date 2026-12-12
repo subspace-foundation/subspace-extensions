@@ -429,8 +429,11 @@ different routes:
 - A **data-only** NPC pack has no module. `server/` holds only NPC files,
   so no NPC or quest can name `hooks` or use a
   [script extension point](npc.md#script-extension-points):
-  `check_npc_pack` refuses those as `missing_file` and `needs_hooks`. It
-  runs no Lua; the zone's NPC engine only reads its files. So an arena's
+  `check_npc_pack` refuses those as `missing_file` and `needs_hooks`. Its
+  pack, if it has one, holds art and sounds only: no file under `scripts/`
+  and no `entry` in its manifest (`npc_pack_scripts`), so no client script
+  rides in with it either. It runs no Lua, on the server or in clients; the
+  zone's NPC engine only reads its files. So an arena's
   owner may install one in their own arena without a signature, with the
   zone operator's leave: through a zone link [owner
   write](zone-link.md#owner-writes), `set_arena_npc_pack`, which the zone
@@ -675,13 +678,15 @@ Publishers' tools, catalogues and zones all apply the same checks.
        (`owner_mismatch`). A pack whose `[[setting]]` the pack format
        refused has failed step 2.
 
-14. Since 0.9.0, in an NPC pack, with or without a module:
-    1. the NPC files pass [`check_npc_pack`](npc.md#operations), given
+14. Since 0.9.0, in an NPC pack:
+    1. without a module, the embedded pack, if any, has no file under
+       `scripts/` and its manifest no `entry` (`npc_pack_scripts`);
+    2. the NPC files pass [`check_npc_pack`](npc.md#operations), given
        every file in `server/` by its path, the module's settings (none
        without a module), and no map, banner packs or reserved ships: its
        first error, in its own order, is `npc_pack_invalid`; warnings don't
        make a bundle invalid;
-    2. each pack in `rewards.toml`'s `uses_banners`, in order, is in
+    3. each pack in `rewards.toml`'s `uses_banners`, in order, is in
        `[uses] banners` (`banners_not_used`).
 15. Since 0.9.0, the `arena/` files in zip order: a second map is
     `too_many_maps`, and a file whose name or content fails the zone
@@ -752,6 +757,7 @@ files in media/; bundles may have at most 16 there." and reports `where` as
 | `npc_kind_mismatch` | `server/module.toml` | server/module.toml must set npc = true in a bundle of kind "npcs", and only there. |
 | `npcs_not_required` | `server/module.toml` | server/module.toml uses the NPC pack "{v}", which [requires] features does not name. |
 | `npc_not_required` | `requires.server` | A module with npcs needs "npc" in [requires] server. |
+| `npc_pack_scripts` | `{p}` | {p} holds client scripts, which a data-only NPC pack's pack may not have. |
 | `npc_pack_invalid` | `{p}` | {p} is not a valid NPC pack file: {d} |
 | `banners_not_used` | `server/rewards.toml` | server/rewards.toml uses the banner pack "{v}", which [uses] banners does not list. |
 | `too_many_maps` | `{p}` | {p} is a second map; arena/ may hold one. |
@@ -1111,9 +1117,9 @@ result that says it is invalid. So this page defines no error codes.
   with consent. Adds the codes `bad_kind` and `npc_not_required` (manifest
   problems), `npc_files_undeclared` and `arena_in_npc_pack` (step 10),
   `npc_kind_mismatch` and `npcs_not_required` (steps 11.8–11.9),
-  `npc_pack_invalid` and `banners_not_used` (step 14), and
-  `too_many_maps` and `arena_file_invalid` (step 15), and the file types and
-  limits for the new files. **Consumers.** `parse_feature`'s `feature` has
+  `npc_pack_scripts`, `npc_pack_invalid` and `banners_not_used` (step 14),
+  and `too_many_maps` and `arena_file_invalid` (step 15), and the file
+  types and limits for the new files. **Consumers.** `parse_feature`'s `feature` has
   `kind` and `uses.banners`, and `check_feature`'s result has `npc_pack`: a
   harness MUST emit them, and when comparing with results written before
   0.9.0 a missing `kind` or `npc_pack` compares as `null` and a missing
