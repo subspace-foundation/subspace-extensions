@@ -1,0 +1,1840 @@
+"""Reference model of the NPC engine: the `run_npc` operation of spec/npc.md.
+
+It runs checked NPC files against a scripted arena (players moving along
+keyframes, hits, deaths, dialogue picks, signals) for N ticks of 10 ms and
+returns an event log. Everything is integer arithmetic, so every
+implementation gets the same log. Where this file and the page disagree, the
+page is right.
+"""
+
+from __future__ import annotations
+
+import re
+
+from decimal import ROUND_HALF_UP, Decimal  # noqa: E402
+from npc_check import (FN_RE, ID_RE, NUM_RE, OPS, QUEST_STATES, STANDARD_SETTINGS, TOK_RE, check_pack)
+
+MASK = (1 << 64) - 1
+ROT = [(0, -1000), (156, -988), (309, -951), (454, -891), (588, -809), (707, -707), (809, -588), (891, -454),
+       (951, -309), (988, -156), (1000, 0), (988, 156), (951, 309), (891, 454), (809, 588), (707, 707), (588, 809),
+       (454, 891), (309, 951), (156, 988), (0, 1000), (-156, 988), (-309, 951), (-454, 891), (-588, 809),
+       (-707, 707), (-809, 588), (-891, 454), (-951, 309), (-988, 156), (-1000, 0), (-988, -156), (-951, -309),
+       (-891, -454), (-809, -588), (-707, -707), (-588, -809), (-454, -891), (-309, -951), (-156, -988)]
+DIFFICULTY = {"story": (600000, 800000), "normal": (1000000, 1000000), "hard": (1400000, 1150000),
+              "heroic": (2000000, 1300000)}
+BARK_RANGE = 1024
+NEAR_THREAT_RANGE = 1024
+PPM = 1000000
+
+
+# ---------------------------------------------------------------- numbers
+
+def ppm(x) -> int:
+    """A fraction or multiplier as a whole number of millionths, rounded half away from zero, worked exactly
+    from the number's decimal text (repr gives back the shortest text that reads as the same float, which is
+    the text as written for up to 15 significant digits)."""
+    if isinstance(x, bool):
+        raise TypeError(x)
+    if isinstance(x, int):
+        return x * PPM
+    d = Decimal(x if isinstance(x, str) else repr(x)) * PPM
+    return int(d.quantize(Decimal(1), rounding=ROUND_HALF_UP))
+
+
+def isqrt(n: int) -> int:
+    if n <= 0:
+        return 0
+    x = n
+    y = (x + 1) // 2
+    while y < x:
+        x = y
+        y = (x + n // x) // 2
+    return x
+
+
+def tdiv(a: int, b: int) -> int:
+    """Integer division rounded toward zero."""
+    q = abs(a) // abs(b)
+    return q if (a >= 0) == (b > 0) else -q
+
+
+def rot_toward(dx: int, dy: int, default: int) -> int:
+    if dx == 0 and dy == 0:
+        return default
+    best, bk = None, 0
+    for k, (vx, vy) in enumerate(ROT):
+        d = dx * vx + dy * vy
+        if best is None or d > best:
+            best, bk = d, k
+    return bk
+
+
+def rot_of_mdeg(a: int) -> int:
+    return ((a + 4500) // 9000) % 40
+
+
+def fnv1a64(text: str) -> int:
+    h = 0xCBF29CE484222325
+    for b in text.encode():
+        h ^= b
+        h = (h * 0x100000001B3) & MASK
+    return h
+
+
+class Rng:
+    """SplitMix64 streams, one per name."""
+
+    def __init__(self, seed: int):
+        self.seed = seed & MASK
+        self.streams = {}
+
+    def next(self, name: str) -> int:
+        s = self.streams.get(name, self.seed ^ fnv1a64(name))
+        s = (s + 0x9E3779B97F4A7C15) & MASK
+        self.streams[name] = s
+        z = s
+        z = ((z ^ (z >> 30)) * 0xBF58476D1CE4E5B9) & MASK
+        z = ((z ^ (z >> 27)) * 0x94D049BB133111EB) & MASK
+        return z ^ (z >> 31)
+
+    def below(self, name: str, n: int) -> int:
+        return self.next(name) % n
+
+
+# ---------------------------------------------------------------- places
+
+class Places:
+    def __init__(self, pack, regions):
+        self.geo = dict(pack.place_geo)
+        for name, r in (regions or {}).items():
+            if name not in self.geo:
+                self.geo[name] = ("region", r)
+
+    def point(self, name):
+        kind, v = self.geo[name]
+        if kind == "point":
+            return v[0], v[1]
+        if kind == "circle":
+            return v["x"], v["y"]
+        if kind in ("rect", "region"):
+            return v["x"] + v["w"] // 2, v["y"] + v["h"] // 2
+        if kind == "polygon":
+            return sum(p[0] for p in v) // len(v), sum(p[1] for p in v) // len(v)
+        raise KeyError(name)
+
+    def path(self, name):
+        kind, v = self.geo[name]
+        if kind != "path":
+            raise KeyError(name)
+        return [tuple(p) for p in v]
+
+    def bbox(self, name):
+        kind, v = self.geo[name]
+        if kind == "circle":
+            return v["x"] - v["r"], v["y"] - v["r"], v["x"] + v["r"], v["y"] + v["r"]
+        if kind in ("rect", "region"):
+            return v["x"], v["y"], v["x"] + v["w"] - 1, v["y"] + v["h"] - 1
+        xs, ys = [p[0] for p in v], [p[1] for p in v]
+        return min(xs), min(ys), max(xs), max(ys)
+
+    def inside(self, name, x, y):
+        kind, v = self.geo[name]
+        if kind == "circle":
+            return (x - v["x"]) ** 2 + (y - v["y"]) ** 2 <= v["r"] ** 2
+        if kind in ("rect", "region"):
+            return v["x"] <= x < v["x"] + v["w"] and v["y"] <= y < v["y"] + v["h"]
+        if kind == "polygon":
+            inside = False
+            n = len(v)
+            for i in range(n):
+                xi, yi = v[i]
+                xj, yj = v[(i + 1) % n]
+                if (yi > y) != (yj > y):
+                    lhs = (x - xi) * (yj - yi)
+                    rhs = (y - yi) * (xj - xi)
+                    if (lhs < rhs) if yj > yi else (lhs > rhs):
+                        inside = not inside
+            return inside
+        return False
+
+    def random_point(self, rng, stream, name):
+        x0, y0, x1, y1 = self.bbox(name)
+        for _ in range(64):
+            x = x0 + rng.below(stream, x1 - x0 + 1)
+            y = y0 + rng.below(stream, y1 - y0 + 1)
+            if self.inside(name, x, y):
+                return x, y
+        return self.point(name)
+
+
+# ---------------------------------------------------------------- conditions
+
+def evaluate(text, ctx):
+    toks = TOK_RE.findall(text)
+    pos = 0
+
+    def peek():
+        return toks[pos] if pos < len(toks) else None
+
+    def take():
+        nonlocal pos
+        pos += 1
+        return toks[pos - 1]
+
+    def compare(a, op, b):
+        return {"<": a < b, "<=": a <= b, ">": a > b, ">=": a >= b, "=": a == b, "!=": a != b}[op]
+
+    def atom():
+        t = take()
+        name, _, arg = t.partition(":")
+        if peek() in OPS:
+            op = take()
+            rhs = take()
+            if name == "quest":
+                return compare(ctx("quest", arg), op, rhs)
+            lhs = ctx(name, arg) if name == "hp" else ctx(name, arg) * PPM
+            return compare(lhs, op, num(rhs))
+        return bool(ctx(name, arg))
+
+    def factor():
+        if peek() == "not":
+            take()
+            return not factor()
+        if peek() == "(":
+            take()
+            v = expr()
+            take()
+            return v
+        return atom()
+
+    def term():
+        v = factor()
+        while peek() == "and":
+            take()
+            v = factor() and v
+        return v
+
+    def expr():
+        v = term()
+        while peek() == "or":
+            take()
+            v = term() or v
+        return v
+
+    return expr()
+
+
+def num(text):
+    """A number written in a condition or event, in millionths."""
+    return ppm(text) if "." in text else int(text) * PPM
+
+
+def hp_event(text):
+    parts = text.split()
+    if len(parts) == 3 and parts[0] == "hp":
+        return parts[1], num(parts[2])
+    return None
+
+
+# ---------------------------------------------------------------- the world
+
+class Player:
+    def __init__(self, d):
+        self.pid = d["pid"]
+        self.name = d.get("name", f"pilot{self.pid}")
+        self.level = d.get("level", 1)
+        self.ship = d.get("ship", 1)
+        self.freq = d.get("freq", 0)
+        self.flags = set(d.get("flags", []))
+        self.items = dict(d.get("items", {}))
+        self.standing = dict(d.get("standing", {}))
+        self.titles = set(d.get("titles", []))
+        self.quests = dict(d.get("quests", {}))
+        self.track = sorted(d.get("track", [{"tick": 0, "x": 0, "y": 0}]), key=lambda k: k["tick"])
+        self.alive = True
+        self.present = d.get("present", True)
+
+    def pos(self, t):
+        tr = self.track
+        if t <= tr[0]["tick"]:
+            return tr[0]["x"], tr[0]["y"]
+        for a, b in zip(tr, tr[1:]):
+            if a["tick"] <= t <= b["tick"]:
+                span = b["tick"] - a["tick"]
+                if span == 0:
+                    return b["x"], b["y"]
+                return (a["x"] + (b["x"] - a["x"]) * (t - a["tick"]) // span,
+                        a["y"] + (b["y"] - a["y"]) * (t - a["tick"]) // span)
+        return tr[-1]["x"], tr[-1]["y"]
+
+
+class Npc:
+    pass
+
+
+class World:
+    def __init__(self, inp):
+        result, pack = check_pack(inp)
+        if not result["valid"]:
+            raise ValueError("invalid pack")
+        self.pack = pack
+        self.places = Places(pack, inp.get("regions"))
+        seed = inp.get("seed", 0)
+        if not isinstance(seed, int) or isinstance(seed, bool) or not 0 <= seed < 1 << 64:
+            raise ValueError("seed must be an integer from 0 to 2^64 - 1")
+        self.rng = Rng(seed)
+        zone = inp.get("zone") or {}
+        self.max_npcs = min(min(zone.get("MaxPerArena", 24), 64), min(zone.get("MaxPerZone", 64), 256))
+        self.emits_npc = zone.get("EmitsPerNpc", 60)
+        self.emits_arena = zone.get("EmitsPerArena", 160)
+        self.emit_second = -1
+        self.emit_counts = {}
+        self.script_calls = {}
+        self.values = {k.lower(): v for k, v in (inp.get("values") or {}).items()}
+        self.world_flags = set(inp.get("world", []))
+        self.scripts = dict(inp.get("scripts", {}))
+        self.players = {p["pid"]: Player(p) for p in inp.get("players", [])}
+        self.npcs = []
+        self.events = []
+        self.t = 0
+        self.signals_next = []
+        self.spawns = sorted(enumerate(inp.get("spawns", [])), key=lambda e: (e[1].get("tick", 0), e[0]))
+        self.script = sorted(enumerate(inp.get("script", [])), key=lambda e: (e[1]["tick"], e[0]))
+        self.sample = inp.get("sample_every", 0)
+        self.spawners = []
+        for i, sp in enumerate(pack.spawner_data):
+            self.spawners.append({"i": i, "d": sp, "alive": [], "next": 0})
+        self.groups = {}
+
+    # ---- settings
+
+    def std(self, key):
+        default = [s for s in STANDARD_SETTINGS if s["key"] == key][0]
+        v = self.values.get(key.lower())
+        if v is None:
+            return default["default"]
+        if default["type"] == "choice":
+            return v if v in default["choices"] else default["default"]
+        if default["type"] == "bool":
+            return v if isinstance(v, bool) else default["default"]
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not default["min"] <= v <= default["max"]:
+            return default["default"]
+        return v
+
+    def npc_setting(self, kind, nid):
+        key = f"{kind}.{nid}"
+        v = self.values.get(key.lower())
+        if kind == "Enabled":
+            return v if isinstance(v, bool) else True
+        if isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= 4:
+            return v
+        return None
+
+    def budget(self, n, count):
+        """How many of count projectiles this NPC may fire now: EmitsPerNpc for it and EmitsPerArena for all
+        NPCs, counted in whole seconds of the run (ticks t // 100)."""
+        sec = self.t // 100
+        if sec != self.emit_second:
+            self.emit_second = sec
+            self.emit_counts = {}
+        mine = self.emit_counts.get(n.index, 0)
+        arena = self.emit_counts.get("arena", 0)
+        ok = max(0, min(count, self.emits_npc - mine, self.emits_arena - arena))
+        self.emit_counts[n.index] = mine + ok
+        self.emit_counts["arena"] = arena + ok
+        return ok
+
+    def emit(self, ev, **kw):
+        e = {"tick": self.t, "ev": ev}
+        e.update(kw)
+        self.events.append(e)
+
+    # ---- resolving places for one NPC
+
+    def resolve_point(self, n, v, words=()):
+        if v is None:
+            return None
+        if isinstance(v, list):
+            return v[0] * 1000, v[1] * 1000
+        if isinstance(v, dict):
+            val = self.values.get(v["setting"].lower())
+            if isinstance(val, list) and len(val) == 2:
+                return val[0] * 1000, val[1] * 1000
+            if isinstance(val, str) and val in self.places.geo:
+                x, y = self.places.point(val)
+                return x * 1000, y * 1000
+            return None
+        if v in words:
+            if v == "target":
+                p = self.target_pos(n)
+                return p
+            if v == "telegraph":
+                return n.last_telegraph
+            if v == "home":
+                return n.home
+            if v == "group":
+                return self.group_point(n)
+        if v.startswith("$"):
+            v = n.params.get(v[1:])
+            if v is None:
+                return None
+            if "," in v:
+                x, y = v.split(",")
+                return int(x) * 1000, int(y) * 1000
+        if v in self.places.geo:
+            x, y = self.places.point(v)
+            return x * 1000, y * 1000
+        return None
+
+    def resolve_path(self, n, v):
+        if v is None:
+            return None
+        if isinstance(v, dict):
+            val = self.values.get(v["setting"].lower())
+            v = val
+        if isinstance(v, str) and v.startswith("$"):
+            v = n.params.get(v[1:])
+        if isinstance(v, list):
+            return [(p[0] * 1000, p[1] * 1000) for p in v]
+        if isinstance(v, str) and v in self.places.geo and self.places.geo[v][0] == "path":
+            return [(x * 1000, y * 1000) for x, y in self.places.path(v)]
+        return None
+
+    def resolve_area(self, n, v):
+        if v is None:
+            return None
+        if isinstance(v, dict):
+            v = self.values.get(v["setting"].lower())
+        if isinstance(v, str) and v.startswith("$"):
+            v = n.params.get(v[1:])
+        if isinstance(v, str) and v in self.places.geo and self.places.geo[v][0] in ("circle", "rect", "polygon",
+                                                                                      "region"):
+            return v
+        return None
+
+    # ---- spawning
+
+    def spawn(self, nid, at, params=None, group=None, by=None, spawner=None):
+        d = self.pack.npc_data[nid]
+        if not self.npc_setting("Enabled", nid):
+            return None
+        if sum(1 for m in self.npcs if m.alive) >= self.max_npcs:
+            self.emit("spawn_refused", id=nid, why="limit")
+            return None
+        n = Npc()
+        n.index = len(self.npcs)
+        n.id = nid
+        n.d = d
+        n.params = dict(params or {})
+        n.group = group
+        n.spawner = spawner
+        enc = d["encounter"]
+        home = self.resolve_point(n, enc["home"]) if enc and enc["home"] is not None else None
+        n.home = home or at
+        n.x, n.y = n.home if enc and home else at
+        n.facing = 20
+        n.alive = True
+        n.born = self.t
+        self.reset_npc(n)
+        self.npcs.append(n)
+        prom = self.npc_setting("Prominence", nid)
+        n.prominence = d["prominence"] if prom is None else prom
+        kw = {"npc": n.index, "id": nid, "x": n.x // 1000, "y": n.y // 1000, "hp": n.hp}
+        if by is not None:
+            kw["by"] = by
+        self.emit("spawn", **kw)
+        script_behaviour(self, n)
+        if enc:
+            n.encounter = "idle"
+        return n
+
+    def reset_npc(self, n):
+        d = n.d
+        n.base_hp = d["stats"]["hp"]
+        diff = self.std("Difficulty")
+        n.diff_hp, n.diff_rate = DIFFICULTY[diff]
+        n.scale_n = 1
+        n.hp_max = self.scaled_hp(n)
+        n.hp = n.hp_max
+        n.state = d["behaviour"]["initial"]
+        n.state_tick = self.t
+        n.threat = {}
+        n.damage = {}
+        n.target = None
+        n.target_switch = -10 ** 9
+        n.had_target = False
+        n.run = None
+        n.bg_runs = {}
+        n.cooldown = {}
+        n.gap_until = self.t
+        n.phase = 0
+        n.phase_start = self.t
+        n.seq = None
+        n.shield_until = None
+        n.parts = {p["id"]: {"hp": p["hp"], "active": p["active"], "destroyed": False} for p in d["part"]}
+        n.enrage = None
+        n.engaged = False
+        n.engage_tick = None
+        n.engaged_set = set()
+        n.events_next = []
+        n.last_bark = -10 ** 9
+        n.bark_last = {}
+        n.near = {}
+        n.move = None
+        n.last_telegraph = None
+        n.patrol = {"i": 0, "dir": 1, "wait_until": None, "done": False}
+        n.wander_goal = None
+        n.wander_wait = None
+        n.orbit_k = None
+        n.cycle_i = 0
+        n.wipe_since = None
+        n.encounter = "idle" if d["encounter"] else None
+        n.hp_prev = n.hp
+        n.respawn_at = None
+        n.dash_done = False
+        n.state_move = None
+
+    def scaled_hp(self, n):
+        sc = n.d["scale"]
+        hp = n.base_hp
+        mult = n.diff_hp * ppm(self.std("HpScale")) // PPM
+        if sc and self.std("PlayerScaling") and n.scale_n > 1:
+            mult = mult * (PPM + ppm(sc["hp_per_player"]) * (n.scale_n - 1)) // PPM
+        return max(1, hp * mult // PPM)
+
+    def rate(self, n):
+        r = n.diff_rate
+        sc = n.d["scale"]
+        if sc and self.std("PlayerScaling") and n.scale_n > 1:
+            r = r * (PPM + ppm(sc["rate_per_player"]) * (n.scale_n - 1)) // PPM
+        if n.enrage == "soft":
+            r = r * ppm(n.d["enrage"]["soft_rate"]) // PPM
+        return r
+
+    def rescale(self, n, count):
+        sc = n.d["scale"]
+        if not sc or not self.std("PlayerScaling"):
+            return
+        new = max(sc["min_players"], min(sc["max_players"], count))
+        if new <= n.scale_n:
+            return
+        n.scale_n = new
+        old = n.hp_max
+        n.hp_max = self.scaled_hp(n)
+        n.hp = n.hp * n.hp_max // old
+        self.emit("scale", npc=n.index, players=new, hp=n.hp, hp_max=n.hp_max)
+
+    # ---- helpers
+
+    def living(self):
+        return [p for p in self.players.values() if p.alive and p.present]
+
+    def ppos(self, p):
+        x, y = p.pos(self.t)
+        return x * 1000, y * 1000
+
+    def dist2(self, ax, ay, bx, by):
+        return (ax - bx) ** 2 + (ay - by) ** 2
+
+    def target_pos(self, n):
+        if n.target is None or n.target not in self.players:
+            return None
+        return self.ppos(self.players[n.target])
+
+    def group_point(self, n):
+        best = None
+        for m in self.npcs:
+            if m is n or not m.alive or m.d["behaviour"]["social"] is None or n.d["behaviour"]["social"] is None:
+                continue
+            if m.d["behaviour"]["social"]["group"] != n.d["behaviour"]["social"]["group"]:
+                continue
+            d = self.dist2(n.x, n.y, m.x, m.y)
+            if best is None or d < best[0]:
+                best = (d, (m.x, m.y))
+        return best[1] if best else None
+
+    def candidates(self, n):
+        return sorted((pid for pid in n.threat if self.players[pid].alive and self.players[pid].present))
+
+    def select(self, n, sel):
+        """A selector's players, as a list of pids (or the NPC itself as None)."""
+        if sel is None or sel == "self":
+            return [None]
+        if sel == "charge":
+            return ["charge"]
+        cands = self.candidates(n)
+        if not cands:
+            return []
+        if sel == "top_threat":
+            return [n.target] if n.target in cands else [self.ranked(n)[0]]
+        if sel == "second_threat":
+            r = self.ranked(n)
+            return [r[1] if len(r) > 1 else r[0]]
+        if sel == "all":
+            return cands
+        if sel == "random":
+            return [cands[self.rng.below(f"target:{n.index}", len(cands))]]
+        key = [(self.dist2(n.x, n.y, *self.ppos(self.players[p])), p) for p in cands]
+        if sel == "nearest":
+            return [min(key)[1]]
+        return [max(key, key=lambda k: (k[0], -k[1]))[1]]
+
+    def ranked(self, n):
+        return [pid for pid, _ in sorted(((p, -v) for p, v in n.threat.items()
+                                          if self.players[p].alive and self.players[p].present),
+                                         key=lambda e: (e[1], e[0]))]
+
+    def charge_pos(self, n):
+        who = self.state_def(n).get("who") if self.state_def(n) else None
+        if who is None:
+            for s in n.d["behaviour"]["states"]:
+                if s["kind"] in ("escort", "follow"):
+                    who = s["who"]
+                    break
+        m = self.find_who(n, who)
+        return (m.x, m.y) if m else None
+
+    def find_who(self, n, who):
+        if who is None:
+            return None
+        if who.startswith("$"):
+            who = n.params.get(who[1:])
+        if who == "leader":
+            g = [m for m in self.npcs if m.alive and m.group is not None and m.group == n.group]
+            return g[0] if g and g[0] is not n else None
+        for m in self.npcs:
+            if m.alive and m.id == who and m is not n:
+                return m
+        return None
+
+    def aim_pos(self, n, who):
+        if who is None:
+            return None
+        if who == "charge":
+            return self.charge_pos(n)
+        p = self.players.get(who)
+        return self.ppos(p) if p else None
+
+    def state_def(self, n):
+        for s in n.d["behaviour"]["states"]:
+            if s["id"] == n.state:
+                return s
+        return None
+
+    def speed(self, n, v):
+        return n.d["stats"]["speed"] if v is None else v
+
+    def step_toward(self, n, tx, ty, speed):
+        """Moves one tick toward (tx, ty) in milli-pixels; True on arrival."""
+        budget = speed * 10
+        dx, dy = tx - n.x, ty - n.y
+        dist = isqrt(dx * dx + dy * dy)
+        if dist <= budget:
+            n.x, n.y = tx, ty
+            return True
+        n.x += tdiv(dx * budget, dist)
+        n.y += tdiv(dy * budget, dist)
+        n.facing = rot_toward(dx, dy, n.facing)
+        return False
+
+    def step_away(self, n, fx, fy, speed):
+        dx, dy = n.x - fx, n.y - fy
+        if dx == 0 and dy == 0:
+            dx, dy = ROT[n.facing]
+        dist = isqrt(dx * dx + dy * dy)
+        budget = speed * 10
+        n.x += tdiv(dx * budget, dist)
+        n.y += tdiv(dy * budget, dist)
+        n.x = max(0, min(16383999, n.x))
+        n.y = max(0, min(16383999, n.y))
+
+
+# ---------------------------------------------------------------- the engine
+
+def run_npc(inp):
+    w = World(inp)
+    ticks = inp["ticks"]
+    for t in range(ticks + 1):
+        w.t = t
+        tick(w)
+    final = []
+    for n in w.npcs:
+        final.append({"npc": n.index, "id": n.id, "alive": n.alive, "x": n.x // 1000, "y": n.y // 1000,
+                      "hp": n.hp, "hp_max": n.hp_max, "state": n.state, "phase": n.phase,
+                      "target": n.target})
+    return {"events": w.events, "npcs": final}
+
+
+def tick(w: World):
+    signals = w.signals_next
+    w.signals_next = []
+    # 1. the script
+    for _, s in [e for e in w.script if e[1]["tick"] == w.t]:
+        script_entry(w, s)
+    # 2. spawns
+    for _, s in [e for e in w.spawns if e[1].get("tick", 0) == w.t]:
+        w.spawn(s["npc"], (s["at"][0] * 1000, s["at"][1] * 1000), s.get("params"), s.get("group"))
+    spawners(w)
+    respawns(w)
+    # 3. each NPC in spawn order
+    for n in list(w.npcs):
+        if n.alive:
+            update(w, n, signals)
+    if w.sample and w.t % w.sample == 0:
+        for n in w.npcs:
+            if n.alive:
+                w.emit("pos", npc=n.index, x=n.x // 1000, y=n.y // 1000, hp=n.hp, state=n.state)
+
+
+def spawners(w):
+    """Each spawner fills up at once when the run starts; after that, respawn_s × RespawnScale after it first
+    has fewer than max_alive, it spawns up to group_size more."""
+    rs = ppm(w.std("RespawnScale"))
+    for sp in w.spawners:
+        d = sp["d"]
+        sp["alive"] = [m for m in sp["alive"] if m.alive]
+        cap = d["max_alive"] if d["max_alive"] is not None else d["group_size"]
+        if len(sp["alive"]) >= cap:
+            sp["short_since"] = None
+            continue
+        if sp.get("started"):
+            if rs == 0:
+                continue
+            if sp.get("short_since") is None:
+                sp["short_since"] = w.t
+            if w.t < sp["short_since"] + d["respawn_s"] * 100 * rs // PPM:
+                continue
+        while len(sp["alive"]) < cap:
+            before = len(sp["alive"])
+            count = min(d["group_size"], cap - len(sp["alive"]))
+            group = f"spawner{sp['i']}:{w.t}:{len(sp['alive'])}"
+            for _ in range(count):
+                if d["region"] not in w.places.geo:
+                    break
+                x, y = w.places.random_point(w.rng, f"spawn:{sp['i']}", d["region"])
+                m = w.spawn(d["npc"], (x * 1000, y * 1000), d["params"], group, spawner=sp["i"])
+                if m:
+                    sp["alive"].append(m)
+            if sp.get("started") or len(sp["alive"]) == before:
+                break
+        sp["started"] = True
+        sp["short_since"] = None
+
+
+def respawns(w):
+    for n in w.npcs:
+        if not n.alive and n.respawn_at is not None and w.t >= n.respawn_at:
+            n.respawn_at = None
+            n.alive = True
+            w.reset_npc(n)
+            n.x, n.y = n.home
+            w.emit("spawn", npc=n.index, id=n.id, x=n.x // 1000, y=n.y // 1000, hp=n.hp, respawn=True)
+
+
+def script_entry(w, s):
+    do = s["do"]
+    if do == "hit":
+        n = w.npcs[s["npc"]]
+        if n.alive:
+            hit(w, n, s["pid"], s.get("part"), s.get("weapon", "bullet"), s["damage"])
+    elif do == "death":
+        p = w.players[s["pid"]]
+        p.alive = False
+        for n in w.npcs:
+            n.threat.pop(p.pid, None)
+    elif do == "respawn":
+        w.players[s["pid"]].alive = True
+    elif do == "leave":
+        p = w.players[s["pid"]]
+        p.present = False
+        for n in w.npcs:
+            n.threat.pop(p.pid, None)
+    elif do == "enter":
+        w.players[s["pid"]].present = True
+    elif do == "signal":
+        w.signals_next.append((s.get("npc"), s["name"]))
+    elif do == "engage":
+        n = w.npcs[s["npc"]]
+        if n.alive and n.encounter == "idle":
+            engage(w, n)
+    elif do == "open":
+        dialog_open(w, w.npcs[s["npc"]], w.players[s["pid"]])
+    elif do == "pick":
+        dialog_pick(w, w.npcs[s["npc"]], w.players[s["pid"]], s["node"], s["option"])
+    elif do == "close":
+        n = w.npcs[s["npc"]]
+        held = n.__dict__.setdefault("dialog", {})
+        if held.get(s["pid"]) is not None and held[s["pid"]] == s.get("node", held[s["pid"]]):
+            held[s["pid"]] = None
+
+
+# ---- damage
+
+def hit(w, n, pid, part, weapon, damage):
+    p = w.players[pid]
+    if not p.alive:
+        return
+    d = n.d
+    kind = "hit"
+    amount = damage
+    mult = PPM
+    target_part = None
+    if part is not None:
+        target_part = next((x for x in d["part"] if x["id"] == part), None)
+    blocked = d["stats"]["invulnerable"] or n.shield_until is not None or n.state == "__never__"
+    if n.encounter == "engaged" and n.d["encounter"]["late_join"] != "open" and not lateopen(w, n) \
+            and pid not in n.engaged_set:
+        blocked = True
+    if target_part is not None:
+        st = n.parts[target_part["id"]]
+        if not st["active"] or st["destroyed"]:
+            blocked = True
+        mult = ppm(target_part["mult"])
+    if d["attitude"] == "friendly":
+        blocked = True
+    armor = d["stats"]["armor"]
+    arm = ppm(armor[weapon]) if armor and weapon in armor else PPM
+    ph = current_phase(n)
+    dm = ppm(ph["damage_mult"]) if ph else PPM
+    if blocked:
+        w.emit("hit", npc=n.index, pid=pid, part=part, amount=0, kind="blocked")
+        return
+    amount = damage * arm // PPM * mult // PPM * dm // PPM
+    if mult > PPM:
+        kind = "weak_point"
+    n.threat[pid] = n.threat.get(pid, 0) + amount * 1000
+    n.damage[pid] = n.damage.get(pid, 0) + amount
+    n.events_next.append("attacked")
+    if target_part is not None and target_part["hp"] is not None:
+        st = n.parts[target_part["id"]]
+        st["hp"] = max(0, st["hp"] - amount)
+        w.emit("hit", npc=n.index, pid=pid, part=part, amount=amount, kind=kind)
+        if st["hp"] == 0:
+            st["destroyed"] = True
+            st["active"] = False
+            w.emit("part", npc=n.index, part=part, state="destroyed")
+            if target_part["on_destroy"]:
+                start_sequence(w, n, target_part["on_destroy"], "part")
+        social(w, n, pid)
+        return
+    n.hp = max(0, n.hp - amount)
+    if n.hp == 0:
+        w.emit("hit", npc=n.index, pid=pid, part=part, amount=amount, kind="kill")
+        die(w, n, pid)
+        return
+    w.emit("hit", npc=n.index, pid=pid, part=part, amount=amount, kind=kind)
+    social(w, n, pid)
+
+
+def lateopen(w, n):
+    lj = n.d["encounter"]["late_join"]
+    if lj == "setting":
+        return w.std("LateJoin") == "open"
+    return lj == "open"
+
+
+def social(w, n, pid):
+    so = n.d["behaviour"]["social"]
+    if not so:
+        return
+    for m in w.npcs:
+        if m is n or not m.alive or m.d["behaviour"]["social"] is None:
+            continue
+        if m.d["behaviour"]["social"]["group"] != so["group"]:
+            continue
+        if w.dist2(n.x, n.y, m.x, m.y) > (so["radius"] * 1000) ** 2:
+            continue
+        if pid not in m.threat:
+            m.threat[pid] = 1000
+            m.events_next.append("ally_attacked")
+
+
+def die(w, n, killer):
+    n.alive = False
+    contributors = sorted(n.damage)
+    w.emit("death", npc=n.index, killer=killer, contributors=contributors)
+    if n.encounter:
+        n.encounter = "defeated"
+        enc = n.d["encounter"]
+        w.emit("encounter", npc=n.index, state="defeated", announce=enc["announce"]["defeat"] if enc["announce"] else "")
+        rs = ppm(w.std("RespawnScale"))
+        if enc["respawn"] > 0 and rs > 0:
+            n.respawn_at = w.t + enc["respawn"] * 100 * rs // PPM
+    rewards(w, n)
+
+
+def rewards(w, n):
+    total = sum(n.damage.values())
+    if total == 0:
+        return
+    pids = sorted(n.damage)
+    count = len(pids)
+    bonus = PPM + 100000 * min(count - 1, 3)
+    r = n.d["rewards"]
+    xs = ppm(w.std("XpScale"))
+    for pid in pids:
+        p = w.players[pid]
+        share = n.damage[pid] * PPM // total
+        if r and r["xp"] is not None:
+            base = r["xp"]
+            f = PPM
+        else:
+            base = 10 * n.d["level"]
+            delta = p.level - n.d["level"]
+            f = PPM if delta <= 0 else max(100000, PPM - 90000 * delta)
+        xp = base * f // PPM * share // PPM * bonus // PPM * xs // PPM
+        if xp > 0:
+            w.emit("xp", pid=pid, npc=n.index, amount=xp, reason="kill")
+    loot(w, n, pids, total)
+
+
+def loot(w, n, pids, total):
+    r = n.d["rewards"]
+    if not r:
+        return
+    lt = w.std("LootTable")
+    if lt == "off":
+        return
+    if r["loot"] is not None:
+        table = w.pack.loot_data[r["loot"]]
+        drops = table["drops"]
+        variant = (table["variants"] or {}).get("generous") if lt == "generous" else None
+    else:
+        drops = r["drops"] or []
+        variant = None
+    if not drops:
+        return
+    cs = ppm(variant["chance_scale"]) if variant else PPM
+    ps = ppm(variant["points_scale"]) if variant else PPM
+    crs = ppm(variant["credits_scale"]) if variant else PPM
+    ls = ppm(w.std("LootScale"))
+    for pid in pids:
+        share = n.damage[pid] * PPM // total
+        for d in drops:
+            if share < ppm(d["min_share"]):
+                continue
+            chance = min(PPM, ppm(d["chance"]) * ls // PPM * cs // PPM)
+            need = chance * 100 // PPM
+            roll = w.rng.below(f"loot:{n.index}", 100) + 1
+            won = roll <= need
+            row = {"pid": pid, "npc": n.index, "roll": roll, "need": need, "won": won}
+            if d["points"] is not None:
+                amt = d["points"] * ps // PPM
+                if d["split"] == "share":
+                    amt = amt * share // PPM
+                row.update(kind="points", amount=amt)
+            elif d["credits"] is not None:
+                row.update(kind="credits", amount=d["credits"] * crs // PPM)
+            else:
+                row.update(kind="item", item=d["item"], amount=d["count"])
+            w.emit("loot", **row)
+
+
+# ---- the per-NPC update
+
+def update(w, n, signals):
+    events = n.events_next
+    n.events_next = []
+    for target, name in signals:
+        if target is None or target == n.index:
+            events.append(f"signal {name}")
+    t = w.t
+    beh = n.d["behaviour"]
+    # threat upkeep, once a second of the NPC's life
+    if (t - n.born) > 0 and (t - n.born) % 100 == 0:
+        for pid in list(n.threat):
+            p = w.players[pid]
+            if p.alive and p.present and w.dist2(n.x, n.y, *w.ppos(p)) <= (NEAR_THREAT_RANGE * 1000) ** 2:
+                n.threat[pid] += 1000
+            n.threat[pid] = n.threat[pid] * 98 // 100
+    if n.shield_until is not None and t >= n.shield_until:
+        n.shield_until = None
+        w.emit("shield", npc=n.index, on=False, ms=0)
+    in_return = (w.state_def(n) or {}).get("kind") == "return"
+    # aggro
+    if n.d["attitude"] == "hostile" and beh["aggro_radius"] > 0 and not n.threat and not in_return:
+        best = None
+        for p in w.living():
+            if p.freq == n.d["stats"]["freq"]:
+                continue
+            d2 = w.dist2(n.x, n.y, *w.ppos(p))
+            if d2 <= (beh["aggro_radius"] * 1000) ** 2 and (best is None or (d2, p.pid) < best):
+                best = (d2, p.pid)
+        if best:
+            n.threat[best[1]] = 1000
+            social(w, n, best[1])
+    # encounter trigger
+    enc = n.d["encounter"]
+    if enc and n.encounter == "idle":
+        area = w.resolve_area(n, enc["trigger"]) if enc["trigger"] != "command" else None
+        inside = [p.pid for p in w.living() if area and w.places.inside(area, *[c // 1000 for c in w.ppos(p)])]
+        if inside or n.threat:
+            engage(w, n)
+    # target
+    live = {pid: v for pid, v in n.threat.items() if w.players[pid].alive and w.players[pid].present}
+    n.threat = live
+    if n.threat:
+        top = w.ranked(n)[0]
+        if n.target is None:
+            n.target = top
+            n.target_switch = t
+            events.append("aggro")
+            w.emit("aggro", npc=n.index, pid=top)
+            if not n.engaged and not enc:
+                n.engaged = True
+                n.engage_tick = t
+                w.rescale(n, len(n.threat))
+                if n.d["phase"] and n.phase == 0:
+                    enter_phase(w, n, 1)
+        elif top != n.target and (n.target not in n.threat or t - n.target_switch >= 100):
+            if n.threat.get(top, 0) > n.threat.get(n.target, -1):
+                n.target = top
+                n.target_switch = t
+                w.emit("target", npc=n.index, pid=top)
+        if n.d["scale"] and n.d["scale"]["on"] == "engaged" or (n.engaged and not enc):
+            w.rescale(n, len(n.threat))
+    elif n.target is not None:
+        n.target = None
+        events.append("no_target")
+        w.emit("target", npc=n.index, pid=None)
+    # encounter wipe
+    if enc and n.encounter == "engaged":
+        area = w.resolve_area(n, enc["trigger"]) if enc["trigger"] != "command" else None
+        alive_in = [pid for pid in n.engaged_set if w.players[pid].alive and w.players[pid].present
+                    and (area is None or w.places.inside(area, *[c // 1000 for c in w.ppos(w.players[pid])]))]
+        if not alive_in:
+            if n.wipe_since is None:
+                n.wipe_since = t
+            if t - n.wipe_since >= enc["reset_after"] * 100:
+                reset_encounter(w, n)
+                return
+        else:
+            n.wipe_since = None
+    # hp crossings
+    if n.hp != n.hp_prev:
+        for tr in beh["on"] + [{"when": b["when"]} for b in (n.d["dialogue"] or {}).get("barks", [])]:
+            he = hp_event(tr["when"])
+            if he and crossed(n.hp_prev, n.hp, n.hp_max, *he) and tr["when"] not in events:
+                events.append(tr["when"])
+        n.hp_prev = n.hp
+    # player_near / player_far
+    for tr in beh["on"] + [{"when": b["when"]} for b in (n.d["dialogue"] or {}).get("barks", [])]:
+        parts = tr["when"].split()
+        if parts[0] in ("player_near", "player_far"):
+            r = int(parts[1])
+            count = sum(1 for p in w.living() if w.dist2(n.x, n.y, *w.ppos(p)) <= (r * 1000) ** 2)
+            was = n.near.get(r, 0)
+            if was == 0 and count > 0 and f"player_near {r}" not in events:
+                events.append(f"player_near {r}")
+            if was > 0 and count == 0 and f"player_far {r}" not in events:
+                events.append(f"player_far {r}")
+    for tr in beh["on"] + [{"when": b["when"]} for b in (n.d["dialogue"] or {}).get("barks", [])]:
+        parts = tr["when"].split()
+        if parts[0] in ("player_near", "player_far"):
+            r = int(parts[1])
+            n.near[r] = sum(1 for p in w.living() if w.dist2(n.x, n.y, *w.ppos(p)) <= (r * 1000) ** 2)
+    # leash
+    lsh = beh["leash"]
+    if lsh and not in_return:
+        out = False
+        if lsh["radius"] is not None and w.dist2(n.x, n.y, *n.home) > (lsh["radius"] * 1000) ** 2:
+            out = True
+        area = w.resolve_area(n, lsh["region"])
+        if area and not w.places.inside(area, n.x // 1000, n.y // 1000):
+            out = True
+        if out:
+            events.append("leash")
+            w.emit("leash", npc=n.index)
+    # phases and enrage
+    check_phase(w, n, events)
+    check_enrage(w, n)
+    # timers
+    for tr in beh["on"]:
+        parts = tr["when"].split()
+        if parts[0] == "timer" and (tr["from"] == n.state or tr["from"] == "*") \
+                and t - n.state_tick == int(parts[1]) // 10:
+            events.append(tr["when"])
+    # transitions: the first entry, in order, whose event happened
+    for tr in beh["on"]:
+        if (tr["from"] == n.state or tr["from"] == "*") and tr["when"] in events and tr["to"] != n.state:
+            enter_state(w, n, tr["to"], tr["when"])
+            break
+    barks(w, n, events)
+    if not n.alive:
+        return
+    skills(w, n)
+    if n.alive:
+        movement(w, n, events)
+
+
+def crossed(prev, now, full, op, frac):
+    a, b = prev * PPM, now * PPM
+    lim = frac * full
+    f = {"<": lambda v: v < lim, "<=": lambda v: v <= lim, ">": lambda v: v > lim, ">=": lambda v: v >= lim}[op]
+    return f(b) and not f(a)
+
+
+def script_behaviour(w, n):
+    st = w.state_def(n) or {}
+    if st.get("kind") == "script":
+        w.emit("script", npc=n.index, fn=st["fn"], call="behaviour")
+
+
+def enter_state(w, n, to, why):
+    w.emit("state", npc=n.index, **{"from": n.state, "to": to, "why": why})
+    n.state = to
+    n.state_tick = w.t
+    n.patrol = {"i": 0, "dir": 1, "wait_until": None, "done": False}
+    n.wander_goal = None
+    n.orbit_k = None
+    n.dash_done = False
+    n.state_move = None
+    script_behaviour(w, n)
+    if (w.state_def(n) or {}).get("kind") == "return":
+        n.threat = {}
+        n.target = None
+        n.run = None
+        n.bg_runs = {}
+
+
+def engage(w, n):
+    enc = n.d["encounter"]
+    n.encounter = "engaged"
+    n.engaged = True
+    n.engage_tick = w.t
+    area = w.resolve_area(n, enc["trigger"]) if enc["trigger"] != "command" else None
+    n.engaged_set = {p.pid for p in w.living() if area is None or
+                     w.places.inside(area, *[c // 1000 for c in w.ppos(p)])} | set(n.threat)
+    for pid in sorted(n.engaged_set):
+        n.threat.setdefault(pid, 1000)
+    w.emit("encounter", npc=n.index, state="engaged", players=sorted(n.engaged_set), lock=enc["lock"],
+           announce=enc["announce"]["engage"] if enc["announce"] else "")
+    w.rescale(n, len(n.engaged_set))
+    if n.d["phase"] and n.phase == 0:
+        enter_phase(w, n, 1)
+
+
+def reset_encounter(w, n):
+    enc = n.d["encounter"]
+    w.emit("encounter", npc=n.index, state="resetting", announce=enc["announce"]["reset"] if enc["announce"] else "")
+    w.reset_npc(n)
+    n.x, n.y = n.home
+    n.encounter = "idle"
+    w.emit("encounter", npc=n.index, state="idle", hp=n.hp)
+
+
+# ---- phases
+
+def current_phase(n):
+    return n.d["phase"][n.phase - 1] if n.phase else None
+
+
+def enter_phase(w, n, k):
+    ph = n.d["phase"][k - 1]
+    old = current_phase(n)
+    n.phase = k
+    n.phase_start = w.t
+    w.emit("phase", npc=n.index, phase=k, id=ph["id"], banner=ph["banner"])
+    steps = list(old["on_exit"]) if old else []
+    length = max([s["at_ms"] for s in steps] + [0]) + 10 if steps else 0
+    steps += [dict(s, at_ms=s["at_ms"] + length) for s in ph["on_enter"]]
+    n.run = None
+    n.cycle_i = 0
+    if ph["state"] is not None and ph["state"] != n.state:
+        enter_state(w, n, ph["state"], f"phase {k}")
+    if steps:
+        start_sequence(w, n, steps, "phase")
+    n.move = None
+    if f"phase {k}" not in n.events_next:
+        n.events_next.append(f"phase {k}")
+
+
+def check_phase(w, n, events):
+    ph = current_phase(n)
+    if not ph or n.phase >= len(n.d["phase"]):
+        return
+    done = False
+    if ph["until_hp"] is not None and n.hp * PPM <= ppm(ph["until_hp"]) * n.hp_max:
+        done = True
+    if ph["until_ms"] is not None and (w.t - n.phase_start) * 10 >= ph["until_ms"]:
+        done = True
+    if ph["until_parts"] is not None and all(n.parts[p]["destroyed"] for p in ph["until_parts"]):
+        done = True
+    if done:
+        enter_phase(w, n, n.phase + 1)
+
+
+def check_enrage(w, n):
+    en = n.d["enrage"]
+    if not en or not n.engaged or n.engage_tick is None:
+        return
+    el = (w.t - n.engage_tick) // 100
+    if en["hard_at"] is not None and el >= en["hard_at"] and n.enrage != "hard":
+        n.enrage = "hard"
+        n.run = None
+        w.emit("enrage", npc=n.index, stage="hard")
+    elif en["soft_at"] is not None and el >= en["soft_at"] and n.enrage is None:
+        n.enrage = "soft"
+        w.emit("enrage", npc=n.index, stage="soft")
+
+
+# ---- barks
+
+def barks(w, n, events):
+    dlg = n.d["dialogue"]
+    if not dlg:
+        return
+    for i, b in enumerate(dlg["barks"]):
+        if b["when"] not in events:
+            continue
+        if w.t - n.last_bark < 2000 or w.t - n.bark_last.get(i, -10 ** 9) < b["every_s"] * 100:
+            continue
+        line = b["lines"][w.rng.below(f"bark:{n.index}", len(b["lines"]))]
+        to = sorted(p.pid for p in w.living() if w.dist2(n.x, n.y, *w.ppos(p)) <= (BARK_RANGE * 1000) ** 2)
+        n.last_bark = w.t
+        n.bark_last[i] = w.t
+        w.emit("bark", npc=n.index, text=line, to=to)
+        break
+
+
+# ---- skills
+
+def skill_def(n, sid):
+    return next(s for s in n.d["skill"] if s["id"] == sid)
+
+
+def schedule(steps, repeat=1, gap_ms=0):
+    """(ms, step, volley) items in time order, and the total length in ms."""
+    def end(s):
+        if s["do"] == "emit":
+            return s["at_ms"] + (s["shots"] - 1) * s["every_ms"]
+        if s["do"] == "telegraph":
+            return s["at_ms"] + s["ms"]
+        return s["at_ms"]
+    length = max(end(s) for s in steps) if steps else 0
+    items = []
+    for r in range(repeat):
+        base = r * (length + gap_ms)
+        for i, s in enumerate(steps):
+            if s["do"] == "emit":
+                for v in range(s["shots"]):
+                    items.append((base + s["at_ms"] + v * s["every_ms"], i, s, v))
+            else:
+                items.append((base + s["at_ms"], i, s, 0))
+    items.sort(key=lambda e: (e[0], e[1]))
+    total = repeat * length + (repeat - 1) * gap_ms
+    return items, total
+
+
+def start_sequence(w, n, steps, kind):
+    items, total = schedule(steps)
+    n.seq = {"start": w.t, "items": items, "next": 0, "end": w.t + total // 10, "skill": None, "kind": kind}
+
+
+def start_skill(w, n, sk, background=False):
+    items, total = schedule(sk["steps"], sk["repeat"], sk["repeat_gap_ms"])
+    run = {"start": w.t, "items": items, "next": 0, "end": w.t + total // 10, "skill": sk["id"]}
+    rate = w.rate(n)
+    n.cooldown[sk["id"]] = w.t + sk["cooldown_ms"] * PPM // rate // 10
+    w.emit("skill", npc=n.index, skill=sk["id"])
+    if background:
+        n.bg_runs[sk["id"]] = run
+    else:
+        n.run = run
+    advance(w, n, run)
+    if not background:
+        finish_main(w, n)
+
+
+def finish_main(w, n):
+    """A main run is over once its last item has run and its end time has come; the next skill may start on the
+    following tick at the earliest, after the gap."""
+    run = n.run
+    if run and run["next"] >= len(run["items"]) and w.t >= run["end"]:
+        ph = current_phase(n)
+        gap = ph["gap_ms"] if ph else 0
+        n.gap_until = w.t + 1 + gap * PPM // w.rate(n) // 10
+        n.run = None
+
+
+def advance(w, n, run):
+    while run["next"] < len(run["items"]):
+        ms, _, step, volley = run["items"][run["next"]]
+        if run["start"] + ms // 10 > w.t:
+            break
+        run["next"] += 1
+        do_step(w, n, step, volley, run.get("skill"))
+        if not n.alive:
+            return
+
+
+def ready(w, n, sk):
+    if w.t < n.cooldown.get(sk["id"], 0):
+        return False
+    tp = w.target_pos(n)
+    if tp is None:
+        return False
+    d = isqrt(w.dist2(n.x, n.y, *tp)) // 1000
+    if not sk["range"][0] <= d <= sk["range"][1]:
+        return False
+    if sk["when"] is not None and not evaluate(sk["when"], npc_ctx(w, n)):
+        return False
+    return True
+
+
+def npc_ctx(w, n):
+    def ctx(name, arg):
+        if name == "hp":
+            return n.hp * PPM // n.hp_max
+        if name == "phase":
+            return n.phase
+        if name == "players":
+            return len(n.threat)
+        if name == "elapsed":
+            return (w.t - n.engage_tick) // 100 if n.engage_tick is not None else 0
+        if name == "part":
+            return not n.parts[arg]["destroyed"]
+        if name == "shielded":
+            return n.shield_until is not None
+        if name == "enraged":
+            return n.enrage is not None
+        if name == "script":
+            return bool(w.scripts.get(arg, False))
+        return False
+    return ctx
+
+
+def skills(w, n):
+    t = w.t
+    # a running sequence (phase change, part destroyed) goes first
+    if n.seq:
+        advance(w, n, n.seq)
+        if n.seq and n.seq["next"] >= len(n.seq["items"]) and t >= n.seq["end"]:
+            n.seq = None
+            n.gap_until = t + 1
+        if n.seq:
+            return
+    for sid, run in list(n.bg_runs.items()):
+        advance(w, n, run)
+        if run["next"] >= len(run["items"]) and t >= run["end"]:
+            del n.bg_runs[sid]
+    if n.run:
+        advance(w, n, n.run)
+        finish_main(w, n)
+        return
+    if n.target is None or (w.state_def(n) or {}).get("kind") in ("return", "flee"):
+        return
+    ph = current_phase(n)
+    if n.enrage == "hard" and n.d["enrage"]["hard_skill"]:
+        sk = skill_def(n, n.d["enrage"]["hard_skill"])
+        if w.t >= n.gap_until:
+            start_skill(w, n, sk)
+        return
+    if ph:
+        for sid in ph["background"]:
+            sk = skill_def(n, sid)
+            if sid not in n.bg_runs and ready(w, n, sk):
+                start_skill(w, n, sk, background=True)
+    if t < n.gap_until:
+        return
+    hard = (n.d["enrage"] or {}).get("hard_skill")
+    ids = ph["skills"] if ph else [s["id"] for s in n.d["skill"] if s["id"] != hard]
+    order = ph["order"] if ph else "weight"
+    if not ids:
+        return
+    if order == "cycle":
+        sk = skill_def(n, ids[n.cycle_i % len(ids)])
+        if ready(w, n, sk):
+            n.cycle_i += 1
+            start_skill(w, n, sk)
+        return
+    choices = [skill_def(n, s) for s in ids if ready(w, n, skill_def(n, s))]
+    if not choices:
+        return
+    if order == "random":
+        sk = choices[w.rng.below(f"skill:{n.index}", len(choices))]
+    else:
+        total = sum(s["weight"] for s in choices)
+        r = w.rng.below(f"skill:{n.index}", total)
+        for s in choices:
+            if r < s["weight"]:
+                sk = s
+                break
+            r -= s["weight"]
+    start_skill(w, n, sk)
+
+
+def origin(w, n, skill):
+    return n.x, n.y
+
+
+def do_step(w, n, s, volley, skill):
+    do = s["do"]
+    if do == "telegraph":
+        targets = w.select(n, s["target"]) if s["target"] else [None]
+        targets = targets[:s["count"]]
+        if s["at"] is not None:
+            centres = [w.resolve_point(n, s["at"])]
+        else:
+            centres = [(n.x, n.y)]
+        for who in targets:
+            aim = w.aim_pos(n, who) if who is not None else None
+            if s["angle_deg"] is not None:
+                rot = rot_of_mdeg(s["angle_deg"] * 1000)
+            elif aim is not None:
+                rot = rot_toward(aim[0] - n.x, aim[1] - n.y, n.facing)
+            else:
+                rot = n.facing
+            if s["tell"] == "face":
+                n.facing = rot
+            cx, cy = centres[0] if centres[0] else (n.x, n.y)
+            if s["shape"] == "circle" and aim is not None and s["at"] is None:
+                cx, cy = aim
+            n.last_telegraph = aim if aim is not None else (cx, cy)
+            w.emit("telegraph", npc=n.index, skill=skill, shape=s["shape"], x=cx // 1000, y=cy // 1000,
+                   rot=[(rot + a * 40 // s["arms"]) % 40 for a in range(s["arms"])], size=s["size"],
+                   size2=s["size2"], ms=s["ms"], hold_ms=s["hold_ms"], safe=s["safe"])
+    elif do == "emit":
+        emit(w, n, s, volley, skill)
+    elif do == "move":
+        n.move = {"s": s, "start": w.t, "k": None, "overshoot": None}
+    elif do in ("open", "close"):
+        n.parts[s["part"]]["active"] = do == "open"
+        w.emit("part", npc=n.index, part=s["part"], state="open" if do == "open" else "closed")
+    elif do == "shield":
+        n.shield_until = w.t + s["ms"] // 10
+        w.emit("shield", npc=n.index, on=True, ms=s["ms"])
+    elif do == "unshield":
+        n.shield_until = None
+        w.emit("shield", npc=n.index, on=False, ms=0)
+    elif do == "bricks":
+        path = w.resolve_path(n, s["at"]) or []
+        w.emit("bricks", npc=n.index, path=[[x // 1000, y // 1000] for x, y in path], ms=s["ms"])
+    elif do == "summon":
+        at = w.resolve_point(n, s["at"]) if s["at"] is not None else (n.x, n.y)
+        for _ in range(s["count"]):
+            w.spawn(s["npc"], at or (n.x, n.y), s["params"], group=f"summon{n.index}", by=n.index)
+    elif do == "say":
+        w.emit("say", npc=n.index, text=s["text"], to=s["to"])
+    elif do == "signal":
+        w.signals_next.append((None, s["name"]))
+        w.emit("signal", npc=n.index, name=s["name"])
+    elif do == "heal":
+        amt = s["amount"] if s["amount"] is not None else ppm(s["fraction"]) * n.hp_max // PPM
+        before = n.hp
+        n.hp = min(n.hp_max, n.hp + amt)
+        w.emit("heal", npc=n.index, amount=n.hp - before)
+    elif do == "restore":
+        for pid in s["parts"]:
+            p = next(x for x in n.d["part"] if x["id"] == pid)
+            n.parts[pid] = {"hp": p["hp"], "active": p["active"], "destroyed": False}
+            w.emit("part", npc=n.index, part=pid, state="restored")
+    elif do == "script":
+        w.emit("script", npc=n.index, fn=s["fn"])
+
+
+def emit(w, n, s, volley, skill):
+    sk = next((x for x in n.d["skill"] if x["id"] == skill), None) if skill else None
+    sources = sk["emitters"] if sk and sk["emitters"] else [None]
+    for src in sources:
+        emit_from(w, n, s, volley, skill, src)
+
+
+def emitter_pos(w, n, src):
+    for e in n.d["emitter"]:
+        if e["id"] == src:
+            return w.resolve_point(n, e["at"]) or (n.x, n.y)
+    return n.x, n.y
+
+
+def emit_from(w, n, s, volley, skill, src):
+    pattern = s["pattern"]
+    pat = "script" if pattern.startswith("script:") else pattern
+    who_list = w.select(n, s["target"]) if s["target"] else [None]
+    if not who_list:
+        return
+    for who in who_list:
+        aim = w.aim_pos(n, who) if who is not None else None
+        ox, oy = emitter_pos(w, n, src)
+        if s["angle_deg"] is not None:
+            base = s["angle_deg"] * 1000
+        elif aim is not None:
+            base = rot_toward(aim[0] - ox, aim[1] - oy, n.facing) * 9000
+        else:
+            base = n.facing * 9000
+        ox, oy = emitter_pos(w, n, src)
+        kw = {"npc": n.index, "skill": skill, "pattern": pattern, "weapon": s["weapon"], "level": s["level"],
+              "x": ox // 1000, "y": oy // 1000}
+        if src is not None:
+            kw["from"] = src
+        if pat in ("aimed", "bomb", "thor"):
+            angles = [base]
+        elif pat == "spread":
+            c, arc = s["count"], s["arc_deg"] * 1000
+            angles = [base - arc // 2 + arc * i // (c - 1) for i in range(c)]
+        elif pat == "ring":
+            angles = [base + 360000 * i // s["count"] for i in range(s["count"])]
+        elif pat == "spiral":
+            a0 = s["start_deg"] * 1000 + volley * s["step_deg"] * 1000
+            angles = [a0 + 360000 * a // s["arms"] for a in range(s["arms"])]
+        elif pat == "sweep":
+            sign = 1 if s["to_deg"] >= s["from_deg"] else -1
+            angles = [s["from_deg"] * 1000 + sign * volley * s["step_deg"] * 1000]
+        elif pat == "rain":
+            area = w.resolve_area(n, s["at"])
+            if area is None:
+                return
+            x0, y0, x1, _ = w.places.bbox(area)
+            cols = s["columns"]
+            gaps = set()
+            while len(gaps) < s["gaps"]:
+                gaps.add(w.rng.below(f"gaps:{n.index}", cols))
+            xs = [x0 + (x1 - x0) * (2 * i + 1) // (2 * cols) for i in range(cols)]
+            kw["at"] = [[x, y0] for i, x in enumerate(xs) if i not in gaps]
+            kw.pop("x")
+            kw.pop("y")
+            angles = [s["angle_deg"] * 1000 if s["angle_deg"] is not None else 180000]
+        elif pat == "script":
+            fn = pattern[len("script:"):]
+            key = (n.index, fn)
+            k = w.script_calls.get(key, 0)
+            w.script_calls[key] = k + 1
+            answers = w.scripts.get(fn)
+            shots = answers[k] if isinstance(answers, list) and k < len(answers) else []
+            kw["at"] = [[ox // 1000 + sh.get("dx", 0), oy // 1000 + sh.get("dy", 0)] for sh in shots]
+            kw["call"] = k
+            angles = [sh["rot"] * 9000 for sh in shots]
+        elif pat == "mines":
+            c, sp = s["count"], s["spacing"]
+            if s["layout"] == "around":
+                kw["at"] = [[n.x // 1000 + ROT[40 * i // c][0] * sp // 1000,
+                             n.y // 1000 + ROT[40 * i // c][1] * sp // 1000] for i in range(c)] if c > 1 \
+                    else [[n.x // 1000, n.y // 1000]]
+            elif s["layout"] == "trail":
+                bx, by = ROT[(n.facing + 20) % 40]
+                kw["at"] = [[n.x // 1000 + bx * sp * i // 1000, n.y // 1000 + by * sp * i // 1000] for i in range(c)]
+            else:
+                tp = aim or (n.x, n.y)
+                kw["at"] = [[tp[0] // 1000, tp[1] // 1000] for _ in range(c)]
+            angles = []
+        else:
+            angles = []
+        kw["rot"] = [rot_of_mdeg(a) for a in angles]
+        if s["lead"]:
+            kw["lead"] = True
+        # the budget: count the projectiles, and keep the first ones it allows
+        if pat == "repel":
+            count = 0
+        elif "at" in kw:
+            count = len(kw["at"])
+        else:
+            count = len(kw["rot"])
+        ok = w.budget(n, count)
+        if ok < count:
+            if "at" in kw:
+                kw["at"] = kw["at"][:ok]
+                if len(kw["rot"]) == count:
+                    kw["rot"] = kw["rot"][:ok]
+            else:
+                kw["rot"] = kw["rot"][:ok]
+            kw["dropped"] = count - ok
+        w.emit("emit", **kw)
+
+
+# ---- movement
+
+def movement(w, n, events):
+    t = w.t
+    if n.move:
+        if move_step(w, n, n.move):
+            n.move = None
+        return
+    ph = current_phase(n)
+    st = w.state_def(n)
+    if ph and ph["move"] and (st or {}).get("kind") != "return":
+        move_kind(w, n, ph["move"], persistent=True)
+        return
+    if not st:
+        return
+    k = st["kind"]
+    sp = w.speed(n, st.get("speed"))
+    if k == "patrol":
+        path = w.resolve_path(n, st["path"])
+        if not path or n.patrol["done"]:
+            return
+        pt = n.patrol
+        if pt["wait_until"] is not None:
+            if t < pt["wait_until"]:
+                return
+            pt["wait_until"] = None
+        if w.step_toward(n, *path[pt["i"]], sp):
+            if st["wait_ms"]:
+                pt["wait_until"] = t + st["wait_ms"] // 10
+            nxt = pt["i"] + pt["dir"]
+            if 0 <= nxt < len(path):
+                pt["i"] = nxt
+            elif st["loop"] == "loop":
+                pt["i"] = 0
+            elif st["loop"] == "pingpong":
+                pt["dir"] = -pt["dir"]
+                pt["i"] += pt["dir"]
+            else:
+                pt["done"] = True
+                n.events_next.append("arrived")
+    elif k == "wander":
+        area = w.resolve_area(n, st["region"])
+        if area is None:
+            return
+        if n.wander_wait is not None and t < n.wander_wait:
+            return
+        if n.wander_goal is None:
+            x, y = w.places.random_point(w.rng, f"wander:{n.index}", area)
+            n.wander_goal = (x * 1000, y * 1000)
+        if w.step_toward(n, *n.wander_goal, sp):
+            n.wander_goal = None
+            n.wander_wait = t + st["pause_ms"] // 10
+    elif k == "guard":
+        at = w.resolve_point(n, st["at"])
+        if at and w.dist2(n.x, n.y, *at) > (st["radius"] * 1000) ** 2:
+            w.step_toward(n, *at, sp)
+        tp = w.target_pos(n)
+        if tp:
+            n.facing = rot_toward(tp[0] - n.x, tp[1] - n.y, n.facing)
+    elif k == "chase":
+        tp = w.aim_pos(n, w.select(n, st["target"])[0]) if w.select(n, st["target"]) else None
+        if tp is None:
+            return
+        d = isqrt(w.dist2(n.x, n.y, *tp))
+        lo, hi = st["keep"][0] * 1000, st["keep"][1] * 1000
+        if d > hi:
+            w.step_toward(n, *tp, sp)
+        elif d < lo:
+            w.step_away(n, *tp, sp)
+        n.facing = rot_toward(tp[0] - n.x, tp[1] - n.y, n.facing)
+    elif k == "flee":
+        if st["to"] is not None:
+            to = w.resolve_point(n, st["to"], ("group",))
+            if to:
+                w.step_toward(n, *to, sp)
+                return
+        sel = w.select(n, st["from"])
+        fp = w.aim_pos(n, sel[0]) if sel else None
+        if fp:
+            w.step_away(n, *fp, sp)
+    elif k == "follow":
+        m = w.find_who(n, st["who"])
+        if m:
+            w.step_toward(n, m.x + st["offset"][0] * 1000, m.y + st["offset"][1] * 1000, sp)
+    elif k == "escort":
+        path = w.resolve_path(n, st["path"]) if st["path"] is not None else None
+        if path and not n.patrol["done"]:
+            if w.step_toward(n, *path[n.patrol["i"]], sp):
+                if n.patrol["i"] + 1 < len(path):
+                    n.patrol["i"] += 1
+                else:
+                    n.patrol["done"] = True
+        else:
+            m = w.find_who(n, st["who"])
+            if m:
+                w.step_toward(n, m.x, m.y, sp)
+    elif k in ("dash", "warp"):
+        # once per entry into the state, toward a target fixed when it starts
+        if not n.dash_done:
+            if n.state_move is None:
+                n.state_move = {"s": dict(st, speed=st.get("speed")), "fixed": None}
+            if move_step(w, n, n.state_move):
+                n.dash_done = True
+    elif k in ("hold", "orbit"):
+        move_kind(w, n, st, persistent=True)
+    elif k == "script":
+        moves = w.scripts.get(st["fn"])
+        el = t - n.state_tick
+        cur = None
+        for mv in moves if isinstance(moves, list) else []:
+            if mv["tick"] <= el:
+                cur = mv
+        if cur is not None:
+            w.step_toward(n, cur["to"][0] * 1000, cur["to"][1] * 1000, w.speed(n, cur.get("speed")))
+    elif k == "return":
+        if w.step_toward(n, *n.home, sp):
+            if st["heal"] and n.hp < n.hp_max:
+                n.hp = n.hp_max
+                n.hp_prev = n.hp
+                w.emit("heal", npc=n.index, amount=0, full=True)
+            if "home_reached" not in n.events_next:
+                n.events_next.append("home_reached")
+                w.emit("home", npc=n.index)
+
+
+def move_kind(w, n, m, persistent):
+    k = m["kind"]
+    sp = w.speed(n, m.get("speed"))
+    if k == "hold":
+        at = w.resolve_point(n, m.get("at"))
+        if at:
+            w.step_toward(n, *at, sp)
+        face = m.get("face", "none")
+        if face == "target":
+            tp = w.target_pos(n)
+            if tp:
+                n.facing = rot_toward(tp[0] - n.x, tp[1] - n.y, n.facing)
+        elif face == "spin" and m.get("spin_dps"):
+            n.spin = getattr(n, "spin", 0) + m["spin_dps"] * 10
+            n.facing = rot_of_mdeg(n.spin)
+        return False
+    if k == "orbit":
+        c = w.resolve_point(n, m["center"])
+        if not c:
+            return False
+        r = m["radius"]
+        if n.orbit_k is None:
+            n.orbit_k = rot_toward(n.x - c[0], n.y - c[1], 0)
+        tx, ty = c[0] + ROT[n.orbit_k][0] * r, c[1] + ROT[n.orbit_k][1] * r
+        if w.step_toward(n, tx, ty, sp):
+            n.orbit_k = (n.orbit_k + (1 if m.get("dir", "cw") == "cw" else -1)) % 40
+        return False
+    if k in ("to", "dash"):
+        to = w.resolve_point(n, m["to"], ("target", "telegraph", "home"))
+        if not to:
+            return True
+        if k == "dash" and m.get("overshoot"):
+            dx, dy = to[0] - n.x, to[1] - n.y
+            dist = isqrt(dx * dx + dy * dy)
+            if dist:
+                to = (to[0] + tdiv(dx * m["overshoot"] * 1000, dist), to[1] + tdiv(dy * m["overshoot"] * 1000, dist))
+        return w.step_toward(n, *to, sp)
+    if k == "warp":
+        to = w.resolve_point(n, m["to"], ("target", "home"))
+        if to:
+            n.x, n.y = to
+            w.emit("warp", npc=n.index, x=n.x // 1000, y=n.y // 1000)
+        return True
+    if k == "path":
+        path = w.resolve_path(n, m["path"]) or []
+        i = getattr(n, "move_path_i", 0)
+        if i >= len(path):
+            n.move_path_i = 0
+            return True
+        if w.step_toward(n, *path[i], sp):
+            n.move_path_i = i + 1
+            if n.move_path_i >= len(path):
+                n.move_path_i = 0
+                return True
+        return False
+    return True
+
+
+def move_step(w, n, mv):
+    s = mv["s"]
+    if mv.get("fixed") is None and s["kind"] in ("to", "dash"):
+        to = w.resolve_point(n, s["to"], ("target", "telegraph", "home"))
+        if to is None:
+            return True
+        if s["kind"] == "dash" and s.get("overshoot"):
+            dx, dy = to[0] - n.x, to[1] - n.y
+            dist = isqrt(dx * dx + dy * dy)
+            if dist:
+                to = (to[0] + tdiv(dx * s["overshoot"] * 1000, dist), to[1] + tdiv(dy * s["overshoot"] * 1000, dist))
+        mv["fixed"] = to
+    if s["kind"] in ("to", "dash"):
+        return w.step_toward(n, *mv["fixed"], w.speed(n, s.get("speed")))
+    return move_kind(w, n, s, persistent=False)
+
+
+# ---- dialogue
+
+def player_ctx(w, p):
+    def ctx(name, arg):
+        if name == "level":
+            return p.level
+        if name == "ship":
+            return p.ship
+        if name == "items":
+            return p.items.get(arg, 0)
+        if name == "standing":
+            return p.standing.get(arg, 0)
+        if name == "flag":
+            return arg in p.flags
+        if name == "title":
+            return arg in p.titles
+        if name == "world":
+            return arg in w.world_flags
+        if name == "quest":
+            return p.quests.get(arg, "none")
+        if name == "script":
+            return bool(w.scripts.get(arg, False))
+        return False
+    return ctx
+
+
+def subst(w, n, p, text):
+    dlg = n.d["dialogue"]
+    text = text.replace("$greeting", dlg["greeting"])
+    return text.replace("$player", p.name).replace("$level", str(p.level)).replace("$name", n.d["name"])
+
+
+def send_node(w, n, p, node_id):
+    dlg = n.d["dialogue"]
+    idx = next(i for i, nd in enumerate(dlg["node"]) if nd["id"] == node_id)
+    nd = dlg["node"][idx]
+    opts = []
+    for o in nd["options"]:
+        ok = o["if"] is None or evaluate(o["if"], player_ctx(w, p))
+        opts.append({"text": subst(w, n, p, o["text"]), "enabled": ok, "reason": "" if ok else o["else_text"]})
+    n.__dict__.setdefault("dialog", {})[p.pid] = idx
+    n.__dict__.setdefault("dialog_opts", {})[p.pid] = opts
+    w.emit("dialog", npc=n.index, pid=p.pid, node=idx, text=subst(w, n, p, nd["text"]), options=opts)
+
+
+def dialog_open(w, n, p):
+    dlg = n.d["dialogue"]
+    if not n.alive or not dlg or not dlg["node"] or n.d["attitude"] == "hostile" or not p.alive:
+        return
+    if w.dist2(n.x, n.y, *w.ppos(p)) > (dlg["talk_range"] * 1000) ** 2 or p.pid in n.threat:
+        return
+    send_node(w, n, p, dlg["start"])
+
+
+def dialog_pick(w, n, p, node, option):
+    held = n.__dict__.setdefault("dialog", {})
+    if not n.alive or held.get(p.pid) is None or held[p.pid] != node:
+        return
+    if option == 255:
+        held[p.pid] = None
+        return
+    opts = n.dialog_opts[p.pid]
+    nd = n.d["dialogue"]["node"][node]
+    if not (0 <= option < len(opts)) or not opts[option]["enabled"]:
+        return
+    o = nd["options"][option]
+    held[p.pid] = None
+    if o["do"] is not None:
+        act = {"npc": n.index, "pid": p.pid, "do": o["do"]}
+        if o["arg"] is not None:
+            act["arg"] = o["arg"]
+        if o["amount"] is not None:
+            act["amount"] = o["amount"]
+        if o["do"] in ("give_item", "take_item"):
+            act["count"] = o["count"]
+        w.emit("action", **act)
+        if o["do"] == "set_flag":
+            p.flags.add(o["arg"])
+        elif o["do"] == "clear_flag":
+            p.flags.discard(o["arg"])
+        elif o["do"] == "give_item":
+            p.items[o["arg"]] = p.items.get(o["arg"], 0) + o["count"]
+        elif o["do"] == "take_item":
+            p.items[o["arg"]] = max(0, p.items.get(o["arg"], 0) - o["count"])
+        elif o["do"] == "give_xp":
+            w.emit("xp", pid=p.pid, npc=n.index, amount=o["amount"] * ppm(w.std("XpScale")) // PPM,
+                   reason="dialogue")
+        elif o["do"] == "standing":
+            p.standing[o["arg"]] = p.standing.get(o["arg"], 0) + o["amount"]
+        elif o["do"] == "start_quest":
+            p.quests[o["arg"]] = "active"
+        elif o["do"] == "signal":
+            w.signals_next.append((n.index, o["arg"]))
+    if o["go"] is not None:
+        send_node(w, n, p, o["go"])
+    elif o["do"] == "end" or o["go"] is None:
+        w.emit("dialog_close", npc=n.index, pid=p.pid)

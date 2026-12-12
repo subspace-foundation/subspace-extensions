@@ -15,10 +15,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from npc_check import check_npc_pack  # noqa: E402
+from npc_run import run_npc  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
 OUT = REPO / "conformance" / "vectors" / "npc"
-SPEC_VERSION = "0.1.0"
+SPEC_VERSION = "0.2.0"
 
 # ---------------------------------------------------------------- example packs
 
@@ -1065,17 +1066,426 @@ id = "p2"
   { id = "s13", kind = "script", fn = "think" },
 ]'''}), regions=["yard"]))
 
+# ---------------------------------------------------------------- run_npc
+
+def npc(nid, body, name=None, hostile=True, hp=1000, ship=3, speed=200, top=""):
+    """A small NPC file: identity, stats, and the rest as given."""
+    return (f'format = 1\nid = "{nid}"\nname = "{name or nid.title()}"\n'
+            f'attitude = "{"hostile" if hostile else "friendly"}"\n{top}\n'
+            f'[stats]\nhp = {hp}\nship = {ship}\nspeed = {speed}\n{body}')
+
+
+def pl(pid, x, y, **kw):
+    d = {"pid": pid, "name": f"Pilot{pid}", "track": [{"tick": 0, "x": x, "y": y}]}
+    d.update(kw)
+    return d
+
+
+YARD = {"yard": {"x": 1000, "y": 1000, "w": 1000, "h": 1000}, "post": {"x": 1400, "y": 1400, "w": 200, "h": 200}}
+
+
+def run_case(file, cid, description, section, inp, check=None):
+    out = run_npc(inp)
+    if check:
+        assert check(out), f"{cid}: check failed: {json.dumps(out)[:3000]}"
+    FILES.setdefault(file, []).append({"id": cid, "description": description, "section": section,
+                                       "op": "run_npc", "input": inp, "expect": {"ok": out}})
+
+
+def evs(out, ev, **kw):
+    return [e for e in out["events"] if e["ev"] == ev and all(e.get(k) == v for k, v in kw.items())]
+
+
+def build_run():
+    B = "run-behaviours"
+    run_case(B, "patrol-loops", "A patrol along a path of points, waiting 500 ms at each, looping.", "behaviour-kinds", {
+        "files": {"server/npcs/walker.npc.toml": npc("walker", '[behaviour]\ninitial = "walk"\nstates = [ { id = "walk", '
+                  'kind = "patrol", path = [[1000, 1000], [1100, 1000]], speed = 100, wait_ms = 500 } ]\n')},
+        "spawns": [{"npc": "walker", "at": [1000, 1000]}], "ticks": 400, "sample_every": 50},
+        lambda o: o["npcs"][0]["x"] in range(1000, 1101))
+    run_case(B, "patrol-pingpong-once", "pingpong turns back at the ends; once stops at the last point.",
+             "behaviour-kinds", {
+        "files": {"server/npcs/a.npc.toml": npc("a", '[behaviour]\ninitial = "w"\nstates = [ { id = "w", kind = "patrol", '
+                  'path = [[0, 0], [200, 0], [400, 0]], speed = 200, loop = "pingpong" } ]\n'),
+                  "server/npcs/b.npc.toml": npc("b", '[behaviour]\ninitial = "w"\nstates = [ { id = "w", kind = "patrol", '
+                  'path = [[0, 100], [300, 100]], speed = 200, loop = "once" } ]\n')},
+        "spawns": [{"npc": "a", "at": [0, 0]}, {"npc": "b", "at": [0, 100]}], "ticks": 400, "sample_every": 100},
+        lambda o: o["npcs"][1]["x"] == 300)
+    run_case(B, "wander-in-region", "wander picks seeded points in its region and pauses between them.",
+             "behaviour-kinds", {
+        "files": {"server/npcs/drift.npc.toml": npc("drift", '[behaviour]\ninitial = "w"\nstates = [ { id = "w", '
+                  'kind = "wander", region = "yard", speed = 300, pause_ms = 1000 } ]\n')},
+        "regions": YARD, "seed": 11, "spawns": [{"npc": "drift", "at": [1500, 1500]}], "ticks": 600, "sample_every": 100})
+    run_case(B, "guard-and-chase", "A guard aggroes on a player inside its radius, chases to its band, and stops "
+             "chasing when the player dies: aggro, then no_target.", "transitions", {
+        "files": {"server/npcs/g.npc.toml": npc("g", '[behaviour]\ninitial = "guard"\naggro_radius = 400\nstates = [\n'
+                  '  { id = "guard", kind = "guard", at = "post", radius = 50 },\n'
+                  '  { id = "fight", kind = "chase", keep = [100, 200], speed = 300 },\n]\non = [\n'
+                  '  { from = "guard", when = "aggro", to = "fight" },\n  { from = "fight", when = "no_target", to = "guard" },\n]\n')},
+        "regions": YARD, "players": [pl(1, 1500, 1800)],
+        "script": [{"tick": 300, "do": "death", "pid": 1}],
+        "spawns": [{"npc": "g", "at": [1500, 1500]}], "ticks": 500, "sample_every": 100},
+        lambda o: [e["why"] for e in evs(o, "state")] == ["aggro", "no_target"])
+    run_case(B, "flee-on-low-hp", "hp < 0.25 sends it fleeing from the player who hurt it.", "transitions", {
+        "files": {"server/npcs/f.npc.toml": npc("f", '[behaviour]\ninitial = "fight"\nstates = [\n'
+                  '  { id = "fight", kind = "idle" },\n  { id = "run", kind = "flee", from = "top_threat", speed = 250 },\n]\n'
+                  'on = [ { from = "fight", when = "hp < 0.25", to = "run" } ]\n')},
+        "players": [pl(1, 1100, 1000)], "spawns": [{"npc": "f", "at": [1000, 1000]}],
+        "script": [{"tick": 10, "do": "hit", "pid": 1, "npc": 0, "damage": 500},
+                   {"tick": 20, "do": "hit", "pid": 1, "npc": 0, "damage": 300}],
+        "ticks": 200, "sample_every": 100},
+        lambda o: [e["why"] for e in evs(o, "state")] == ["hp < 0.25"] and o["npcs"][0]["x"] < 1000)
+    run_case(B, "follow-and-escort", "A follower keeps an offset from its leader; an escort flies its path, then "
+             "goes to its charge.", "behaviour-kinds", {
+        "files": {"server/npcs/lead.npc.toml": npc("lead", '[behaviour]\ninitial = "w"\nstates = [ { id = "w", '
+                  'kind = "patrol", path = [[0, 0], [600, 0]], speed = 200, loop = "once" } ]\n'),
+                  "server/npcs/wing.npc.toml": npc("wing", '[behaviour]\ninitial = "f"\nstates = [ { id = "f", '
+                  'kind = "follow", who = "leader", offset = [0, 50], speed = 300 } ]\n'),
+                  "server/npcs/guard.npc.toml": npc("guard", '[behaviour]\ninitial = "e"\nstates = [ { id = "e", '
+                  'kind = "escort", who = "$charge", path = [[0, 300], [100, 300]], speed = 200 } ]\n')},
+        "spawns": [{"npc": "lead", "at": [0, 0], "group": "g1"}, {"npc": "wing", "at": [0, 100], "group": "g1"},
+                   {"npc": "guard", "at": [0, 300], "params": {"charge": "lead"}}],
+        "ticks": 400, "sample_every": 100},
+        lambda o: o["npcs"][1]["x"] == 600 and o["npcs"][1]["y"] == 50)
+    run_case(B, "hold-orbit-dash-warp", "The movement behaviours: hold at a point, orbit, dash with overshoot, warp.",
+             "behaviour-kinds", {
+        "files": {"server/npcs/h.npc.toml": npc("h", '[behaviour]\ninitial = "s"\nstates = [ { id = "s", kind = "hold", '
+                  'at = [500, 500] } ]\n'),
+                  "server/npcs/o.npc.toml": npc("o", '[behaviour]\ninitial = "s"\nstates = [ { id = "s", kind = "orbit", '
+                  'center = [2000, 2000], radius = 200, speed = 300, dir = "ccw" } ]\n'),
+                  "server/npcs/d.npc.toml": npc("d", '[behaviour]\ninitial = "s"\nstates = [ { id = "s", kind = "dash", '
+                  'to = [3000, 3000], speed = 900, overshoot = 100 } ]\n'),
+                  "server/npcs/w.npc.toml": npc("w", '[behaviour]\ninitial = "s"\nstates = [ { id = "s", kind = "warp", '
+                  'to = [4000, 100] } ]\n')},
+        "spawns": [{"npc": "h", "at": [400, 500]}, {"npc": "o", "at": [2000, 1800]}, {"npc": "d", "at": [2900, 3000]},
+                   {"npc": "w", "at": [100, 100]}], "ticks": 300, "sample_every": 100},
+        lambda o: o["npcs"][0]["x"] == 500 and o["npcs"][2]["x"] == 3100 and o["npcs"][3]["x"] == 4000)
+    run_case(B, "leash-and-return", "Chased past its leash radius, it returns home ignoring players, heals to full, "
+             "and home_reached sends it back to its post.", "aggro-threat-and-leash", {
+        "files": {"server/npcs/l.npc.toml": npc("l", '[behaviour]\ninitial = "post"\naggro_radius = 300\n'
+                  'leash = { radius = 400 }\nstates = [\n  { id = "post", kind = "idle" },\n'
+                  '  { id = "fight", kind = "chase", keep = [0, 50], speed = 400 },\n'
+                  '  { id = "home", kind = "return", speed = 600, heal = true },\n]\non = [\n'
+                  '  { from = "post", when = "aggro", to = "fight" },\n  { from = "*", when = "leash", to = "home" },\n'
+                  '  { from = "home", when = "home_reached", to = "post" },\n]\n')},
+        "players": [{"pid": 1, "name": "Pilot1", "track": [{"tick": 0, "x": 1200, "y": 1000},
+                                                          {"tick": 300, "x": 2000, "y": 1000}]}],
+        "spawns": [{"npc": "l", "at": [1000, 1000]}],
+        "script": [{"tick": 50, "do": "hit", "pid": 1, "npc": 0, "damage": 300}], "ticks": 400, "sample_every": 100},
+        lambda o: [e["why"] for e in evs(o, "state")][:3] == ["aggro", "leash", "home_reached"])
+    run_case(B, "events-timer-signal-near", "timer, signal, player_near and player_far transitions.", "transitions", {
+        "files": {"server/npcs/t.npc.toml": npc("t", '[behaviour]\ninitial = "a"\nstates = [\n'
+                  '  { id = "a", kind = "idle" }, { id = "b", kind = "idle" }, { id = "c", kind = "idle" },\n'
+                  '  { id = "d", kind = "idle" }, { id = "e", kind = "idle" },\n]\non = [\n'
+                  '  { from = "a", when = "timer 500", to = "b" },\n  { from = "b", when = "signal go", to = "c" },\n'
+                  '  { from = "c", when = "player_near 300", to = "d" },\n  { from = "d", when = "player_far 300", to = "e" },\n]\n',
+                  hostile=False)},
+        "players": [{"pid": 1, "name": "Pilot1", "track": [{"tick": 0, "x": 2000, "y": 1000}, {"tick": 200, "x": 2000, "y": 1000},
+                                                          {"tick": 300, "x": 1100, "y": 1000}, {"tick": 400, "x": 1100, "y": 1000},
+                                                          {"tick": 500, "x": 2000, "y": 1000}]}],
+        "spawns": [{"npc": "t", "at": [1000, 1000]}], "script": [{"tick": 100, "do": "signal", "name": "go"}],
+        "ticks": 600},
+        lambda o: [e["why"] for e in evs(o, "state")] == ["timer 500", "signal go", "player_near 300", "player_far 300"])
+
+    C = "run-combat"
+    drone = ('[behaviour]\ninitial = "w"\naggro_radius = 300\nsocial = { group = "pack", radius = 500 }\n'
+             'states = [ { id = "w", kind = "idle" }, { id = "f", kind = "chase", keep = [0, 1000] } ]\n'
+             'on = [ { from = "w", when = "aggro", to = "f" } ]\n')
+    run_case(C, "threat-and-social", "Damage builds threat; the top target changes only after a 1 s hold; an attacked "
+             "drone pulls in its group (ally_attacked).", "aggro-threat-and-leash", {
+        "files": {"server/npcs/d1.npc.toml": npc("d1", drone), "server/npcs/d2.npc.toml": npc("d2", drone)},
+        "players": [pl(1, 1000, 1500), pl(2, 1100, 1500)],
+        "spawns": [{"npc": "d1", "at": [1000, 1000]}, {"npc": "d2", "at": [1300, 1000]}],
+        "script": [{"tick": 10, "do": "hit", "pid": 1, "npc": 0, "damage": 50},
+                   {"tick": 20, "do": "hit", "pid": 2, "npc": 0, "damage": 200},
+                   {"tick": 150, "do": "hit", "pid": 2, "npc": 0, "damage": 10}], "ticks": 200},
+        lambda o: evs(o, "target", npc=0) and evs(o, "aggro", npc=1))
+    skills2 = ('[behaviour]\ninitial = "f"\naggro_radius = 2000\nstates = [ { id = "f", kind = "idle" } ]\n'
+               '[[skill]]\nid = "big"\nweight = 3\ncooldown_ms = 3000\nunfair_ok = true\n'
+               'steps = [ { do = "emit", pattern = "aimed", target = "top_threat" } ]\n'
+               '[[skill]]\nid = "small"\nweight = 1\ncooldown_ms = 1000\nunfair_ok = true\n'
+               'steps = [ { do = "emit", pattern = "spread", target = "top_threat", count = 3, arc_deg = 30 } ]\n')
+    run_case(C, "skill-choice-cooldowns", "Ready skills are chosen by weight with the seed; a skill on cooldown is "
+             "not ready.", "skill-choice", {
+        "files": {"server/npcs/s.npc.toml": npc("s", skills2)}, "players": [pl(1, 1000, 1400)],
+        "spawns": [{"npc": "s", "at": [1000, 1000]}], "seed": 5, "ticks": 800},
+        lambda o: len(evs(o, "skill")) >= 8)
+    run_case(C, "skill-choice-other-seed", "The same fight with another seed chooses differently.", "skill-choice", {
+        "files": {"server/npcs/s.npc.toml": npc("s", skills2)}, "players": [pl(1, 1000, 1400)],
+        "spawns": [{"npc": "s", "at": [1000, 1000]}], "seed": 6, "ticks": 800})
+    pats = ('[behaviour]\ninitial = "f"\naggro_radius = 2000\nstates = [ { id = "f", kind = "idle" } ]\n'
+            '[[phase]]\nid = "all"\nskills = ["p"]\norder = "cycle"\n'
+            '[[skill]]\nid = "p"\nunfair_ok = true\ncooldown_ms = 60000\nsteps = [\n'
+            '  { at_ms = 0, do = "telegraph", shape = "cone", target = "top_threat", size = 500, size2 = 60, ms = 300, tell = "face" },\n'
+            '  { at_ms = 0, do = "telegraph", shape = "ring", size = 200, ms = 300, arms = 2 },\n'
+            '  { at_ms = 300, do = "emit", pattern = "aimed", target = "top_threat", lead = true },\n'
+            '  { at_ms = 300, do = "emit", pattern = "spread", target = "top_threat", count = 5, arc_deg = 40 },\n'
+            '  { at_ms = 300, do = "emit", pattern = "ring", count = 8 },\n'
+            '  { at_ms = 300, do = "emit", pattern = "ring", weapon = "burst" },\n'
+            '  { at_ms = 300, do = "emit", pattern = "spiral", arms = 2, step_deg = 18, shots = 3, every_ms = 100 },\n'
+            '  { at_ms = 300, do = "emit", pattern = "sweep", from_deg = 0, to_deg = 90, step_deg = 45, every_ms = 50 },\n'
+            '  { at_ms = 300, do = "emit", pattern = "rain", at = "yard", columns = 5, gaps = 2 },\n'
+            '  { at_ms = 300, do = "emit", pattern = "mines", count = 4, spacing = 100 },\n'
+            '  { at_ms = 300, do = "emit", pattern = "bomb", target = "farthest", shrapnel = 4 },\n'
+            '  { at_ms = 300, do = "emit", pattern = "thor", angle_deg = 90 },\n'
+            '  { at_ms = 300, do = "emit", pattern = "repel" },\n]\n')
+    run_case(C, "every-pattern", "Each pattern's directions, rounded to the 40 rotations, and positions.",
+             "emits-and-telegraphs", {
+        "files": {"server/npcs/p.npc.toml": npc("p", pats)}, "regions": YARD, "seed": 2,
+        "players": [pl(1, 1500, 1200), pl(2, 1000, 1900)], "spawns": [{"npc": "p", "at": [1500, 1500]}], "ticks": 60},
+        lambda o: len(evs(o, "emit")) == 15)
+    shield = ('[behaviour]\ninitial = "f"\nstates = [ { id = "f", kind = "idle" } ]\naggro_radius = 2000\n'
+              '[[part]]\nid = "core"\nradius = 10\nmult = 2.0\nactive = false\n'
+              '[[phase]]\nid = "one"\nuntil_hp = 0.5\non_exit = [ { do = "shield", ms = 1000 }, { at_ms = 0, do = "open", part = "core" } ]\n'
+              '[[phase]]\nid = "two"\ndamage_mult = 0.5\n')
+    run_case(C, "phase-under-shield", "At half health the phase ends: a shield blocks hits for 1 s, then the second "
+             "phase takes half damage and the opened weak point double.", "phases-and-enrage", {
+        "files": {"server/npcs/b.npc.toml": npc("b", shield, hp=1000)}, "players": [pl(1, 1000, 1200)],
+        "spawns": [{"npc": "b", "at": [1000, 1000]}],
+        "script": [{"tick": 10, "do": "hit", "pid": 1, "npc": 0, "part": "core", "damage": 100},
+                   {"tick": 20, "do": "hit", "pid": 1, "npc": 0, "damage": 500},
+                   {"tick": 40, "do": "hit", "pid": 1, "npc": 0, "damage": 100},
+                   {"tick": 150, "do": "hit", "pid": 1, "npc": 0, "damage": 100},
+                   {"tick": 160, "do": "hit", "pid": 1, "npc": 0, "part": "core", "damage": 100}], "ticks": 200},
+        lambda o: [e["amount"] for e in evs(o, "hit")] == [0, 500, 0, 50, 100])
+    enr = ('[behaviour]\ninitial = "f"\naggro_radius = 2000\nstates = [ { id = "f", kind = "idle" } ]\n'
+           '[enrage]\nsoft_at = 2\nsoft_rate = 2.0\nhard_at = 4\nhard_skill = "doom"\n'
+           '[[skill]]\nid = "tap"\ncooldown_ms = 1000\nunfair_ok = true\nsteps = [ { do = "emit", pattern = "aimed", target = "top_threat" } ]\n'
+           '[[skill]]\nid = "doom"\nunfair_ok = true\nsteps = [ { do = "emit", pattern = "ring", count = 4 }, { at_ms = 500, do = "say", text = "Doom." } ]\n')
+    run_case(C, "enrage", "Soft enrage at 2 s halves cooldowns; hard enrage at 4 s uses the hard skill only.",
+             "phases-and-enrage", {
+        "files": {"server/npcs/e.npc.toml": npc("e", enr)}, "players": [pl(1, 1000, 1300)],
+        "spawns": [{"npc": "e", "at": [1000, 1000]}], "ticks": 600},
+        lambda o: [e["stage"] for e in evs(o, "enrage")] == ["soft", "hard"])
+    sc = ('[scale]\nhp_per_player = 0.5\nmax_players = 3\n[behaviour]\ninitial = "f"\naggro_radius = 2000\n'
+          'states = [ { id = "f", kind = "idle" } ]\n')
+    run_case(C, "scaling-and-difficulty", "Hard difficulty and three players: health × 1.4 × 2, and it never falls "
+             "when a player leaves.", "scaling", {
+        "files": {"server/npcs/c.npc.toml": npc("c", sc, hp=1000)}, "values": {"Difficulty": "hard"},
+        "players": [pl(1, 1000, 1300), pl(2, 1100, 1300), pl(3, 900, 1300), pl(4, 1000, 1350)],
+        "spawns": [{"npc": "c", "at": [1000, 1000]}],
+        "script": [{"tick": 5, "do": "hit", "pid": 2, "npc": 0, "damage": 1}, {"tick": 6, "do": "hit", "pid": 3, "npc": 0, "damage": 1},
+                   {"tick": 7, "do": "hit", "pid": 4, "npc": 0, "damage": 1}, {"tick": 50, "do": "leave", "pid": 4}],
+        "ticks": 100},
+        lambda o: o["npcs"][0]["hp_max"] == 2800)
+
+    D = "run-dialogue"
+    run_case(D, "dialogue-walk", "A walk through the quest-giver: a disabled option, a pick of it ignored, a stale "
+             "pick ignored, then the offer accepted and an item given.", "dialogue-at-run-time", {
+        "files": DOCK_FILES | {"server/spawners.toml": ""}, "players": [pl(1, 8200, 8650, level=3), pl(2, 8250, 8650, level=9)],
+        "spawns": [{"npc": "ilse", "at": [8192, 8600]}],
+        "script": [{"tick": 1, "do": "open", "pid": 1, "npc": 0}, {"tick": 2, "do": "pick", "pid": 1, "npc": 0, "node": 0, "option": 1},
+                   {"tick": 3, "do": "pick", "pid": 1, "npc": 0, "node": 0, "option": 0},
+                   {"tick": 4, "do": "pick", "pid": 1, "npc": 0, "node": 0, "option": 0},
+                   {"tick": 5, "do": "open", "pid": 2, "npc": 0}, {"tick": 6, "do": "pick", "pid": 2, "npc": 0, "node": 0, "option": 1},
+                   {"tick": 7, "do": "pick", "pid": 2, "npc": 0, "node": 2, "option": 0},
+                   {"tick": 8, "do": "pick", "pid": 2, "npc": 0, "node": 3, "option": 0}], "ticks": 10},
+        lambda o: len(evs(o, "dialog", pid=1)) == 2 and evs(o, "action", pid=2, do="give_item"))
+    run_case(D, "dialogue-range-and-close", "Out of talk range nothing opens; a close clears the held node, so a "
+             "later pick for it is dropped.", "dialogue-at-run-time", {
+        "files": DOCK_FILES | {"server/spawners.toml": ""}, "players": [pl(1, 9000, 9000, level=9), pl(2, 8200, 8650)],
+        "spawns": [{"npc": "ilse", "at": [8192, 8600]}],
+        "script": [{"tick": 1, "do": "open", "pid": 1, "npc": 0}, {"tick": 2, "do": "open", "pid": 2, "npc": 0},
+                   {"tick": 3, "do": "close", "pid": 2, "npc": 0, "node": 0},
+                   {"tick": 4, "do": "pick", "pid": 2, "npc": 0, "node": 0, "option": 0}], "ticks": 5},
+        lambda o: len(evs(o, "dialog")) == 1)
+
+    R = "run-rewards"
+    lootnpc = ('[behaviour]\ninitial = "f"\nstates = [ { id = "f", kind = "idle" } ]\n'
+               '[rewards]\nloot = "chest"\n')
+    chest = ('drops = [\n  { points = 100, split = "share" },\n  { credits = 20, min_share = 0.3 },\n'
+             '  { item = "gear", chance = 0.5 },\n]\nvariants.generous = { chance_scale = 2.0, credits_scale = 1.5 }\n')
+    kill = [{"tick": 10, "do": "hit", "pid": 1, "npc": 0, "damage": 300},
+            {"tick": 11, "do": "hit", "pid": 2, "npc": 0, "damage": 100},
+            {"tick": 12, "do": "hit", "pid": 1, "npc": 0, "damage": 600}]
+    run_case(R, "xp-split", "Kill XP by the level formula, split by damage share with a 10% bonus for the second "
+             "contributor, and less for the player far above the NPC's level.", "xp-and-loot", {
+        "files": {"server/npcs/m.npc.toml": npc("m", '[behaviour]\ninitial = "f"\nstates = [ { id = "f", kind = "idle" } ]\n',
+                                                 top="level = 10")},
+        "players": [pl(1, 1000, 1100, level=10), pl(2, 1000, 1150, level=15)],
+        "spawns": [{"npc": "m", "at": [1000, 1000]}], "script": kill, "ticks": 20},
+        lambda o: [e["amount"] for e in evs(o, "xp")] == [99, 5])
+    run_case(R, "loot-rolls", "Personal rolls with the seed: points split by share, credits only above min_share, "
+             "an item at 50%.", "xp-and-loot", {
+        "files": {"server/npcs/m.npc.toml": npc("m", lootnpc), "server/loot/chest.toml": chest},
+        "players": [pl(1, 1000, 1100), pl(2, 1000, 1150)], "seed": 9,
+        "spawns": [{"npc": "m", "at": [1000, 1000]}], "script": kill, "ticks": 20},
+        lambda o: len(evs(o, "loot")) == 5)
+    run_case(R, "loot-generous-and-scale", "LootTable generous applies the variant; XpScale and LootScale multiply.",
+             "xp-and-loot", {
+        "files": {"server/npcs/m.npc.toml": npc("m", lootnpc + "xp = 50\n"), "server/loot/chest.toml": chest},
+        "values": {"LootTable": "generous", "XpScale": 2, "LootScale": 0.5},
+        "players": [pl(1, 1000, 1100), pl(2, 1000, 1150)], "seed": 9,
+        "spawns": [{"npc": "m", "at": [1000, 1000]}], "script": kill, "ticks": 20})
+    run_case(R, "loot-off", "LootTable off gives no loot; XP still comes.", "xp-and-loot", {
+        "files": {"server/npcs/m.npc.toml": npc("m", lootnpc), "server/loot/chest.toml": chest},
+        "values": {"LootTable": "off"}, "players": [pl(1, 1000, 1100)],
+        "spawns": [{"npc": "m", "at": [1000, 1000]}], "script": kill[:1] + [kill[2]] + [
+            {"tick": 13, "do": "hit", "pid": 1, "npc": 0, "damage": 100}], "ticks": 20},
+        lambda o: not evs(o, "loot") and evs(o, "xp"))
+
+    E = "run-encounters"
+    boss = ('[behaviour]\ninitial = "wait"\nstates = [ { id = "wait", kind = "idle" }, { id = "fight", kind = "idle" } ]\n'
+            'on = [ { from = "wait", when = "aggro", to = "fight" } ]\n'
+            '[encounter]\ntrigger = "yard"\nreset_after = 2\nrespawn = 3\n'
+            'announce = { engage = "It wakes.", reset = "It sleeps.", defeat = "It falls." }\n')
+    run_case(E, "wipe-and-reset", "Players enter the trigger and engage it; when all engaged players are dead for "
+             "reset_after seconds it resets to full health.", "encounters-at-run-time", {
+        "files": {"server/npcs/k.npc.toml": npc("k", boss)}, "regions": YARD,
+        "players": [{"pid": 1, "name": "Pilot1", "track": [{"tick": 0, "x": 500, "y": 500}, {"tick": 50, "x": 1200, "y": 1200}]}],
+        "spawns": [{"npc": "k", "at": [1500, 1500]}],
+        "script": [{"tick": 60, "do": "hit", "pid": 1, "npc": 0, "damage": 400}, {"tick": 100, "do": "death", "pid": 1}],
+        "ticks": 400},
+        lambda o: [e["state"] for e in evs(o, "encounter")] == ["engaged", "resetting", "idle"])
+    run_case(E, "defeat-and-respawn", "Defeated, it respawns at home after respawn × RespawnScale seconds.",
+             "encounters-at-run-time", {
+        "files": {"server/npcs/k.npc.toml": npc("k", boss, hp=500)}, "regions": YARD, "values": {"RespawnScale": 0.5},
+        "players": [pl(1, 1200, 1200)], "spawns": [{"npc": "k", "at": [1500, 1500]}],
+        "script": [{"tick": 10, "do": "hit", "pid": 1, "npc": 0, "damage": 600}], "ticks": 200},
+        lambda o: len(evs(o, "spawn")) == 2 and evs(o, "spawn")[1]["tick"] == 160)
+    run_case(E, "late-join-locked", "With late join locked, a player who was not there at the engage does no damage.",
+             "encounters-at-run-time", {
+        "files": {"server/npcs/k.npc.toml": npc("k", boss)}, "regions": YARD,
+        "players": [pl(1, 1200, 1200), {"pid": 2, "name": "Pilot2", "track": [{"tick": 0, "x": 100, "y": 100},
+                                                                               {"tick": 20, "x": 1300, "y": 1300}]}],
+        "spawns": [{"npc": "k", "at": [1500, 1500]}],
+        "script": [{"tick": 30, "do": "hit", "pid": 2, "npc": 0, "damage": 100},
+                   {"tick": 31, "do": "hit", "pid": 1, "npc": 0, "damage": 100}], "ticks": 40},
+        lambda o: [e["amount"] for e in evs(o, "hit")] == [0, 100])
+    run_case(E, "spawner-respawns", "A spawner keeps its NPCs up, respawning respawn_s after a death.",
+             "spawners-at-run-time", {
+        "files": {"server/npcs/mob.npc.toml": npc("mob", '[behaviour]\ninitial = "f"\nstates = [ { id = "f", kind = "idle" } ]\n',
+                                                   hp=100),
+                  "server/spawners.toml": '[[spawner]]\nnpc = "mob"\nregion = "yard"\ngroup_size = 2\nmax_alive = 2\nrespawn_s = 1\n'},
+        "regions": YARD, "seed": 4, "players": [pl(1, 1500, 1500)],
+        "script": [{"tick": 10, "do": "hit", "pid": 1, "npc": 0, "damage": 100}], "ticks": 150},
+        lambda o: len(evs(o, "spawn")) == 3 and evs(o, "spawn")[2]["tick"] == 110)
+    run_case(E, "boss-fight", "The example boss with two players: the encounter, scaling, phases with their "
+             "transitions, background skills from wing emitters, and the vent opening.", "encounters-at-run-time", {
+        "files": {k: v for k, v in RIFT_FILES.items() if k != "server/spawners.toml"}, "settings": RIFT_SETTINGS,
+        "regions": RIFT_MAP, "seed": 3, "ticks": 1500,
+        "players": [pl(1, 3000, 3600, level=18), pl(2, 3300, 3300, level=22)],
+        "spawns": [{"npc": "vesper", "at": [3000, 3000]}],
+        "script": [e for t in range(100, 1400, 25) for e in (
+            {"tick": t, "do": "hit", "pid": 1, "npc": 0, "weapon": "bullet", "damage": 300},
+            {"tick": t + 5, "do": "hit", "pid": 2, "npc": 0, "weapon": "bomb", "damage": 400})]},
+        lambda o: [e["phase"] for e in evs(o, "phase")][:2] == [1, 2])
+
+
+    X = "run-extensions"
+    scripted = ('[behaviour]\ninitial = "drift"\naggro_radius = 2000\nstates = [\n'
+                '  { id = "drift", kind = "script", fn = "drift_path" },\n'
+                '  { id = "fight", kind = "script", fn = "duel" },\n]\n'
+                'on = [ { from = "drift", when = "aggro", to = "fight" } ]\n'
+                '[[skill]]\nid = "fan"\ncooldown_ms = 500\nunfair_ok = true\nwhen = "script:angry"\n'
+                'steps = [ { do = "emit", pattern = "script:petals", shots = 2, every_ms = 100 } ]\n')
+    hooks = {"server/scripts/warden.lua": "-- hooks\n"}
+    run_case(X, "script-hooks", "A script behaviour moves the NPC to the points its function's answers give, from "
+             "the tick it enters the state; a script pattern fires the shots each call answers, and a call past the "
+             "answers fires none; a script condition gates the skill.", "script-hooks-at-run-time", {
+        "files": {"server/npcs/w.npc.toml": npc("w", scripted, top='hooks = "scripts/warden.lua"')} | hooks,
+        "players": [{"pid": 1, "name": "Pilot1", "track": [{"tick": 0, "x": 4000, "y": 1000},
+                                                          {"tick": 150, "x": 1300, "y": 1000}]}],
+        "spawns": [{"npc": "w", "at": [1000, 1000]}],
+        "scripts": {"drift_path": [{"tick": 0, "to": [1000, 1200]}, {"tick": 50, "to": [1100, 1200], "speed": 100}],
+                    "duel": [{"tick": 0, "to": [1200, 900], "speed": 400}],
+                    "angry": True,
+                    "petals": [[{"rot": 0}, {"rot": 10, "dx": 20}], [{"rot": 20, "dy": -20}]]},
+        "ticks": 200, "sample_every": 25},
+        lambda o: [len(e["rot"]) for e in evs(o, "emit")][:3] == [2, 1, 0] and len(evs(o, "script")) == 2
+        and o["npcs"][0]["x"] == 1200)
+    run_case(X, "script-condition-false", "The same NPC whose script condition answers false never uses the skill.",
+             "script-hooks-at-run-time", {
+        "files": {"server/npcs/w.npc.toml": npc("w", scripted, top='hooks = "scripts/warden.lua"')} | hooks,
+        "players": [pl(1, 1300, 1000)], "spawns": [{"npc": "w", "at": [1000, 1000]}],
+        "scripts": {"angry": False}, "ticks": 100},
+        lambda o: not evs(o, "skill"))
+    burst = ('[behaviour]\ninitial = "f"\naggro_radius = 2000\nstates = [ { id = "f", kind = "idle" } ]\n'
+             '[[skill]]\nid = "storm"\ncooldown_ms = 60000\nunfair_ok = true\n'
+             'steps = [ { do = "emit", pattern = "script:storm", shots = 3, every_ms = 500 } ]\n')
+    run_case(X, "script-over-budget", "A script pattern answering more shots than EmitsPerNpc allows in the second: "
+             "the first are fired and the rest dropped; the count starts again in the next second.",
+             "emit-budgets-at-run-time", {
+        "files": {"server/npcs/s.npc.toml": npc("s", burst, top='hooks = "scripts/warden.lua"')} | hooks,
+        "zone": {"EmitsPerNpc": 10}, "players": [pl(1, 1300, 1000)], "spawns": [{"npc": "s", "at": [1000, 1000]}],
+        "scripts": {"storm": [[{"rot": k} for k in range(0, 40, 5)]] * 3}, "ticks": 120},
+        lambda o: [e.get("dropped", 0) for e in evs(o, "emit")] == [0, 6, 0])
+    ringer = ('[behaviour]\ninitial = "f"\naggro_radius = 2000\nstates = [ { id = "f", kind = "idle" } ]\n'
+              '[[skill]]\nid = "r"\ncooldown_ms = 60000\nunfair_ok = true\n'
+              'steps = [ { do = "emit", pattern = "ring", count = 8 } ]\n')
+    run_case(X, "arena-budget", "Three NPCs ring at once under EmitsPerArena 20: the third keeps 4 of its 8 shots.",
+             "emit-budgets-at-run-time", {
+        "files": {"server/npcs/r.npc.toml": npc("r", ringer)}, "zone": {"EmitsPerArena": 20},
+        "players": [pl(1, 1300, 1000)],
+        "spawns": [{"npc": "r", "at": [1000, 1000]}, {"npc": "r", "at": [1000, 1100]}, {"npc": "r", "at": [1000, 1200]}],
+        "ticks": 5},
+        lambda o: [len(e["rot"]) for e in evs(o, "emit")] == [8, 8, 4])
+    run_case(X, "npc-limit", "With MaxPerArena 2, a third spawn is refused; after a death a later one succeeds.",
+             "zone-limits", {
+        "files": {"server/npcs/m.npc.toml": npc("m", '[behaviour]\ninitial = "f"\nstates = [ { id = "f", kind = "idle" } ]\n',
+                                                 hp=100)},
+        "zone": {"MaxPerArena": 2}, "players": [pl(1, 1300, 1000)],
+        "spawns": [{"npc": "m", "at": [1000, 1000]}, {"npc": "m", "at": [1100, 1000]}, {"npc": "m", "at": [1200, 1000]},
+                   {"npc": "m", "at": [1300, 1000], "tick": 20}],
+        "script": [{"tick": 10, "do": "hit", "pid": 1, "npc": 0, "damage": 100}], "ticks": 30},
+        lambda o: len(evs(o, "spawn")) == 3 and len(evs(o, "spawn_refused")) == 1)
+
+    N = "run-numbers"
+    run_case(N, "half-up-setting", "HpScale 1.0000025 is 1000003 millionths, rounded half away from zero from its "
+             "decimal text (binary floating point gives 1000002): health 1000000 becomes 1000003.", "time-and-numbers", {
+        "files": {"server/npcs/m.npc.toml": npc("m", '[behaviour]\ninitial = "f"\nstates = [ { id = "f", kind = "idle" } ]\n',
+                                                 hp=1000000)},
+        "values": {"HpScale": 1.0000025}, "spawns": [{"npc": "m", "at": [1000, 1000]}], "ticks": 0},
+        lambda o: o["npcs"][0]["hp_max"] == 1000003)
+    run_case(N, "half-up-condition", "hp < 0.0001245 is 125 millionths of full health: at 124 of 1000000 health the "
+             "transition fires (with 124 millionths it would not).", "time-and-numbers", {
+        "files": {"server/npcs/m.npc.toml": npc("m", '[behaviour]\ninitial = "a"\nstates = [ { id = "a", kind = "idle" }, '
+                                                 '{ id = "b", kind = "idle" } ]\non = [ { from = "a", when = "hp < 0.0001245", '
+                                                 'to = "b" } ]\n', hp=1000000)},
+        "players": [pl(1, 1300, 1000)], "spawns": [{"npc": "m", "at": [1000, 1000]}],
+        "script": [{"tick": 5, "do": "hit", "pid": 1, "npc": 0, "damage": 999876}], "ticks": 10},
+        lambda o: [e["why"] for e in evs(o, "state")] == ["hp < 0.0001245"])
+    run_case(N, "seed-max", "The largest seed, 2^64 - 1, is used as is.", "random-numbers", {
+        "files": {"server/npcs/drift.npc.toml": npc("drift", '[behaviour]\ninitial = "w"\nstates = [ { id = "w", '
+                  'kind = "wander", region = "yard", speed = 300, pause_ms = 500 } ]\n')},
+        "regions": YARD, "seed": (1 << 64) - 1, "spawns": [{"npc": "drift", "at": [1500, 1500]}], "ticks": 300,
+        "sample_every": 100})
+    run_case(N, "circle-bounds", "A circle's box is inclusive, 2r + 1 wide: wander points in a radius-1 circle.",
+             "random-numbers", {
+        "files": {"server/npcs/drift.npc.toml": npc("drift", '[behaviour]\ninitial = "w"\nstates = [ { id = "w", '
+                  'kind = "wander", region = "dot", speed = 100, pause_ms = 0 } ]\n'),
+                  "server/places.toml": '[circle]\ndot = { x = 1000, y = 1000, r = 1 }\n'},
+        "seed": 1, "spawns": [{"npc": "drift", "at": [1000, 1000]}], "ticks": 12, "sample_every": 1})
+
+
+RIFT_MAP = {"rift": {"x": 2000, "y": 2000, "w": 2000, "h": 2000},
+            "rift_centre": {"x": 2900, "y": 2900, "w": 200, "h": 200},
+            "rift_gate": {"x": 2900, "y": 3950, "w": 200, "h": 50},
+            "rift_exit": {"x": 2900, "y": 4100, "w": 200, "h": 100},
+            "rift_north_wall": {"x": 2100, "y": 2000, "w": 1800, "h": 40},
+            "drone_field": {"x": 5000, "y": 2000, "w": 800, "h": 800}}
+
+
 DESCRIPTIONS = {
     "examples": "check_npc_pack on whole example packs.",
     "errors": "check_npc_pack: one case for each error, and the order rules.",
     "warnings": "check_npc_pack: one case for each warning, and their order.",
     "values": "check_npc_pack: every value form, condition, event, step, pattern, move and behaviour, checked clean.",
+    "run-behaviours": "run_npc: each behaviour kind and transition event.",
+    "run-combat": "run_npc: threat, social aggro, skill choice, patterns, phases, shields, enrage and scaling.",
+    "run-dialogue": "run_npc: dialogue walks, conditions, stale and refused picks.",
+    "run-rewards": "run_npc: kill XP and personal loot rolls.",
+    "run-extensions": "run_npc: script behaviours, patterns and conditions, emit budgets and the NPC limit.",
+    "run-numbers": "run_npc: exact rounding, the seed's range and inclusive bounds.",
+    "run-encounters": "run_npc: encounters (engage, wipe, reset, defeat, respawn, late join), spawners and the "
+                      "example boss.",
 }
 
 
 def render():
     FILES.clear()
     build()
+    build_run()
     out = {}
     for name, cases in FILES.items():
         doc = {"$schema": "../../schema/vectors.schema.json", "spec": "npc", "spec_version": SPEC_VERSION,

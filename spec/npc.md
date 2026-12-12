@@ -1,9 +1,9 @@
 ---
 id: npc
 title: NPC packs
-version: 0.1.0
+version: 0.2.0
 status: draft
-ops: [check_npc_pack]
+ops: [check_npc_pack, run_npc]
 errors: []
 ---
 
@@ -16,12 +16,13 @@ a server's NPC engine reads, so a zone can add them without writing engine
 code. A pack can also hold loot tables, named places, the rewards it can
 give, and spawners.
 
-This page defines those files and the checks a server, a catalogue and an
-author's tool apply to them (`check_npc_pack`). What the engine does with a
-checked file (how NPCs move, choose skills, take damage and reward players)
-is the subject of later versions of this page. Quests and world events, the
-script API for NPCs, and how a feature bundle carries an NPC pack are on
-their own pages or in later versions. The HUD messages that show NPCs to
+This page defines those files, the checks a server, a catalogue and an
+author's tool apply to them (`check_npc_pack`), and what the engine does with
+a checked pack (`run_npc`): how NPCs move, choose skills, take damage, talk
+and reward players. NPC packs, and the quests and storylines built on them,
+install like any other pack: a zone adds them with no server rebuild.
+Quests and world events, the script API for NPCs, and how a feature bundle
+carries an NPC pack are on their own pages or in later versions. The HUD messages that show NPCs to
 players are on the [game HUD](game-hud.md) page.
 
 Servers implement this page. Clients do not read NPC packs: they see NPCs as
@@ -221,8 +222,11 @@ named as Lua identifiers of at most 64 bytes (`bad_fn`):
 - a condition atom `script:<function>`;
 - a dialogue option `do = "script"`.
 
-Any of these in an NPC without `hooks` is an error (`needs_hooks`). How the
-functions are called, and their limits, are part of the script API.
+Any of these in an NPC without `hooks` is an error (`needs_hooks`). What
+the engine does with each one's answers is in
+[Script hooks at run time](#script-hooks-at-run-time). How the functions
+are called, and how often and for how long they may run, are part of the
+script API ([lua-server-api](lua-server-api.md)).
 
 ## The NPC file
 
@@ -730,6 +734,415 @@ per-NPC keys for its valid NPC files in byte order of their ids, all the
 These are format limits. A zone sets its own limits on how many NPCs run
 and how many projectiles they fire.
 
+## The engine at run time
+
+Since 0.2.0. This section is what a server's NPC engine does with a checked
+pack. `run_npc` models it: the same pack, the same scripted arena and the
+same seed give the same event log in every implementation. The model leaves
+out what other pages own: walls and projectile flight (the simulation),
+weapon speeds and lead aiming, and the wire messages. It reports what the
+engine decides.
+
+### Zone limits
+
+A zone bounds how much NPC work its arenas can ask for. These are zone
+settings that only the zone's operator can change; an arena's owner, a pack
+and a mode cannot raise them:
+
+| Setting | Default | Most an operator may set | Meaning |
+|---|---|---|---|
+| `[Npc] MaxPerArena` | 24 | 64 | NPCs alive in one arena |
+| `[Npc] MaxPerZone` | 64 | 256 | NPCs alive in the zone |
+| `[Npc] EmitsPerArena` | 160 | | projectiles a second from all NPCs in one arena |
+| `[Npc] EmitsPerNpc` | 60 | | projectiles a second from one NPC; the checker's budget |
+
+A spawn past either NPC limit does not happen. Emits past a budget in the
+current second are dropped, as in
+[Emit budgets at run time](#emit-budgets-at-run-time). `run_npc` models one
+arena in a zone with no other NPCs, so both NPC limits count its living
+NPCs, and its input's `zone` may set the four values (`MaxPerArena` and
+`MaxPerZone` are capped at 64 and 256).
+
+### Time and numbers
+
+The engine runs in **ticks** of 10 ms. A time in milliseconds becomes ticks
+by dividing by 10, rounded down. Everything else is whole numbers:
+
+- NPC positions are kept in **milli-pixels**; players' and reported
+  positions are pixels (a milli-pixel position divided by 1000, rounded
+  down).
+- Fractions and multipliers (health fractions, armor, `mult`,
+  `damage_mult`, scales, setting values) become **millionths**: the value ×
+  1000000, rounded half away from zero. This is worked exactly from the
+  number's decimal text, as written in the pack or the input, never through
+  binary floating point: `0.0001245` is 125 millionths and `1.0000025` is
+  1000003. (A reader that has already parsed a number as a 64-bit float
+  gets the text back as the shortest decimal that reads as the same float,
+  which is the written text for up to 15 significant digits.) A product `a × m` with `m` in
+  millionths is `a × m ÷ 1000000`, rounded down, and a chain of them is
+  worked left to right, rounding after each step.
+- `isqrt(n)` is the integer square root, rounded down. A division of
+  positions "toward zero" is the integer quotient with the fraction dropped;
+  any other division here is of non-negative numbers and rounds down.
+- Every value outside the random streams fits in a 64-bit signed integer,
+  intermediate products included, for packs that check valid and inputs
+  within their stated ranges. The random streams are unsigned 64-bit
+  arithmetic modulo 2⁶⁴.
+- **Directions** are the 40 classic rotations. Rotation `k` is 9k degrees
+  clockwise from up (−y), with the unit vector `ROT[k]` in thousandths:
+
+  ```
+  (0,-1000) (156,-988) (309,-951) (454,-891) (588,-809) (707,-707) (809,-588) (891,-454)
+  (951,-309) (988,-156) (1000,0) (988,156) (951,309) (891,454) (809,588) (707,707)
+  (588,809) (454,891) (309,951) (156,988) (0,1000) (-156,988) (-309,951) (-454,891)
+  (-588,809) (-707,707) (-809,588) (-891,454) (-951,309) (-988,156) (-1000,0) (-988,-156)
+  (-951,-309) (-891,-454) (-809,-588) (-707,-707) (-588,-809) (-454,-891) (-309,-951) (-156,-988)
+  ```
+
+  The rotation **toward** a vector `(dx, dy)` is the `k` with the largest
+  `dx × ROT[k].x + dy × ROT[k].y`, the lowest `k` on a tie; for `(0, 0)` it
+  is the NPC's current facing. An angle in millidegrees `a` rounds to
+  rotation `floor((a + 4500) ÷ 9000) mod 40`. Patterns work in
+  millidegrees from a rotation (`k × 9000`) and round each direction at the
+  end, so a spiral's unrounded angle carries forward.
+- **Moving** toward a point at `speed` pixels a second covers `speed × 10`
+  milli-pixels a tick. With `d = isqrt(dx² + dy²)` to the point: if `d` is at
+  most that budget, the NPC arrives; otherwise it moves `dx × budget ÷ d`
+  and `dy × budget ÷ d`, toward zero, and faces the rotation toward
+  `(dx, dy)`. Moving **away** from a point is the same along the opposite
+  vector (the facing's vector when they coincide), clamped to the map.
+
+### Random numbers
+
+Random choices come from named **streams** of SplitMix64, seeded by the
+run's `seed`, an integer from 0 to 2⁶⁴ − 1 used as it is (no other value is
+valid input). A stream's state starts at `seed XOR FNV-1a-64(name)` (the
+64-bit FNV-1a of the name's UTF-8 bytes). Each draw adds
+`0x9E3779B97F4A7C15` to the state, then mixes a copy `z`:
+`z = (z ^ (z >> 30)) × 0xBF58476D1CE4E5B9`,
+`z = (z ^ (z >> 27)) × 0x94D049BB133111EB`, `z ^ (z >> 31)`, all modulo
+2⁶⁴. A number **below** `n` is a draw modulo `n`. The streams are
+`wander:<i>`, `spawn:<s>`, `skill:<i>`, `target:<i>`, `gaps:<i>`, `bark:<i>`
+and `loot:<i>`, where `<i>` is the NPC's index and `<s>` the spawner's.
+
+An area's **bounding box** is inclusive, from `(x0, y0)` to `(x1, y1)`:
+for a circle `x ± r` and `y ± r`, so it is `2r + 1` wide; for a rect or map
+region `x` to `x + w − 1` and `y` to `y + h − 1`; for a polygon the least
+and greatest of its vertices' coordinates. Its width is `x1 − x0 + 1` and
+its height `y1 − y0 + 1`. An area's **centre** is a circle's `(x, y)`, a
+rect's or region's `(x + w ÷ 2, y + h ÷ 2)`, and a polygon's vertex sums
+divided by the vertex count, each rounded down.
+
+A **random point** in an area draws `x` then `y` below the width and height
+of its bounding box (added to `x0` and `y0`) until the point is inside, at
+most 64 times, and then uses the area's centre. A point is inside a
+circle when `dx² + dy² ≤ r²`, inside a rect or map region when
+`x ≤ px < x + w` and `y ≤ py < y + h`, and inside a polygon by the even-odd
+rule, comparing `(px − xi)(yj − yi)` with `(py − yi)(xj − xi)` for each
+edge that crosses the point's row.
+
+### The tick
+
+Each tick, in order:
+
+1. The script's entries for this tick, in input order: hits, deaths and
+   respawns of players, players leaving and entering, signals, dialogue
+   opens, picks and closes, and encounter starts by command.
+2. Spawns due this tick, in input order; then spawners, in order; then
+   encounter respawns that are due.
+3. Each living NPC, in index order (the order NPCs were spawned):
+   1. its shield expires if its time is up;
+   2. threat upkeep, once every 100 ticks of its life;
+   3. aggro;
+   4. an idle encounter engages;
+   5. its target;
+   6. an engaged encounter's wipe check, which may reset it and end its tick;
+   7. health crossings, `player_near` and `player_far`, the leash, the phase,
+      enrage, and timers, which raise events;
+   8. at most one transition;
+   9. at most one bark;
+   10. skills;
+   11. movement.
+
+Events an NPC raises while moving (`home_reached`), and those a hit raises
+(`attacked`, `ally_attacked`), are seen in step 3.8 of its next update.
+Signals raised during a tick are delivered on the next tick.
+
+### Spawning
+
+An NPC spawns at its given position, or at its encounter's `home`. Its home
+is where it spawned, or that `home`. It starts in its `initial` state, at
+full health, facing rotation 20, with no threat. An NPC whose `Enabled.<id>`
+is false does not spawn. Spawn parameters come from the spawn (a place
+name, or `x,y` in pixels).
+
+Its full health is `stats.hp` (or the arena's value of its setting) ×
+`Difficulty`'s health factor × `HpScale`, and with scaling on and `n`
+players, × (1 + `hp_per_player` × (n − 1)), at least 1.
+
+### Behaviour kinds
+
+A `speed` left out is `stats.speed`. Each tick, in its current state:
+
+- `idle` does nothing.
+- `patrol` flies to its path's current point; on arriving it waits
+  `wait_ms`, then takes the next point: back to the first (`loop`), turning
+  back at an end (`pingpong`), or stopping at the last (`once`).
+- `wander` picks a random point in its region (stream `wander:<i>`), flies
+  there, and waits `pause_ms`.
+- `guard` flies back to `at` while farther than `radius`, and faces its
+  target.
+- `chase` takes its selector's player; farther than `keep`'s high value it
+  closes in, nearer than the low value it backs away, and it faces them.
+- `flee` flies to `to` when it has one, or away from its selector's player.
+- `follow` flies to its `who`'s position plus `offset`.
+- `escort` flies its path to the end, then follows its `who`. `who` is an NPC
+  id, a parameter naming one, or `leader`: the first living NPC spawned
+  into its group, when that is another NPC.
+- `hold` flies to `at` if given; `face = "target"` turns to its target and
+  `"spin"` turns `spin_dps` degrees a second.
+- `orbit` flies to the point at rotation `k` on its circle (`center` +
+  `ROT[k] × radius`), starting with the rotation toward it from the centre,
+  and on arriving steps `k` by one, clockwise for `cw`.
+- `dash` flies, once per entry into the state, to `to` fixed when it starts,
+  plus `overshoot` pixels further along the line; `warp` moves there at once.
+- `return` flies home ignoring players. Entering it clears the NPC's
+  threat, target and skills. On arriving it heals to full if `heal`, and
+  raises `home_reached`.
+- `script` moves as its function decides, as in
+  [Script hooks at run time](#script-hooks-at-run-time).
+
+A phase's `move` replaces the state's movement, except in `return`. A `move`
+step replaces both until it is done.
+
+### Transitions
+
+Each update collects the events that happened. Then the NPC takes the first
+entry of `on`, in order, whose `from` is its state or `*`, whose `when` is
+among them, and whose `to` is another state. Entering a state resets its
+timer and its movement.
+
+- `aggro`: it took a target, having none. `no_target`: it lost its last.
+- `attacked`: a hit damaged it. `ally_attacked`: social aggro pulled it in.
+- `hp < x` and the other three: the comparison is false for its health
+  before this update's change and true after it, in millionths of full
+  health.
+- `player_near r`: the count of living players within `r` pixels went from
+  0 to more; `player_far r`, from more to 0.
+- `timer ms`: exactly `ms ÷ 10` ticks after it entered its state.
+- `phase n`: it entered phase `n`. `signal name`: the signal arrived.
+- `leash`, `home_reached`: below and above.
+
+### Aggro, threat and leash
+
+Each NPC keeps a **threat table**, in thousandths, of the players it fights.
+
+- **Aggro**: a hostile NPC with an `aggro_radius`, an empty table and not in
+  `return` takes the nearest living player within the radius whose
+  frequency is not its own (the lowest pid on a tie), at threat 1000.
+- **Damage** adds `amount × 1000` to the attacker's threat.
+- **Upkeep**, every 100 ticks of the NPC's life: each player in the table
+  within 1024 pixels gains 1000; then every entry becomes `× 98 ÷ 100`.
+- A player who dies or leaves the arena leaves every table.
+- **Target**: the player with the most threat, the lowest pid on a tie. A
+  new top player takes over only after the current target has held it for
+  100 ticks, unless the current target has left the table.
+- **Social**: when an NPC with `social` is attacked or takes aggro, every
+  living NPC of the same group within its `social.radius` that does not
+  have the player adds them at threat 1000 and raises `ally_attacked`.
+- **Leash**: outside `return`, farther than `leash.radius` from home, or
+  outside `leash.region`, it raises `leash`.
+
+Selectors at run time: `top_threat` is its target; `second_threat` the
+second in the table's order (the first when there is one); `nearest` and
+`farthest` by distance (the lower pid on a tie); `random` draws from
+`target:<i>` among the table's living players in pid order; `all` is each of
+them; `charge` is its escort's or follower's `who`; `self` is the NPC.
+
+### Damage
+
+A hit names the player, the NPC, optionally a part, the weapon and the
+arena damage. It deals nothing (`blocked`) when the NPC is invulnerable,
+friendly or shielded, the part is closed or destroyed, or the encounter is
+locked against the player (below). Otherwise it deals arena damage × the
+armor for the weapon × the part's `mult` × the phase's `damage_mult`, each
+in millionths. A part with `mult` above 1 reports `weak_point`. A part with
+its own `hp` takes the damage instead of the body; at 0 it is destroyed,
+closes, and runs its `on_destroy` steps. A body at 0 dies (`kill`).
+
+### Skill choice
+
+An NPC uses skills while it has a target and is not in `return` or `flee`.
+A sequence (a phase change's `on_exit` and `on_enter` steps, or a part's
+`on_destroy`) runs first, and no skill runs while it does.
+
+Background skills of the current phase each start whenever ready and not
+already running. The main slot holds one skill at a time. When it is free
+and the gap since the last skill has passed, the NPC picks one among the
+phase's `skills` (all its skills without phases, except a `hard_skill`):
+
+- **ready** means off cooldown, the target's distance (rounded down to
+  pixels) within `range`, and `when` true;
+- `weight`: a draw below the total weight of the ready skills, from
+  `skill:<i>`, walking them in list order;
+- `cycle`: the next skill in the list, waiting until it is ready;
+- `random`: a draw below the count of ready skills.
+
+A skill's cooldown starts when it starts. Cooldowns and gaps are divided by
+the NPC's **rate**: `Difficulty`'s rate factor × (1 + `rate_per_player` ×
+(n − 1)) with scaling on, × `soft_rate` once soft-enraged. A run is over on
+the tick its last step has run and its length has passed; the main slot is
+free from the next tick plus the gap.
+
+A run's steps happen at their `at_ms` from its start, each emit volley at
+`at_ms + k × every_ms`, with repeats as in [Warnings](#warnings); steps due
+on the same tick run in time order, then list order.
+
+### Emits and telegraphs
+
+An emit is reported once per volley, per target of its selector, and per
+emitter of its skill (from a hidden emitter's point, or the NPC's position
+for an emitting part). Its base direction is `angle_deg`, or the rotation
+toward the target, or the NPC's facing; in millidegrees:
+
+| Pattern | Directions |
+|---|---|
+| `aimed`, `bomb`, `thor` | the base |
+| `spread` | `base − arc ÷ 2 + arc × i ÷ (count − 1)` for each i |
+| `ring` | `base + 360000 × i ÷ count` |
+| `spiral` | `start + volley × step + 360000 × arm ÷ arms` |
+| `sweep` | `from + volley × step`, toward `to` |
+| `rain` | `angle_deg`, default 180; positions: `columns` points spaced evenly along the top of its area's bounding box, `x0 + (x1 − x0) × (2i + 1) ÷ (2 × columns)`, less `gaps` distinct columns: draws below `columns` from `gaps:<i>`, a draw already taken being drawn again, until there are `gaps` of them |
+| `mines` | none; positions: `around` at `ROT[40i ÷ count] × spacing` from the NPC (its position for one mine), `trail` behind it every `spacing` pixels, `at` on the target |
+| `script:` | as its function answers, below |
+| `repel` | none |
+
+A telegraph is reported for each of up to `count` selected targets, at its
+`at`, or at the target for a circle, or at the NPC; its rotation is
+`angle_deg`, or toward the target, or the facing, with `arms` copies turned
+by `40 ÷ arms` rotations. `tell = "face"` turns the NPC to it. The point it
+aims at is what a later `to = "telegraph"` means.
+
+Other steps: `move` replaces movement until it arrives; `open` and `close`
+set a part active; `shield` blocks hits for `ms`; `summon` spawns at `at` or
+the NPC; `say`, `signal`, `heal` (by `amount`, or `fraction` of full
+health), `restore` (a part's health, active state and life) and `script`
+are reported.
+
+### Emit budgets at run time
+
+Each emit counts its projectiles: one per direction, or one per position
+for `rain`, `mines` and `script:` (a `repel` counts none). Counting goes by
+whole seconds of the run (the tick ÷ 100, rounded down) and starts again
+at each second. An emit may use what is left of the NPC's `EmitsPerNpc`
+and of the arena's `EmitsPerArena` in the current second, whichever is
+less: it keeps its first projectiles, in the order the table above gives
+them, up to that number, and the rest are dropped. Script emits count like
+any other.
+
+### Script hooks at run time
+
+A server calls the hooks file's functions through the script API, which
+also sets how often a function may run and for how long
+([lua-server-api](lua-server-api.md)). `run_npc` does not run Lua: its
+input's `scripts` gives each function's answers, and the engine does with
+them exactly what it would do with the function's results.
+
+- **Condition** `script:<fn>`: the answer is `true` or `false`; a function
+  with no answer is false.
+- **Behaviour** `kind = "script"`: entering the state (or spawning in it)
+  calls the function, reported as a `script` event with `call =
+  "behaviour"`. The answer is a list of moves `{ "tick", "to", "speed"? }`,
+  `tick` counted from entering the state and `to` a point in pixels. Each
+  tick in the state the NPC flies toward the `to` of the last move whose
+  `tick` has come, at its `speed` (default `stats.speed`); before the first,
+  or with no answer, it stays where it is. The script decides nothing else:
+  transitions, skills and threat work as for any state.
+- **Pattern** `script:<fn>`: each volley calls the function once. The
+  calls are counted for each NPC and function from 0, and call `k` uses
+  the `k`th answer of a list; past the end of the list, or with no answer,
+  it fires nothing. An answer is a list of shots `{ "rot", "dx"?, "dy"? }`:
+  a rotation from 0 to 39, from the emit's origin offset by `dx` and `dy`
+  pixels (default 0). The emit reports `call`, `rot` and `at` in the shots'
+  order, and the budget applies to it.
+- **Steps and dialogue options** `do = "script"` are reported as `script`
+  and `action` events; what the function then does is the script API's.
+
+### Phases and enrage
+
+An NPC with phases enters phase 1 when it engages: its encounter starts, or,
+without one, it takes its first target. Each update, the current phase ends
+when health × 1000000 ≤ `until_hp` × full health, `until_ms` has passed, or
+every `until_parts` part is destroyed; the last phase never ends. Entering
+the next phase stops the running skill, switches `state` if given, and runs
+a sequence: the old phase's `on_exit` steps, then the new phase's `on_enter`
+steps 10 ms after the last `on_exit` step.
+
+Enrage counts whole seconds from the engage: at `soft_at` the rate gains
+`soft_rate`; at `hard_at` the running skill stops and only `hard_skill`
+runs, again and again.
+
+### Scaling
+
+With `PlayerScaling` on and a `[scale]`, `n` is the number of players
+engaged, between `min_players` and `max_players`: an encounter's engaged
+players, or the NPC's threat table. When `n` grows, full health is worked
+out again and health keeps its proportion, rounded down. `n` never falls.
+
+### Encounters at run time
+
+An NPC with `[encounter]` starts `idle`. It **engages** when a living player
+is inside its trigger area, it takes threat, or the script starts it (for
+`trigger = "command"`). The players inside the trigger then, and those in
+its threat table, are its **engaged players**; each is added at threat 1000.
+
+- **Late join**: with `late_join` `locked` (or `setting` and the arena's
+  `LateJoin` locked), a hit from a player who is not engaged is blocked.
+- **Wipe**: when none of its engaged players is alive, present and inside
+  the trigger for `reset_after` seconds, it **resets**: back home at full
+  health, phase 0, no threat, parts restored, in its initial state, `idle`.
+- **Defeat**: on death it is `defeated`, and respawns at home after
+  `respawn` × `RespawnScale` seconds, unless either is 0.
+
+### Spawners at run time
+
+When the run starts, each spawner fills to `max_alive` in groups of
+`group_size`, at random points in its region (stream `spawn:<s>`). After
+that, `respawn_s` × `RespawnScale` seconds after it first has fewer than
+`max_alive`, it spawns one more group, up to `max_alive`. A `RespawnScale`
+of 0 never respawns.
+
+### Dialogue at run time
+
+A player may open a conversation with a living NPC that is not hostile, has
+nodes, is within `talk_range` pixels, and does not have them in its threat
+table. The NPC sends its `start` node and **holds** it for that player. Each
+option is enabled when its `if` is true for the player (its level, ship,
+items, standing, flags, titles, quests and the world's flags); a disabled
+option shows its `else_text`. Text tokens are filled in.
+
+A pick counts only for the node held, and for an option that is enabled;
+any other pick is dropped silently. A counted pick or a close clears the
+held node. A counted pick runs its `do` and then sends its `go` node, or
+closes the conversation.
+
+### XP and loot
+
+When an NPC dies, its **contributors** are the players who damaged it, each
+with a **share** of the damage in millionths.
+
+- **XP**: the base is `rewards.xp`, or `10 × level × f`, where `f` is 1
+  when the player's level is at most the NPC's and falls by 0.09 a level
+  above it to at least 0.1. Each contributor gets base × `f` × share × (1 +
+  0.1 × the other contributors, at most 3) × `XpScale`.
+- **Loot**: with `LootTable` `off` there is none; `generous` applies the
+  table's `generous` variant. For each contributor in pid order whose share
+  is at least a drop's `min_share`, and each drop in order: the chance is
+  `chance` × `LootScale` × `chance_scale`, at most 1; `need` is the chance ×
+  100, rounded down; `roll` is a draw below 100 from `loot:<i>`, plus 1; it
+  is won when `roll ≤ need`. Points are × `points_scale` and, with `split =
+  "share"`, × the share; credits × `credits_scale`.
+
 ## Checking a pack
 
 ### Order
@@ -922,6 +1335,77 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     "key", "type", "default" }` with `"choices"` for a choice and `"min"`
     and `"max"` for a number or an int.
 
+- **`run_npc`** (since 0.2.0): input `{ "files", "settings"?, "values"?,
+  "regions"?, "world"?, "scripts"?, "seed"?, "players", "spawns",
+  "script", "ticks", "sample_every"? }`.
+  - `files` and `settings`: as for `check_npc_pack`; the pack must check
+    valid.
+  - `values`: the arena's setting values, key → value, for the pack's
+    settings and the standard block. A value outside its setting's range is
+    not used.
+  - `regions`: the map's regions, name → `{ "x", "y", "w", "h" }`, in
+    pixels.
+  - `world`: the world flags that are set.
+  - `scripts`: function name → its answers, as in
+    [Script hooks at run time](#script-hooks-at-run-time).
+  - `zone`: `{ "MaxPerArena"?, "MaxPerZone"?, "EmitsPerArena"?,
+    "EmitsPerNpc"? }`, the zone limits; defaults as in
+    [Zone limits](#zone-limits).
+  - `seed`: an integer from 0 to 2⁶⁴ − 1, default 0.
+  - `players`: `{ "pid", "name"?, "level"?, "ship"?, "freq"?, "flags"?,
+    "items"?, "standing"?, "titles"?, "quests"?, "track" }`, where `track`
+    is keyframes `{ "tick", "x", "y" }`: the position at a tick between two
+    keyframes is linear between them, rounded down, and before the first or
+    after the last it is that keyframe's.
+  - `spawns`: `{ "npc", "at", "tick"?, "params"?, "group"? }`.
+  - `script`: entries with `tick` and `do`: `hit` (`pid`, `npc` index,
+    `part`?, `weapon`? default `bullet`, `damage`), `death`, `respawn`,
+    `leave`, `enter` (`pid`), `signal` (`name`, `npc`? for one NPC),
+    `engage` (`npc`), `open` (`pid`, `npc`), `pick` (`pid`, `npc`, `node`,
+    `option`, the node's index in the file), `close` (`pid`, `npc`,
+    `node`).
+  - `ticks`: the run covers ticks 0 to `ticks`.
+  - `sample_every`: when above 0, a `pos` event for each living NPC every
+    that many ticks.
+
+  Result `{ "events", "npcs" }`. `events` is in the order they happened,
+  each with `tick` and `ev`:
+
+  | `ev` | Members |
+  |---|---|
+  | `spawn` | `npc`, `id`, `x`, `y`, `hp`; `by` (a summoner), `respawn` |
+  | `spawn_refused` | `id`, `why` (`limit`) |
+  | `state` | `npc`, `from`, `to`, `why` (the event) |
+  | `aggro`, `target` | `npc`, `pid` (`null` for no target) |
+  | `scale` | `npc`, `players`, `hp`, `hp_max` |
+  | `skill` | `npc`, `skill` |
+  | `telegraph` | `npc`, `skill`, `shape`, `x`, `y`, `rot` (a list), `size`, `size2`, `ms`, `hold_ms`, `safe` |
+  | `emit` | `npc`, `skill`, `pattern`, `weapon`, `level`, `x`, `y` (or `at`, a list of points), `rot` (a list); `from` (an emitter), `lead`, `call` (a script pattern's call), `dropped` (projectiles past the budget) |
+  | `hit` | `npc`, `pid`, `part`, `amount`, `kind` (`hit`, `weak_point`, `blocked`, `kill`) |
+  | `part` | `npc`, `part`, `state` (`open`, `closed`, `destroyed`, `restored`) |
+  | `shield` | `npc`, `on`, `ms` |
+  | `phase` | `npc`, `phase`, `id`, `banner` |
+  | `enrage` | `npc`, `stage` (`soft`, `hard`) |
+  | `leash`, `home` | `npc` |
+  | `heal` | `npc`, `amount`; `full` when `return` heals |
+  | `warp` | `npc`, `x`, `y` |
+  | `say`, `signal`, `script`, `bricks` | `npc` and the step's `text` and `to`, `name`, `fn`, or `path` and `ms`; a script behaviour's `script` has `fn` and `call` (`behaviour`) |
+  | `bark` | `npc`, `text`, `to` (pids within 1024 pixels) |
+  | `death` | `npc`, `killer`, `contributors` |
+  | `xp` | `pid`, `npc`, `amount`, `reason` (`kill`, `dialogue`) |
+  | `loot` | `pid`, `npc`, `roll`, `need`, `won`, `kind` (`points`, `credits`, `item`), `amount`, `item` |
+  | `dialog` | `npc`, `pid`, `node`, `text`, `options` (`text`, `enabled`, `reason`) |
+  | `dialog_close` | `npc`, `pid` |
+  | `action` | `npc`, `pid`, `do`, `arg`, `amount`, `count` |
+  | `encounter` | `npc`, `state` (`engaged`, `resetting`, `idle`, `defeated`), and `players`, `lock`, `announce` or `hp` |
+  | `pos` | `npc`, `x`, `y`, `hp`, `state` |
+
+  `npcs` gives each NPC's end state: `{ "npc", "id", "alive", "x", "y",
+  "hp", "hp_max", "state", "phase", "target" }`.
+
+  Barks: at most one per NPC each 20 seconds, and each bark entry at most
+  each `every_s`; the line is drawn from `bark:<i>`.
+
 Checking never fails as an operation: a bad pack is a valid result that
 says it is invalid. So this page defines no error codes.
 
@@ -943,5 +1427,10 @@ server's Lua sandbox, under its budgets.
 
 ## Changes
 
+- **0.2.0**: [The engine at run time](#the-engine-at-run-time) and
+  `run_npc`: ticks and whole-number arithmetic, the 40 rotations, seeded
+  random streams, behaviours, transitions, threat, damage, skill choice,
+  emits, phases, enrage, scaling, encounters, spawners, dialogue, XP and
+  loot; script hooks; emit budgets and the zone's NPC limits.
 - **0.1.0**: First version: the NPC file, loot tables, places, pack
   rewards, spawners, the standard settings, and `check_npc_pack`.

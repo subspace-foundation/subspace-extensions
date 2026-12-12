@@ -132,6 +132,12 @@ class Pack:
             p[len("server/loot/"):-len(".toml")] for p in self.files
             if p.startswith("server/loot/") and p.endswith(".toml") and p.count("/") == 2)
         self.npc_params = {}  # id -> sorted params, for valid NPC files
+        # for run_npc: arena values for settings, and what the valid files hold
+        self.values = {k.lower(): v for k, v in (inp.get("values") or {}).items()}
+        self.npc_data = {}
+        self.loot_data = {}
+        self.place_geo = {}
+        self.spawner_data = []
 
 
 class File:
@@ -208,6 +214,8 @@ def setting_ref(fl: File, v, f, kind, lo=None, hi=None, need_default=True):
         if not lo <= default <= hi:
             fl.err("out_of_range", f=df, lo=lo, hi=hi)
     fl.setting_refs.add(key)
+    if need_default:
+        default = arena_value(fl.pack, key, kind, lo, hi, default)
 
     def resolve():
         s = fl.pack.settings.get(key.lower())
@@ -223,7 +231,24 @@ def setting_ref(fl: File, v, f, kind, lo=None, hi=None, need_default=True):
             fl.err("setting_type", f=f, t=s["type"], v=key, w=w)
 
     fl.later(resolve)
+    if not need_default:
+        return {"setting": key}
     return default
+
+
+def arena_value(pack, key, kind, lo, hi, default):
+    """run_npc: the arena's value for a declared setting, if valid for it and for the field."""
+    s = pack.settings.get(key.lower())
+    v = pack.values.get(key.lower())
+    if s is None or v is None or s["type"] not in ("int", "number"):
+        return default
+    if kind == "int" and (not is_int(v) or s["type"] != "int"):
+        return default
+    if not is_num(v):
+        return default
+    if not (s.get("min", -1e18) <= v <= s.get("max", 1e18)) or not lo <= v <= hi:
+        return default
+    return v
 
 
 def c_int(lo, hi, ref=True):
@@ -1428,6 +1453,7 @@ def check_npc_file(pack: Pack, path: str):
             probs.append(fl.problem("emit_budget", f=f"skill[{i}]", n=peak, m=pack.budget))
     if out["attitude"] == "hostile" and out["dialogue"] and out["dialogue"]["node"]:
         probs.append(fl.problem("hostile_talk", f="dialogue"))
+    pack.npc_data[out["id"]] = out
     summary = {"id": out["id"], "file": path, "prominence": out["prominence"],
                "params": sorted(fl.params), "settings": sorted(fl.setting_refs)}
     return probs, summary
@@ -1478,6 +1504,7 @@ def check_places(pack: Pack, path: str):
                 if name in names:
                     fl.err("duplicate_id", f=f, v=name)
                 names[name] = kind
+                pack.place_geo[name] = (kind, v)
                 total += 1
                 if total > 256:
                     fl.err("too_many", f="places", n=256)
@@ -1488,6 +1515,7 @@ def check_places(pack: Pack, path: str):
     probs, out = run_file(fl, pack.files[path], body)
     if out is None:
         pack.places = None
+        pack.place_geo = {}
     return probs
 
 
@@ -1538,7 +1566,9 @@ def check_loot(pack: Pack, path: str):
             ]))])),
         ])
 
-    probs, _ = run_file(fl, pack.files[path], body)
+    probs, out = run_file(fl, pack.files[path], body)
+    if out is not None:
+        pack.loot_data[path[len("server/loot/"):-len(".toml")]] = out
     return probs
 
 
@@ -1564,11 +1594,18 @@ def check_spawners(pack: Pack, path: str):
     def body(fl, data):
         return walk(fl, data, [F("spawner", array_of(spawner, 0, 32), default=[])])
 
-    probs, _ = run_file(fl, pack.files[path], body)
+    probs, out = run_file(fl, pack.files[path], body)
+    if out is not None:
+        pack.spawner_data = out["spawner"]
     return probs
 
 
 def check_npc_pack(inp: dict) -> dict:
+    return check_pack(inp)[0]
+
+
+def check_pack(inp: dict):
+    """The check's result, and the Pack with the valid files' contents."""
     pack = Pack(inp)
     problems = []
     standard = {s["key"].lower() for s in STANDARD_SETTINGS}
@@ -1604,4 +1641,4 @@ def check_npc_pack(inp: dict) -> dict:
         "problems": problems,
         "npcs": npcs,
         "settings": settings,
-    }
+    }, pack
