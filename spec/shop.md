@@ -158,7 +158,8 @@ zone renames the item, renumbers it or reprices it, so a pack can tie art and
 other presentation to it.
 
 - The keys block is present when any bytes follow the items. It then holds
-  exactly `item_count` strings; fewer is `truncated`.
+  exactly `item_count` strings; fewer is `truncated`. So a single stray byte
+  after two or more items is `truncated`.
 - An empty string (length 0) means the item has no key. Any other key outside
   the characters and length above is `malformed`, and so is a key that two
   items share.
