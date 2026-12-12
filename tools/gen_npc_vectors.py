@@ -1487,6 +1487,8 @@ DESCRIPTIONS = {
     "run-rewards": "run_npc: kill XP and personal loot rolls.",
     "run-extensions": "run_npc: script behaviours, patterns and conditions, emit budgets and the NPC limit.",
     "run-quests": "run_quest: the five example quests and world events, played through.",
+    "run-quest-zone": "run_quest: zone-wide standing by pack, one XP total, levels without perks, personal loot "
+                      "through the ledger, and the cap on stage changes in one tick.",
     "run-quest-parts": "run_quest: triggers, goal modifiers, timers, world flags and lasting results one by one.",
     "run-numbers": "run_npc: exact rounding, the seed's range and inclusive bounds.",
     "run-encounters": "run_npc: encounters (engage, wipe, reset, defeat, respawn, late join), spawners and the "

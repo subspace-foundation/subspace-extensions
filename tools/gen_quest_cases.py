@@ -365,6 +365,18 @@ def build_quests(case, run_case, dock_files):
          ["bad_value"], "who-takes-part"),
         ("quest-bad-condition", "A quest condition uses the quest atoms.",
          MINIQ.replace('region = "fence" }', 'region = "fence", if = "hp < 0.5" }'), ["bad_condition"], "conditions-in-quests"),
+        ("quest-condition-paren", "bad_condition names what is wrong: a parenthesis left open.",
+         MINIQ.replace('region = "fence" }', 'region = "fence", if = "(level > 2 and alive" }'), ["bad_condition"],
+         "conditions-in-quests"),
+        ("quest-condition-chance", "bad_condition: chance takes 1 to 99.",
+         MINIQ.replace('region = "fence" }', 'region = "fence", if = "chance:100" }'), ["bad_condition"],
+         "conditions-in-quests"),
+        ("quest-condition-trailing", "bad_condition: two conditions with nothing joining them.",
+         MINIQ.replace('region = "fence" }', 'region = "fence", if = "alive level > 2" }'), ["bad_condition"],
+         "conditions-in-quests"),
+        ("quest-condition-standing-form", "bad_condition: a faction id after standing: that is not one.",
+         MINIQ.replace('region = "fence" }', 'region = "fence", if = "standing:Dock > 2" }'), ["bad_condition"],
+         "conditions-in-quests"),
         ("quest-unknown-npc-ref", "@barge is not bound by any spawn in the file.",
          MINIQ.replace('goals = [ { id = "g", on = "enter", region = "fence" } ]',
                        'goals = [ { id = "g", on = "npc_death", npc = "@barge" } ]'), ["unknown_ref"], "references-in-quests"),
@@ -385,6 +397,16 @@ def build_quests(case, run_case, dock_files):
         ("quest-too-many-goals", "A stage may have at most 8 goals.",
          MINIQ.replace('goals = [ { id = "g", on = "enter", region = "fence" } ]', "goals = [ " + ", ".join(
              f'{{ id = "g{i}", on = "enter", region = "fence" }}' for i in range(9)) + " ]"), ["too_many"], "limits-of-quests"),
+        ("quest-duplicate-ref", "Two spawns bind the same ref.",
+         MINIQ.replace('id = "one"', 'id = "one"\non_enter = [ { do = "spawn", npc = "vesper", at = "vault", ref = "boss" }, '
+                                     '{ do = "spawn", npc = "rift-spawn", at = "vault", ref = "boss" } ]'),
+         ["duplicate_id"], "references-in-quests"),
+        ("quest-stage-self-loop", "A stage whose on_enter moves to itself.",
+         MINIQ.replace('id = "one"', 'id = "one"\non_enter = [ { do = "stage", to = "one" } ]'), ["stage_loop"],
+         "stages"),
+        ("quest-stage-loop", "Two stages whose on_enter move to each other.",
+         MINIQ.replace('id = "one"', 'id = "one"\non_enter = [ { do = "give_xp", amount = 5 }, { do = "stage", to = "two" } ]')
+         + '\n[[stage]]\nid = "two"\non_enter = [ { do = "stage", to = "one" } ]\n', ["stage_loop"], "stages"),
         ("quest-timer-needs-s", "A timer that is not stopped needs s.",
          MINIQ.replace('id = "one"', 'id = "one"\non_enter = [ { do = "timer", name = "t" } ]'), ["missing_field"],
          "actions"),
@@ -408,10 +430,13 @@ def build_quests(case, run_case, dock_files):
          banner_pack('{ do = "grant_banner", banner = "kraken" }', ["example.banners-dock"]), ["unknown_banner"])
     case(B, "banner-pack-not-used", "A full id whose pack is not in uses_banners.", "banner-references",
          banner_pack('{ do = "grant_banner", banner = "example.banners-sea/gull" }', ["example.banners-dock"]),
-         ["unknown_banner"])
+         ["banner_pack_not_used"])
+    case(B, "banner-pack-not-in-zone", "A full id whose pack the NPC pack uses but the zone does not have.",
+         "banner-references", banner_pack('{ do = "grant_banner", banner = "example.banners-sky/gull" }',
+                                          ["example.banners-dock", "example.banners-sky"]), ["unknown_banner_pack"])
     case(B, "banner-key-not-in-pack", "A full id whose key the named pack does not have.", "banner-references",
          banner_pack('{ do = "title", id = "threader", banner = "example.banners-dock/gull" }',
-                     ["example.banners-dock"]), ["unknown_banner"])
+                     ["example.banners-dock"]), ["unknown_banner_key"])
     case(B, "banner-bad-id", "A banner id with an upper-case key.", "banner-references",
          banner_pack('{ do = "grant_banner", banner = "Anchor" }', ["example.banners-dock"]), ["bad_banner"])
     V = "values"
@@ -536,6 +561,58 @@ def build_quests(case, run_case, dock_files):
              dict(lantern, players=party[:1], script=[
                  {"tick": 5, "ev": "talk", "pid": 1, "npc": "ilse", "node": "thanks"}], ticks=42010),
              lambda o: evs(o, "fail", why="time"))
+
+    # zone-wide results
+    Z = "run-quest-zone"
+    standing_q = (MINIQ.replace('start = { on = "enter", region = "needle_start" }',
+                                'start = { talk = "smuggler", node = "job" }\nrepeat = "always"')
+                  .replace('goals = [ { id = "g", on = "enter", region = "fence" } ]',
+                           'on_enter = [ { do = "standing", faction = "dock", amount = 10 } ]\n'
+                           'rules = [ { on = "signal", name = "check", if = "standing:example.npc-harbour/dock >= 50 '
+                           'and standing:dock >= 10", do = [{ do = "complete" }] } ]'))
+    run_case(Z, "standing-by-pack", "Standing is kept under <pack_id>/<faction>: this pack's dock is "
+             "example.npc-dock/dock, apart from another pack's dock, which a condition may read by its full id.",
+             "lasting-results",
+             {"files": quest_only(standing_q), "pack_id": "example.npc-dock",
+              "players": [pl(1, 100, 100, standing={"example.npc-harbour/dock": 50})],
+              "script": [{"tick": 5, "ev": "talk", "pid": 1, "npc": "smuggler", "node": "job"},
+                         {"tick": 10, "ev": "signal", "name": "check"}], "ticks": 20},
+             lambda o: o["players"][0]["standing"] == {"example.npc-dock/dock": 10, "example.npc-harbour/dock": 50}
+             and evs(o, "complete"))
+    xp_a = (MINIQ.replace('id = "q"', 'id = "first"')
+            .replace('start = { on = "enter", region = "needle_start" }', 'start = { talk = "smuggler", node = "job" }\nwho = "arena"')
+            .replace('goals = [ { id = "g", on = "enter", region = "fence" } ]',
+                     'on_enter = [ { do = "give_xp", amount = 250 }, { do = "give_credits", amount = 40 }, { do = "complete" } ]'))
+    xp_b = xp_a.replace('id = "first"', 'id = "second"').replace("250", "125")
+    files = quest_only(xp_a, path="server/quests/first.quest.toml")
+    files["server/quests/second.quest.toml"] = xp_b
+    run_case(Z, "one-xp-total", "give_xp adds to the player's one zone-wide XP total, which every pack and the "
+             "zone share, and give_credits to their credits; levels come from the zone and carry no perks: two "
+             "pilots of levels 1 and 60 get the same, and neither level changes.", "lasting-results",
+             {"files": files, "players": [pl(1, 100, 100, level=1, xp=1000, credits=5),
+                                          pl(2, 200, 100, level=60, xp=90000)],
+              "script": [{"tick": 5, "ev": "talk", "pid": 1, "npc": "smuggler", "node": "job"}], "ticks": 10},
+             lambda o: [p["xp"] for p in o["players"]] == [1375, 90375]
+             and [p["level"] for p in o["players"]] == [1, 60] and o["players"][0]["credits"] == 85)
+    loot_q = (MINIQ.replace('start = { on = "enter", region = "needle_start" }', 'start = { talk = "smuggler", node = "job" }')
+              .replace('goals = [ { id = "g", on = "enter", region = "fence" } ]',
+                       'on_enter = [ { do = "loot", table = "cache" }, { do = "take_item", item = "gem", count = 1 } ]'))
+    run_case(Z, "personal-loot", "A quest's loot is personal: the table is rolled for each participant, and what "
+             "they win goes to the zone's ledger like give_item, so a later take_item finds it.", "lasting-results",
+             {"files": quest_only(loot_q, {"server/loot/cache.toml":
+                                           'drops = [ { points = 100 }, { credits = 30, chance = 0.5 }, '
+                                           '{ item = "gem", count = 2, chance = 0.5 } ]\n'}),
+              "seed": 14, "players": [pl(1, 100, 100)],
+              "script": [{"tick": 5, "ev": "talk", "pid": 1, "npc": "smuggler", "node": "job"}], "ticks": 10},
+             lambda o: o["players"][0]["items"] == {"gem": 1} and o["players"][0]["credits"] == 30)
+    chain = 'format = 1\nid = "q"\nname = "Chain"\nstart = { talk = "smuggler", node = "job" }\n' + "".join(
+        f'\n[[stage]]\nid = "s{i}"\non_enter = [ {{ do = "stage", to = "s{i + 1}" }} ]\n' for i in range(10)) \
+        + '\n[[stage]]\nid = "s10"\non_enter = [ { do = "complete" } ]\n'
+    run_case(Z, "stage-cap", "At most 8 stages are entered in one tick for one attempt: an on_enter chain of 11 "
+             "stages enters 8 on the start tick and the rest on the next.", "running-quests",
+             {"files": quest_only(chain), "players": [pl(1, 100, 100)],
+              "script": [{"tick": 5, "ev": "talk", "pid": 1, "npc": "smuggler", "node": "job"}], "ticks": 10},
+             lambda o: [e["tick"] for e in evs(o, "stage")] == [5] * 8 + [6] * 3 and evs(o, "complete"))
 
     # the parts, one at a time
     P = "run-quest-parts"

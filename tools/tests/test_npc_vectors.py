@@ -45,7 +45,8 @@ class NpcVectorsTest(unittest.TestCase):
         gen_npc_vectors.render()
         seen = {p["code"] for cases in gen_npc_vectors.FILES.values() for c in cases
                 if c["op"] == "check_npc_pack" for p in c["expect"]["ok"]["problems"]}
-        for code in ("bad_size", "bad_banner", "unknown_banner", "ambiguous_banner"):
+        for code in ("bad_size", "bad_banner", "unknown_banner", "ambiguous_banner", "banner_pack_not_used",
+                     "unknown_banner_pack", "unknown_banner_key", "stage_loop"):
             self.assertIn(code, seen)
 
     def test_quest_triggers_and_actions_covered(self):

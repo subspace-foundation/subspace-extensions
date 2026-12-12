@@ -69,7 +69,7 @@ MESSAGES = {
     "unknown_ref": '{f} names "{v}", but there is no {k} with that id.',
     "not_emitter": '{f} names "{v}", which is a part without emitter = true.',
     "missing_file": '{f} names "{v}", but the pack has no file server/{v}.',
-    "bad_condition": '{f} "{v}" is not a valid condition here.',
+    "bad_condition": '{f} "{v}" is not a valid condition: {why}.',
     "bad_event": '{f} "{v}" is not a valid event.',
     "place_kind": '{f} names "{v}", which is a {k}, but it must be {w}.',
     "setting_type": '{f} refers to the {t} setting "{v}", but it must be {w}.',
@@ -80,7 +80,11 @@ MESSAGES = {
     "phase_no_end": "{f} needs until_hp, until_parts or until_ms: only the last phase may run to the end.",
     "bad_size": '{f} "{v}" is not a size: use a whole number, or "party" with +, - or * and a whole number.',
     "bad_banner": '{f} "{v}" is not a banner id: use <pack_id>/<key> or a bare key.',
-    "unknown_banner": '{f} "{v}" names no banner of the banner packs the pack uses.',
+    "unknown_banner": '{f} "{v}" is a key in none of the banner packs the pack uses that the zone has ({list}).',
+    "banner_pack_not_used": '{f} "{v}" names the banner pack {p}, which uses_banners does not list ({list}).',
+    "unknown_banner_pack": '{f} "{v}" names the banner pack {p}, which the zone does not have.',
+    "unknown_banner_key": '{f} "{v}": the banner pack {p} has no key "{k}".',
+    "stage_loop": '{f} enters stage "{v}" again with no event between: {list}.',
     "ambiguous_banner": '{f} "{v}" is a key in more than one banner pack the pack uses ({list}): write <pack_id>/<key>.',
     # warnings
     "unknown_key": "{f} is not a key this format defines.",
@@ -519,115 +523,165 @@ PLAYER_PREFIX_BOOL = ("flag", "title", "world")
 QUEST_STATES = ("none", "active", "done", "failed")
 
 
-def parse_condition(text, context):
-    """Returns the atoms with references, or None if the text is not a condition."""
+class CondError(ValueError):
+    """Why a text is not a condition; the message completes "is not a valid condition: ..."."""
+
+
+STANDING_ARG_RE = re.compile(r"^(?:[a-z0-9]+(?:[.-][a-z0-9]+)*/)?[a-z0-9_-]{1,32}$")
+CONTEXT_NAMES = {"npc": "an NPC condition", "player": "a dialogue condition", "quest": "a quest condition"}
+
+
+def cond_tokens(text):
     toks = TOK_RE.findall(text)
     if "".join(toks) != re.sub(r"\s+", "", text):
-        return None
-    pos = 0
-    refs = []
+        bad = next(c for c in text if not c.isspace() and c not in "".join(toks))
+        raise CondError(f'"{bad}" is not a name, a number, a comparison or a parenthesis')
+    if not toks:
+        raise CondError("it is empty")
+    return toks
 
-    def peek():
-        return toks[pos] if pos < len(toks) else None
 
-    def take():
-        nonlocal pos
-        pos += 1
-        return toks[pos - 1]
+class CondParser:
+    """The grammar both condition kinds share; atom() is the kind's own."""
 
-    def number():
-        t = take() if peek() is not None else None
-        if t is None or not NUM_RE.match(t):
-            raise ValueError
+    def __init__(self, text):
+        self.toks = cond_tokens(text)
+        self.pos = 0
+        self.refs = []
+
+    def peek(self):
+        return self.toks[self.pos] if self.pos < len(self.toks) else None
+
+    def take(self):
+        t = self.peek()
+        if t is None:
+            raise CondError("it ends too early")
+        self.pos += 1
         return t
 
-    def atom():
-        t = take()
-        if t in ("and", "or", "not", ")") or t in OPS:
-            raise ValueError
-        name, _, arg = t.partition(":")
+    def op_number(self, name):
+        if self.peek() not in OPS:
+            raise CondError(f'"{name}" needs a comparison and a number, such as {name} >= 1')
+        self.take()
+        t = self.peek()
+        if t is None:
+            raise CondError(f'it ends where a number should follow "{name}"')
+        if not NUM_RE.match(t):
+            raise CondError(f'"{t}" should be a number')
+        self.take()
+
+    def quest_state(self, t):
+        if self.peek() not in ("=", "!="):
+            raise CondError(f'"{t}" takes = or != and a state ({", ".join(QUEST_STATES)})')
+        self.take()
+        x = self.peek()
+        if x not in QUEST_STATES:
+            raise CondError(f'"{x}" is not a quest state: use {", ".join(QUEST_STATES)}')
+        self.take()
+
+    def name_token(self):
+        t = self.peek()
+        if t is None:
+            raise CondError("it ends where a name should be")
+        if t in ("and", "or", "not", ")", "(") or t in OPS:
+            raise CondError(f'"{t}" is where a name should be')
+        return self.take()
+
+    def factor(self):
+        t = self.peek()
+        if t is None:
+            raise CondError("it ends where a name should be")
+        if t == "not":
+            self.take()
+            self.factor()
+        elif t == "(":
+            self.take()
+            self.expr()
+            if self.peek() != ")":
+                raise CondError('a "(" is not closed')
+            self.take()
+        else:
+            self.atom()
+
+    def term(self):
+        self.factor()
+        while self.peek() == "and":
+            self.take()
+            self.factor()
+
+    def expr(self):
+        self.term()
+        while self.peek() == "or":
+            self.take()
+            self.term()
+
+    def parse(self):
+        self.expr()
+        if self.pos != len(self.toks):
+            t = self.toks[self.pos]
+            if t == ")":
+                raise CondError('a ")" has no "(" before it')
+            raise CondError(f'"{t}" follows a complete condition: join them with and or or')
+        return self.refs
+
+
+class NpcCondParser(CondParser):
+    def __init__(self, text, context):
+        super().__init__(text)
+        self.context = context
+
+    def unknown(self, t):
+        return CondError(f'"{t}" is not something {CONTEXT_NAMES[self.context]} can read')
+
+    def atom(self):
+        t = self.name_token()
+        name, colon, arg = t.partition(":")
         if name == "script":
             if not FN_RE.match(arg):
-                raise ValueError
-            refs.append(("script", arg))
+                raise CondError(f'"{arg}" is not a function name')
+            self.refs.append(("script", arg))
             return
-        if context == "npc":
-            if not arg and name in NPC_NUMERIC:
-                if take_op() is None:
-                    raise ValueError
-                number()
+        if self.context == "npc":
+            if not colon and name in NPC_NUMERIC:
+                self.op_number(name)
                 return
-            if not arg and name in NPC_BOOL and ":" not in t:
+            if not colon and name in NPC_BOOL:
                 return
             if name in NPC_PREFIX_BOOL and ID_RE.match(arg):
-                refs.append((name, arg))
+                self.refs.append((name, arg))
                 return
-            raise ValueError
-        if not arg and name in PLAYER_NUMERIC and ":" not in t:
-            if take_op() is None:
-                raise ValueError
-            number()
+            raise self.unknown(t)
+        if not colon and name in PLAYER_NUMERIC:
+            self.op_number(name)
+            return
+        if name == "standing" and STANDING_ARG_RE.match(arg):
+            self.op_number(t)
             return
         if name in PLAYER_PREFIX_NUMERIC and ID_RE.match(arg):
-            if take_op() is None:
-                raise ValueError
-            number()
-            refs.append((name, arg))
+            self.op_number(t)
+            self.refs.append((name, arg))
             return
         if name in PLAYER_PREFIX_BOOL and ID_RE.match(arg):
-            refs.append((name, arg))
+            self.refs.append((name, arg))
             return
         if name == "quest" and ID_RE.match(arg):
-            op = take_op()
-            if op not in ("=", "!="):
-                raise ValueError
-            if peek() not in QUEST_STATES:
-                raise ValueError
-            take()
-            refs.append((name, arg))
+            self.quest_state(t)
+            self.refs.append((name, arg))
             return
-        raise ValueError
+        raise self.unknown(t)
 
-    def take_op():
-        if peek() in OPS:
-            return take()
-        return None
 
-    def factor():
-        t = peek()
-        if t is None:
-            raise ValueError
-        if t == "not":
-            take()
-            factor()
-        elif t == "(":
-            take()
-            expr()
-            if peek() != ")":
-                raise ValueError
-            take()
-        else:
-            atom()
-
-    def term():
-        factor()
-        while peek() == "and":
-            take()
-            factor()
-
-    def expr():
-        term()
-        while peek() == "or":
-            take()
-            term()
-
+def condition_problem(text, context):
+    """(refs, None) for a condition, or (None, why)."""
     try:
-        expr()
-        if pos != len(toks):
-            return None
-    except (ValueError, IndexError):
-        return None
-    return refs
+        return NpcCondParser(text, context).parse(), None
+    except CondError as e:
+        return None, str(e)
+
+
+def parse_condition(text, context):
+    """Returns the atoms with references, or None if the text is not a condition."""
+    return condition_problem(text, context)[0]
 
 
 EVENT_WORDS = ("aggro", "attacked", "no_target", "leash", "home_reached", "ally_attacked")
@@ -666,9 +720,9 @@ def c_condition(context):
     def check(fl, v, f):
         if not isinstance(v, str):
             fl.err("wrong_type", f=f, t="text")
-        refs = parse_condition(v, context)
+        refs, why = condition_problem(v, context)
         if refs is None:
-            fl.err("bad_condition", f=f, v=v)
+            fl.err("bad_condition", f=f, v=v, why=why)
         for kind, arg in refs:
             if kind == "script":
                 needs_hooks(fl, f)

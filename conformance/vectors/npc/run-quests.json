@@ -181,7 +181,8 @@
               "ev": "xp",
               "pid": 1,
               "amount": 60,
-              "quest": "the-needle"
+              "quest": "the-needle",
+              "total": 60
             },
             {
               "tick": 2110,
@@ -202,6 +203,7 @@
           "players": [
             {
               "pid": 1,
+              "level": 1,
               "xp": 60,
               "credits": 0,
               "flags": [],
@@ -320,6 +322,7 @@
           "players": [
             {
               "pid": 1,
+              "level": 1,
               "xp": 0,
               "credits": 0,
               "flags": [],
@@ -571,7 +574,8 @@
               "ev": "xp",
               "pid": 1,
               "amount": 60,
-              "quest": "the-needle"
+              "quest": "the-needle",
+              "total": 60
             },
             {
               "tick": 2110,
@@ -648,7 +652,8 @@
               "ev": "xp",
               "pid": 1,
               "amount": 60,
-              "quest": "the-needle"
+              "quest": "the-needle",
+              "total": 120
             },
             {
               "tick": 6610,
@@ -662,6 +667,7 @@
           "players": [
             {
               "pid": 1,
+              "level": 1,
               "xp": 120,
               "credits": 0,
               "flags": [],
@@ -835,6 +841,7 @@
           "players": [
             {
               "pid": 1,
+              "level": 1,
               "xp": 0,
               "credits": 0,
               "flags": [],
@@ -851,6 +858,7 @@
             },
             {
               "pid": 2,
+              "level": 1,
               "xp": 0,
               "credits": 0,
               "flags": [],
@@ -1006,7 +1014,7 @@
               "tick": 283,
               "ev": "standing",
               "pid": 1,
-              "faction": "smugglers",
+              "faction": "example.pack/smugglers",
               "amount": 20,
               "value": 20
             },
@@ -1014,7 +1022,7 @@
               "tick": 283,
               "ev": "standing",
               "pid": 1,
-              "faction": "dock",
+              "faction": "example.pack/dock",
               "amount": -40,
               "value": -40
             },
@@ -1039,7 +1047,8 @@
               "ev": "xp",
               "pid": 1,
               "amount": 300,
-              "quest": "contraband"
+              "quest": "contraband",
+              "total": 300
             },
             {
               "tick": 283,
@@ -1052,6 +1061,7 @@
           "players": [
             {
               "pid": 1,
+              "level": 1,
               "xp": 300,
               "credits": 0,
               "flags": [
@@ -1060,8 +1070,8 @@
               ],
               "items": {},
               "standing": {
-                "dock": -40,
-                "smugglers": 20
+                "example.pack/dock": -40,
+                "example.pack/smugglers": 20
               },
               "titles": [],
               "looks": [],
@@ -1246,7 +1256,7 @@
               "tick": 160,
               "ev": "standing",
               "pid": 1,
-              "faction": "dock",
+              "faction": "example.pack/dock",
               "amount": 20,
               "value": 20
             },
@@ -1254,7 +1264,7 @@
               "tick": 160,
               "ev": "standing",
               "pid": 1,
-              "faction": "smugglers",
+              "faction": "example.pack/smugglers",
               "amount": -40,
               "value": -40
             },
@@ -1279,7 +1289,8 @@
               "ev": "xp",
               "pid": 1,
               "amount": 300,
-              "quest": "contraband"
+              "quest": "contraband",
+              "total": 300
             },
             {
               "tick": 160,
@@ -1299,6 +1310,7 @@
           "players": [
             {
               "pid": 1,
+              "level": 1,
               "xp": 300,
               "credits": 0,
               "flags": [
@@ -1307,8 +1319,8 @@
               ],
               "items": {},
               "standing": {
-                "dock": 20,
-                "smugglers": -40
+                "example.pack/dock": 20,
+                "example.pack/smugglers": -40
               },
               "titles": [],
               "looks": [],
@@ -1584,14 +1596,40 @@
               "ev": "xp",
               "pid": 2,
               "amount": 250,
-              "quest": "rift-surge"
+              "quest": "rift-surge",
+              "total": 250
             },
             {
               "tick": 200599,
-              "ev": "action",
-              "inst": 0,
-              "do": "loot",
-              "table": "surge"
+              "ev": "loot",
+              "pid": 2,
+              "quest": "rift-surge",
+              "table": "surge",
+              "roll": 17,
+              "need": 100,
+              "won": true,
+              "kind": "points",
+              "amount": 200
+            },
+            {
+              "tick": 200599,
+              "ev": "loot",
+              "pid": 2,
+              "quest": "rift-surge",
+              "table": "surge",
+              "roll": 33,
+              "need": 50,
+              "won": true,
+              "kind": "credits",
+              "amount": 50
+            },
+            {
+              "tick": 200599,
+              "ev": "credits",
+              "pid": 2,
+              "amount": 50,
+              "quest": "rift-surge",
+              "total": 50
             },
             {
               "tick": 260599,
@@ -1603,6 +1641,7 @@
           "players": [
             {
               "pid": 1,
+              "level": 1,
               "xp": 0,
               "credits": 0,
               "flags": [],
@@ -1617,8 +1656,9 @@
             },
             {
               "pid": 2,
+              "level": 1,
               "xp": 250,
-              "credits": 0,
+              "credits": 50,
               "flags": [],
               "items": {},
               "standing": {},
@@ -1633,6 +1673,7 @@
             },
             {
               "pid": 3,
+              "level": 1,
               "xp": 0,
               "credits": 0,
               "flags": [],
@@ -1647,6 +1688,7 @@
             },
             {
               "pid": 4,
+              "level": 1,
               "xp": 0,
               "credits": 0,
               "flags": [],
@@ -2006,6 +2048,7 @@
           "players": [
             {
               "pid": 1,
+              "level": 1,
               "xp": 0,
               "credits": 0,
               "flags": [],
@@ -2020,6 +2063,7 @@
             },
             {
               "pid": 2,
+              "level": 1,
               "xp": 0,
               "credits": 0,
               "flags": [],
@@ -2034,6 +2078,7 @@
             },
             {
               "pid": 3,
+              "level": 1,
               "xp": 0,
               "credits": 0,
               "flags": [],
@@ -2048,6 +2093,7 @@
             },
             {
               "pid": 4,
+              "level": 1,
               "xp": 0,
               "credits": 0,
               "flags": [],
@@ -2141,6 +2187,7 @@
           "players": [
             {
               "pid": 1,
+              "level": 1,
               "xp": 0,
               "credits": 0,
               "flags": [],
@@ -2155,6 +2202,7 @@
             },
             {
               "pid": 2,
+              "level": 1,
               "xp": 0,
               "credits": 0,
               "flags": [],
@@ -2169,6 +2217,7 @@
             },
             {
               "pid": 3,
+              "level": 1,
               "xp": 0,
               "credits": 0,
               "flags": [],
@@ -2485,14 +2534,16 @@
               "ev": "credits",
               "pid": 1,
               "amount": 150,
-              "quest": "lantern-run"
+              "quest": "lantern-run",
+              "total": 150
             },
             {
               "tick": 3600,
               "ev": "credits",
               "pid": 2,
               "amount": 150,
-              "quest": "lantern-run"
+              "quest": "lantern-run",
+              "total": 150
             },
             {
               "tick": 3600,
@@ -2509,20 +2560,22 @@
               "ev": "xp",
               "pid": 1,
               "amount": 450,
-              "quest": "lantern-run"
+              "quest": "lantern-run",
+              "total": 450
             },
             {
               "tick": 3600,
               "ev": "xp",
               "pid": 2,
               "amount": 450,
-              "quest": "lantern-run"
+              "quest": "lantern-run",
+              "total": 450
             },
             {
               "tick": 3600,
               "ev": "standing",
               "pid": 1,
-              "faction": "dock",
+              "faction": "example.pack/dock",
               "amount": 10,
               "value": 10
             },
@@ -2530,7 +2583,7 @@
               "tick": 3600,
               "ev": "standing",
               "pid": 2,
-              "faction": "dock",
+              "faction": "example.pack/dock",
               "amount": 10,
               "value": 10
             },
@@ -2575,12 +2628,13 @@
           "players": [
             {
               "pid": 1,
+              "level": 8,
               "xp": 450,
               "credits": 150,
               "flags": [],
               "items": {},
               "standing": {
-                "dock": 10
+                "example.pack/dock": 10
               },
               "titles": [
                 "lanternkeeper"
@@ -2597,12 +2651,13 @@
             },
             {
               "pid": 2,
+              "level": 6,
               "xp": 450,
               "credits": 150,
               "flags": [],
               "items": {},
               "standing": {
-                "dock": 10
+                "example.pack/dock": 10
               },
               "titles": [
                 "lanternkeeper"
@@ -2619,6 +2674,7 @@
             },
             {
               "pid": 3,
+              "level": 9,
               "xp": 0,
               "credits": 0,
               "flags": [],
@@ -2633,6 +2689,7 @@
             },
             {
               "pid": 4,
+              "level": 7,
               "xp": 0,
               "credits": 0,
               "flags": [],
@@ -2870,7 +2927,8 @@
               "ev": "credits",
               "pid": 1,
               "amount": 150,
-              "quest": "lantern-run"
+              "quest": "lantern-run",
+              "total": 150
             },
             {
               "tick": 3100,
@@ -2886,13 +2944,14 @@
               "ev": "xp",
               "pid": 1,
               "amount": 450,
-              "quest": "lantern-run"
+              "quest": "lantern-run",
+              "total": 450
             },
             {
               "tick": 3100,
               "ev": "standing",
               "pid": 1,
-              "faction": "dock",
+              "faction": "example.pack/dock",
               "amount": 10,
               "value": 10
             },
@@ -2965,12 +3024,13 @@
           "players": [
             {
               "pid": 1,
+              "level": 8,
               "xp": 450,
               "credits": 150,
               "flags": [],
               "items": {},
               "standing": {
-                "dock": 10
+                "example.pack/dock": 10
               },
               "titles": [
                 "lanternkeeper"
@@ -3136,6 +3196,7 @@
           "players": [
             {
               "pid": 1,
+              "level": 8,
               "xp": 0,
               "credits": 0,
               "flags": [],
@@ -3152,6 +3213,7 @@
             },
             {
               "pid": 2,
+              "level": 6,
               "xp": 0,
               "credits": 0,
               "flags": [],
@@ -3237,6 +3299,7 @@
           "players": [
             {
               "pid": 1,
+              "level": 3,
               "xp": 0,
               "credits": 0,
               "flags": [],
@@ -3366,6 +3429,7 @@
           "players": [
             {
               "pid": 1,
+              "level": 8,
               "xp": 0,
               "credits": 0,
               "flags": [],

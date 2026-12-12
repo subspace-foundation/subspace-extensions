@@ -3350,7 +3350,7 @@
               "severity": "error",
               "file": "server/npcs/drone.npc.toml",
               "where": "skill[0].when",
-              "message": "skill[0].when \"hp >> 0.2\" is not a valid condition here."
+              "message": "skill[0].when \"hp >> 0.2\" is not a valid condition: \">\" should be a number."
             }
           ],
           "npcs": [],
@@ -3445,7 +3445,7 @@
               "severity": "error",
               "file": "server/npcs/drone.npc.toml",
               "where": "dialogue.node[0].options[0].if",
-              "message": "dialogue.node[0].options[0].if \"hp < 0.5\" is not a valid condition here."
+              "message": "dialogue.node[0].options[0].if \"hp < 0.5\" is not a valid condition: \"hp\" is not something a dialogue condition can read."
             }
           ],
           "npcs": [],
@@ -3540,7 +3540,7 @@
               "severity": "error",
               "file": "server/npcs/drone.npc.toml",
               "where": "dialogue.node[0].options[0].if",
-              "message": "dialogue.node[0].options[0].if \"quest:run = started\" is not a valid condition here."
+              "message": "dialogue.node[0].options[0].if \"quest:run = started\" is not a valid condition: \"started\" is not a quest state: use none, active, done, failed."
             }
           ],
           "npcs": [],
@@ -6653,7 +6653,871 @@
               "severity": "error",
               "file": "server/quests/q.quest.toml",
               "where": "stage[0].goals[0].if",
-              "message": "stage[0].goals[0].if \"hp < 0.5\" is not a valid condition here."
+              "message": "stage[0].goals[0].if \"hp < 0.5\" is not a valid condition: \"hp\" is not something a quest condition can read."
+            }
+          ],
+          "npcs": [
+            {
+              "id": "harbourmaster",
+              "file": "server/npcs/harbourmaster.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            },
+            {
+              "id": "rift-sentinel",
+              "file": "server/npcs/rift-sentinel.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            },
+            {
+              "id": "rift-spawn",
+              "file": "server/npcs/rift-spawn.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            },
+            {
+              "id": "rift-turret",
+              "file": "server/npcs/rift-turret.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            },
+            {
+              "id": "smuggler",
+              "file": "server/npcs/smuggler.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            },
+            {
+              "id": "vesper",
+              "file": "server/npcs/vesper.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            }
+          ],
+          "quests": [],
+          "settings": [
+            {
+              "key": "Difficulty",
+              "type": "choice",
+              "default": "normal",
+              "choices": [
+                "story",
+                "normal",
+                "hard",
+                "heroic"
+              ]
+            },
+            {
+              "key": "HpScale",
+              "type": "number",
+              "default": 1,
+              "min": 0.1,
+              "max": 10
+            },
+            {
+              "key": "PlayerScaling",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "RespawnScale",
+              "type": "number",
+              "default": 1,
+              "min": 0,
+              "max": 10
+            },
+            {
+              "key": "LootTable",
+              "type": "choice",
+              "default": "normal",
+              "choices": [
+                "normal",
+                "generous",
+                "off"
+              ]
+            },
+            {
+              "key": "LootScale",
+              "type": "number",
+              "default": 1,
+              "min": 0,
+              "max": 5
+            },
+            {
+              "key": "XpScale",
+              "type": "number",
+              "default": 1,
+              "min": 0,
+              "max": 5
+            },
+            {
+              "key": "LateJoin",
+              "type": "choice",
+              "default": "locked",
+              "choices": [
+                "locked",
+                "open"
+              ]
+            },
+            {
+              "key": "Prominence.harbourmaster",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Prominence.rift-sentinel",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Prominence.rift-spawn",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Prominence.rift-turret",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Prominence.smuggler",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Prominence.vesper",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Enabled.harbourmaster",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "Enabled.rift-sentinel",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "Enabled.rift-spawn",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "Enabled.rift-turret",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "Enabled.smuggler",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "Enabled.vesper",
+              "type": "bool",
+              "default": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "quest-condition-paren",
+      "description": "bad_condition names what is wrong: a parenthesis left open.",
+      "section": "conditions-in-quests",
+      "op": "check_npc_pack",
+      "input": {
+        "files": {
+          "server/places.toml": "[circle]\nwreck_hold = { x = 2000, y = 2000, r = 80 }\nfence = { x = 2000, y = 600, r = 120 }\nsurge_a = { x = 9000, y = 3000, r = 300 }\nsurge_b = { x = 10000, y = 4000, r = 300 }\nsurge_c = { x = 11000, y = 3000, r = 300 }\nvault = { x = 10000, y = 2000, r = 100 }\nn1 = { x = 5100, y = 5000, r = 60 }\nn2 = { x = 5300, y = 5000, r = 60 }\nn3 = { x = 5500, y = 5000, r = 60 }\nn4 = { x = 5700, y = 5000, r = 60 }\nn5 = { x = 5900, y = 5000, r = 60 }\nn6 = { x = 6100, y = 5000, r = 60 }\nn7 = { x = 6300, y = 5000, r = 60 }\nn8 = { x = 6500, y = 5000, r = 60 }\n\n[path]\nloop = [[9800, 2000], [10200, 2000], [10000, 2300]]\n\n[rect]\nneedle_start = { x = 4800, y = 4900, w = 150, h = 200 }\n",
+          "server/rewards.toml": "titles = [\n  { id = \"untouched\", text = \"Untouched\" },\n  { id = \"threader\", text = \"Threader\" },\n]\nlooks = [\n  { id = \"needle\", name = \"Needle\", sheet = \"sheets/needle.png\", ships = [1, 2, 3] },\n]\nitems = [\n  { id = \"gem\", name = \"Rift Gem\" },\n]\n",
+          "server/loot/surge.toml": "drops = [ { points = 200 }, { credits = 50, chance = 0.5 } ]\n",
+          "server/npcs/smuggler.npc.toml": "format = 1\nid = \"smuggler\"\nname = \"Wreck Smuggler\"\nattitude = \"friendly\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n[dialogue]\nstart = \"job\"\nnode = [\n  { id = \"job\", text = \"Quiet, pilot. A crate needs moving, and nobody asks what is in it.\", options = [ { text = \"I'll carry it.\", do = \"start_quest\", arg = \"contraband\" }, { text = \"Not my business.\", do = \"end\" } ] },\n]\n",
+          "server/npcs/harbourmaster.npc.toml": "format = 1\nid = \"harbourmaster\"\nname = \"Harbourmaster\"\nattitude = \"friendly\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n[dialogue]\nstart = \"root\"\nnode = [\n  { id = \"root\", text = \"The harbour never sleeps.\", options = [ { text = \"About that crate.\", go = \"crate_offer\" }, { text = \"Goodbye.\", do = \"end\" } ] },\n  { id = \"crate_offer\", text = \"Hand that crate to me and the dock will remember it.\", options = [ { text = \"It's yours.\", do = \"end\" }, { text = \"No deal.\", do = \"end\" } ] },\n]\n",
+          "server/npcs/vesper.npc.toml": "format = 1\nid = \"vesper\"\nname = \"Vesper\"\nattitude = \"hostile\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n",
+          "server/npcs/rift-sentinel.npc.toml": "format = 1\nid = \"rift-sentinel\"\nname = \"Rift Sentinel\"\nattitude = \"hostile\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n",
+          "server/npcs/rift-spawn.npc.toml": "format = 1\nid = \"rift-spawn\"\nname = \"Rift Spawn\"\nattitude = \"hostile\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n",
+          "server/npcs/rift-turret.npc.toml": "format = 1\nid = \"rift-turret\"\nname = \"Rift Turret\"\nattitude = \"hostile\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n",
+          "server/quests/q.quest.toml": "format = 1\nid = \"q\"\nname = \"A Test\"\nstart = { on = \"enter\", region = \"needle_start\" }\n[[stage]]\nid = \"one\"\ngoals = [ { id = \"g\", on = \"enter\", region = \"fence\", if = \"(level > 2 and alive\" } ]\n"
+        }
+      },
+      "expect": {
+        "ok": {
+          "valid": false,
+          "problems": [
+            {
+              "code": "bad_condition",
+              "severity": "error",
+              "file": "server/quests/q.quest.toml",
+              "where": "stage[0].goals[0].if",
+              "message": "stage[0].goals[0].if \"(level > 2 and alive\" is not a valid condition: a \"(\" is not closed."
+            }
+          ],
+          "npcs": [
+            {
+              "id": "harbourmaster",
+              "file": "server/npcs/harbourmaster.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            },
+            {
+              "id": "rift-sentinel",
+              "file": "server/npcs/rift-sentinel.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            },
+            {
+              "id": "rift-spawn",
+              "file": "server/npcs/rift-spawn.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            },
+            {
+              "id": "rift-turret",
+              "file": "server/npcs/rift-turret.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            },
+            {
+              "id": "smuggler",
+              "file": "server/npcs/smuggler.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            },
+            {
+              "id": "vesper",
+              "file": "server/npcs/vesper.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            }
+          ],
+          "quests": [],
+          "settings": [
+            {
+              "key": "Difficulty",
+              "type": "choice",
+              "default": "normal",
+              "choices": [
+                "story",
+                "normal",
+                "hard",
+                "heroic"
+              ]
+            },
+            {
+              "key": "HpScale",
+              "type": "number",
+              "default": 1,
+              "min": 0.1,
+              "max": 10
+            },
+            {
+              "key": "PlayerScaling",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "RespawnScale",
+              "type": "number",
+              "default": 1,
+              "min": 0,
+              "max": 10
+            },
+            {
+              "key": "LootTable",
+              "type": "choice",
+              "default": "normal",
+              "choices": [
+                "normal",
+                "generous",
+                "off"
+              ]
+            },
+            {
+              "key": "LootScale",
+              "type": "number",
+              "default": 1,
+              "min": 0,
+              "max": 5
+            },
+            {
+              "key": "XpScale",
+              "type": "number",
+              "default": 1,
+              "min": 0,
+              "max": 5
+            },
+            {
+              "key": "LateJoin",
+              "type": "choice",
+              "default": "locked",
+              "choices": [
+                "locked",
+                "open"
+              ]
+            },
+            {
+              "key": "Prominence.harbourmaster",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Prominence.rift-sentinel",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Prominence.rift-spawn",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Prominence.rift-turret",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Prominence.smuggler",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Prominence.vesper",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Enabled.harbourmaster",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "Enabled.rift-sentinel",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "Enabled.rift-spawn",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "Enabled.rift-turret",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "Enabled.smuggler",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "Enabled.vesper",
+              "type": "bool",
+              "default": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "quest-condition-chance",
+      "description": "bad_condition: chance takes 1 to 99.",
+      "section": "conditions-in-quests",
+      "op": "check_npc_pack",
+      "input": {
+        "files": {
+          "server/places.toml": "[circle]\nwreck_hold = { x = 2000, y = 2000, r = 80 }\nfence = { x = 2000, y = 600, r = 120 }\nsurge_a = { x = 9000, y = 3000, r = 300 }\nsurge_b = { x = 10000, y = 4000, r = 300 }\nsurge_c = { x = 11000, y = 3000, r = 300 }\nvault = { x = 10000, y = 2000, r = 100 }\nn1 = { x = 5100, y = 5000, r = 60 }\nn2 = { x = 5300, y = 5000, r = 60 }\nn3 = { x = 5500, y = 5000, r = 60 }\nn4 = { x = 5700, y = 5000, r = 60 }\nn5 = { x = 5900, y = 5000, r = 60 }\nn6 = { x = 6100, y = 5000, r = 60 }\nn7 = { x = 6300, y = 5000, r = 60 }\nn8 = { x = 6500, y = 5000, r = 60 }\n\n[path]\nloop = [[9800, 2000], [10200, 2000], [10000, 2300]]\n\n[rect]\nneedle_start = { x = 4800, y = 4900, w = 150, h = 200 }\n",
+          "server/rewards.toml": "titles = [\n  { id = \"untouched\", text = \"Untouched\" },\n  { id = \"threader\", text = \"Threader\" },\n]\nlooks = [\n  { id = \"needle\", name = \"Needle\", sheet = \"sheets/needle.png\", ships = [1, 2, 3] },\n]\nitems = [\n  { id = \"gem\", name = \"Rift Gem\" },\n]\n",
+          "server/loot/surge.toml": "drops = [ { points = 200 }, { credits = 50, chance = 0.5 } ]\n",
+          "server/npcs/smuggler.npc.toml": "format = 1\nid = \"smuggler\"\nname = \"Wreck Smuggler\"\nattitude = \"friendly\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n[dialogue]\nstart = \"job\"\nnode = [\n  { id = \"job\", text = \"Quiet, pilot. A crate needs moving, and nobody asks what is in it.\", options = [ { text = \"I'll carry it.\", do = \"start_quest\", arg = \"contraband\" }, { text = \"Not my business.\", do = \"end\" } ] },\n]\n",
+          "server/npcs/harbourmaster.npc.toml": "format = 1\nid = \"harbourmaster\"\nname = \"Harbourmaster\"\nattitude = \"friendly\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n[dialogue]\nstart = \"root\"\nnode = [\n  { id = \"root\", text = \"The harbour never sleeps.\", options = [ { text = \"About that crate.\", go = \"crate_offer\" }, { text = \"Goodbye.\", do = \"end\" } ] },\n  { id = \"crate_offer\", text = \"Hand that crate to me and the dock will remember it.\", options = [ { text = \"It's yours.\", do = \"end\" }, { text = \"No deal.\", do = \"end\" } ] },\n]\n",
+          "server/npcs/vesper.npc.toml": "format = 1\nid = \"vesper\"\nname = \"Vesper\"\nattitude = \"hostile\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n",
+          "server/npcs/rift-sentinel.npc.toml": "format = 1\nid = \"rift-sentinel\"\nname = \"Rift Sentinel\"\nattitude = \"hostile\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n",
+          "server/npcs/rift-spawn.npc.toml": "format = 1\nid = \"rift-spawn\"\nname = \"Rift Spawn\"\nattitude = \"hostile\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n",
+          "server/npcs/rift-turret.npc.toml": "format = 1\nid = \"rift-turret\"\nname = \"Rift Turret\"\nattitude = \"hostile\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n",
+          "server/quests/q.quest.toml": "format = 1\nid = \"q\"\nname = \"A Test\"\nstart = { on = \"enter\", region = \"needle_start\" }\n[[stage]]\nid = \"one\"\ngoals = [ { id = \"g\", on = \"enter\", region = \"fence\", if = \"chance:100\" } ]\n"
+        }
+      },
+      "expect": {
+        "ok": {
+          "valid": false,
+          "problems": [
+            {
+              "code": "bad_condition",
+              "severity": "error",
+              "file": "server/quests/q.quest.toml",
+              "where": "stage[0].goals[0].if",
+              "message": "stage[0].goals[0].if \"chance:100\" is not a valid condition: \"chance:100\" is not a chance: use chance: and a whole number from 1 to 99."
+            }
+          ],
+          "npcs": [
+            {
+              "id": "harbourmaster",
+              "file": "server/npcs/harbourmaster.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            },
+            {
+              "id": "rift-sentinel",
+              "file": "server/npcs/rift-sentinel.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            },
+            {
+              "id": "rift-spawn",
+              "file": "server/npcs/rift-spawn.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            },
+            {
+              "id": "rift-turret",
+              "file": "server/npcs/rift-turret.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            },
+            {
+              "id": "smuggler",
+              "file": "server/npcs/smuggler.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            },
+            {
+              "id": "vesper",
+              "file": "server/npcs/vesper.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            }
+          ],
+          "quests": [],
+          "settings": [
+            {
+              "key": "Difficulty",
+              "type": "choice",
+              "default": "normal",
+              "choices": [
+                "story",
+                "normal",
+                "hard",
+                "heroic"
+              ]
+            },
+            {
+              "key": "HpScale",
+              "type": "number",
+              "default": 1,
+              "min": 0.1,
+              "max": 10
+            },
+            {
+              "key": "PlayerScaling",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "RespawnScale",
+              "type": "number",
+              "default": 1,
+              "min": 0,
+              "max": 10
+            },
+            {
+              "key": "LootTable",
+              "type": "choice",
+              "default": "normal",
+              "choices": [
+                "normal",
+                "generous",
+                "off"
+              ]
+            },
+            {
+              "key": "LootScale",
+              "type": "number",
+              "default": 1,
+              "min": 0,
+              "max": 5
+            },
+            {
+              "key": "XpScale",
+              "type": "number",
+              "default": 1,
+              "min": 0,
+              "max": 5
+            },
+            {
+              "key": "LateJoin",
+              "type": "choice",
+              "default": "locked",
+              "choices": [
+                "locked",
+                "open"
+              ]
+            },
+            {
+              "key": "Prominence.harbourmaster",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Prominence.rift-sentinel",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Prominence.rift-spawn",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Prominence.rift-turret",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Prominence.smuggler",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Prominence.vesper",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Enabled.harbourmaster",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "Enabled.rift-sentinel",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "Enabled.rift-spawn",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "Enabled.rift-turret",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "Enabled.smuggler",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "Enabled.vesper",
+              "type": "bool",
+              "default": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "quest-condition-trailing",
+      "description": "bad_condition: two conditions with nothing joining them.",
+      "section": "conditions-in-quests",
+      "op": "check_npc_pack",
+      "input": {
+        "files": {
+          "server/places.toml": "[circle]\nwreck_hold = { x = 2000, y = 2000, r = 80 }\nfence = { x = 2000, y = 600, r = 120 }\nsurge_a = { x = 9000, y = 3000, r = 300 }\nsurge_b = { x = 10000, y = 4000, r = 300 }\nsurge_c = { x = 11000, y = 3000, r = 300 }\nvault = { x = 10000, y = 2000, r = 100 }\nn1 = { x = 5100, y = 5000, r = 60 }\nn2 = { x = 5300, y = 5000, r = 60 }\nn3 = { x = 5500, y = 5000, r = 60 }\nn4 = { x = 5700, y = 5000, r = 60 }\nn5 = { x = 5900, y = 5000, r = 60 }\nn6 = { x = 6100, y = 5000, r = 60 }\nn7 = { x = 6300, y = 5000, r = 60 }\nn8 = { x = 6500, y = 5000, r = 60 }\n\n[path]\nloop = [[9800, 2000], [10200, 2000], [10000, 2300]]\n\n[rect]\nneedle_start = { x = 4800, y = 4900, w = 150, h = 200 }\n",
+          "server/rewards.toml": "titles = [\n  { id = \"untouched\", text = \"Untouched\" },\n  { id = \"threader\", text = \"Threader\" },\n]\nlooks = [\n  { id = \"needle\", name = \"Needle\", sheet = \"sheets/needle.png\", ships = [1, 2, 3] },\n]\nitems = [\n  { id = \"gem\", name = \"Rift Gem\" },\n]\n",
+          "server/loot/surge.toml": "drops = [ { points = 200 }, { credits = 50, chance = 0.5 } ]\n",
+          "server/npcs/smuggler.npc.toml": "format = 1\nid = \"smuggler\"\nname = \"Wreck Smuggler\"\nattitude = \"friendly\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n[dialogue]\nstart = \"job\"\nnode = [\n  { id = \"job\", text = \"Quiet, pilot. A crate needs moving, and nobody asks what is in it.\", options = [ { text = \"I'll carry it.\", do = \"start_quest\", arg = \"contraband\" }, { text = \"Not my business.\", do = \"end\" } ] },\n]\n",
+          "server/npcs/harbourmaster.npc.toml": "format = 1\nid = \"harbourmaster\"\nname = \"Harbourmaster\"\nattitude = \"friendly\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n[dialogue]\nstart = \"root\"\nnode = [\n  { id = \"root\", text = \"The harbour never sleeps.\", options = [ { text = \"About that crate.\", go = \"crate_offer\" }, { text = \"Goodbye.\", do = \"end\" } ] },\n  { id = \"crate_offer\", text = \"Hand that crate to me and the dock will remember it.\", options = [ { text = \"It's yours.\", do = \"end\" }, { text = \"No deal.\", do = \"end\" } ] },\n]\n",
+          "server/npcs/vesper.npc.toml": "format = 1\nid = \"vesper\"\nname = \"Vesper\"\nattitude = \"hostile\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n",
+          "server/npcs/rift-sentinel.npc.toml": "format = 1\nid = \"rift-sentinel\"\nname = \"Rift Sentinel\"\nattitude = \"hostile\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n",
+          "server/npcs/rift-spawn.npc.toml": "format = 1\nid = \"rift-spawn\"\nname = \"Rift Spawn\"\nattitude = \"hostile\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n",
+          "server/npcs/rift-turret.npc.toml": "format = 1\nid = \"rift-turret\"\nname = \"Rift Turret\"\nattitude = \"hostile\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n",
+          "server/quests/q.quest.toml": "format = 1\nid = \"q\"\nname = \"A Test\"\nstart = { on = \"enter\", region = \"needle_start\" }\n[[stage]]\nid = \"one\"\ngoals = [ { id = \"g\", on = \"enter\", region = \"fence\", if = \"alive level > 2\" } ]\n"
+        }
+      },
+      "expect": {
+        "ok": {
+          "valid": false,
+          "problems": [
+            {
+              "code": "bad_condition",
+              "severity": "error",
+              "file": "server/quests/q.quest.toml",
+              "where": "stage[0].goals[0].if",
+              "message": "stage[0].goals[0].if \"alive level > 2\" is not a valid condition: \"level\" follows a complete condition: join them with and or or."
+            }
+          ],
+          "npcs": [
+            {
+              "id": "harbourmaster",
+              "file": "server/npcs/harbourmaster.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            },
+            {
+              "id": "rift-sentinel",
+              "file": "server/npcs/rift-sentinel.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            },
+            {
+              "id": "rift-spawn",
+              "file": "server/npcs/rift-spawn.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            },
+            {
+              "id": "rift-turret",
+              "file": "server/npcs/rift-turret.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            },
+            {
+              "id": "smuggler",
+              "file": "server/npcs/smuggler.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            },
+            {
+              "id": "vesper",
+              "file": "server/npcs/vesper.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            }
+          ],
+          "quests": [],
+          "settings": [
+            {
+              "key": "Difficulty",
+              "type": "choice",
+              "default": "normal",
+              "choices": [
+                "story",
+                "normal",
+                "hard",
+                "heroic"
+              ]
+            },
+            {
+              "key": "HpScale",
+              "type": "number",
+              "default": 1,
+              "min": 0.1,
+              "max": 10
+            },
+            {
+              "key": "PlayerScaling",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "RespawnScale",
+              "type": "number",
+              "default": 1,
+              "min": 0,
+              "max": 10
+            },
+            {
+              "key": "LootTable",
+              "type": "choice",
+              "default": "normal",
+              "choices": [
+                "normal",
+                "generous",
+                "off"
+              ]
+            },
+            {
+              "key": "LootScale",
+              "type": "number",
+              "default": 1,
+              "min": 0,
+              "max": 5
+            },
+            {
+              "key": "XpScale",
+              "type": "number",
+              "default": 1,
+              "min": 0,
+              "max": 5
+            },
+            {
+              "key": "LateJoin",
+              "type": "choice",
+              "default": "locked",
+              "choices": [
+                "locked",
+                "open"
+              ]
+            },
+            {
+              "key": "Prominence.harbourmaster",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Prominence.rift-sentinel",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Prominence.rift-spawn",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Prominence.rift-turret",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Prominence.smuggler",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Prominence.vesper",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Enabled.harbourmaster",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "Enabled.rift-sentinel",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "Enabled.rift-spawn",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "Enabled.rift-turret",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "Enabled.smuggler",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "Enabled.vesper",
+              "type": "bool",
+              "default": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "quest-condition-standing-form",
+      "description": "bad_condition: a faction id after standing: that is not one.",
+      "section": "conditions-in-quests",
+      "op": "check_npc_pack",
+      "input": {
+        "files": {
+          "server/places.toml": "[circle]\nwreck_hold = { x = 2000, y = 2000, r = 80 }\nfence = { x = 2000, y = 600, r = 120 }\nsurge_a = { x = 9000, y = 3000, r = 300 }\nsurge_b = { x = 10000, y = 4000, r = 300 }\nsurge_c = { x = 11000, y = 3000, r = 300 }\nvault = { x = 10000, y = 2000, r = 100 }\nn1 = { x = 5100, y = 5000, r = 60 }\nn2 = { x = 5300, y = 5000, r = 60 }\nn3 = { x = 5500, y = 5000, r = 60 }\nn4 = { x = 5700, y = 5000, r = 60 }\nn5 = { x = 5900, y = 5000, r = 60 }\nn6 = { x = 6100, y = 5000, r = 60 }\nn7 = { x = 6300, y = 5000, r = 60 }\nn8 = { x = 6500, y = 5000, r = 60 }\n\n[path]\nloop = [[9800, 2000], [10200, 2000], [10000, 2300]]\n\n[rect]\nneedle_start = { x = 4800, y = 4900, w = 150, h = 200 }\n",
+          "server/rewards.toml": "titles = [\n  { id = \"untouched\", text = \"Untouched\" },\n  { id = \"threader\", text = \"Threader\" },\n]\nlooks = [\n  { id = \"needle\", name = \"Needle\", sheet = \"sheets/needle.png\", ships = [1, 2, 3] },\n]\nitems = [\n  { id = \"gem\", name = \"Rift Gem\" },\n]\n",
+          "server/loot/surge.toml": "drops = [ { points = 200 }, { credits = 50, chance = 0.5 } ]\n",
+          "server/npcs/smuggler.npc.toml": "format = 1\nid = \"smuggler\"\nname = \"Wreck Smuggler\"\nattitude = \"friendly\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n[dialogue]\nstart = \"job\"\nnode = [\n  { id = \"job\", text = \"Quiet, pilot. A crate needs moving, and nobody asks what is in it.\", options = [ { text = \"I'll carry it.\", do = \"start_quest\", arg = \"contraband\" }, { text = \"Not my business.\", do = \"end\" } ] },\n]\n",
+          "server/npcs/harbourmaster.npc.toml": "format = 1\nid = \"harbourmaster\"\nname = \"Harbourmaster\"\nattitude = \"friendly\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n[dialogue]\nstart = \"root\"\nnode = [\n  { id = \"root\", text = \"The harbour never sleeps.\", options = [ { text = \"About that crate.\", go = \"crate_offer\" }, { text = \"Goodbye.\", do = \"end\" } ] },\n  { id = \"crate_offer\", text = \"Hand that crate to me and the dock will remember it.\", options = [ { text = \"It's yours.\", do = \"end\" }, { text = \"No deal.\", do = \"end\" } ] },\n]\n",
+          "server/npcs/vesper.npc.toml": "format = 1\nid = \"vesper\"\nname = \"Vesper\"\nattitude = \"hostile\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n",
+          "server/npcs/rift-sentinel.npc.toml": "format = 1\nid = \"rift-sentinel\"\nname = \"Rift Sentinel\"\nattitude = \"hostile\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n",
+          "server/npcs/rift-spawn.npc.toml": "format = 1\nid = \"rift-spawn\"\nname = \"Rift Spawn\"\nattitude = \"hostile\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n",
+          "server/npcs/rift-turret.npc.toml": "format = 1\nid = \"rift-turret\"\nname = \"Rift Turret\"\nattitude = \"hostile\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n",
+          "server/quests/q.quest.toml": "format = 1\nid = \"q\"\nname = \"A Test\"\nstart = { on = \"enter\", region = \"needle_start\" }\n[[stage]]\nid = \"one\"\ngoals = [ { id = \"g\", on = \"enter\", region = \"fence\", if = \"standing:Dock > 2\" } ]\n"
+        }
+      },
+      "expect": {
+        "ok": {
+          "valid": false,
+          "problems": [
+            {
+              "code": "bad_condition",
+              "severity": "error",
+              "file": "server/quests/q.quest.toml",
+              "where": "stage[0].goals[0].if",
+              "message": "stage[0].goals[0].if \"standing:Dock > 2\" is not a valid condition: \"Dock\" is not a valid name after standing:."
             }
           ],
           "npcs": [
@@ -8570,6 +9434,654 @@
       }
     },
     {
+      "id": "quest-duplicate-ref",
+      "description": "Two spawns bind the same ref.",
+      "section": "references-in-quests",
+      "op": "check_npc_pack",
+      "input": {
+        "files": {
+          "server/places.toml": "[circle]\nwreck_hold = { x = 2000, y = 2000, r = 80 }\nfence = { x = 2000, y = 600, r = 120 }\nsurge_a = { x = 9000, y = 3000, r = 300 }\nsurge_b = { x = 10000, y = 4000, r = 300 }\nsurge_c = { x = 11000, y = 3000, r = 300 }\nvault = { x = 10000, y = 2000, r = 100 }\nn1 = { x = 5100, y = 5000, r = 60 }\nn2 = { x = 5300, y = 5000, r = 60 }\nn3 = { x = 5500, y = 5000, r = 60 }\nn4 = { x = 5700, y = 5000, r = 60 }\nn5 = { x = 5900, y = 5000, r = 60 }\nn6 = { x = 6100, y = 5000, r = 60 }\nn7 = { x = 6300, y = 5000, r = 60 }\nn8 = { x = 6500, y = 5000, r = 60 }\n\n[path]\nloop = [[9800, 2000], [10200, 2000], [10000, 2300]]\n\n[rect]\nneedle_start = { x = 4800, y = 4900, w = 150, h = 200 }\n",
+          "server/rewards.toml": "titles = [\n  { id = \"untouched\", text = \"Untouched\" },\n  { id = \"threader\", text = \"Threader\" },\n]\nlooks = [\n  { id = \"needle\", name = \"Needle\", sheet = \"sheets/needle.png\", ships = [1, 2, 3] },\n]\nitems = [\n  { id = \"gem\", name = \"Rift Gem\" },\n]\n",
+          "server/loot/surge.toml": "drops = [ { points = 200 }, { credits = 50, chance = 0.5 } ]\n",
+          "server/npcs/smuggler.npc.toml": "format = 1\nid = \"smuggler\"\nname = \"Wreck Smuggler\"\nattitude = \"friendly\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n[dialogue]\nstart = \"job\"\nnode = [\n  { id = \"job\", text = \"Quiet, pilot. A crate needs moving, and nobody asks what is in it.\", options = [ { text = \"I'll carry it.\", do = \"start_quest\", arg = \"contraband\" }, { text = \"Not my business.\", do = \"end\" } ] },\n]\n",
+          "server/npcs/harbourmaster.npc.toml": "format = 1\nid = \"harbourmaster\"\nname = \"Harbourmaster\"\nattitude = \"friendly\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n[dialogue]\nstart = \"root\"\nnode = [\n  { id = \"root\", text = \"The harbour never sleeps.\", options = [ { text = \"About that crate.\", go = \"crate_offer\" }, { text = \"Goodbye.\", do = \"end\" } ] },\n  { id = \"crate_offer\", text = \"Hand that crate to me and the dock will remember it.\", options = [ { text = \"It's yours.\", do = \"end\" }, { text = \"No deal.\", do = \"end\" } ] },\n]\n",
+          "server/npcs/vesper.npc.toml": "format = 1\nid = \"vesper\"\nname = \"Vesper\"\nattitude = \"hostile\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n",
+          "server/npcs/rift-sentinel.npc.toml": "format = 1\nid = \"rift-sentinel\"\nname = \"Rift Sentinel\"\nattitude = \"hostile\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n",
+          "server/npcs/rift-spawn.npc.toml": "format = 1\nid = \"rift-spawn\"\nname = \"Rift Spawn\"\nattitude = \"hostile\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n",
+          "server/npcs/rift-turret.npc.toml": "format = 1\nid = \"rift-turret\"\nname = \"Rift Turret\"\nattitude = \"hostile\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n",
+          "server/quests/q.quest.toml": "format = 1\nid = \"q\"\nname = \"A Test\"\nstart = { on = \"enter\", region = \"needle_start\" }\n[[stage]]\nid = \"one\"\non_enter = [ { do = \"spawn\", npc = \"vesper\", at = \"vault\", ref = \"boss\" }, { do = \"spawn\", npc = \"rift-spawn\", at = \"vault\", ref = \"boss\" } ]\ngoals = [ { id = \"g\", on = \"enter\", region = \"fence\" } ]\n"
+        }
+      },
+      "expect": {
+        "ok": {
+          "valid": false,
+          "problems": [
+            {
+              "code": "duplicate_id",
+              "severity": "error",
+              "file": "server/quests/q.quest.toml",
+              "where": "stage[0].on_enter[1].ref",
+              "message": "stage[0].on_enter[1].ref \"boss\" is used more than once."
+            }
+          ],
+          "npcs": [
+            {
+              "id": "harbourmaster",
+              "file": "server/npcs/harbourmaster.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            },
+            {
+              "id": "rift-sentinel",
+              "file": "server/npcs/rift-sentinel.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            },
+            {
+              "id": "rift-spawn",
+              "file": "server/npcs/rift-spawn.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            },
+            {
+              "id": "rift-turret",
+              "file": "server/npcs/rift-turret.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            },
+            {
+              "id": "smuggler",
+              "file": "server/npcs/smuggler.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            },
+            {
+              "id": "vesper",
+              "file": "server/npcs/vesper.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            }
+          ],
+          "quests": [],
+          "settings": [
+            {
+              "key": "Difficulty",
+              "type": "choice",
+              "default": "normal",
+              "choices": [
+                "story",
+                "normal",
+                "hard",
+                "heroic"
+              ]
+            },
+            {
+              "key": "HpScale",
+              "type": "number",
+              "default": 1,
+              "min": 0.1,
+              "max": 10
+            },
+            {
+              "key": "PlayerScaling",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "RespawnScale",
+              "type": "number",
+              "default": 1,
+              "min": 0,
+              "max": 10
+            },
+            {
+              "key": "LootTable",
+              "type": "choice",
+              "default": "normal",
+              "choices": [
+                "normal",
+                "generous",
+                "off"
+              ]
+            },
+            {
+              "key": "LootScale",
+              "type": "number",
+              "default": 1,
+              "min": 0,
+              "max": 5
+            },
+            {
+              "key": "XpScale",
+              "type": "number",
+              "default": 1,
+              "min": 0,
+              "max": 5
+            },
+            {
+              "key": "LateJoin",
+              "type": "choice",
+              "default": "locked",
+              "choices": [
+                "locked",
+                "open"
+              ]
+            },
+            {
+              "key": "Prominence.harbourmaster",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Prominence.rift-sentinel",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Prominence.rift-spawn",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Prominence.rift-turret",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Prominence.smuggler",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Prominence.vesper",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Enabled.harbourmaster",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "Enabled.rift-sentinel",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "Enabled.rift-spawn",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "Enabled.rift-turret",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "Enabled.smuggler",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "Enabled.vesper",
+              "type": "bool",
+              "default": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "quest-stage-self-loop",
+      "description": "A stage whose on_enter moves to itself.",
+      "section": "stages",
+      "op": "check_npc_pack",
+      "input": {
+        "files": {
+          "server/places.toml": "[circle]\nwreck_hold = { x = 2000, y = 2000, r = 80 }\nfence = { x = 2000, y = 600, r = 120 }\nsurge_a = { x = 9000, y = 3000, r = 300 }\nsurge_b = { x = 10000, y = 4000, r = 300 }\nsurge_c = { x = 11000, y = 3000, r = 300 }\nvault = { x = 10000, y = 2000, r = 100 }\nn1 = { x = 5100, y = 5000, r = 60 }\nn2 = { x = 5300, y = 5000, r = 60 }\nn3 = { x = 5500, y = 5000, r = 60 }\nn4 = { x = 5700, y = 5000, r = 60 }\nn5 = { x = 5900, y = 5000, r = 60 }\nn6 = { x = 6100, y = 5000, r = 60 }\nn7 = { x = 6300, y = 5000, r = 60 }\nn8 = { x = 6500, y = 5000, r = 60 }\n\n[path]\nloop = [[9800, 2000], [10200, 2000], [10000, 2300]]\n\n[rect]\nneedle_start = { x = 4800, y = 4900, w = 150, h = 200 }\n",
+          "server/rewards.toml": "titles = [\n  { id = \"untouched\", text = \"Untouched\" },\n  { id = \"threader\", text = \"Threader\" },\n]\nlooks = [\n  { id = \"needle\", name = \"Needle\", sheet = \"sheets/needle.png\", ships = [1, 2, 3] },\n]\nitems = [\n  { id = \"gem\", name = \"Rift Gem\" },\n]\n",
+          "server/loot/surge.toml": "drops = [ { points = 200 }, { credits = 50, chance = 0.5 } ]\n",
+          "server/npcs/smuggler.npc.toml": "format = 1\nid = \"smuggler\"\nname = \"Wreck Smuggler\"\nattitude = \"friendly\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n[dialogue]\nstart = \"job\"\nnode = [\n  { id = \"job\", text = \"Quiet, pilot. A crate needs moving, and nobody asks what is in it.\", options = [ { text = \"I'll carry it.\", do = \"start_quest\", arg = \"contraband\" }, { text = \"Not my business.\", do = \"end\" } ] },\n]\n",
+          "server/npcs/harbourmaster.npc.toml": "format = 1\nid = \"harbourmaster\"\nname = \"Harbourmaster\"\nattitude = \"friendly\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n[dialogue]\nstart = \"root\"\nnode = [\n  { id = \"root\", text = \"The harbour never sleeps.\", options = [ { text = \"About that crate.\", go = \"crate_offer\" }, { text = \"Goodbye.\", do = \"end\" } ] },\n  { id = \"crate_offer\", text = \"Hand that crate to me and the dock will remember it.\", options = [ { text = \"It's yours.\", do = \"end\" }, { text = \"No deal.\", do = \"end\" } ] },\n]\n",
+          "server/npcs/vesper.npc.toml": "format = 1\nid = \"vesper\"\nname = \"Vesper\"\nattitude = \"hostile\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n",
+          "server/npcs/rift-sentinel.npc.toml": "format = 1\nid = \"rift-sentinel\"\nname = \"Rift Sentinel\"\nattitude = \"hostile\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n",
+          "server/npcs/rift-spawn.npc.toml": "format = 1\nid = \"rift-spawn\"\nname = \"Rift Spawn\"\nattitude = \"hostile\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n",
+          "server/npcs/rift-turret.npc.toml": "format = 1\nid = \"rift-turret\"\nname = \"Rift Turret\"\nattitude = \"hostile\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n",
+          "server/quests/q.quest.toml": "format = 1\nid = \"q\"\nname = \"A Test\"\nstart = { on = \"enter\", region = \"needle_start\" }\n[[stage]]\nid = \"one\"\non_enter = [ { do = \"stage\", to = \"one\" } ]\ngoals = [ { id = \"g\", on = \"enter\", region = \"fence\" } ]\n"
+        }
+      },
+      "expect": {
+        "ok": {
+          "valid": false,
+          "problems": [
+            {
+              "code": "stage_loop",
+              "severity": "error",
+              "file": "server/quests/q.quest.toml",
+              "where": "stage[0].on_enter[0]",
+              "message": "stage[0].on_enter[0] enters stage \"one\" again with no event between: one -> one."
+            }
+          ],
+          "npcs": [
+            {
+              "id": "harbourmaster",
+              "file": "server/npcs/harbourmaster.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            },
+            {
+              "id": "rift-sentinel",
+              "file": "server/npcs/rift-sentinel.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            },
+            {
+              "id": "rift-spawn",
+              "file": "server/npcs/rift-spawn.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            },
+            {
+              "id": "rift-turret",
+              "file": "server/npcs/rift-turret.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            },
+            {
+              "id": "smuggler",
+              "file": "server/npcs/smuggler.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            },
+            {
+              "id": "vesper",
+              "file": "server/npcs/vesper.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            }
+          ],
+          "quests": [],
+          "settings": [
+            {
+              "key": "Difficulty",
+              "type": "choice",
+              "default": "normal",
+              "choices": [
+                "story",
+                "normal",
+                "hard",
+                "heroic"
+              ]
+            },
+            {
+              "key": "HpScale",
+              "type": "number",
+              "default": 1,
+              "min": 0.1,
+              "max": 10
+            },
+            {
+              "key": "PlayerScaling",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "RespawnScale",
+              "type": "number",
+              "default": 1,
+              "min": 0,
+              "max": 10
+            },
+            {
+              "key": "LootTable",
+              "type": "choice",
+              "default": "normal",
+              "choices": [
+                "normal",
+                "generous",
+                "off"
+              ]
+            },
+            {
+              "key": "LootScale",
+              "type": "number",
+              "default": 1,
+              "min": 0,
+              "max": 5
+            },
+            {
+              "key": "XpScale",
+              "type": "number",
+              "default": 1,
+              "min": 0,
+              "max": 5
+            },
+            {
+              "key": "LateJoin",
+              "type": "choice",
+              "default": "locked",
+              "choices": [
+                "locked",
+                "open"
+              ]
+            },
+            {
+              "key": "Prominence.harbourmaster",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Prominence.rift-sentinel",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Prominence.rift-spawn",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Prominence.rift-turret",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Prominence.smuggler",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Prominence.vesper",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Enabled.harbourmaster",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "Enabled.rift-sentinel",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "Enabled.rift-spawn",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "Enabled.rift-turret",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "Enabled.smuggler",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "Enabled.vesper",
+              "type": "bool",
+              "default": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "quest-stage-loop",
+      "description": "Two stages whose on_enter move to each other.",
+      "section": "stages",
+      "op": "check_npc_pack",
+      "input": {
+        "files": {
+          "server/places.toml": "[circle]\nwreck_hold = { x = 2000, y = 2000, r = 80 }\nfence = { x = 2000, y = 600, r = 120 }\nsurge_a = { x = 9000, y = 3000, r = 300 }\nsurge_b = { x = 10000, y = 4000, r = 300 }\nsurge_c = { x = 11000, y = 3000, r = 300 }\nvault = { x = 10000, y = 2000, r = 100 }\nn1 = { x = 5100, y = 5000, r = 60 }\nn2 = { x = 5300, y = 5000, r = 60 }\nn3 = { x = 5500, y = 5000, r = 60 }\nn4 = { x = 5700, y = 5000, r = 60 }\nn5 = { x = 5900, y = 5000, r = 60 }\nn6 = { x = 6100, y = 5000, r = 60 }\nn7 = { x = 6300, y = 5000, r = 60 }\nn8 = { x = 6500, y = 5000, r = 60 }\n\n[path]\nloop = [[9800, 2000], [10200, 2000], [10000, 2300]]\n\n[rect]\nneedle_start = { x = 4800, y = 4900, w = 150, h = 200 }\n",
+          "server/rewards.toml": "titles = [\n  { id = \"untouched\", text = \"Untouched\" },\n  { id = \"threader\", text = \"Threader\" },\n]\nlooks = [\n  { id = \"needle\", name = \"Needle\", sheet = \"sheets/needle.png\", ships = [1, 2, 3] },\n]\nitems = [\n  { id = \"gem\", name = \"Rift Gem\" },\n]\n",
+          "server/loot/surge.toml": "drops = [ { points = 200 }, { credits = 50, chance = 0.5 } ]\n",
+          "server/npcs/smuggler.npc.toml": "format = 1\nid = \"smuggler\"\nname = \"Wreck Smuggler\"\nattitude = \"friendly\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n[dialogue]\nstart = \"job\"\nnode = [\n  { id = \"job\", text = \"Quiet, pilot. A crate needs moving, and nobody asks what is in it.\", options = [ { text = \"I'll carry it.\", do = \"start_quest\", arg = \"contraband\" }, { text = \"Not my business.\", do = \"end\" } ] },\n]\n",
+          "server/npcs/harbourmaster.npc.toml": "format = 1\nid = \"harbourmaster\"\nname = \"Harbourmaster\"\nattitude = \"friendly\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n[dialogue]\nstart = \"root\"\nnode = [\n  { id = \"root\", text = \"The harbour never sleeps.\", options = [ { text = \"About that crate.\", go = \"crate_offer\" }, { text = \"Goodbye.\", do = \"end\" } ] },\n  { id = \"crate_offer\", text = \"Hand that crate to me and the dock will remember it.\", options = [ { text = \"It's yours.\", do = \"end\" }, { text = \"No deal.\", do = \"end\" } ] },\n]\n",
+          "server/npcs/vesper.npc.toml": "format = 1\nid = \"vesper\"\nname = \"Vesper\"\nattitude = \"hostile\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n",
+          "server/npcs/rift-sentinel.npc.toml": "format = 1\nid = \"rift-sentinel\"\nname = \"Rift Sentinel\"\nattitude = \"hostile\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n",
+          "server/npcs/rift-spawn.npc.toml": "format = 1\nid = \"rift-spawn\"\nname = \"Rift Spawn\"\nattitude = \"hostile\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n",
+          "server/npcs/rift-turret.npc.toml": "format = 1\nid = \"rift-turret\"\nname = \"Rift Turret\"\nattitude = \"hostile\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n",
+          "server/quests/q.quest.toml": "format = 1\nid = \"q\"\nname = \"A Test\"\nstart = { on = \"enter\", region = \"needle_start\" }\n[[stage]]\nid = \"one\"\non_enter = [ { do = \"give_xp\", amount = 5 }, { do = \"stage\", to = \"two\" } ]\ngoals = [ { id = \"g\", on = \"enter\", region = \"fence\" } ]\n\n[[stage]]\nid = \"two\"\non_enter = [ { do = \"stage\", to = \"one\" } ]\n"
+        }
+      },
+      "expect": {
+        "ok": {
+          "valid": false,
+          "problems": [
+            {
+              "code": "stage_loop",
+              "severity": "error",
+              "file": "server/quests/q.quest.toml",
+              "where": "stage[0].on_enter[1]",
+              "message": "stage[0].on_enter[1] enters stage \"one\" again with no event between: one -> two -> one."
+            }
+          ],
+          "npcs": [
+            {
+              "id": "harbourmaster",
+              "file": "server/npcs/harbourmaster.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            },
+            {
+              "id": "rift-sentinel",
+              "file": "server/npcs/rift-sentinel.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            },
+            {
+              "id": "rift-spawn",
+              "file": "server/npcs/rift-spawn.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            },
+            {
+              "id": "rift-turret",
+              "file": "server/npcs/rift-turret.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            },
+            {
+              "id": "smuggler",
+              "file": "server/npcs/smuggler.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            },
+            {
+              "id": "vesper",
+              "file": "server/npcs/vesper.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            }
+          ],
+          "quests": [],
+          "settings": [
+            {
+              "key": "Difficulty",
+              "type": "choice",
+              "default": "normal",
+              "choices": [
+                "story",
+                "normal",
+                "hard",
+                "heroic"
+              ]
+            },
+            {
+              "key": "HpScale",
+              "type": "number",
+              "default": 1,
+              "min": 0.1,
+              "max": 10
+            },
+            {
+              "key": "PlayerScaling",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "RespawnScale",
+              "type": "number",
+              "default": 1,
+              "min": 0,
+              "max": 10
+            },
+            {
+              "key": "LootTable",
+              "type": "choice",
+              "default": "normal",
+              "choices": [
+                "normal",
+                "generous",
+                "off"
+              ]
+            },
+            {
+              "key": "LootScale",
+              "type": "number",
+              "default": 1,
+              "min": 0,
+              "max": 5
+            },
+            {
+              "key": "XpScale",
+              "type": "number",
+              "default": 1,
+              "min": 0,
+              "max": 5
+            },
+            {
+              "key": "LateJoin",
+              "type": "choice",
+              "default": "locked",
+              "choices": [
+                "locked",
+                "open"
+              ]
+            },
+            {
+              "key": "Prominence.harbourmaster",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Prominence.rift-sentinel",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Prominence.rift-spawn",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Prominence.rift-turret",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Prominence.smuggler",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Prominence.vesper",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Enabled.harbourmaster",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "Enabled.rift-sentinel",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "Enabled.rift-spawn",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "Enabled.rift-turret",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "Enabled.smuggler",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "Enabled.vesper",
+              "type": "bool",
+              "default": true
+            }
+          ]
+        }
+      }
+    },
+    {
       "id": "quest-timer-needs-s",
       "description": "A timer that is not stopped needs s.",
       "section": "actions",
@@ -9051,7 +10563,7 @@
               "severity": "error",
               "file": "server/quests/q.quest.toml",
               "where": "rewards.on_complete[0].banner",
-              "message": "rewards.on_complete[0].banner \"kraken\" names no banner of the banner packs the pack uses."
+              "message": "rewards.on_complete[0].banner \"kraken\" is a key in none of the banner packs the pack uses that the zone has (example.banners-dock)."
             }
           ],
           "npcs": [
@@ -9274,11 +10786,238 @@
           "valid": false,
           "problems": [
             {
-              "code": "unknown_banner",
+              "code": "banner_pack_not_used",
               "severity": "error",
               "file": "server/quests/q.quest.toml",
               "where": "rewards.on_complete[0].banner",
-              "message": "rewards.on_complete[0].banner \"example.banners-sea/gull\" names no banner of the banner packs the pack uses."
+              "message": "rewards.on_complete[0].banner \"example.banners-sea/gull\" names the banner pack example.banners-sea, which uses_banners does not list (example.banners-dock)."
+            }
+          ],
+          "npcs": [
+            {
+              "id": "harbourmaster",
+              "file": "server/npcs/harbourmaster.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            },
+            {
+              "id": "rift-sentinel",
+              "file": "server/npcs/rift-sentinel.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            },
+            {
+              "id": "rift-spawn",
+              "file": "server/npcs/rift-spawn.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            },
+            {
+              "id": "rift-turret",
+              "file": "server/npcs/rift-turret.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            },
+            {
+              "id": "smuggler",
+              "file": "server/npcs/smuggler.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            },
+            {
+              "id": "vesper",
+              "file": "server/npcs/vesper.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            }
+          ],
+          "quests": [],
+          "settings": [
+            {
+              "key": "Difficulty",
+              "type": "choice",
+              "default": "normal",
+              "choices": [
+                "story",
+                "normal",
+                "hard",
+                "heroic"
+              ]
+            },
+            {
+              "key": "HpScale",
+              "type": "number",
+              "default": 1,
+              "min": 0.1,
+              "max": 10
+            },
+            {
+              "key": "PlayerScaling",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "RespawnScale",
+              "type": "number",
+              "default": 1,
+              "min": 0,
+              "max": 10
+            },
+            {
+              "key": "LootTable",
+              "type": "choice",
+              "default": "normal",
+              "choices": [
+                "normal",
+                "generous",
+                "off"
+              ]
+            },
+            {
+              "key": "LootScale",
+              "type": "number",
+              "default": 1,
+              "min": 0,
+              "max": 5
+            },
+            {
+              "key": "XpScale",
+              "type": "number",
+              "default": 1,
+              "min": 0,
+              "max": 5
+            },
+            {
+              "key": "LateJoin",
+              "type": "choice",
+              "default": "locked",
+              "choices": [
+                "locked",
+                "open"
+              ]
+            },
+            {
+              "key": "Prominence.harbourmaster",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Prominence.rift-sentinel",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Prominence.rift-spawn",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Prominence.rift-turret",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Prominence.smuggler",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Prominence.vesper",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Enabled.harbourmaster",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "Enabled.rift-sentinel",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "Enabled.rift-spawn",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "Enabled.rift-turret",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "Enabled.smuggler",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "Enabled.vesper",
+              "type": "bool",
+              "default": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "banner-pack-not-in-zone",
+      "description": "A full id whose pack the NPC pack uses but the zone does not have.",
+      "section": "banner-references",
+      "op": "check_npc_pack",
+      "input": {
+        "files": {
+          "server/places.toml": "[circle]\nwreck_hold = { x = 2000, y = 2000, r = 80 }\nfence = { x = 2000, y = 600, r = 120 }\nsurge_a = { x = 9000, y = 3000, r = 300 }\nsurge_b = { x = 10000, y = 4000, r = 300 }\nsurge_c = { x = 11000, y = 3000, r = 300 }\nvault = { x = 10000, y = 2000, r = 100 }\nn1 = { x = 5100, y = 5000, r = 60 }\nn2 = { x = 5300, y = 5000, r = 60 }\nn3 = { x = 5500, y = 5000, r = 60 }\nn4 = { x = 5700, y = 5000, r = 60 }\nn5 = { x = 5900, y = 5000, r = 60 }\nn6 = { x = 6100, y = 5000, r = 60 }\nn7 = { x = 6300, y = 5000, r = 60 }\nn8 = { x = 6500, y = 5000, r = 60 }\n\n[path]\nloop = [[9800, 2000], [10200, 2000], [10000, 2300]]\n\n[rect]\nneedle_start = { x = 4800, y = 4900, w = 150, h = 200 }\n",
+          "server/rewards.toml": "titles = [\n  { id = \"untouched\", text = \"Untouched\" },\n  { id = \"threader\", text = \"Threader\" },\n]\nlooks = [\n  { id = \"needle\", name = \"Needle\", sheet = \"sheets/needle.png\", ships = [1, 2, 3] },\n]\nitems = [\n  { id = \"gem\", name = \"Rift Gem\" },\n]\nuses_banners = [\"example.banners-dock\", \"example.banners-sky\"]\n",
+          "server/loot/surge.toml": "drops = [ { points = 200 }, { credits = 50, chance = 0.5 } ]\n",
+          "server/npcs/smuggler.npc.toml": "format = 1\nid = \"smuggler\"\nname = \"Wreck Smuggler\"\nattitude = \"friendly\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n[dialogue]\nstart = \"job\"\nnode = [\n  { id = \"job\", text = \"Quiet, pilot. A crate needs moving, and nobody asks what is in it.\", options = [ { text = \"I'll carry it.\", do = \"start_quest\", arg = \"contraband\" }, { text = \"Not my business.\", do = \"end\" } ] },\n]\n",
+          "server/npcs/harbourmaster.npc.toml": "format = 1\nid = \"harbourmaster\"\nname = \"Harbourmaster\"\nattitude = \"friendly\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n[dialogue]\nstart = \"root\"\nnode = [\n  { id = \"root\", text = \"The harbour never sleeps.\", options = [ { text = \"About that crate.\", go = \"crate_offer\" }, { text = \"Goodbye.\", do = \"end\" } ] },\n  { id = \"crate_offer\", text = \"Hand that crate to me and the dock will remember it.\", options = [ { text = \"It's yours.\", do = \"end\" }, { text = \"No deal.\", do = \"end\" } ] },\n]\n",
+          "server/npcs/vesper.npc.toml": "format = 1\nid = \"vesper\"\nname = \"Vesper\"\nattitude = \"hostile\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n",
+          "server/npcs/rift-sentinel.npc.toml": "format = 1\nid = \"rift-sentinel\"\nname = \"Rift Sentinel\"\nattitude = \"hostile\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n",
+          "server/npcs/rift-spawn.npc.toml": "format = 1\nid = \"rift-spawn\"\nname = \"Rift Spawn\"\nattitude = \"hostile\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n",
+          "server/npcs/rift-turret.npc.toml": "format = 1\nid = \"rift-turret\"\nname = \"Rift Turret\"\nattitude = \"hostile\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n",
+          "server/quests/q.quest.toml": "format = 1\nid = \"q\"\nname = \"A Test\"\nstart = { on = \"enter\", region = \"needle_start\" }\n[[stage]]\nid = \"one\"\ngoals = [ { id = \"g\", on = \"enter\", region = \"fence\" } ]\n[rewards]\non_complete = [ { do = \"grant_banner\", banner = \"example.banners-sky/gull\" } ]\n"
+        },
+        "banner_packs": {
+          "example.banners-dock": [
+            "lanternkeeper",
+            "lantern",
+            "anchor"
+          ],
+          "example.banners-sea": [
+            "anchor",
+            "gull"
+          ]
+        }
+      },
+      "expect": {
+        "ok": {
+          "valid": false,
+          "problems": [
+            {
+              "code": "unknown_banner_pack",
+              "severity": "error",
+              "file": "server/quests/q.quest.toml",
+              "where": "rewards.on_complete[0].banner",
+              "message": "rewards.on_complete[0].banner \"example.banners-sky/gull\" names the banner pack example.banners-sky, which the zone does not have."
             }
           ],
           "npcs": [
@@ -9501,11 +11240,11 @@
           "valid": false,
           "problems": [
             {
-              "code": "unknown_banner",
+              "code": "unknown_banner_key",
               "severity": "error",
               "file": "server/quests/q.quest.toml",
               "where": "rewards.on_complete[0].banner",
-              "message": "rewards.on_complete[0].banner \"example.banners-dock/gull\" names no banner of the banner packs the pack uses."
+              "message": "rewards.on_complete[0].banner \"example.banners-dock/gull\": the banner pack example.banners-dock has no key \"gull\"."
             }
           ],
           "npcs": [

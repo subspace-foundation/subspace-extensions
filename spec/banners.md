@@ -222,6 +222,8 @@ also keeps skins and name effects.
 - The item is the banner's **ref**, `<pack_id>/<key>`, for example
   `example.banners/lanternkeeper`.
 - A bare key may stand for a ref where only one of the zone's banner packs has that key.
+  An NPC pack narrows this to the banner packs it lists in `uses_banners`
+  ([npc](npc.md#banner-references)).
 - A server maps refs to whatever ids its store uses, and SHOULD keep a grant when the pack's
   `id` numbers change.
 

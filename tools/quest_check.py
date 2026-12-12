@@ -5,7 +5,7 @@ check_pack in npc_check.py calls check_quest_file for each quest file, after the
 
 import re
 
-from npc_check import (AREA_KINDS, COORD, raw_point, c_packpath, FN_RE, ID_RE, NUM_RE, OPS, PACK_ID_RE, POINT_KINDS, QUEST_STATES, TOK_RE, F,
+from npc_check import (AREA_KINDS, CondError, CondParser, STANDING_ARG_RE, COORD, raw_point, c_packpath, FN_RE, ID_RE, NUM_RE, OPS, PACK_ID_RE, POINT_KINDS, QUEST_STATES, TOK_RE, F,
                        File, array_of, c_bool, c_enum, c_fn, c_id, c_int, c_list, c_num, c_text, c_unique_ids,
                        conflict, is_int, item_ref, join, keyed, needs_hooks, needs_one, place_name, ref,
                        resolve_place, run_file, table, walk, c_ref)
@@ -21,110 +21,66 @@ QUEST_BOOL = ("alive",)
 QUEST_PREFIX_BOOL = ("flag", "title", "world", "in")
 
 
-def parse_quest_condition(text):
-    """The atoms of a quest condition as (kind, arg), or None if it is not one."""
-    if not isinstance(text, str):
-        return None
-    toks = TOK_RE.findall(text)
-    if "".join(toks) != re.sub(r"\s+", "", text):
-        return None
-    pos = 0
-    refs = []
-
-    def peek():
-        return toks[pos] if pos < len(toks) else None
-
-    def take():
-        nonlocal pos
-        pos += 1
-        return toks[pos - 1]
-
-    def op_number():
-        if peek() not in OPS:
-            raise ValueError
-        take()
-        t = take() if peek() is not None else None
-        if t is None or not NUM_RE.match(t):
-            raise ValueError
-
-    def atom():
-        t = take()
-        if t in ("and", "or", "not", ")", "(") or t in OPS:
-            raise ValueError
+class QuestCondParser(CondParser):
+    def atom(self):
+        t = self.name_token()
         name, colon, arg = t.partition(":")
-        if name == "script" and FN_RE.match(arg):
-            refs.append(("script", arg))
+        if name == "script":
+            if not FN_RE.match(arg):
+                raise CondError(f'"{arg}" is not a function name')
+            self.refs.append(("script", arg))
             return
         if not colon and name in QUEST_NUMERIC:
-            op_number()
+            self.op_number(name)
             return
         if not colon and name in QUEST_BOOL:
             return
         if name == "npc_hp" and REF_RE.match(arg):
-            op_number()
-            refs.append(("npc_ref", arg))
+            self.op_number(t)
+            self.refs.append(("npc_ref", arg))
             return
         if name == "team_count" and (arg == "arena" or ID_RE.match(arg) or REF_RE.match(arg)):
-            op_number()
-            refs.append(("region", arg))
+            self.op_number(t)
+            self.refs.append(("region", arg))
             return
-        if name in ("items", "standing") and ID_RE.match(arg):
-            op_number()
-            refs.append((name, arg))
+        if name == "standing" and STANDING_ARG_RE.match(arg):
+            self.op_number(t)
+            return
+        if name == "items" and ID_RE.match(arg):
+            self.op_number(t)
+            self.refs.append((name, arg))
             return
         if name == "in" and (ID_RE.match(arg) or REF_RE.match(arg)):
-            refs.append(("region", arg))
+            self.refs.append(("region", arg))
             return
         if name in ("flag", "title", "world") and ID_RE.match(arg):
-            refs.append((name, arg))
+            self.refs.append((name, arg))
             return
-        if name == "chance" and arg.isdigit() and 1 <= int(arg) <= 99 and str(int(arg)) == arg:
-            return
+        if name == "chance":
+            if arg.isdigit() and 1 <= int(arg) <= 99 and str(int(arg)) == arg:
+                return
+            raise CondError(f'"{t}" is not a chance: use chance: and a whole number from 1 to 99')
         if name == "quest" and ID_RE.match(arg):
-            if peek() not in ("=", "!="):
-                raise ValueError
-            take()
-            if peek() not in QUEST_STATES:
-                raise ValueError
-            take()
+            self.quest_state(t)
             return
-        raise ValueError
+        if name in QUEST_PREFIX_NUMERIC + QUEST_PREFIX_BOOL + ("quest",) and colon:
+            raise CondError(f'"{arg}" is not a valid name after {name}:')
+        raise CondError(f'"{t}" is not something a quest condition can read')
 
-    def factor():
-        t = peek()
-        if t is None:
-            raise ValueError
-        if t == "not":
-            take()
-            factor()
-        elif t == "(":
-            take()
-            expr()
-            if peek() != ")":
-                raise ValueError
-            take()
-        else:
-            atom()
 
-    def term():
-        factor()
-        while peek() == "and":
-            take()
-            factor()
-
-    def expr():
-        term()
-        while peek() == "or":
-            take()
-            term()
-
+def quest_condition_problem(text):
+    """(refs, None) for a quest condition, or (None, why)."""
+    if not isinstance(text, str):
+        return None, "it is not text"
     try:
-        expr()
-        if pos != len(toks):
-            return None
-    except (ValueError, IndexError):
-        return None
-    return refs
+        return QuestCondParser(text).parse(), None
+    except CondError as e:
+        return None, str(e)
+
+
+def parse_quest_condition(text):
+    """The atoms of a quest condition as (kind, arg), or None if it is not one."""
+    return quest_condition_problem(text)[0]
 
 
 # ---------------------------------------------------------------- the quest's own names
@@ -133,6 +89,7 @@ class Q:
     """What one quest file defines, for its references."""
 
     def __init__(self):
+        self.bound = set()  # @names bound so far in the walk, for duplicates
         self.npc_refs = set()   # @names bound by spawn actions
         self.ball_refs = set()  # by spawn_ball / spawn_flag
         self.region_refs = set()  # by a start's pick_region
@@ -190,9 +147,9 @@ def c_qcondition(q):
     def check(fl, v, f):
         if not isinstance(v, str):
             fl.err("wrong_type", f=f, t="text")
-        refs = parse_quest_condition(v)
+        refs, why = quest_condition_problem(v)
         if refs is None:
-            fl.err("bad_condition", f=f, v=v)
+            fl.err("bad_condition", f=f, v=v, why=why)
         for kind, arg in refs:
             if kind == "script":
                 needs_hooks(fl, f)
@@ -222,10 +179,15 @@ def c_size(fl, v, f):
     return v
 
 
-def c_def_ref(pool, kind):
-    """Binds an @ref (spawn's ref = "barge" binds @barge)."""
+def c_def_ref(pool, kind, q=None):
+    """Binds an @ref (spawn's ref = "barge" binds @barge). The refs of a file share one namespace and each is
+    bound once."""
     def check(fl, v, f):
         c_id(fl, v, f)
+        if q is not None:
+            if "@" + v in q.bound:
+                fl.err("duplicate_id", f=f, v=v)
+            q.bound.add("@" + v)
         pool.add("@" + v)
         return v
     return check
@@ -289,7 +251,7 @@ def trigger_fields(q, on):
         "schedule": [F("every_s", c_int(60, 604800, ref=False), True),
                      F("jitter_s", c_int(0, 604800, ref=False), default=0),
                      F("pick_region", c_list(lambda fl, v, f: c_region(q)(fl, v, f), 1, 16)),
-                     F("ref", c_def_ref(q.region_refs, "region ref"))],
+                     F("ref", c_def_ref(q.region_refs, "region ref", q))],
     }[on]
 
 
@@ -329,7 +291,7 @@ def action_fields(q, do):
         "signal": [F("name", c_id, True)],
         # NPCs
         "spawn": [F("npc", c_ref("NPC", lambda: q.pack_npcs), True), F("at", spot, True),
-                  F("ref", c_def_ref(q.npc_refs, "NPC ref"))],
+                  F("ref", c_def_ref(q.npc_refs, "NPC ref", q))],
         "spawn_group": [F("npc", c_ref("NPC", lambda: q.pack_npcs), True), F("at", spot, True),
                         F("size", c_size, default=1)],
         "despawn": [F("npc", npc, True)],
@@ -347,8 +309,8 @@ def action_fields(q, do):
         "lvz": [F("show", c_id), F("hide", c_id), F("at", spot), F("to", c_enum(TELL_TO), default="participants")],
         "world_flag": [F("flag", c_id, True), F("set", c_bool, default=True), F("for", c_int(1, 604800, ref=False)),
                        F("until", c_enum(["next_event"]))],
-        "spawn_ball": [F("at", spot, True), F("ref", c_def_ref(q.ball_refs, "ball ref")), F("lvz", c_id)],
-        "spawn_flag": [F("at", spot, True), F("ref", c_def_ref(q.ball_refs, "ball ref"))],
+        "spawn_ball": [F("at", spot, True), F("ref", c_def_ref(q.ball_refs, "ball ref", q)), F("lvz", c_id)],
+        "spawn_flag": [F("at", spot, True), F("ref", c_def_ref(q.ball_refs, "ball ref", q))],
         "prize": [F("kind", c_enum(PRIZES), True)],
         "warp": [F("to", region, True)],
         # flow
@@ -436,17 +398,21 @@ def banner_ref(fl, v, f):
         if uses is None:
             return  # no valid rewards.toml: nothing to resolve against
         known = fl.pack.banner_packs  # pack id -> keys, or None
+        used = ", ".join(uses) if uses else "none"
         if slash:
             if pack_part not in uses:
-                fl.err("unknown_banner", f=f, v=v)
-            if known is not None and key not in known.get(pack_part, ()):
-                fl.err("unknown_banner", f=f, v=v)
+                fl.err("banner_pack_not_used", f=f, v=v, p=pack_part, list=used)
+            if known is not None and pack_part not in known:
+                fl.err("unknown_banner_pack", f=f, v=v, p=pack_part)
+            if known is not None and key not in known[pack_part]:
+                fl.err("unknown_banner_key", f=f, v=v, p=pack_part, k=key)
             return
         if known is None:
             return
         having = [p for p in uses if key in known.get(p, ())]
         if not having:
-            fl.err("unknown_banner", f=f, v=v)
+            searched = ", ".join(p for p in uses if p in known) or "none"
+            fl.err("unknown_banner", f=f, v=v, list=searched)
         if len(having) > 1:
             fl.err("ambiguous_banner", f=f, v=v, list=", ".join(sorted(having)))
     fl.later(resolve)
@@ -530,8 +496,38 @@ def c_stages(q):
                 fl.err("duplicate_id", f=f"{sf}.id", v=st["id"])
             seen.add(st["id"])
             out.append(st)
+        stage_loops(fl, out, f)
         return out
     return check
+
+
+def on_enter_flow(st):
+    """The flow action that ends a stage's on_enter, with its index, or None."""
+    for j, a in enumerate(st["on_enter"]):
+        if a["do"] in ("stage", "complete", "fail"):
+            return j, a
+    return None
+
+
+def stage_loops(fl, stages, f):
+    """A stage whose on_enter, through the on_enter of the stages it moves to, comes back to it would change
+    stage for ever with no event between: stage_loop, reported at the first such stage in the file."""
+    index = {st["id"]: i for i, st in enumerate(stages)}
+    for i in range(len(stages)):
+        path = [i]
+        cur = i
+        while True:
+            fa = on_enter_flow(stages[cur])
+            if fa is None or fa[1]["do"] != "stage" or fa[1]["to"] not in index:
+                break
+            cur = index[fa[1]["to"]]
+            if cur == i:
+                j = on_enter_flow(stages[i])[0]
+                names = " -> ".join(stages[k]["id"] for k in path + [i])
+                fl.err("stage_loop", f=f"{f}[{i}].on_enter[{j}]", v=stages[i]["id"], list=names)
+            if cur in path:
+                break
+            path.append(cur)
 
 
 def stage_name(q):

@@ -190,7 +190,7 @@
               "tick": 41,
               "ev": "standing",
               "pid": 1,
-              "faction": "dock",
+              "faction": "example.pack/dock",
               "amount": 7,
               "value": 7
             },
@@ -198,7 +198,7 @@
               "tick": 41,
               "ev": "standing",
               "pid": 2,
-              "faction": "dock",
+              "faction": "example.pack/dock",
               "amount": 7,
               "value": 7
             },
@@ -230,28 +230,32 @@
               "ev": "credits",
               "pid": 1,
               "amount": 1,
-              "quest": "q"
+              "quest": "q",
+              "total": 1
             },
             {
               "tick": 101,
               "ev": "credits",
               "pid": 2,
               "amount": 1,
-              "quest": "q"
+              "quest": "q",
+              "total": 1
             },
             {
               "tick": 201,
               "ev": "credits",
               "pid": 1,
               "amount": 1,
-              "quest": "q"
+              "quest": "q",
+              "total": 2
             },
             {
               "tick": 201,
               "ev": "credits",
               "pid": 2,
               "amount": 1,
-              "quest": "q"
+              "quest": "q",
+              "total": 2
             },
             {
               "tick": 240,
@@ -325,12 +329,13 @@
           "players": [
             {
               "pid": 1,
+              "level": 1,
               "xp": 0,
               "credits": 2,
               "flags": [],
               "items": {},
               "standing": {
-                "dock": 7
+                "example.pack/dock": 7
               },
               "titles": [],
               "looks": [],
@@ -343,12 +348,13 @@
             },
             {
               "pid": 2,
+              "level": 1,
               "xp": 0,
               "credits": 2,
               "flags": [],
               "items": {},
               "standing": {
-                "dock": 7
+                "example.pack/dock": 7
               },
               "titles": [],
               "looks": [],

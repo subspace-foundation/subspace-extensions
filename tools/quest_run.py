@@ -7,12 +7,15 @@ as in run_npc, and all arithmetic is whole numbers.
 """
 
 from npc_check import OPS, TOK_RE, check_pack
-from npc_run import PPM, Places, Player, Rng, num
+import npc_run
+from npc_run import PPM, Places, Player, Rng, num, ppm
 from quest_check import SIZE_RE
 
 DAY = 8640000  # ticks
+STAGE_ENTRIES_PER_TICK = 8  # per attempt; a further stage change waits for the next tick
+DEFAULT_PACK_ID = "example.pack"
 PLAYER_DOS = {"set_flag", "clear_flag", "unlock", "give_xp", "give_credits", "give_item", "take_item", "standing",
-              "title", "look", "grant_banner", "record"}
+              "title", "look", "grant_banner", "record", "loot"}
 
 
 class QPlayer(Player):
@@ -21,8 +24,8 @@ class QPlayer(Player):
         self.looks = set(d.get("looks", []))
         self.banners = set(d.get("banners", []))
         self.wearing = d.get("wearing", "still")
-        self.xp = 0
-        self.credits = 0
+        self.xp = d.get("xp", 0)
+        self.credits = d.get("credits", 0)
         self.records = {}
         self.last_end = {}  # quest -> tick its last attempt ended
         self.done_day = {}  # quest -> day of its last completion
@@ -45,6 +48,8 @@ class World:
             raise ValueError("seed must be an integer from 0 to 2^64 - 1")
         self.rng = Rng(seed)
         self.clock = inp.get("clock", 0)
+        self.pack_id = inp.get("pack_id", DEFAULT_PACK_ID)
+        self.values = {k.lower(): v for k, v in (inp.get("values") or {}).items()}
         self.scripts = dict(inp.get("scripts", {}))
         self.players = {p["pid"]: QPlayer(p) for p in inp.get("players", [])}
         self.world = {f: None for f in inp.get("world", [])}  # flag -> expiry tick or None
@@ -185,7 +190,7 @@ class World:
         if name == "items":
             return (p.items.get(arg, 0) if p else 0) * PPM
         if name == "standing":
-            return (p.standing.get(arg, 0) if p else 0) * PPM
+            return (p.standing.get(self.faction(arg), 0) if p else 0) * PPM
         if name == "hits_taken":
             return (inst.hits.get(p.pid, 0) if inst and p else 0) * PPM
         if name == "deaths":
@@ -241,7 +246,7 @@ class World:
                 "world": sorted(self.world)}
 
     def player_out(self, p):
-        return {"pid": p.pid, "xp": p.xp, "credits": p.credits, "flags": sorted(p.flags),
+        return {"pid": p.pid, "level": p.level, "xp": p.xp, "credits": p.credits, "flags": sorted(p.flags),
                 "items": dict(sorted((k, v) for k, v in p.items.items() if v)),
                 "standing": dict(sorted(p.standing.items())), "titles": sorted(p.titles),
                 "looks": sorted(p.looks), "banners": sorted(p.banners), "wearing": p.wearing,
@@ -412,6 +417,7 @@ class World:
         inst.i = len([1 for e in self.events if e["ev"] == "start"])
         inst.npcs, inst.balls, inst.regions = {}, {}, {}
         inst.done = False
+        inst.entry_t, inst.entries, inst.pending = None, 0, None
         inst.hits, inst.deaths, inst.carried = {}, {}, {}
         inst.timers = {}
         inst.start_tick = self.t
@@ -478,7 +484,21 @@ class World:
 
     # ---- stages
 
+    def std(self, key):
+        return npc_run.World.std(self, key)
+
+    def faction(self, f):
+        """Standing is zone-wide, kept under <pack_id>/<faction>; a bare faction is the pack's own."""
+        return f if "/" in f else f"{self.pack_id}/{f}"
+
     def enter_stage(self, inst, idx):
+        if inst.entry_t != self.t:
+            inst.entry_t, inst.entries = self.t, 0
+        if inst.entries >= STAGE_ENTRIES_PER_TICK:
+            inst.pending = idx  # entered first thing next tick
+            return
+        inst.entries += 1
+        inst.pending = None
         st = inst.quest["stage"][idx]
         inst.stage = idx
         inst.stage_tick = self.t
@@ -491,6 +511,10 @@ class World:
     def step(self, inst, evs):
         q = inst.quest
         t = self.t
+        if inst.pending is not None:
+            # a stage change carried over from the last tick; the attempt sees nothing more this tick
+            self.enter_stage(inst, inst.pending)
+            return
         # people who come near a nearby event join it
         if q["who"] == "nearby":
             for x in self.present():
@@ -836,19 +860,22 @@ class World:
                     return
                 p.xp_day[key] = self.day()
             p.xp += a["amount"]
-            self.emit("xp", pid=p.pid, amount=a["amount"], quest=q["id"])
+            self.emit("xp", pid=p.pid, amount=a["amount"], quest=q["id"], total=p.xp)
         elif do == "give_credits":
             p.credits += a["amount"]
-            self.emit("credits", pid=p.pid, amount=a["amount"], quest=q["id"])
+            self.emit("credits", pid=p.pid, amount=a["amount"], quest=q["id"], total=p.credits)
         elif do in ("give_item", "take_item"):
             have = p.items.get(a["item"], 0)
             n = a["count"] if do == "give_item" else -min(have, a["count"])
             p.items[a["item"]] = have + n
             self.emit("item", pid=p.pid, item=a["item"], count=n)
         elif do == "standing":
-            v = max(-1000, min(1000, p.standing.get(a["faction"], 0) + a["amount"]))
-            p.standing[a["faction"]] = v
-            self.emit("standing", pid=p.pid, faction=a["faction"], amount=a["amount"], value=v)
+            key = self.faction(a["faction"])
+            v = max(-1000, min(1000, p.standing.get(key, 0) + a["amount"]))
+            p.standing[key] = v
+            self.emit("standing", pid=p.pid, faction=key, amount=a["amount"], value=v)
+        elif do == "loot":
+            self.quest_loot(q, a["table"], p)
         elif do == "title":
             self.grant(p, "title", a["id"])
             if a.get("banner"):
@@ -863,6 +890,37 @@ class World:
             if best is None or v < best:
                 p.records[a["board"]] = v
             self.emit("record", pid=p.pid, board=a["board"], ms=v, best=p.records[a["board"]])
+
+    def quest_loot(self, q, table_id, p):
+        """Personal loot: the table rolled for one participant; won credits and items go to the ledger."""
+        lt = self.std("LootTable")
+        if lt == "off":
+            return
+        table = self.pack.loot_data[table_id]
+        variant = (table["variants"] or {}).get("generous") if lt == "generous" else None
+        cs = ppm(variant["chance_scale"]) if variant else PPM
+        ps = ppm(variant["points_scale"]) if variant else PPM
+        crs = ppm(variant["credits_scale"]) if variant else PPM
+        ls = ppm(self.std("LootScale"))
+        for d in table["drops"]:
+            chance = min(PPM, ppm(d["chance"]) * ls // PPM * cs // PPM)
+            need = chance * 100 // PPM
+            roll = self.rng.below(f"loot:{q['id']}", 100) + 1
+            won = roll <= need
+            row = {"pid": p.pid, "quest": q["id"], "table": table_id, "roll": roll, "need": need, "won": won}
+            if d["points"] is not None:
+                row.update(kind="points", amount=d["points"] * ps // PPM)
+            elif d["credits"] is not None:
+                row.update(kind="credits", amount=d["credits"] * crs // PPM)
+            else:
+                row.update(kind="item", item=d["item"], amount=d["count"])
+            self.emit("loot", **row)
+            if won and row["kind"] == "credits":
+                p.credits += row["amount"]
+                self.emit("credits", pid=p.pid, amount=row["amount"], quest=q["id"], total=p.credits)
+            elif won and row["kind"] == "item":
+                p.items[row["item"]] = p.items.get(row["item"], 0) + row["amount"]
+                self.emit("item", pid=p.pid, item=row["item"], count=row["amount"])
 
     def banner_id(self, v):
         if "/" in v:
