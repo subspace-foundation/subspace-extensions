@@ -253,6 +253,64 @@
       }
     },
     {
+      "id": "data-only-owner",
+      "description": "A data-only pack under an arena's owner. prefix, as the zone link's set_arena_npc_pack takes it: valid as a bundle.",
+      "section": "npc-packs",
+      "op": "check_feature",
+      "input": {
+        "archive_file": "feature-bundle/npc-data-only-owner.feature.zip"
+      },
+      "expect": {
+        "ok": {
+          "valid": true,
+          "archive_sha256_hex": "8ca6981c6fc153bcddfefd6bfc7ac8b1418b560cd40ef0ff5d4e1e0407bfcd2f",
+          "feature": {
+            "id": "owner.skyhall.rift-npcs",
+            "version": "1.0.0",
+            "name": "Rift NPCs",
+            "summary": "The drones of the rift.",
+            "license": "MIT",
+            "authors": [],
+            "homepage": null,
+            "module": null,
+            "pack": null,
+            "requires": {
+              "server_api": null,
+              "client_api": null,
+              "server": [
+                "npc>=1"
+              ],
+              "features": []
+            },
+            "uses": {
+              "ledger": null,
+              "store": "none",
+              "scope": [
+                "zone",
+                "arena"
+              ],
+              "banners": []
+            },
+            "migrate": {},
+            "owner": null,
+            "pack_settings": {},
+            "kind": "npcs"
+          },
+          "module": null,
+          "pack": null,
+          "npc_pack": {
+            "npcs": [
+              "drone"
+            ],
+            "quests": [
+              "first-blood"
+            ],
+            "hooks": false
+          }
+        }
+      }
+    },
+    {
       "id": "data-only-names-hooks",
       "description": "A data-only pack whose NPC names a hooks file: it can hold none, so check_npc_pack refuses it.",
       "section": "npc-packs",

@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.18.0
+version: 0.19.0
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link]
 errors: [malformed, oversize, unknown_type]
@@ -551,7 +551,7 @@ zone's [arena policy](#policy) as a site shows it to players:
 | `templates` | The template names, the default first. |
 | `owner_may` | `"none"` or `"listed"`: what [`OwnerMay`](#who-may-change-features) is in effect. |
 | `owner_list` | With `"listed"`, the ids on `OwnerList` in byte order; otherwise `[]`. |
-| `owner_writes` | Since 0.4.0. The kinds of [owner write](#owner-policy) the zone allows, each once, in the order `settings`, `map`, `files`, `pack`, `bots`. |
+| `owner_writes` | Since 0.4.0. The kinds of [owner write](#owner-policy) the zone allows, each once, in the order `settings`, `map`, `files`, `pack`, `bots`, `npcs`. |
 | `owner_settings` | Since 0.4.0. The owner settings, in `OwnerSettings` order, each `{"section", "key", "type"}` as [`arena_content`](#arena_content) gives them, with `label`, `help` and `group` since 0.14.0 when the operator [sets them](#owner-setting-text). |
 | `writes_per_minute`, `map_max_bytes`, `files_max`, `file_max_bytes` | Since 0.4.0. As in the owner policy. |
 | `features_max` | Since 0.5.0. As in the owner policy. |
@@ -1290,7 +1290,7 @@ owner, or staff in one arena, gives no right over other arenas' records.
 | `greeting` | A string of 1–200 characters, none of them a control character, or `null`. |
 | `timed` | A list of 0–16 objects, each with exactly `text`, a string as `greeting` is (not `null`), and `every`, a whole number from 1 to 86400. |
 | `file` | A [file name](#files). |
-| `url` | A string of at most 2048 characters, or `null` where [`set_arena_pack`](#set_arena_pack) allows it. |
+| `url` | A string of at most 2048 characters, or `null` where [`set_arena_pack`](#set_arena_pack) or, since 0.19.0, [`set_arena_npc_pack`](#set_arena_npc_pack) allows it. |
 | `sha256` | 64 lower-case hex digits. |
 | `size` | A whole number from 1 to 9007199254740991 (2^53 − 1). |
 
@@ -1382,7 +1382,7 @@ nothing about the arena itself:
 
 | A co-mod of an `active` record may | A co-mod may not |
 |---|---|
-| [`set_arena_settings`](#set_arena_settings) | [`set_arena_map`](#set_arena_map), [`add_arena_file`](#add_arena_file), [`remove_arena_file`](#remove_arena_file), [`set_arena_pack`](#set_arena_pack) |
+| [`set_arena_settings`](#set_arena_settings) | [`set_arena_map`](#set_arena_map), [`add_arena_file`](#add_arena_file), [`remove_arena_file`](#remove_arena_file), [`set_arena_pack`](#set_arena_pack), [`set_arena_npc_pack`](#set_arena_npc_pack) |
 | [`set_arena_feature_settings`](#set_arena_feature_settings) | [`install_arena_feature`](#install_arena_feature), [`remove_arena_feature`](#remove_arena_feature) |
 | [`list_bots`](#list_bots), [`set_bots`](#set_bots) | [`revive_arena`](#revive_arena), or any other arena op on the record |
 | Since 0.16.0, [`arena_controls`](#arena_controls), [`restart_arena`](#restart_arena), [`cancel_restart`](#cancel_restart) and [`set_arena_messages`](#set_arena_messages) | [`set_arena_privacy`](#set_arena_privacy) |
@@ -1450,15 +1450,16 @@ always step down.
 ### Owner writes
 
 Since 0.4.0. An arena's owner may change their own arena from the site:
-some of its settings, its map, its level files (LVZ) and a cosmetic pack of
-art and sounds with no scripts.
+some of its settings, its map, its level files (LVZ), a cosmetic pack of
+art and sounds with no scripts and, since 0.19.0, a data-only NPC pack.
 These ops are in scope `arenas`. What an owner may put in their arena this
 way is cosmetic content and the settings the zone's operator lists; an owner
 adds game rules only through the [owner feature ops](#owner-features), with
 signed features the zone lists for owners.
 
-`set_arena_settings`, `set_arena_map`, `add_arena_file`, `remove_arena_file`
-and `set_arena_pack` are the **owner writes**; `arena_content` reads what
+`set_arena_settings`, `set_arena_map`, `add_arena_file`, `remove_arena_file`,
+`set_arena_pack` and, since 0.19.0, `set_arena_npc_pack` are the **owner
+writes**; `arena_content` reads what
 they wrote.
 
 #### Owner policy
@@ -1468,7 +1469,7 @@ the [policy](#policy):
 
 | Key | Default | Meaning |
 |---|---|---|
-| `OwnerWrites` | empty | Comma-separated, any of `settings`, `map`, `files`, `pack` and, since 0.6.0, `bots`: the kinds of owner write the zone allows. `files` allows both `add_arena_file` and `remove_arena_file`; `bots` allows owners [`set_bots`](#set_bots). Empty: none. |
+| `OwnerWrites` | empty | Comma-separated, any of `settings`, `map`, `files`, `pack`, since 0.6.0 `bots` and, since 0.19.0, `npcs`: the kinds of owner write the zone allows. `files` allows both `add_arena_file` and `remove_arena_file`; `bots` allows owners [`set_bots`](#set_bots); `npcs` allows [`set_arena_npc_pack`](#set_arena_npc_pack). Empty: none. |
 | `OwnerSettings` | empty | Comma-separated [owner settings](#owner-settings): the only settings `set_arena_settings` may change. |
 | `WritesPerMinute` | `20` | The most owner writes and, since 0.5.0, [owner feature ops](#owner-features) and, since 0.6.0, [`set_bots`](#set_bots) and, since 0.10.0, [`add_arena_comod`](#add_arena_comod) the zone begins for one arena in any 60 seconds, together, whether they succeed or fail. `0`: none. |
 | `MapMaxBytes` | `2097152` | The largest map file an owner may set, in bytes. |
@@ -1481,7 +1482,7 @@ the [policy](#policy):
 `FeaturesMax` from 0 to 64,
 `MapMaxBytes` from 0 to 2097152 (the [`get_map`](#get_map) limit), and
 `FileMaxBytes` from 0 to 8388608. A value that is not is the default, and an
-entry of `OwnerWrites` that is not one of the five words is ignored; either
+entry of `OwnerWrites` that is not one of the six words is ignored; either
 way the zone tells its operator. Entries are compared without regard to case.
 
 #### Owner settings
@@ -1814,13 +1815,61 @@ and no pack that a module's configuration names. A zone refuses with
   `install_feature`, `update_feature`, `check_feature` and
   `install_arena_feature`;
 - an owner pack whose `pack_id` does not start with its own arena's prefix,
-  at step 5 of `set_arena_pack`.
+  at step 5 of `set_arena_pack`;
+- since 0.19.0, a feature whose own `id` has the prefix, at the same stages
+  as a feature's pack: the prefix is also kept for owner NPC packs' ids;
+- since 0.19.0, an owner NPC pack whose `id` does not start with its own
+  arena's prefix, at step 6 of `set_arena_npc_pack`.
 
 A zone serves and finds packs by id, and modules and other packs look them
 up by id too. With the prefix kept apart, an owner pack can never take the
 id of a feature's pack, whether that feature is installed yet or not, and
 holders of an owner's pack are never taken for holders of a feature's; and
 one owner's pack can never take another arena's.
+
+#### `set_arena_npc_pack`
+
+Since 0.19.0. Arguments: `name`, and either `url` and `sha256`, or `url`
+`null` (and no `sha256`) to remove the arena's owner NPC pack.
+
+An owner NPC pack is a [data-only NPC pack](feature-bundle.md#npc-packs):
+a feature bundle of kind `"npcs"` with no module, whose NPC files the
+zone's NPC engine reads. Nothing in it runs code, on the zone or in
+clients, so it needs no signature: the operator's leave, `npcs` on
+`OwnerWrites`, is what allows it. An NPC pack with hooks has a module, and
+reaches an arena only as a signed feature, through the feature ops or the
+[owner feature ops](#owner-features).
+
+An arena has at most one owner NPC pack. With `url` `null`, the zone takes
+it out of the arena, if it has one. Otherwise, in order:
+
+1. the fetch, with 8 MiB (8 388 608 bytes) as its limit, the bundle limit;
+2. the bundle passes [Checking a bundle](feature-bundle.md#checking-a-bundle)
+   (`invalid_npc_pack`, with member `check`, `{"code", "where", "message"}`
+   as the check reports it, the same shape as a feature error's `check`);
+3. its `kind` is `"npcs"` and it has no module (`not_data_only`);
+4. it has no pack (`has_pack`): its NPCs' looks are ship sheets that the
+   zone's packs or the arena's [owner pack](#set_arena_pack) already serve;
+5. it resolves against the zone in scope `"arena"`, as feature-bundle's
+   [`resolve`](feature-bundle.md#operations) decides (`unmet`, with member
+   `unmet` as for the feature ops): the zone has the `npc` capability, and
+   every feature the bundle requires is installed;
+6. its `id` starts with `owner.<name>.`, `<name>` the arena's name, and has
+   more after it ([Owner pack ids](#owner-pack-ids)) (`pack_conflict`).
+
+The zone then puts it in place of any earlier owner NPC pack, in one step:
+the earlier pack's NPCs despawn and its spawners stop, and the new pack's
+spawners start. It does so at once, with players in the arena or not,
+where a new map waits until the arena is empty: NPCs enter and leave as
+players do, and nothing a player has loaded changes. The pack runs in that
+arena only, with no settings but the NPC page's standard block (it has no
+module), and its NPCs count against `[Npc] MaxPerArena` and `MaxPerZone`
+as any NPCs do ([NPC limits](npc.md#limits)). It is not a feature: it is
+not in `list_features`, and the [audit log](#audit-log), which records the
+feature ops, does not record it; the arena log does, as for every owner
+write. Result `{"arena": <name>, "npc_pack": {"id", "version", "sha256"}
+or null}`. The event's `change` is `{"what": "npc_pack", "npc_pack": <the
+same>}`.
 
 #### `arena_content`
 
@@ -1834,10 +1883,11 @@ Arguments: `name`. Result:
 | `pending_map` | The same for a pending map, or `null`. |
 | `files` | The owner files, as `add_arena_file` gives them. |
 | `pack` | The owner pack, `{"id", "version", "sha256"}`, or `null`. |
+| `npc_pack` | Since 0.19.0. The owner NPC pack, `{"id", "version", "sha256"}`, or `null`. |
 | `features` | Since 0.5.0. The arena's [owner features](#owner-features), in the order they were first installed in it, each an [owner feature entry](#owner-feature-entries). |
 
 A record whose arena does not exist yet (one that is `requested`) has no
-values, map, files, pack or features. `arena_content` works in every state of the
+values, map, files, packs or features. `arena_content` works in every state of the
 record, changes nothing and is not counted by `WritesPerMinute`.
 
 ### Owner features
@@ -2567,6 +2617,9 @@ Errors in `res` and the handshake, carried in [error objects](#error-objects):
 | `invalid_file` | A fetched map or level file fails its check. |
 | `invalid_pack` | A fetched pack fails its archive checks; `check` says how. |
 | `has_scripts` | The pack has scripts; an owner pack may not. |
+| `invalid_npc_pack` | Since 0.19.0. A fetched NPC pack fails its bundle checks; `check` says how. |
+| `not_data_only` | Since 0.19.0. The bundle is not a data-only NPC pack: it is not of kind `"npcs"`, or it has a module. |
+| `has_pack` | Since 0.19.0. The NPC pack has a pack; an owner NPC pack may not. |
 | `not_cosmetic` | The pack's manifest does not say `cosmetic = true`. |
 | `pack_conflict` | The arena lists another pack with that id, or the zone serves a different archive under that name. Since 0.8.0 also a pack id that breaks the [owner pack id](#owner-pack-ids) rule: a feature's pack that starts with `owner.`, or an owner pack that does not start with its own arena's `owner.<arena>.`. Since 0.17.0 also a feature's pack whose id the zone's own pack list has at another version ([One pack per id](#one-pack-per-id)). |
 | `no_such_file` | The arena has no owner file of that name. |
@@ -2633,11 +2686,12 @@ The vectors drive seven pure functions, so a harness needs no network.
   - `in_flight`: requests already in progress (0 when absent);
   - `request`: a `req` frame.
 
-  Result: the `res` frame. `ops` in `zone_info` is the thirty-eight ops of
+  Result: the `res` frame. `ops` in `zone_info` is the thirty-nine ops of
   this page other than the [bot ops](#bots), in the order of their
   headings (since 0.10.0 `add_arena_comod` and `remove_arena_comod` follow
-  `transfer_arena`, and since 0.16.0 the [control ops](#arena-controls)
-  follow `remove_arena_feature`), followed by `list_bots` and `set_bots` when the input has
+  `transfer_arena`, since 0.16.0 the [control ops](#arena-controls)
+  follow `remove_arena_feature`, and since 0.19.0 `set_arena_npc_pack`
+  follows `set_arena_pack`), followed by `list_bots` and `set_bots` when the input has
   `bots` (below). A `zone_info` case whose `scopes`
   include `features` also has the feature op inputs `server`, `installed`
   and `modules` below, from which the zone reports `server_api`,
@@ -2725,7 +2779,8 @@ The vectors drive seven pure functions, so a harness needs no network.
   - on each arena, `owner_files`, a list of `{"name", "data_hex"}` (default
     `[]`); `pending_map`, `{"name", "data_hex"}` or `null` (default); `packs`,
     the ids of the other packs the arena lists (default `[]`); and
-    `owner_pack`, `{"id", "version", "sha256"}` or `null` (default). An
+    `owner_pack`, `{"id", "version", "sha256"}` or `null` (default), and
+    since 0.19.0 `npc_pack`, the same (default `null`). An
     arena's `settings` are its own configuration, and its `level_files` are
     those it had before its owner files;
   - `served_packs`: archive name (`<pack_id>-<version>.zip`) → SHA-256 of the
@@ -2745,7 +2800,11 @@ The vectors drive seven pure functions, so a harness needs no network.
   `content` is what `arena_content` would answer for the arena afterwards,
   and `null` when the answer is an error from steps 1 to 5 of [Authorizing a
   request](#authorizing-a-request). `catch_up` and
-  `arena_log` cases may have `changed` events in `log`.
+  `arena_log` cases may have `changed` events in `log`. Since 0.19.0 a
+  `set_arena_npc_pack` case also has `server` and may have `installed`, as
+  for the feature ops, for its step 5; and when comparing with results
+  written before 0.19.0, a `content` without `npc_pack` compares as one
+  with `npc_pack` `null`.
 
   An [owner feature op](#owner-features) case has the inputs of both the
   feature ops and the owner writes. `policy` may also have `features_max`;
@@ -2932,6 +2991,18 @@ it can check for itself.
   configuration, or denies those keys too.
 
 ## Changes
+
+- **0.19.0** — [`set_arena_npc_pack`](#set_arena_npc_pack), an owner write
+  that puts a [data-only NPC pack](feature-bundle.md#npc-packs)
+  (feature-bundle 0.9.0) in an owner's arena, unsigned, when `OwnerWrites`
+  names the new kind `npcs`. It is checked at install: fetched within the
+  bundle limit, checked as a bundle, data-only, without a pack, resolved
+  in scope `"arena"`, and with an id under the arena's `owner.` prefix,
+  which feature ids may now not use either. It applies at once, players or
+  not. Adds the codes `invalid_npc_pack`, `not_data_only` and `has_pack`,
+  `npc_pack` in `arena_content`, and the `npc_pack` change; `zone_info`'s
+  `ops` gains the op after `set_arena_pack`. A co-mod may not use it. NPC
+  packs with hooks still reach an arena only as signed features.
 
 - **0.18.0** — A feature's pack's [look](#look-settings) (pack-format
   0.5.0): each look setting is a setting of the feature named

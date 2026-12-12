@@ -62,7 +62,8 @@ def feature_toml(fid=PACK_ID, kind="npcs", server=('npc>=1',), features=(), bann
     if module:
         t += 'module = "server/"\n'
     if pack is not None:
-        t += f'pack = {{ id = "{pack[0]}", version = "{pack[1]}", sha256 = "{pack[2]}" }}\n'
+        cos = ", cosmetic = true" if len(pack) > 3 and pack[3] else ""
+        t += f'pack = {{ id = "{pack[0]}", version = "{pack[1]}", sha256 = "{pack[2]}"{cos} }}\n'
     if kind is not None:
         t += f'kind = "{kind}"\n'
     t += "\n[requires]\n"
@@ -211,6 +212,11 @@ def build():
     res = npc_result(unhooked)
     first = next(p for p in res["problems"] if p["severity"] == "error")
     assert first["code"] == "missing_file", first
+    owner = dict({"feature.toml": feature_toml(fid=OWNER_ID, module=False)}, **npc_files())
+    check_case("data-only-owner", "A data-only pack under an arena's owner. prefix, as the zone link's "
+               "set_arena_npc_pack takes it: valid as a bundle.", L, owner,
+               {"valid": True, "feature": feature_out(fid=OWNER_ID, module=False), "module": None, "pack": None,
+                "npc_pack": npc_out(npc_result(owner), False)})
     check_case("data-only-names-hooks", "A data-only pack whose NPC names a hooks file: it can hold none, so "
                "check_npc_pack refuses it.", L, unhooked,
                dict(bad("npc_pack_invalid", first["file"], f'{first["file"]} is not a valid NPC pack file: '
@@ -300,10 +306,24 @@ def build():
                    "arena/rift.v2.lvz does not pass the zone link's check for a level file."), ["negative"])
 
 
+OWNER_ID = "owner.skyhall.rift-npcs"
+
+
+def owner_zips():
+    """More archives for the zone link's set_arena_npc_pack vectors (zone-link 0.19.0), which also fetch
+    npc-data-only-owner.feature.zip: one under the owner. prefix with a cosmetic pack."""
+    skin = (FIX.parent / "zone-link" / "example.owner-skin-1.0.0.zip").read_bytes()
+    with_pack = dict({"feature.toml": feature_toml(fid=OWNER_ID, module=False, pack=(
+        "example.owner-skin", "1.0.0", hashlib.sha256(skin).hexdigest(), True)),
+        "pack/example.owner-skin-1.0.0.zip": skin}, **npc_files())
+    return {"npc-owner-skyhall-with-pack.feature.zip": build_zip(with_pack)}
+
+
 def render():
     CASES.clear()
     ZIPS.clear()
     build()
+    ZIPS.update(owner_zips())
     doc = {"$schema": "../../schema/vectors.schema.json", "spec": "feature-bundle", "spec_version": "0.9.0",
            "description": "NPC packs in bundles (kind = \"npcs\"), mode bundles that require them, and arena/ "
                           "files (0.9.0).", "cases": CASES}
