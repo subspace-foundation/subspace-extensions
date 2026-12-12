@@ -1,7 +1,7 @@
 ---
 id: lua-client-api
 title: Lua client pack API
-version: 0.17.0
+version: 0.17.1
 status: draft
 ops: [run]
 errors: []
@@ -91,7 +91,7 @@ its listed values, is a runtime error.
 | `oss.is_wall(x, y)` | Whether the map stops a ship at a world pixel, or `nil`. |
 | `oss.bind_key(key)` | `true` if the key is now bound to the pack. |
 | `oss.bind_menu_key(key)` | `true` if the key now [opens the pack's menu](#menu-keys-and-key-capture). |
-| `oss.capture_keys(opts)` | `true` if the pack now [holds the keyboard's letters](#menu-keys-and-key-capture); `opts.edit` (since 0.17.0) asks for Enter, Delete and the arrow keys too. |
+| `oss.capture_keys(opts?)` | `true` if the pack now [holds the keyboard's letters](#menu-keys-and-key-capture); `opts.edit` (since 0.17.0) asks for Enter, Delete and the arrow keys too. |
 | `oss.release_keys()` | `true` if the pack held the capture and gave it back. |
 | `oss.read(asset)` | The text of one of the pack's [data files](#reading-the-packs-files), or `nil`. |
 | `oss.save(key, value)` | `true` if saved, `false` if over the size cap. |
@@ -1075,6 +1075,15 @@ to `"Z"`, the digits `"0"` to `"9"`, `"Backspace"` and `"Esc"` to the pack
 alone. They do not type in the chat line, run the player's macros or act as
 game keys. Every other key, flying and firing among them, works as usual.
 
+These hold for `oss.capture_keys` with or without `opts`, for every capture:
+
+- It may be called only while the client is delivering the pack's own `key`
+  or `click` input to `on_ui_event`, as for [`oss.chat_input`](#the-chat-line).
+  Called anywhere else it is a `runtime` error.
+- It returns `false`, and changes nothing, when another pack holds the
+  capture, or while a pack's [text field has focus](#focus). Calling it
+  again while holding it returns `true`.
+
 **The editing capture** (since 0.17.0). `oss.capture_keys(opts)` takes an
 optional table. With `opts.edit` `true` the pack asks for an editing capture,
 for a form the player fills in from the keyboard: on top of the keys above,
@@ -1096,13 +1105,6 @@ in flight keeps the plain capture.
 - A client implementing an earlier version ignores the argument and gives a
   plain capture, so the editing keys never arrive. A pack SHOULD keep a way
   to do everything with the keys of a plain capture (letters and digits).
-
-- It may be called only while the client is delivering the pack's own `key`
-  or `click` input to `on_ui_event`, as for [`oss.chat_input`](#the-chat-line).
-  Called anywhere else it is a `runtime` error.
-- It returns `false`, and changes nothing, when another pack holds the
-  capture, or while a pack's [text field has focus](#focus). Calling it
-  again while holding it returns `true`.
 
 The capture ends when:
 
@@ -1693,6 +1695,7 @@ effects.
 
 ## Changes
 
+- **0.17.1**: Wording only. The functions table marks `opts` optional, `oss.capture_keys(opts?)`, as the page marks optional arguments; the rules on when `oss.capture_keys` may be called and when it returns `false` are listed for every capture, not under the editing capture.
 - **0.17.0**: [The editing capture](#menu-keys-and-key-capture): `oss.capture_keys(opts)` with `opts.edit = true` also gives the pack `Enter` (and `Numpad Enter` as `Enter`), `Delete` and the four arrow keys, which then act as no game key until the capture ends; asking again widens or narrows a held capture; the `edit` member of the `capture_keys` effect. Vectors `capture-edit.json`.
 - **0.16.0**: [The game's HUD places](#the-games-hud-places): `ui.ref(name)` on the HUD context, in API 1 and API 2, with the twelve LVZ reference points and the energy bar's `half_width`; the drawing context's `refs` in tests. Vectors `ui-ref.json`.
 - **0.15.0**: [Look](#look): `oss.look()`, the `on_look` hook and `oss.variant_path`, for the look a pack declares ([pack-format 0.5.0](pack-format.md#look)); each value resolved from the player's override (settings with `player = true` only), the arena's `look.<key>`, then the default, skipping one that is not valid; the player's overrides kept on their machine and never sent. The host's `look`, and the `look_override` game step. Vectors `look.json`.
