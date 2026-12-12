@@ -74,10 +74,14 @@ MESSAGES = {
     "place_kind": '{f} names "{v}", which is a {k}, but it must be {w}.',
     "setting_type": '{f} refers to the {t} setting "{v}", but it must be {w}.',
     "setting_clash": 'The pack setting "{v}" has the name of a standard NPC setting.',
-    "needs_hooks": "{f} uses a script function, but the NPC has no hooks file.",
+    "needs_hooks": "{f} uses a script function, but its file names no hooks file.",
     "bad_weapon": '{f} "{v}" cannot be used with the pattern "{s}".',
     "missing_param": '{f} spawns "{v}" without its parameter "{s}".',
     "phase_no_end": "{f} needs until_hp, until_parts or until_ms: only the last phase may run to the end.",
+    "bad_size": '{f} "{v}" is not a size: use a whole number, or "party" with +, - or * and a whole number.',
+    "bad_banner": '{f} "{v}" is not a banner id: use <pack_id>/<key> or a bare key.',
+    "unknown_banner": '{f} "{v}" names no banner of the banner packs the pack uses.',
+    "ambiguous_banner": '{f} "{v}" is a key in more than one banner pack the pack uses ({list}): write <pack_id>/<key>.',
     # warnings
     "unknown_key": "{f} is not a key this format defines.",
     "unknown_setting": '{f} refers to the setting "{v}", which the pack does not declare.',
@@ -125,6 +129,15 @@ class Pack:
         self.budget = inp.get("npc_emit_budget", 60)
         self.places = None  # name -> kind, when places.toml is valid
         self.items = None  # item ids, when rewards.toml is valid
+        self.titles = None  # title ids, when rewards.toml is valid
+        self.looks = None  # look ids, when rewards.toml is valid
+        self.uses_banners = None  # banner pack ids, when rewards.toml is valid
+        bp = inp.get("banner_packs")
+        self.banner_packs = None if bp is None else {k: set(v) for k, v in bp.items()}
+        self.quests = sorted(
+            p[len("server/quests/"):-len(".quest.toml")] for p in self.files
+            if p.startswith("server/quests/") and p.endswith(".quest.toml") and p.count("/") == 2)
+        self.quest_data = {}
         self.npcs = sorted(
             p[len("server/npcs/"):-len(".npc.toml")] for p in self.files
             if p.startswith("server/npcs/") and p.endswith(".npc.toml") and p.count("/") == 2)
@@ -1541,6 +1554,9 @@ def check_rewards(pack: Pack, path: str):
     if out is None:
         return probs
     pack.items = {it["id"] for it in out["items"]}
+    pack.titles = {x["id"] for x in out["titles"]}
+    pack.looks = {x["id"] for x in out["looks"]}
+    pack.uses_banners = list(out["uses_banners"])
     for i, it in enumerate(out["items"]):
         if not it["cosmetic"]:
             probs.append(fl.problem("stat_item", f=f"items[{i}]"))
@@ -1630,6 +1646,13 @@ def check_pack(inp: dict):
             pack.npc_params[summary["id"]] = summary["params"]
     if "server/spawners.toml" in files:
         problems += check_spawners(pack, "server/spawners.toml")
+    from quest_check import check_quest_file
+    quests = []
+    for stem in pack.quests:
+        probs, summary = check_quest_file(pack, f"server/quests/{stem}.quest.toml")
+        problems += probs
+        if summary:
+            quests.append(summary)
     settings = [dict(s) for s in STANDARD_SETTINGS]
     for n in npcs:
         settings.append({"key": f"Prominence.{n['id']}", "type": "int", "default": n["prominence"],
@@ -1640,5 +1663,6 @@ def check_pack(inp: dict):
         "valid": not any(p["severity"] == "error" for p in problems),
         "problems": problems,
         "npcs": npcs,
+        "quests": quests,
         "settings": settings,
     }, pack

@@ -1,0 +1,922 @@
+"""Reference model for run_quest (npc 0.3.0).
+
+It runs the quest and world event files of a checked pack against a scripted world: players moving along
+keyframe tracks, and a list of things that happen (NPC events, ball and flag events, dialogue, deaths,
+signals). It reports stage changes, goals, actions, grants and the end of every attempt. Ticks are 10 ms,
+as in run_npc, and all arithmetic is whole numbers.
+"""
+
+from npc_check import OPS, TOK_RE, check_pack
+from npc_run import PPM, Places, Player, Rng, num
+from quest_check import SIZE_RE
+
+DAY = 8640000  # ticks
+PLAYER_DOS = {"set_flag", "clear_flag", "unlock", "give_xp", "give_credits", "give_item", "take_item", "standing",
+              "title", "look", "grant_banner", "record"}
+
+
+class QPlayer(Player):
+    def __init__(self, d):
+        super().__init__(d)
+        self.looks = set(d.get("looks", []))
+        self.banners = set(d.get("banners", []))
+        self.wearing = d.get("wearing", "still")
+        self.xp = 0
+        self.credits = 0
+        self.records = {}
+        self.last_end = {}  # quest -> tick its last attempt ended
+        self.done_day = {}  # quest -> day of its last completion
+        self.xp_day = {}  # (quest, action index) -> day given
+
+
+class Inst:
+    pass
+
+
+class World:
+    def __init__(self, inp):
+        result, pack = check_pack(inp)
+        if not result["valid"]:
+            raise ValueError("invalid pack")
+        self.pack = pack
+        self.places = Places(pack, inp.get("regions"))
+        seed = inp.get("seed", 0)
+        if not isinstance(seed, int) or isinstance(seed, bool) or not 0 <= seed < 1 << 64:
+            raise ValueError("seed must be an integer from 0 to 2^64 - 1")
+        self.rng = Rng(seed)
+        self.clock = inp.get("clock", 0)
+        self.scripts = dict(inp.get("scripts", {}))
+        self.players = {p["pid"]: QPlayer(p) for p in inp.get("players", [])}
+        self.world = {f: None for f in inp.get("world", [])}  # flag -> expiry tick or None
+        self.until_next = {}  # event id -> flags it clears when it next starts
+        self.script = sorted(enumerate(inp.get("script", [])), key=lambda e: (e[1]["tick"], e[0]))
+        self.quests = [pack.quest_data[q] for q in pack.quests if q in pack.quest_data]
+        self.events = []
+        self.t = 0
+        self.insts = []
+        self.npcs = []  # spawned by quests: {id, ref, inst, hp, x, y}
+        self.balls = []  # {ref, inst, carrier}
+        self.signals_next = []
+        self.world_next = []  # world flag changes, seen by triggers on the next tick
+        self.inside_prev = {}
+        self.schedule = {}
+        for q in self.quests:
+            if q["start"].get("on") == "schedule":
+                self.schedule[q["id"]] = self.next_schedule(q, 0)
+
+    # ---- helpers
+
+    def emit(self, ev, **kw):
+        e = {"tick": self.t, "ev": ev}
+        e.update(kw)
+        self.events.append(e)
+
+    def day(self):
+        return (self.clock * 100 + self.t) // DAY
+
+    def next_schedule(self, q, base):
+        s = q["start"]
+        return base + (s["every_s"] + self.rng.below(f"schedule:{q['id']}", s["jitter_s"] + 1)) * 100
+
+    def present(self):
+        return [p for pid, p in sorted(self.players.items()) if p.present]
+
+    def area_name(self, inst, v):
+        if isinstance(v, str) and v.startswith("@"):
+            return inst.regions.get(v) if inst else None
+        return v
+
+    def inside(self, name, p):
+        if name is None or name not in self.places.geo:
+            return False
+        x, y = p.pos(self.t)
+        return self.places.inside(name, x, y)
+
+    def point(self, inst, v):
+        if isinstance(v, list):
+            return v[0], v[1]
+        name = self.area_name(inst, v)
+        if name is None or name not in self.places.geo:
+            return None
+        return self.places.point(name)
+
+    def npc_index(self, inst, v):
+        """The quest NPC an @ref names in this attempt, or None."""
+        if isinstance(v, str) and v.startswith("@"):
+            return inst.npcs.get(v) if inst else None
+        return None
+
+    def npc_matches(self, inst, want, ev_npc):
+        """A trigger's npc filter against an event's npc (an index of a quest NPC, or an NPC id)."""
+        if want is None:
+            return True
+        if isinstance(want, str) and want.startswith("@"):
+            return isinstance(ev_npc, int) and ev_npc == self.npc_index(inst, want)
+        if isinstance(ev_npc, int):
+            return 0 <= ev_npc < len(self.npcs) and self.npcs[ev_npc]["id"] == want
+        return ev_npc == want
+
+    # ---- conditions
+
+    def cond(self, text, inst, p):
+        """Every atom is evaluated, left to right: chance draws do not depend on short-circuiting."""
+        if text is None:
+            return True
+        toks = TOK_RE.findall(text)
+        pos = 0
+
+        def peek():
+            return toks[pos] if pos < len(toks) else None
+
+        def take():
+            nonlocal pos
+            pos += 1
+            return toks[pos - 1]
+
+        def cmp(a, op, b):
+            return {"<": a < b, "<=": a <= b, ">": a > b, ">=": a >= b, "=": a == b, "!=": a != b}[op]
+
+        def atom():
+            t = take()
+            name, _, arg = t.partition(":")
+            if peek() in OPS:
+                op = take()
+                rhs = take()
+                if name == "quest":
+                    return cmp(self.quest_state(p, arg), op, rhs)
+                return cmp(self.number(name, arg, inst, p), op, num(rhs))
+            return self.boolean(name, arg, inst, p)
+
+        def factor():
+            if peek() == "not":
+                take()
+                return not factor()
+            if peek() == "(":
+                take()
+                v = expr()
+                take()
+                return v
+            return atom()
+
+        def term():
+            v = factor()
+            while peek() == "and":
+                take()
+                w = factor()
+                v = v and w
+            return v
+
+        def expr():
+            v = term()
+            while peek() == "or":
+                take()
+                w = term()
+                v = v or w
+            return v
+
+        return expr()
+
+    def number(self, name, arg, inst, p):
+        """A numeric atom in millionths."""
+        if name == "level":
+            return (p.level if p else 0) * PPM
+        if name == "ship":
+            return (p.ship if p else 0) * PPM
+        if name == "items":
+            return (p.items.get(arg, 0) if p else 0) * PPM
+        if name == "standing":
+            return (p.standing.get(arg, 0) if p else 0) * PPM
+        if name == "hits_taken":
+            return (inst.hits.get(p.pid, 0) if inst and p else 0) * PPM
+        if name == "deaths":
+            return (inst.deaths.get(p.pid, 0) if inst and p else 0) * PPM
+        if name == "elapsed":
+            return (self.t - inst.stage_tick) * 10000 if inst else 0
+        if name == "carried":
+            return (inst.carried.get(p.pid, 0) if inst and p else 0) * 10000
+        if name == "party":
+            return (len(inst.members) if inst else 0) * PPM
+        if name == "hour":
+            return ((self.clock + self.t // 100) // 3600 % 24) * PPM
+        if name == "team_count":
+            if arg == "arena":
+                return len([q for q in self.present() if q.alive]) * PPM
+            area = self.area_name(inst, arg)
+            return len([q for q in self.present() if q.alive and self.inside(area, q)]) * PPM
+        if name == "npc_hp":
+            i = self.npc_index(inst, arg)
+            return self.npcs[i]["hp"] if i is not None else 0
+        raise KeyError(name)
+
+    def boolean(self, name, arg, inst, p):
+        if name == "alive":
+            return bool(p and p.alive)
+        if name == "flag":
+            return bool(p and arg in p.flags)
+        if name == "title":
+            return bool(p and arg in p.titles)
+        if name == "world":
+            return arg in self.world
+        if name == "in":
+            return bool(p and self.inside(self.area_name(inst, arg), p))
+        if name == "chance":
+            qid = inst.quest["id"] if inst else "none"
+            return self.rng.below(f"chance:{qid}", 100) < int(arg)
+        if name == "script":
+            return bool(self.scripts.get(arg, False))
+        raise KeyError(name)
+
+    def quest_state(self, p, qid):
+        if not p:
+            return "none"
+        return p.quests.get(qid, "none")
+
+    # ---- the run
+
+    def run(self, ticks):
+        for t in range(ticks + 1):
+            self.t = t
+            self.tick()
+        return {"events": self.events, "players": [self.player_out(p) for _, p in sorted(self.players.items())],
+                "world": sorted(self.world)}
+
+    def player_out(self, p):
+        return {"pid": p.pid, "xp": p.xp, "credits": p.credits, "flags": sorted(p.flags),
+                "items": dict(sorted((k, v) for k, v in p.items.items() if v)),
+                "standing": dict(sorted(p.standing.items())), "titles": sorted(p.titles),
+                "looks": sorted(p.looks), "banners": sorted(p.banners), "wearing": p.wearing,
+                "records": dict(sorted(p.records.items())), "quests": dict(sorted(p.quests.items()))}
+
+    def tick(self):
+        t = self.t
+        evs = [{"on": "signal", "name": n} for n in self.signals_next] + self.world_next
+        self.signals_next = []
+        self.world_next = []
+        # 1. the script
+        for _, s in [e for e in self.script if e[1]["tick"] == t]:
+            evs += self.script_entry(s)
+        # 2. world flags that expire
+        for f, until in sorted(self.world.items()):
+            if until is not None and t >= until:
+                self.clear_world(f)
+        # 3. entering and leaving areas
+        evs += self.area_events()
+        # 4. starts
+        self.starts(evs)
+        # 5. running attempts, in start order
+        for inst in list(self.insts):
+            if not inst.done:
+                self.step(inst, evs)
+        self.insts = [i for i in self.insts if not i.done]
+
+    def area_events(self):
+        names = set()
+        for q in self.quests:
+            for trig in all_triggers(q):
+                if trig["on"] in ("enter", "leave"):
+                    names.add(trig["region"])
+                if trig["on"] == "gate":
+                    names.update(trig["gates"])
+        for inst in self.insts:
+            names.update(v for v in inst.regions.values())
+        out = []
+        for p in self.present():
+            for name in sorted(n for n in names if isinstance(n, str) and not n.startswith("@")):
+                now = p.alive and self.inside(name, p)
+                key = (p.pid, name)
+                was = self.inside_prev.get(key, False)
+                if now != was:
+                    out.append({"on": "enter" if now else "leave", "pid": p.pid, "region": name})
+                self.inside_prev[key] = now
+        return out
+
+    def script_entry(self, s):
+        do = s["ev"]
+        p = self.players.get(s.get("pid"))
+        if do == "death" and p:
+            p.alive = False
+        elif do == "respawn" and p:
+            p.alive = True
+            return []
+        elif do == "leave_arena" and p:
+            p.present = False
+            for inst in self.insts:
+                if p.pid in inst.members:
+                    self.drop_member(inst, p.pid, "left")
+            return []
+        elif do == "enter_arena" and p:
+            p.present = True
+            return []
+        elif do == "ship_change" and p:
+            p.ship = s["ship"]
+        elif do == "npc_hp":
+            i = s["npc"]
+            if isinstance(i, int) and 0 <= i < len(self.npcs):
+                old = self.npcs[i]["hp"]
+                self.npcs[i]["hp"] = num(str(s["hp"]))
+                return [dict(s, on="npc_hp", old=old, new=self.npcs[i]["hp"])]
+            return []
+        elif do == "npc_move":
+            i = s["npc"]
+            if isinstance(i, int) and 0 <= i < len(self.npcs):
+                self.npcs[i]["x"], self.npcs[i]["y"] = s["x"], s["y"]
+            return []
+        elif do in ("ball_carry", "flag_pickup"):
+            b = s.get("ball", s.get("flag"))
+            if isinstance(b, int) and 0 <= b < len(self.balls):
+                self.balls[b]["carrier"] = s["pid"]
+        elif do in ("ball_drop", "flag_drop", "ball_goal"):
+            b = s.get("ball", s.get("flag"))
+            if isinstance(b, int) and 0 <= b < len(self.balls):
+                self.balls[b]["carrier"] = None
+        elif do == "signal":
+            pass
+        elif do == "world":
+            f = s["flag"]
+            if s.get("set", True):
+                self.set_world(f, None)
+            else:
+                self.clear_world(f)
+            return []
+        return [dict(s, on=do)]
+
+    def set_world(self, f, until):
+        was = f in self.world
+        self.world[f] = until
+        if not was:
+            self.emit("world", flag=f, set=True)
+            self.world_next.append({"on": "world", "flag": f, "set": True})
+
+    def clear_world(self, f):
+        if f in self.world:
+            del self.world[f]
+            self.emit("world", flag=f, set=False)
+            self.world_next.append({"on": "world", "flag": f, "set": False})
+
+    # ---- starting
+
+    def starts(self, evs):
+        for q in self.quests:
+            s = q["start"]
+            if "talk" in s:
+                for e in evs:
+                    if e["on"] == "talk" and e.get("npc") == s["talk"] and e.get("node") == s["node"]:
+                        self.try_start(q, self.players.get(e.get("pid")), e)
+                for e in evs:
+                    if e["on"] == "start_quest" and e.get("quest") == q["id"]:
+                        self.try_start(q, self.players.get(e.get("pid")), e)
+                continue
+            if s["on"] == "schedule":
+                if self.t == self.schedule[q["id"]]:
+                    self.schedule[q["id"]] = self.next_schedule(q, self.t)
+                    self.try_start(q, None, None)
+                continue
+            for e in evs:
+                if self.matches(None, s, e, start=True):
+                    p = self.players.get(e.get("pid"))
+                    if q["auto_join"] and p is None:
+                        for each in self.present():
+                            if each.alive:
+                                self.try_start(q, each, e)
+                    else:
+                        self.try_start(q, p, e)
+            for e in evs:
+                if e["on"] == "start_quest" and e.get("quest") == q["id"]:
+                    self.try_start(q, self.players.get(e.get("pid")), e)
+
+    def refuse(self, q, p, why):
+        self.emit("refused", quest=q["id"], pid=p.pid if p else None, why=why)
+
+    def try_start(self, q, p, e, by_action=None):
+        qid = q["id"]
+        running = [i for i in self.insts if i.quest["id"] == qid and not i.done]
+        if q["kind"] == "event":
+            if running:
+                return self.refuse(q, p, "running")
+        else:
+            if p is None or not p.present:
+                return
+            if any(p.pid in i.members for i in running):
+                return self.refuse(q, p, "active")
+            if len(running) >= 2:
+                return self.refuse(q, p, "limit")
+            if q["repeat"] == "never" and p.quests.get(qid) == "done":
+                return self.refuse(q, p, "repeat")
+            if q["repeat"] == "daily" and p.done_day.get(qid) == self.day():
+                return self.refuse(q, p, "repeat")
+            last = p.last_end.get(qid)
+            if last is not None and self.t < last + q["cooldown_s"] * 100:
+                return self.refuse(q, p, "cooldown")
+        inst = Inst()
+        inst.quest = q
+        inst.i = len([1 for e in self.events if e["ev"] == "start"])
+        inst.npcs, inst.balls, inst.regions = {}, {}, {}
+        inst.done = False
+        inst.hits, inst.deaths, inst.carried = {}, {}, {}
+        inst.timers = {}
+        inst.start_tick = self.t
+        inst.leader = p.pid if p else None
+        s = q["start"]
+        if s.get("on") == "schedule" and s.get("pick_region"):
+            pick = s["pick_region"][self.rng.below(f"pick:{qid}", len(s["pick_region"]))]
+            if s.get("ref"):
+                inst.regions["@" + s["ref"]] = pick
+            inst.anchor = pick
+        elif s.get("on") in ("enter", "leave", "hold") and isinstance(s.get("region"), str):
+            inst.anchor = s["region"]
+        else:
+            inst.anchor = None
+        if not self.cond(q["requires"], inst, p):
+            return self.refuse(q, p, "requires")
+        inst.members = self.choose_members(q, inst, p)
+        if q["kind"] == "quest" and not inst.members:
+            return
+        for f in self.until_next.pop(qid, []):
+            self.clear_world(f)
+        self.insts.append(inst)
+        for pid in inst.members:
+            self.players[pid].quests[qid] = "active"
+        self.emit("start", quest=qid, inst=inst.i, pids=list(inst.members),
+                  **({"region": inst.anchor} if inst.anchor and s.get("on") == "schedule" else {}))
+        self.enter_stage(inst, 0)
+
+    def choose_members(self, q, inst, p):
+        who = q["who"]
+        if who == "solo":
+            return [p.pid] if p else []
+        if who == "arena":
+            return [x.pid for x in self.present()]
+        if who == "party":
+            ox, oy = p.pos(self.t)
+            r2 = q["join_range"] ** 2
+            mates = [x.pid for x in self.present() if x.pid != p.pid and x.alive and x.freq == p.freq
+                     and (x.pos(self.t)[0] - ox) ** 2 + (x.pos(self.t)[1] - oy) ** 2 <= r2]
+            return [p.pid] + mates[:q["party_max"] - 1]
+        # nearby
+        return [x.pid for x in self.present() if x.alive and self.near_anchor(q, inst, x)]
+
+    def near_anchor(self, q, inst, x):
+        if inst.anchor is None:
+            return True
+        if self.inside(inst.anchor, x):
+            return True
+        cx, cy = self.places.point(inst.anchor)
+        px, py = x.pos(self.t)
+        return (px - cx) ** 2 + (py - cy) ** 2 <= q["join_range"] ** 2
+
+    def drop_member(self, inst, pid, why):
+        if pid not in inst.members:
+            return
+        inst.members.remove(pid)
+        self.emit("leave", inst=inst.i, pid=pid, why=why)
+        p = self.players[pid]
+        if p.quests.get(inst.quest["id"]) == "active":
+            p.quests[inst.quest["id"]] = "failed"
+            p.last_end[inst.quest["id"]] = self.t
+        if not inst.members and inst.quest["kind"] == "quest":
+            self.end(inst, False, "", True)
+
+    # ---- stages
+
+    def enter_stage(self, inst, idx):
+        st = inst.quest["stage"][idx]
+        inst.stage = idx
+        inst.stage_tick = self.t
+        inst.goals = {g["id"]: {"n": 0, "per": {}, "met": False} for g in st["goals"]}
+        inst.trig = {}  # per-trigger state: hold progress, gates, near, carry-to, elapsed fired
+        inst.timers = {}
+        self.emit("stage", inst=inst.i, stage=st["id"])
+        self.run_actions(inst, st["on_enter"], None)
+
+    def step(self, inst, evs):
+        q = inst.quest
+        t = self.t
+        # people who come near a nearby event join it
+        if q["who"] == "nearby":
+            for x in self.present():
+                if x.alive and x.pid not in inst.members and self.near_anchor(q, inst, x):
+                    inst.members.append(x.pid)
+                    x.quests[q["id"]] = "active"
+                    self.emit("join", inst=inst.i, pid=x.pid)
+        # carrying time, deaths and hits for this attempt
+        for b in self.balls:
+            if b["carrier"] in inst.members:
+                inst.carried[b["carrier"]] = inst.carried.get(b["carrier"], 0) + 1
+        for e in evs:
+            if e.get("pid") in inst.members:
+                if e["on"] == "hit_taken":
+                    inst.hits[e["pid"]] = inst.hits.get(e["pid"], 0) + 1
+                if e["on"] == "death":
+                    inst.deaths[e["pid"]] = inst.deaths.get(e["pid"], 0) + 1
+        # timers
+        own = []
+        for name, (at, every) in sorted(inst.timers.items()):
+            if t == at:
+                own.append({"on": "timer", "name": name})
+                if every:
+                    inst.timers[name] = (at + every, every)
+                else:
+                    del inst.timers[name]
+        own.append({"on": "_tick"})
+        stage = inst.stage
+        for e in evs + own:
+            if inst.done or inst.stage != stage:
+                break
+            self.handle(inst, e)
+        if not inst.done and q["time_limit"] and t - inst.start_tick >= q["time_limit"] * 100:
+            self.end(inst, False, "", False, why="time")
+
+    def handle(self, inst, e):
+        st = inst.quest["stage"][inst.stage]
+        stage = inst.stage
+        for i, r in enumerate(st["rules"]):
+            if inst.done or inst.stage != stage:
+                return
+            for pid in self.fires(inst, ("rule", i), r, e):
+                if inst.done or inst.stage != stage:
+                    return
+                p = self.players.get(pid) if pid is not None else self.leader(inst)
+                if self.cond(r["if"], inst, p):
+                    self.run_actions(inst, r["do"], pid)
+        met_now = []
+        for g in st["goals"]:
+            if inst.done or inst.stage != stage:
+                return
+            gs = inst.goals[g["id"]]
+            if gs["met"]:
+                continue
+            for pid in self.fires(inst, ("goal", g["id"]), g, e):
+                if g["within"] is not None and self.t - inst.stage_tick > g["within"] * 100:
+                    break
+                p = self.players.get(pid) if pid is not None else self.leader(inst)
+                if not self.cond(g["if"], inst, p):
+                    continue
+                if g["together"]:
+                    for who in ([pid] if pid is not None else list(inst.members)):
+                        gs["per"][who] = gs["per"].get(who, 0) + 1
+                    met = all(gs["per"].get(m, 0) >= g["count"] for m in inst.members)
+                else:
+                    gs["n"] += 1
+                    met = gs["n"] >= g["count"]
+                self.emit("goal", inst=inst.i, goal=g["id"], pid=pid,
+                          count=gs["n"] if not g["together"] else gs["per"].get(pid, 0), met=met,
+                          **({"hidden": True} if g["hidden"] else {}),
+                          **({"optional": True} if g["optional"] else {}))
+                if met:
+                    gs["met"] = True
+                    met_now.append(g["id"])
+                    rw = (inst.quest["rewards"] or {}).get("on_goal", {}).get(g["id"])
+                    if rw:
+                        self.run_actions(inst, rw, None)
+                    break
+        # every goal has seen the event; then the stage may end, by the first goal met on it
+        if met_now and not inst.done and inst.stage == stage:
+            self.check_stage_end(inst, met_now)
+
+    def leader(self, inst):
+        if inst.leader is not None and inst.leader in inst.members:
+            return self.players[inst.leader]
+        return self.players[inst.members[0]] if inst.members else None
+
+    def check_stage_end(self, inst, met_now):
+        st = inst.quest["stage"][inst.stage]
+        need = [g for g in st["goals"] if not g["optional"]]
+        if not need:
+            return
+        met = [inst.goals[g["id"]]["met"] for g in need]
+        by = next((g["id"] for g in need if g["id"] in met_now), None)
+        if by is not None and ((st["need"] == "all" and all(met)) or (st["need"] == "any" and any(met))):
+            if st["branch"] and by in st["branch"]:
+                return self.goto(inst, st["branch"][by])
+            if st["next"]:
+                return self.goto(inst, st["next"])
+            self.end(inst, True, "", False)
+
+    def goto(self, inst, sid):
+        idx = [s["id"] for s in inst.quest["stage"]].index(sid)
+        self.enter_stage(inst, idx)
+
+    # ---- triggers
+
+    def matches(self, inst, trig, e, start=False):
+        """Whether one event fires a trigger with no state of its own; the player it is for is e's pid."""
+        on = trig["on"]
+        if e["on"] != on:
+            return False
+        if on in ("enter", "leave"):
+            return e["region"] == self.area_name(inst, trig["region"])
+        if on in ("ball_carry", "ball_goal"):
+            want = trig.get("ball")
+            return want is None or (inst is not None and e.get("ball") == inst.balls.get(want))
+        if on in ("flag_pickup", "flag_drop"):
+            want = trig.get("flag")
+            if want is not None and (inst is None or e.get("flag") != inst.balls.get(want)):
+                return False
+            if trig.get("at"):
+                p = self.players.get(e.get("pid"))
+                return bool(p and self.inside(self.area_name(inst, trig["at"]), p))
+            return True
+        if on == "prize":
+            return trig.get("kind") is None or e.get("kind") == trig["kind"]
+        if on in ("attach", "hit_taken", "death"):
+            return True
+        if on == "kill":
+            return trig.get("npc") is None or self.npc_matches(inst, trig["npc"], e.get("npc"))
+        if on == "ship_change":
+            return trig.get("ship") is None or e.get("ship") == trig["ship"]
+        if on == "npc_arrive":
+            return self.npc_matches(inst, trig["npc"], e.get("npc")) and e.get("at") == self.area_name(inst, trig["at"])
+        if on == "npc_hp":
+            if not self.npc_matches(inst, trig["npc"], e.get("npc")):
+                return False
+            if trig["below"] is not None:
+                x = num(str(trig["below"]))
+                return e["old"] >= x > e["new"]
+            x = num(str(trig["above"]))
+            return e["old"] <= x < e["new"]
+        if on == "npc_death":
+            return self.npc_matches(inst, trig["npc"], e.get("npc"))
+        if on == "npc_phase":
+            return self.npc_matches(inst, trig["npc"], e.get("npc")) and e.get("phase") == trig["phase"]
+        if on == "npc_state":
+            return self.npc_matches(inst, trig["npc"], e.get("npc")) and e.get("state") == trig["state"]
+        if on == "talk":
+            return e.get("npc") == trig["npc"] and e.get("node") == trig["node"]
+        if on == "choice":
+            return e.get("npc") == trig["npc"] and e.get("node") == trig["node"] and e.get("option") == trig["option"]
+        if on == "timer":
+            return e.get("name") == trig["name"]
+        if on == "world":
+            return e.get("flag") == trig["flag"] and e.get("set") == trig["set"]
+        if on == "signal":
+            return e.get("name") == trig["name"]
+        return False
+
+    def fires(self, inst, key, trig, e):
+        """The players (or None, for a trigger with none) a trigger fires for on this event."""
+        on = trig["on"]
+        st = inst.trig.setdefault(key, {})
+        if on == "gate":
+            if e["on"] != "enter" or e.get("pid") not in inst.members:
+                return []
+            gates = [self.area_name(inst, g) for g in trig["gates"]]
+            n = st.get(e["pid"], 0)
+            if n < len(gates) and e["region"] == gates[n]:
+                n += 1
+                st[e["pid"]] = n
+                if n == len(gates):
+                    st[e["pid"]] = 0
+                    return [e["pid"]]
+            return []
+        if on == "hold":
+            if e["on"] != "_tick" or st.get("fired"):
+                return []
+            area = self.area_name(inst, trig["region"])
+            here = any(self.players[m].alive and self.inside(area, self.players[m]) for m in inst.members)
+            if here:
+                st["n"] = st.get("n", 0) + 1
+            elif not trig["total"]:
+                st["n"] = 0
+            if st.get("n", 0) >= trig["seconds"] * 100:
+                st["fired"] = True
+                return [None]
+            return []
+        if on == "near":
+            if e["on"] != "_tick":
+                return []
+            if trig.get("npc") is not None:
+                i = self.npc_index(inst, trig["npc"])
+                c = (self.npcs[i]["x"], self.npcs[i]["y"]) if i is not None else None
+            else:
+                c = self.point(inst, trig["at"])
+            out = []
+            for m in inst.members:
+                p = self.players[m]
+                px, py = p.pos(self.t)
+                now = c is not None and p.alive and (px - c[0]) ** 2 + (py - c[1]) ** 2 <= trig["radius"] ** 2
+                if now and not st.get(m):
+                    out.append(m)
+                st[m] = now
+            return out
+        if on == "elapsed":
+            if e["on"] == "_tick" and self.t - inst.stage_tick == trig["seconds"] * 100:
+                return [None]
+            return []
+        if on == "ball_carry" and trig.get("to") is not None:
+            if e["on"] != "_tick":
+                return []
+            want = inst.balls.get(trig["ball"]) if trig.get("ball") else None
+            area = self.area_name(inst, trig["to"])
+            out = []
+            for bi, b in enumerate(self.balls):
+                if want is not None and bi != want:
+                    continue
+                c = b["carrier"]
+                now = c in inst.members and self.inside(area, self.players[c])
+                if now and not st.get(bi):
+                    out.append(c)
+                st[bi] = now
+            return out
+        if e["on"] == "_tick" or not self.matches(inst, trig, e):
+            return []
+        pid = e.get("pid")
+        if pid is not None:
+            return [pid] if pid in inst.members else []
+        return [None]
+
+    # ---- actions
+
+    def run_actions(self, inst, actions, pid):
+        """Runs actions in order; a flow action (stage, complete, fail) ends the list."""
+        for i, a in enumerate(actions):
+            if inst.done:
+                return
+            do = a["do"]
+            if do == "stage":
+                self.emit("action", inst=inst.i, do="stage", to=a["to"])
+                return self.goto(inst, a["to"])
+            if do == "complete":
+                return self.end(inst, True, "", False)
+            if do == "fail":
+                return self.end(inst, False, a["text"], a["silent"])
+            self.action(inst, a, i, pid)
+
+    def targets(self, inst):
+        return list(inst.members)
+
+    def action(self, inst, a, i, pid):
+        do = a["do"]
+        q = inst.quest
+        if do in PLAYER_DOS:
+            for m in self.targets(inst):
+                self.player_action(inst, a, i, self.players[m])
+            return
+        kw = {k: v for k, v in a.items() if v is not None and k != "do"}
+        if do == "spawn":
+            idx = self.spawn_npc(inst, a["npc"], a["at"], a.get("ref"))
+            kw["index"] = idx
+        elif do == "spawn_group":
+            n = self.size(inst, a["size"])
+            kw["size"] = n
+            kw["index"] = [self.spawn_npc(inst, a["npc"], a["at"], None) for _ in range(n)]
+        elif do in ("despawn", "npc_path", "npc_state", "bark", "npc_attitude"):
+            if isinstance(a.get("npc"), str) and a["npc"].startswith("@"):
+                kw["index"] = self.npc_index(inst, a["npc"])
+        elif do in ("spawn_ball", "spawn_flag"):
+            self.balls.append({"ref": a.get("ref"), "inst": inst.i, "carrier": None})
+            idx = len(self.balls) - 1
+            if a.get("ref"):
+                inst.balls["@" + a["ref"]] = idx
+            kw["index"] = idx
+        elif do == "world_flag":
+            if a["set"]:
+                self.set_world(a["flag"], self.t + a["for"] * 100 if a.get("for") else None)
+                if a.get("until") == "next_event":
+                    self.until_next.setdefault(q["id"], []).append(a["flag"])
+            else:
+                self.clear_world(a["flag"])
+        elif do == "timer":
+            if a["stop"]:
+                inst.timers.pop(a["name"], None)
+            else:
+                inst.timers[a["name"]] = (self.t + a["s"] * 100, a["s"] * 100 if a["repeat"] else 0)
+        elif do == "signal":
+            self.signals_next.append(a["name"])
+        elif do == "start":
+            other = next((x for x in self.quests if x["id"] == a["quest"]), None)
+            self.emit("action", inst=inst.i, do=do, **kw)
+            if other:
+                for m in list(inst.members):
+                    self.try_start(other, self.players[m], None)
+            return
+        elif do in ("banner", "message", "bark"):
+            kw["text"] = self.subst(kw["text"], inst)
+        for key in ("at", "to"):
+            if isinstance(kw.get(key), str) and kw[key].startswith("@") and kw[key] in inst.regions:
+                kw[key] = inst.regions[kw[key]]
+        self.emit("action", inst=inst.i, do=do, **kw)
+
+    def subst(self, text, inst):
+        names = ", ".join(self.players[m].name for m in inst.members)
+        return text.replace("$player", names)
+
+    def size(self, inst, v):
+        if isinstance(v, int):
+            return v
+        m = SIZE_RE.match(v.strip())
+        n = len(inst.members)
+        if m.group(2):
+            k = int(m.group(3))
+            n = {"+": n + k, "-": n - k, "*": n * k}[m.group(2)]
+        return max(1, min(16, n))
+
+    def spawn_npc(self, inst, nid, at, ref):
+        pt = self.point(inst, at) or (0, 0)
+        self.npcs.append({"id": nid, "ref": ref, "inst": inst.i, "hp": PPM, "x": pt[0], "y": pt[1]})
+        idx = len(self.npcs) - 1
+        if ref:
+            inst.npcs["@" + ref] = idx
+        return idx
+
+    def player_action(self, inst, a, i, p):
+        do = a["do"]
+        q = inst.quest
+        if do in ("set_flag", "unlock"):
+            if a["flag"] not in p.flags:
+                p.flags.add(a["flag"])
+                self.emit("flag", pid=p.pid, flag=a["flag"], set=True)
+        elif do == "clear_flag":
+            if a["flag"] in p.flags:
+                p.flags.discard(a["flag"])
+                self.emit("flag", pid=p.pid, flag=a["flag"], set=False)
+        elif do == "give_xp":
+            if a["once_per_day"]:
+                key = (q["id"], i)
+                if p.xp_day.get(key) == self.day():
+                    return
+                p.xp_day[key] = self.day()
+            p.xp += a["amount"]
+            self.emit("xp", pid=p.pid, amount=a["amount"], quest=q["id"])
+        elif do == "give_credits":
+            p.credits += a["amount"]
+            self.emit("credits", pid=p.pid, amount=a["amount"], quest=q["id"])
+        elif do in ("give_item", "take_item"):
+            have = p.items.get(a["item"], 0)
+            n = a["count"] if do == "give_item" else -min(have, a["count"])
+            p.items[a["item"]] = have + n
+            self.emit("item", pid=p.pid, item=a["item"], count=n)
+        elif do == "standing":
+            v = max(-1000, min(1000, p.standing.get(a["faction"], 0) + a["amount"]))
+            p.standing[a["faction"]] = v
+            self.emit("standing", pid=p.pid, faction=a["faction"], amount=a["amount"], value=v)
+        elif do == "title":
+            self.grant(p, "title", a["id"])
+            if a.get("banner"):
+                self.grant(p, "banner", self.banner_id(a["banner"]))
+        elif do == "look":
+            self.grant(p, "skin", a["id"])
+        elif do == "grant_banner":
+            self.grant(p, "banner", self.banner_id(a["banner"]))
+        elif do == "record":
+            v = (self.t - inst.start_tick) * 10
+            best = p.records.get(a["board"])
+            if best is None or v < best:
+                p.records[a["board"]] = v
+            self.emit("record", pid=p.pid, board=a["board"], ms=v, best=p.records[a["board"]])
+
+    def banner_id(self, v):
+        if "/" in v:
+            return v
+        known = self.pack.banner_packs or {}
+        having = [x for x in (self.pack.uses_banners or []) if v in known.get(x, ())]
+        return f"{having[0]}/{v}" if len(having) == 1 else v
+
+    def grant(self, p, kind, item):
+        pool = {"title": p.titles, "skin": p.looks, "banner": p.banners}[kind]
+        if item in pool:
+            return
+        pool.add(item)
+        kw = {}
+        if kind == "banner" and p.wearing == "still":
+            p.wearing = item
+            kw["worn"] = True
+        self.emit("grant", pid=p.pid, kind=kind, item=item, **kw)
+
+    def end(self, inst, ok, text, silent, why=None):
+        if inst.done:
+            return
+        q = inst.quest
+        if ok:
+            self.emit("complete", inst=inst.i, quest=q["id"], pids=list(inst.members))
+            rw = (q["rewards"] or {}).get("on_complete", [])
+            inst_members = list(inst.members)
+            self.run_actions(inst, [a for a in rw if a["do"] not in ("stage", "complete", "fail")], None)
+            for m in inst_members:
+                self.players[m].quests[q["id"]] = "done"
+                self.players[m].done_day[q["id"]] = self.day()
+                self.players[m].last_end[q["id"]] = self.t
+        else:
+            kw = {"why": why} if why else {}
+            if text and not silent:
+                kw["text"] = self.subst(text, inst)
+            if silent:
+                kw["silent"] = True
+            self.emit("fail", inst=inst.i, quest=q["id"], pids=list(inst.members), **kw)
+            for m in inst.members:
+                self.players[m].quests[q["id"]] = "failed"
+                self.players[m].last_end[q["id"]] = self.t
+        inst.done = True
+
+
+def all_triggers(q):
+    s = q["start"]
+    if "on" in s:
+        yield s
+    for st in q["stage"]:
+        yield from st["rules"]
+        yield from st["goals"]
+
+
+def run_quest(inp):
+    w = World(inp)
+    return w.run(inp.get("ticks", 0))

@@ -16,10 +16,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from npc_check import check_npc_pack  # noqa: E402
 from npc_run import run_npc  # noqa: E402
+from quest_run import run_quest  # noqa: E402
+from gen_quest_cases import build_quests  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
 OUT = REPO / "conformance" / "vectors" / "npc"
-SPEC_VERSION = "0.2.0"
+SPEC_VERSION = "0.3.0"
 
 # ---------------------------------------------------------------- example packs
 
@@ -1092,6 +1094,14 @@ def run_case(file, cid, description, section, inp, check=None):
                                        "op": "run_npc", "input": inp, "expect": {"ok": out}})
 
 
+def quest_run_case(file, cid, description, section, inp, check=None):
+    out = run_quest(inp)
+    if check:
+        assert check(out), f"{cid}: check failed: {json.dumps(out)[:4000]}"
+    FILES.setdefault(file, []).append({"id": cid, "description": description, "section": section,
+                                       "op": "run_quest", "input": inp, "expect": {"ok": out}})
+
+
 def evs(out, ev, **kw):
     return [e for e in out["events"] if e["ev"] == ev and all(e.get(k) == v for k, v in kw.items())]
 
@@ -1476,6 +1486,8 @@ DESCRIPTIONS = {
     "run-dialogue": "run_npc: dialogue walks, conditions, stale and refused picks.",
     "run-rewards": "run_npc: kill XP and personal loot rolls.",
     "run-extensions": "run_npc: script behaviours, patterns and conditions, emit budgets and the NPC limit.",
+    "run-quests": "run_quest: the five example quests and world events, played through.",
+    "run-quest-parts": "run_quest: triggers, goal modifiers, timers, world flags and lasting results one by one.",
     "run-numbers": "run_npc: exact rounding, the seed's range and inclusive bounds.",
     "run-encounters": "run_npc: encounters (engage, wipe, reset, defeat, respawn, late join), spawners and the "
                       "example boss.",
@@ -1486,6 +1498,7 @@ def render():
     FILES.clear()
     build()
     build_run()
+    build_quests(case, quest_run_case, DOCK_FILES)
     out = {}
     for name, cases in FILES.items():
         doc = {"$schema": "../../schema/vectors.schema.json", "spec": "npc", "spec_version": SPEC_VERSION,

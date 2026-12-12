@@ -1,7 +1,7 @@
 {
   "$schema": "../../schema/vectors.schema.json",
   "spec": "npc",
-  "spec_version": "0.2.0",
+  "spec_version": "0.3.0",
   "description": "check_npc_pack on whole example packs.",
   "cases": [
     {
@@ -76,6 +76,7 @@
               ]
             }
           ],
+          "quests": [],
           "settings": [
             {
               "key": "Difficulty",
@@ -228,6 +229,7 @@
               "settings": []
             }
           ],
+          "quests": [],
           "settings": [
             {
               "key": "Difficulty",
@@ -366,6 +368,7 @@
               ]
             }
           ],
+          "quests": [],
           "settings": [
             {
               "key": "Difficulty",
@@ -460,6 +463,7 @@
           "valid": true,
           "problems": [],
           "npcs": [],
+          "quests": [],
           "settings": [
             {
               "key": "Difficulty",
@@ -553,6 +557,7 @@
               "settings": []
             }
           ],
+          "quests": [],
           "settings": [
             {
               "key": "Difficulty",
@@ -693,6 +698,7 @@
               ]
             }
           ],
+          "quests": [],
           "settings": [
             {
               "key": "Difficulty",
@@ -790,6 +796,408 @@
             },
             {
               "key": "Enabled.vesper",
+              "type": "bool",
+              "default": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "example-quests",
+      "description": "The example quest pack: The Needle, Dance with the Warden, Contraband and Rift Surge, with the NPCs, places and rewards they use, checks clean.",
+      "section": "quest-files",
+      "op": "check_npc_pack",
+      "input": {
+        "files": {
+          "server/places.toml": "[circle]\nwreck_hold = { x = 2000, y = 2000, r = 80 }\nfence = { x = 2000, y = 600, r = 120 }\nsurge_a = { x = 9000, y = 3000, r = 300 }\nsurge_b = { x = 10000, y = 4000, r = 300 }\nsurge_c = { x = 11000, y = 3000, r = 300 }\nvault = { x = 10000, y = 2000, r = 100 }\nn1 = { x = 5100, y = 5000, r = 60 }\nn2 = { x = 5300, y = 5000, r = 60 }\nn3 = { x = 5500, y = 5000, r = 60 }\nn4 = { x = 5700, y = 5000, r = 60 }\nn5 = { x = 5900, y = 5000, r = 60 }\nn6 = { x = 6100, y = 5000, r = 60 }\nn7 = { x = 6300, y = 5000, r = 60 }\nn8 = { x = 6500, y = 5000, r = 60 }\n\n[path]\nloop = [[9800, 2000], [10200, 2000], [10000, 2300]]\n\n[rect]\nneedle_start = { x = 4800, y = 4900, w = 150, h = 200 }\n",
+          "server/rewards.toml": "titles = [\n  { id = \"untouched\", text = \"Untouched\" },\n  { id = \"threader\", text = \"Threader\" },\n]\nlooks = [\n  { id = \"needle\", name = \"Needle\", sheet = \"sheets/needle.png\", ships = [1, 2, 3] },\n]\nitems = [\n  { id = \"gem\", name = \"Rift Gem\" },\n]\n",
+          "server/loot/surge.toml": "drops = [ { points = 200 }, { credits = 50, chance = 0.5 } ]\n",
+          "server/npcs/smuggler.npc.toml": "format = 1\nid = \"smuggler\"\nname = \"Wreck Smuggler\"\nattitude = \"friendly\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n[dialogue]\nstart = \"job\"\nnode = [\n  { id = \"job\", text = \"Quiet, pilot. A crate needs moving, and nobody asks what is in it.\", options = [ { text = \"I'll carry it.\", do = \"start_quest\", arg = \"contraband\" }, { text = \"Not my business.\", do = \"end\" } ] },\n]\n",
+          "server/npcs/harbourmaster.npc.toml": "format = 1\nid = \"harbourmaster\"\nname = \"Harbourmaster\"\nattitude = \"friendly\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n[dialogue]\nstart = \"root\"\nnode = [\n  { id = \"root\", text = \"The harbour never sleeps.\", options = [ { text = \"About that crate.\", go = \"crate_offer\" }, { text = \"Goodbye.\", do = \"end\" } ] },\n  { id = \"crate_offer\", text = \"Hand that crate to me and the dock will remember it.\", options = [ { text = \"It's yours.\", do = \"end\" }, { text = \"No deal.\", do = \"end\" } ] },\n]\n",
+          "server/npcs/vesper.npc.toml": "format = 1\nid = \"vesper\"\nname = \"Vesper\"\nattitude = \"hostile\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n",
+          "server/npcs/rift-sentinel.npc.toml": "format = 1\nid = \"rift-sentinel\"\nname = \"Rift Sentinel\"\nattitude = \"hostile\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n",
+          "server/npcs/rift-spawn.npc.toml": "format = 1\nid = \"rift-spawn\"\nname = \"Rift Spawn\"\nattitude = \"hostile\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n",
+          "server/npcs/rift-turret.npc.toml": "format = 1\nid = \"rift-turret\"\nname = \"Rift Turret\"\nattitude = \"hostile\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n",
+          "server/quests/contraband.quest.toml": "format = 1\nid = \"contraband\"\nname = \"Contraband\"\nkind = \"quest\"\nwho = \"solo\"\nstart = { talk = \"smuggler\", node = \"job\" }\nrequires = \"not flag:contraband_done\"\nrepeat = \"never\"\n\n[[stage]]\nid = \"pickup\"\ntext = \"Take the sealed crate from the wreck.\"\non_enter = [ { do = \"spawn_ball\", at = \"wreck_hold\", ref = \"crate\", lvz = \"crate_skin\" } ]\ngoals = [ { id = \"got\", on = \"ball_carry\", ball = \"@crate\", text = \"Pick up the crate\" } ]\nnext = \"run\"\n\n[[stage]]\nid = \"run\"\ntext = \"Carry the crate to the buyer at the north buoy. Patrols will try to stop you.\"\non_enter = [ { do = \"npc_attitude\", faction = \"patrol\", attitude = \"hostile\", to = \"player\", for = 300 } ]\nrules = [\n  { on = \"talk\", npc = \"harbourmaster\", node = \"crate_offer\", if = \"carried > 0\", do = [{ do = \"stage\", to = \"choice\" }] },\n  { on = \"ball_goal\", ball = \"@crate\", do = [{ do = \"fail\", text = \"The crate went into a goal. Your buyer won't be pleased.\" }] },\n]\ngoals = [ { id = \"delivered\", on = \"ball_carry\", ball = \"@crate\", to = \"fence\", text = \"Deliver to the buyer\" } ]\nnext = \"smugglers\"\n\n[[stage]]\nid = \"choice\"\ntext = \"The harbourmaster wants the crate. Who gets it?\"\ngoals = [\n  { id = \"to_dock\", on = \"choice\", npc = \"harbourmaster\", node = \"crate_offer\", option = 0, text = \"Hand it over\" },\n  { id = \"to_fence\", on = \"ball_carry\", ball = \"@crate\", to = \"fence\", text = \"Deliver to the buyer\" },\n]\nneed = \"any\"\nbranch = { to_dock = \"dock\", to_fence = \"smugglers\" }\n\n[[stage]]\nid = \"dock\"\non_enter = [\n  { do = \"standing\", faction = \"dock\", amount = 20 },\n  { do = \"standing\", faction = \"smugglers\", amount = -40 },\n  { do = \"unlock\", flag = \"dock_discount\" },\n  { do = \"complete\" },\n]\n\n[[stage]]\nid = \"smugglers\"\non_enter = [\n  { do = \"standing\", faction = \"smugglers\", amount = 20 },\n  { do = \"standing\", faction = \"dock\", amount = -40 },\n  { do = \"unlock\", flag = \"hideout_door\" },\n  { do = \"complete\" },\n]\n\n[rewards]\non_complete = [ { do = \"give_xp\", amount = 300 }, { do = \"set_flag\", flag = \"contraband_done\" } ]\n",
+          "server/quests/dance-with-the-warden.quest.toml": "format = 1\nid = \"dance-with-the-warden\"\nname = \"Dance with the Warden\"\nkind = \"quest\"\nwho = \"solo\"\nstart = { on = \"npc_phase\", npc = \"vesper\", phase = \"lantern\" }\nauto_join = true\nquiet = true\nrepeat = \"always\"\n\n[[stage]]\nid = \"lantern\"\nrules = [ { on = \"hit_taken\", do = [{ do = \"fail\", silent = true }] } ]\ngoals = [ { id = \"clean\", on = \"npc_phase\", npc = \"vesper\", phase = \"frenzy\", if = \"alive\", hidden = true, text = \"Survive the Lantern phase untouched\" } ]\n\n[rewards]\non_complete = [ { do = \"title\", id = \"untouched\" }, { do = \"message\", to = \"arena\", text = \"$player danced through the Lantern untouched.\" } ]\n",
+          "server/quests/rift-surge.quest.toml": "format = 1\nid = \"rift-surge\"\nname = \"Rift Surge\"\nkind = \"event\"\nwho = \"nearby\"\njoin_range = 900\nstart = { on = \"schedule\", every_s = 1500, jitter_s = 900, pick_region = [\"surge_a\", \"surge_b\", \"surge_c\"], ref = \"zone\" }\nrequires = \"team_count:arena >= 4\"\n\n[[stage]]\nid = \"surge\"\ntext = \"The rift is open. Hold it shut together.\"\non_enter = [\n  { do = \"banner\", text = \"RIFT SURGE\", style = \"boss\", to = \"arena\" },\n  { do = \"sound\", id = \"rift_open\", to = \"arena\" },\n  { do = \"lvz\", show = \"rift_tear\", at = \"@zone\", to = \"arena\" },\n  { do = \"timer\", name = \"wave\", s = 20, repeat = true },\n]\nrules = [\n  { on = \"timer\", name = \"wave\", do = [{ do = \"spawn_group\", npc = \"rift-spawn\", at = \"@zone\", size = \"party + 2\" }] },\n  { on = \"elapsed\", seconds = 240, do = [{ do = \"stage\", to = \"spread\" }] },\n]\ngoals = [ { id = \"held\", on = \"hold\", region = \"@zone\", seconds = 90, total = true, text = \"Hold the rift 90 s\" } ]\nnext = \"sealed\"\n\n[[stage]]\nid = \"sealed\"\non_enter = [\n  { do = \"lvz\", hide = \"rift_tear\", at = \"@zone\", to = \"arena\" },\n  { do = \"clear_bricks\", id = \"vault_door\" },\n  { do = \"world_flag\", flag = \"vault_open\", for = 600 },\n  { do = \"spawn\", npc = \"rift-sentinel\", at = \"vault\", ref = \"keeper\" },\n  { do = \"message\", to = \"arena\", text = \"The rift is sealed. The vault stands open for 10 minutes.\" },\n  { do = \"complete\" },\n]\n\n[[stage]]\nid = \"spread\"\non_enter = [\n  { do = \"world_flag\", flag = \"rift_spread\", until = \"next_event\" },\n  { do = \"spawn_group\", npc = \"rift-turret\", at = \"@zone\", size = 3 },\n  { do = \"message\", to = \"arena\", text = \"The rift spreads. Its region is hostile until the next surge.\" },\n  { do = \"fail\", silent = true },\n]\n\n[rewards]\non_complete = [ { do = \"give_xp\", amount = 250 }, { do = \"loot\", table = \"surge\" } ]\n",
+          "server/quests/the-needle.quest.toml": "format = 1\nid = \"the-needle\"\nname = \"The Needle\"\nkind = \"quest\"\nwho = \"solo\"\nstart = { on = \"enter\", region = \"needle_start\" }\nrepeat = \"always\"\ncooldown_s = 20\n\n[[stage]]\nid = \"run\"\ntext = \"Thread all eight gates in order.\"\non_enter = [ { do = \"sound\", id = \"start_horn\" } ]\nrules = [\n  { on = \"death\", do = [{ do = \"fail\", text = \"Crashed out.\" }] },\n  { on = \"elapsed\", seconds = 60, do = [{ do = \"fail\", text = \"Too slow. Try again.\" }] },\n]\ngoals = [\n  { id = \"gates\", on = \"gate\", gates = [\"n1\", \"n2\", \"n3\", \"n4\", \"n5\", \"n6\", \"n7\", \"n8\"], text = \"Gates\" },\n  { id = \"silver\", on = \"gate\", gates = [\"n8\"], if = \"elapsed < 45\", optional = true, text = \"Under 45 s\" },\n  { id = \"gold\", on = \"gate\", gates = [\"n8\"], if = \"elapsed < 38\", optional = true, hidden = true, text = \"Under 38 s\" },\n]\n\n[rewards]\non_complete = [ { do = \"give_xp\", amount = 60, once_per_day = true }, { do = \"record\", board = \"needle\" } ]\non_goal.silver = [ { do = \"look\", id = \"needle\" } ]\non_goal.gold = [ { do = \"title\", id = \"threader\" } ]\n"
+        }
+      },
+      "expect": {
+        "ok": {
+          "valid": true,
+          "problems": [],
+          "npcs": [
+            {
+              "id": "harbourmaster",
+              "file": "server/npcs/harbourmaster.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            },
+            {
+              "id": "rift-sentinel",
+              "file": "server/npcs/rift-sentinel.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            },
+            {
+              "id": "rift-spawn",
+              "file": "server/npcs/rift-spawn.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            },
+            {
+              "id": "rift-turret",
+              "file": "server/npcs/rift-turret.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            },
+            {
+              "id": "smuggler",
+              "file": "server/npcs/smuggler.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            },
+            {
+              "id": "vesper",
+              "file": "server/npcs/vesper.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            }
+          ],
+          "quests": [
+            {
+              "id": "contraband",
+              "file": "server/quests/contraband.quest.toml",
+              "kind": "quest"
+            },
+            {
+              "id": "dance-with-the-warden",
+              "file": "server/quests/dance-with-the-warden.quest.toml",
+              "kind": "quest"
+            },
+            {
+              "id": "rift-surge",
+              "file": "server/quests/rift-surge.quest.toml",
+              "kind": "event"
+            },
+            {
+              "id": "the-needle",
+              "file": "server/quests/the-needle.quest.toml",
+              "kind": "quest"
+            }
+          ],
+          "settings": [
+            {
+              "key": "Difficulty",
+              "type": "choice",
+              "default": "normal",
+              "choices": [
+                "story",
+                "normal",
+                "hard",
+                "heroic"
+              ]
+            },
+            {
+              "key": "HpScale",
+              "type": "number",
+              "default": 1,
+              "min": 0.1,
+              "max": 10
+            },
+            {
+              "key": "PlayerScaling",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "RespawnScale",
+              "type": "number",
+              "default": 1,
+              "min": 0,
+              "max": 10
+            },
+            {
+              "key": "LootTable",
+              "type": "choice",
+              "default": "normal",
+              "choices": [
+                "normal",
+                "generous",
+                "off"
+              ]
+            },
+            {
+              "key": "LootScale",
+              "type": "number",
+              "default": 1,
+              "min": 0,
+              "max": 5
+            },
+            {
+              "key": "XpScale",
+              "type": "number",
+              "default": 1,
+              "min": 0,
+              "max": 5
+            },
+            {
+              "key": "LateJoin",
+              "type": "choice",
+              "default": "locked",
+              "choices": [
+                "locked",
+                "open"
+              ]
+            },
+            {
+              "key": "Prominence.harbourmaster",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Prominence.rift-sentinel",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Prominence.rift-spawn",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Prominence.rift-turret",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Prominence.smuggler",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Prominence.vesper",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Enabled.harbourmaster",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "Enabled.rift-sentinel",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "Enabled.rift-spawn",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "Enabled.rift-turret",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "Enabled.smuggler",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "Enabled.vesper",
+              "type": "bool",
+              "default": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "example-lantern-run",
+      "description": "The dock pack with The Lantern Run, whose reward grants the title Lanternkeeper with the banner of the same key, checks clean against the zone's banner packs.",
+      "section": "quest-files",
+      "op": "check_npc_pack",
+      "input": {
+        "files": {
+          "server/npcs/ilse.npc.toml": "format = 1\nid = \"ilse\"\nname = \"Quartermaster Ilse\"\nlevel = 15\nattitude = \"friendly\"\nfaction = \"dock\"\nprominence = 1\nmarker = \"offer\"\nlook = { sheet = \"sheets/ilse.png\", sprite = \"ilse\", radius = 18 }\n\n[stats]\nhp = 20000\nship = 3\ninvulnerable = true\n\n[behaviour]\ninitial = \"idle\"\nstates = [ { id = \"idle\", kind = \"guard\", at = \"dock_office\", radius = 40 } ]\n\n[dialogue]\ntalk_range = 180\ngreeting = \"Pilot. The Rift is stirring again and my lantern barge won't sail alone.\"\nstart = \"root\"\nbarks = [ { when = \"player_near 400\", lines = [\"Need supplies? Come talk.\"], every_s = 60 } ]\n\n[[dialogue.node]]\nid = \"root\"\ntext = \"$greeting\"\noptions = [\n  { text = \"What's in the Rift?\",   go = \"rift\" },\n  { text = \"I'll run the lantern.\", go = \"offer\", if = \"level >= 5 and not quest:lantern-run = active\", else_text = \"[Lv 5+]\" },\n  { text = \"Show me your wares.\",   do = \"shop\" },\n  { text = \"Goodbye.\",              do = \"end\" },\n]\n\n[[dialogue.node]]\nid = \"rift\"\ntext = \"A warden called Vesper. Old, angry, and it doesn't like visitors. Bring friends.\"\noptions = [ { text = \"Back.\", go = \"root\" } ]\n\n[[dialogue.node]]\nid = \"offer\"\ntext = \"My lantern barge needs an escort to the Rift beacon. Raiders love it. Bring friends, $player.\"\noptions = [\n  { text = \"Cast off.\", do = \"start_quest\", arg = \"lantern-run\", go = \"thanks\" },\n  { text = \"Not now.\", do = \"end\" },\n]\n\n[[dialogue.node]]\nid = \"thanks\"\ntext = \"She leaves the south slip now. Keep the raiders off her hull.\"\noptions = [ { text = \"On it.\", do = \"give_item\", arg = \"harbour-pass\" } ]\n",
+          "server/npcs/lantern-barge.npc.toml": "format = 1\nid = \"lantern-barge\"\nname = \"Lantern Barge\"\nlevel = 10\nattitude = \"friendly\"\nfaction = \"dock\"\nprominence = 2\nlook = { sheet = \"sheets/barge.png\", sprite = \"barge\", radius = 28 }\n\n[stats]\nhp = 6000\nship = 5\nspeed = 70\n\n[behaviour]\ninitial = \"sail\"\nstates = [\n  { id = \"sail\", kind = \"patrol\", path = \"$follow_path\", speed = 70, loop = \"once\" },\n  { id = \"hold\", kind = \"hold\" },\n]\non = [ { from = \"sail\", when = \"signal barge_stop\", to = \"hold\" } ]\n\n[dialogue]\nbarks = [ { when = \"hp < 0.5\", lines = [\"Hull breach! Keep them off me!\"], every_s = 20 } ]\n",
+          "server/npcs/raider.npc.toml": "format = 1\nid = \"raider\"\nname = \"Raider\"\nlevel = 6\nattitude = \"hostile\"\nprominence = 1\n\n[stats]\nhp = 900\nship = 7\nspeed = 200\n\n[behaviour]\ninitial = \"advance\"\naggro_radius = 250\nstates = [\n  { id = \"advance\", kind = \"escort\", path = \"$path\", who = \"$target\", mode = \"assault\", defend_radius = 0 },\n  { id = \"fight\",   kind = \"chase\",  keep = [140, 320], speed = 220 },\n]\non = [\n  { from = \"advance\", when = \"aggro\",     to = \"fight\" },\n  { from = \"fight\",   when = \"no_target\", to = \"advance\" },\n]\n\n[[skill]]\nid = \"shots\"\nrange = [0, 450]\ncooldown_ms = 1500\nsteps = [\n  { at_ms = 0,   do = \"telegraph\", shape = \"line\", target = \"nearest\", size = 450, ms = 300, tell = \"face\" },\n  { at_ms = 300, do = \"emit\", pattern = \"aimed\", target = \"nearest\", shots = 2, every_ms = 150 },\n]\n\n[rewards]\nxp = 50\n",
+          "server/places.toml": "[circle]\ndock_office = { x = 8192, y = 8600, r = 160 }\ndock_slip = { x = 7900, y = 8900, r = 120 }\nhalfway = { x = 6400, y = 7200, r = 260 }\nrift_beacon = { x = 4800, y = 5600, r = 200 }\n\n[rect]\nsouth_docks = { x = 7600, y = 8800, w = 900, h = 400 }\n\n[polygon]\nreef = [[6000, 7000], [6300, 7050], [6200, 7300]]\n\n[path]\nlantern_route = [[7900, 8900], [7400, 8400], [6900, 7800], [6400, 7200]]\nlantern_route_2 = [[6400, 7200], [5900, 6600], [5300, 6100], [4800, 5600]]\n\n[point]\nwp1 = [7400, 8400]\nwp3 = [5900, 6600]\n\n[gates]\nharbour_run = [\"dock_slip\", \"halfway\", \"rift_beacon\"]\n",
+          "server/rewards.toml": "titles = [\n  { id = \"lanternkeeper\", text = \"Lanternkeeper\" },\n]\nlooks = [\n  { id = \"dockside-livery\", name = \"Dockside Livery\", sheet = \"sheets/livery.png\", ships = [1, 4] },\n]\nitems = [\n  { id = \"harbour-pass\", name = \"Harbour Pass\", text = \"Lets the dock patrol wave you through.\", stack = 1 },\n]\nuses_banners = [\"example.banners-dock\"]\n",
+          "server/spawners.toml": "[[spawner]]\nnpc = \"raider\"\nregion = \"south_docks\"\ngroup_size = 2\nmax_alive = 4\nrespawn_s = 60\nparams = { path = \"lantern_route\", target = \"lantern-barge\" }\n\n[[spawner]]\nnpc = \"lantern-barge\"\nregion = \"dock_slip\"\nmax_alive = 1\nrespawn_s = 0\nparams = { follow_path = \"lantern_route\" }\n",
+          "server/quests/lantern-run.quest.toml": "format = 1\nid = \"lantern-run\"\nname = \"The Lantern Run\"\nkind = \"quest\"\nwho = \"party\"\nparty_max = 4\njoin_range = 600\nstart = { talk = \"ilse\", node = \"thanks\" }\nrequires = \"level >= 5\"\nrepeat = \"daily\"\ntime_limit = 420\n\n[[stage]]\nid = \"escort\"\ntext = \"Escort the lantern barge to the halfway buoy.\"\non_enter = [\n  { do = \"spawn\", npc = \"lantern-barge\", at = \"dock_slip\", ref = \"barge\" },\n  { do = \"npc_path\", npc = \"@barge\", path = \"lantern_route\" },\n  { do = \"banner\", text = \"The Lantern Run\", style = \"quest\" },\n]\nrules = [\n  { on = \"npc_arrive\", npc = \"@barge\", at = \"wp1\", do = [{ do = \"spawn_group\", npc = \"raider\", at = \"wp1\", size = \"party + 1\" }] },\n  { on = \"npc_hp\", npc = \"@barge\", below = 0.5, do = [{ do = \"bark\", npc = \"@barge\", text = \"Hull breach! Keep them off me!\" }] },\n  { on = \"npc_death\", npc = \"@barge\", do = [{ do = \"fail\", text = \"The lantern is lost.\" }] },\n]\ngoals = [ { id = \"half\", on = \"npc_arrive\", npc = \"@barge\", at = \"halfway\", text = \"Reach the halfway buoy\" } ]\nnext = \"restart\"\n\n[[stage]]\nid = \"restart\"\ntext = \"The barge has stalled. Hold the buoy while it restarts.\"\non_enter = [\n  { do = \"npc_state\", npc = \"@barge\", state = \"hold\" },\n  { do = \"spawn_group\", npc = \"raider\", at = \"halfway\", size = \"party * 2\" },\n]\nrules = [ { on = \"npc_death\", npc = \"@barge\", do = [{ do = \"fail\", text = \"The lantern is lost.\" }] } ]\ngoals = [ { id = \"hold\", on = \"hold\", region = \"halfway\", seconds = 30, text = \"Hold the buoy 30 s\" } ]\nnext = \"home\"\n\n[[stage]]\nid = \"home\"\ntext = \"Bring the barge to the Rift beacon.\"\non_enter = [ { do = \"npc_path\", npc = \"@barge\", path = \"lantern_route_2\" } ]\nrules = [\n  { on = \"npc_arrive\", npc = \"@barge\", at = \"wp3\", do = [{ do = \"spawn_group\", npc = \"raider\", at = \"wp3\", size = \"party + 2\" }] },\n  { on = \"npc_death\", npc = \"@barge\", do = [{ do = \"fail\", text = \"The lantern is lost.\" }] },\n]\ngoals = [\n  { id = \"arrive\", on = \"npc_arrive\", npc = \"@barge\", at = \"rift_beacon\", text = \"Reach the beacon\" },\n  { id = \"unscathed\", on = \"npc_arrive\", npc = \"@barge\", at = \"rift_beacon\", if = \"npc_hp:@barge >= 0.5\", optional = true, text = \"Bonus: barge above half health\" },\n]\n\n[rewards]\non_complete = [\n  { do = \"give_xp\", amount = 450 },\n  { do = \"standing\", faction = \"dock\", amount = 10 },\n  { do = \"title\", id = \"lanternkeeper\", banner = \"lanternkeeper\" },\n]\non_goal.unscathed = [ { do = \"give_credits\", amount = 150 } ]\n"
+        },
+        "banner_packs": {
+          "example.banners-dock": [
+            "lanternkeeper",
+            "lantern",
+            "anchor"
+          ],
+          "example.banners-sea": [
+            "anchor",
+            "gull"
+          ]
+        }
+      },
+      "expect": {
+        "ok": {
+          "valid": true,
+          "problems": [],
+          "npcs": [
+            {
+              "id": "ilse",
+              "file": "server/npcs/ilse.npc.toml",
+              "prominence": 1,
+              "params": [],
+              "settings": []
+            },
+            {
+              "id": "lantern-barge",
+              "file": "server/npcs/lantern-barge.npc.toml",
+              "prominence": 2,
+              "params": [
+                "follow_path"
+              ],
+              "settings": []
+            },
+            {
+              "id": "raider",
+              "file": "server/npcs/raider.npc.toml",
+              "prominence": 1,
+              "params": [
+                "path",
+                "target"
+              ],
+              "settings": []
+            }
+          ],
+          "quests": [
+            {
+              "id": "lantern-run",
+              "file": "server/quests/lantern-run.quest.toml",
+              "kind": "quest"
+            }
+          ],
+          "settings": [
+            {
+              "key": "Difficulty",
+              "type": "choice",
+              "default": "normal",
+              "choices": [
+                "story",
+                "normal",
+                "hard",
+                "heroic"
+              ]
+            },
+            {
+              "key": "HpScale",
+              "type": "number",
+              "default": 1,
+              "min": 0.1,
+              "max": 10
+            },
+            {
+              "key": "PlayerScaling",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "RespawnScale",
+              "type": "number",
+              "default": 1,
+              "min": 0,
+              "max": 10
+            },
+            {
+              "key": "LootTable",
+              "type": "choice",
+              "default": "normal",
+              "choices": [
+                "normal",
+                "generous",
+                "off"
+              ]
+            },
+            {
+              "key": "LootScale",
+              "type": "number",
+              "default": 1,
+              "min": 0,
+              "max": 5
+            },
+            {
+              "key": "XpScale",
+              "type": "number",
+              "default": 1,
+              "min": 0,
+              "max": 5
+            },
+            {
+              "key": "LateJoin",
+              "type": "choice",
+              "default": "locked",
+              "choices": [
+                "locked",
+                "open"
+              ]
+            },
+            {
+              "key": "Prominence.ilse",
+              "type": "int",
+              "default": 1,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Prominence.lantern-barge",
+              "type": "int",
+              "default": 2,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Prominence.raider",
+              "type": "int",
+              "default": 1,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Enabled.ilse",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "Enabled.lantern-barge",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "Enabled.raider",
               "type": "bool",
               "default": true
             }
