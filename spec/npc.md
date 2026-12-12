@@ -641,7 +641,19 @@ clash.
 | `items` | 0–128: `id`, `name` (1–32), both required; `text` (0–200, default `""`), `stack` (1–1000, default 1), `cosmetic` (default `true`) |
 | `uses_banners` | 0–16 distinct pack ids of banner packs (`bad_pack_id`) |
 
-Ids are unique within each list. An item that is not cosmetic is a warning
+Ids are unique within each list.
+
+What a zone grants a player from a pack has one of three **grant kinds**:
+`title` (an entry of `titles`), `skin` (an entry of `looks`) and `banner`
+(an animated banner from a banner pack). A banner is named
+`<pack_id>/<key>`: the id of a banner pack the pack lists in `uses_banners`,
+and the banner's key in that pack. The server maps each banner name to a
+stable u32 for the wire. Banner packs, and their keys, are defined on their
+own page. The quest actions that grant these (`title`, which may also carry
+a banner, and `grant_banner`, which takes a banner name) come with quests in
+a later version of this page.
+
+An item that is not cosmetic is a warning
 (`stat_item`): a zone gives one only where its operator allows items with
 effects.
 
