@@ -559,8 +559,9 @@ A node (`[[dialogue.node]]`) has `id` (unique among nodes, required),
 An option needs `go` or `do`, or both (`needs_one`). The actions are `end`,
 `shop`, `set_flag`, `clear_flag` and `signal` (`arg` an id), `give_item` and
 `take_item` (`arg` an [item](#pack-rewards), `count`), `give_xp` and
-`give_credits` (`amount` 1–1000000), `start_quest` (`arg` a quest id),
-`standing` (`arg` a faction of this pack, `amount` −1000 to 1000) and
+`give_credits` (`amount` 1–1000000), `start_quest` (`arg` a quest id, an
+id), `standing` (`arg` a faction of this pack, an id, `amount` −1000 to
+1000) and
 `script` (`arg` a function name). A missing `arg` or `amount` is
 `missing_field`. What these give lasts as
 [lasting results](#lasting-results) says.
@@ -1066,9 +1067,9 @@ by dividing by 10, rounded down. Everything else is whole numbers:
   binary floating point: `0.0001245` is 125 millionths and `1.0000025` is
   1000003. (A reader that has already parsed a number as a 64-bit float
   gets the text back as the shortest decimal that reads as the same float,
-  which is the written text for up to 15 significant digits.) A product `a × m` with `m` in
-  millionths is `a × m ÷ 1000000`, rounded down, and a chain of them is
-  worked left to right, rounding after each step.
+  which is the written text for up to 15 significant digits.) A product
+  `a × m` with `m` in millionths is `a × m ÷ 1000000`, rounded down, and a
+  chain of them is worked left to right, rounding after each step.
 - `isqrt(n)` is the integer square root, rounded down. A division of
   positions "toward zero" is the integer quotient with the fraction dropped;
   any other division here is of non-negative numbers and rounds down.
@@ -1080,11 +1081,14 @@ by dividing by 10, rounded down. Everything else is whole numbers:
   clockwise from up (−y), with the unit vector `ROT[k]` in thousandths:
 
   ```
-  (0,-1000) (156,-988) (309,-951) (454,-891) (588,-809) (707,-707) (809,-588) (891,-454)
-  (951,-309) (988,-156) (1000,0) (988,156) (951,309) (891,454) (809,588) (707,707)
-  (588,809) (454,891) (309,951) (156,988) (0,1000) (-156,988) (-309,951) (-454,891)
-  (-588,809) (-707,707) (-809,588) (-891,454) (-951,309) (-988,156) (-1000,0) (-988,-156)
-  (-951,-309) (-891,-454) (-809,-588) (-707,-707) (-588,-809) (-454,-891) (-309,-951) (-156,-988)
+  (0,-1000) (156,-988) (309,-951) (454,-891) (588,-809)
+  (707,-707) (809,-588) (891,-454) (951,-309) (988,-156)
+  (1000,0) (988,156) (951,309) (891,454) (809,588)
+  (707,707) (588,809) (454,891) (309,951) (156,988)
+  (0,1000) (-156,988) (-309,951) (-454,891) (-588,809)
+  (-707,707) (-809,588) (-891,454) (-951,309) (-988,156)
+  (-1000,0) (-988,-156) (-951,-309) (-891,-454) (-809,-588)
+  (-707,-707) (-588,-809) (-454,-891) (-309,-951) (-156,-988)
   ```
 
   The rotation **toward** a vector `(dx, dy)` is the `k` with the largest
@@ -1356,8 +1360,9 @@ them exactly what it would do with the function's results.
   end of the list, or with no answer, the call fires nothing, and its emit
   is still reported, with `call` and empty `rot` and `at`. An answer is a
   list of shots `{ "rot", "dx"?, "dy"? }`: a rotation from 0 to 39, from
-  the emit's origin offset by `dx` and `dy` pixels (default 0). The emit reports `call`, `rot` and `at` in the shots'
-  order, and the budget applies to it.
+  the emit's origin offset by `dx` and `dy` pixels (default 0). The emit
+  reports `call`, `rot` and `at` in the shots' order, and the budget
+  applies to it.
 - **Steps and dialogue options** `do = "script"` are reported as `script`
   and `action` events; what the function then does is the script API's.
 
@@ -1504,7 +1509,11 @@ of `pick_region` entries from `pick:<id>`; `chance:` draws come from
 
 **Stage changes in one tick.** An attempt enters at most 8 stages in one
 tick. A stage change past that is carried over: the stage is entered at the
-start of the attempt's step on the next tick. The checker refuses an
+start of the attempt's step on the next tick, and changes it as a stage
+change does: once it is set, the attempt runs no more rules, goals or
+actions that tick. On the next tick the attempt joins nearby players and
+counts carrying, hits and deaths, then enters the stage and checks its time
+limit; it fires no timer and sees no event or trigger that tick. The checker refuses an
 `on_enter` loop (`stage_loop`), so this only spreads a long chain over
 ticks, and a server that meets a loop anyway still never hangs.
 
@@ -1754,7 +1763,8 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
 - **`run_npc`** (since 0.2.0): input `{ "files", "settings"?, "values"?,
   "regions"?, "world"?, "scripts"?, "seed"?, "pack_id"?, "players",
   "spawns", "script", "ticks", "sample_every"? }`.
-  - `pack_id` (since 0.3.0): the pack's id, for its factions; default
+  - `pack_id` (since 0.3.0): the pack's id (a
+    [pack id](pack-format.md#manifest-fields)), for its factions; default
     `example.pack`. A player's `standing` is keyed `<pack_id>/<faction>`.
   - `files` and `settings`: as for `check_npc_pack`; the pack must check
     valid.

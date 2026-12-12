@@ -1271,7 +1271,7 @@ def option_entry(fl, v, f):
         if "amount" not in v:
             fl.err("missing_field", f=p)
         out["amount"] = c_int(*AMOUNT_RANGE[do], ref=False)(fl, v["amount"], p)
-    if do == "set_flag" or do == "clear_flag" or do == "signal":
+    if do in ("set_flag", "clear_flag", "signal", "standing", "start_quest"):
         c_id(fl, out["arg"], join(f, "arg"))
     if do in ("give_item", "take_item"):
         c_id(fl, out["arg"], join(f, "arg"))

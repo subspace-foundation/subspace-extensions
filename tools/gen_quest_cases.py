@@ -414,6 +414,18 @@ def build_quests(case, run_case, dock_files):
     for cid, desc, text, codes, sec in bad:
         case(E, cid, desc, sec, {"files": quest_only(text)}, codes)
 
+    def talk_files(option):
+        files = dict(QUEST_FILES)
+        files["server/npcs/smuggler.npc.toml"] = mini_npc("smuggler", "Wreck Smuggler", True, SMUGGLER_TALK.replace(
+            '{ text = "Not my business.", do = "end" }', option))
+        return {"files": files}
+    case(E, "dialogue-standing-full-id", "A dialogue option's standing names a faction of its own pack: a full "
+         "<pack_id>/<faction> there is not an id.", "dialogue",
+         talk_files('{ text = "Not my business.", do = "standing", arg = "example.npc-harbour/dock", amount = 5 }'),
+         ["bad_id"])
+    case(E, "dialogue-start-quest-bad-id", "start_quest's arg is a quest id.", "dialogue",
+         talk_files('{ text = "Not my business.", do = "start_quest", arg = "Contraband!" }'), ["bad_id"])
+
     # banners
     def banner_pack(reward, uses, packs=BANNER_PACKS):
         files = quest_only(MINIQ + f'[rewards]\non_complete = [ {reward} ]\n')
@@ -613,6 +625,19 @@ def build_quests(case, run_case, dock_files):
              {"files": quest_only(chain), "players": [pl(1, 100, 100)],
               "script": [{"tick": 5, "ev": "talk", "pid": 1, "npc": "smuggler", "node": "job"}], "ticks": 10},
              lambda o: [e["tick"] for e in evs(o, "stage")] == [5] * 8 + [6] * 3 and evs(o, "complete"))
+    chain2 = 'format = 1\nid = "q"\nname = "Chain"\nstart = { talk = "smuggler", node = "job" }\n' + "".join(
+        f'\n[[stage]]\nid = "s{i}"\non_enter = [ {{ do = "stage", to = "s{i + 1}" }} ]\n' for i in range(7)) \
+        + ('\n[[stage]]\nid = "s7"\nrules = [ { on = "talk", npc = "smuggler", node = "job", '
+           'do = [{ do = "stage", to = "s8" }] }, { on = "talk", npc = "smuggler", node = "job", '
+           'do = [{ do = "set_flag", flag = "late" }] } ]\n'
+           '\n[[stage]]\nid = "s8"\non_enter = [ { do = "complete" } ]\n')
+    run_case(Z, "stage-cap-ends-tick", "A stage change carried over by the cap ends the attempt's tick as any stage "
+             "change does: s7's second rule on the same event does not run, and s8 is entered on the next tick.",
+             "running-quests",
+             {"files": quest_only(chain2), "players": [pl(1, 100, 100)],
+              "script": [{"tick": 5, "ev": "talk", "pid": 1, "npc": "smuggler", "node": "job"}], "ticks": 10},
+             lambda o: not evs(o, "flag") and [e["tick"] for e in evs(o, "stage")] == [5] * 8 + [6]
+             and evs(o, "complete"))
 
     # the parts, one at a time
     P = "run-quest-parts"

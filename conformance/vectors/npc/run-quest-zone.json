@@ -707,6 +707,203 @@
           "world": []
         }
       }
+    },
+    {
+      "id": "stage-cap-ends-tick",
+      "description": "A stage change carried over by the cap ends the attempt's tick as any stage change does: s7's second rule on the same event does not run, and s8 is entered on the next tick.",
+      "section": "running-quests",
+      "op": "run_quest",
+      "input": {
+        "files": {
+          "server/places.toml": "[circle]\nwreck_hold = { x = 2000, y = 2000, r = 80 }\nfence = { x = 2000, y = 600, r = 120 }\nsurge_a = { x = 9000, y = 3000, r = 300 }\nsurge_b = { x = 10000, y = 4000, r = 300 }\nsurge_c = { x = 11000, y = 3000, r = 300 }\nvault = { x = 10000, y = 2000, r = 100 }\nn1 = { x = 5100, y = 5000, r = 60 }\nn2 = { x = 5300, y = 5000, r = 60 }\nn3 = { x = 5500, y = 5000, r = 60 }\nn4 = { x = 5700, y = 5000, r = 60 }\nn5 = { x = 5900, y = 5000, r = 60 }\nn6 = { x = 6100, y = 5000, r = 60 }\nn7 = { x = 6300, y = 5000, r = 60 }\nn8 = { x = 6500, y = 5000, r = 60 }\n\n[path]\nloop = [[9800, 2000], [10200, 2000], [10000, 2300]]\n\n[rect]\nneedle_start = { x = 4800, y = 4900, w = 150, h = 200 }\n",
+          "server/rewards.toml": "titles = [\n  { id = \"untouched\", text = \"Untouched\" },\n  { id = \"threader\", text = \"Threader\" },\n]\nlooks = [\n  { id = \"needle\", name = \"Needle\", sheet = \"sheets/needle.png\", ships = [1, 2, 3] },\n]\nitems = [\n  { id = \"gem\", name = \"Rift Gem\" },\n]\n",
+          "server/loot/surge.toml": "drops = [ { points = 200 }, { credits = 50, chance = 0.5 } ]\n",
+          "server/npcs/smuggler.npc.toml": "format = 1\nid = \"smuggler\"\nname = \"Wreck Smuggler\"\nattitude = \"friendly\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n[dialogue]\nstart = \"job\"\nnode = [\n  { id = \"job\", text = \"Quiet, pilot. A crate needs moving, and nobody asks what is in it.\", options = [ { text = \"I'll carry it.\", do = \"start_quest\", arg = \"contraband\" }, { text = \"Not my business.\", do = \"end\" } ] },\n]\n",
+          "server/npcs/harbourmaster.npc.toml": "format = 1\nid = \"harbourmaster\"\nname = \"Harbourmaster\"\nattitude = \"friendly\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n[dialogue]\nstart = \"root\"\nnode = [\n  { id = \"root\", text = \"The harbour never sleeps.\", options = [ { text = \"About that crate.\", go = \"crate_offer\" }, { text = \"Goodbye.\", do = \"end\" } ] },\n  { id = \"crate_offer\", text = \"Hand that crate to me and the dock will remember it.\", options = [ { text = \"It's yours.\", do = \"end\" }, { text = \"No deal.\", do = \"end\" } ] },\n]\n",
+          "server/npcs/vesper.npc.toml": "format = 1\nid = \"vesper\"\nname = \"Vesper\"\nattitude = \"hostile\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n",
+          "server/npcs/rift-sentinel.npc.toml": "format = 1\nid = \"rift-sentinel\"\nname = \"Rift Sentinel\"\nattitude = \"hostile\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n",
+          "server/npcs/rift-spawn.npc.toml": "format = 1\nid = \"rift-spawn\"\nname = \"Rift Spawn\"\nattitude = \"hostile\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n",
+          "server/npcs/rift-turret.npc.toml": "format = 1\nid = \"rift-turret\"\nname = \"Rift Turret\"\nattitude = \"hostile\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n",
+          "server/quests/q.quest.toml": "format = 1\nid = \"q\"\nname = \"Chain\"\nstart = { talk = \"smuggler\", node = \"job\" }\n\n[[stage]]\nid = \"s0\"\non_enter = [ { do = \"stage\", to = \"s1\" } ]\n\n[[stage]]\nid = \"s1\"\non_enter = [ { do = \"stage\", to = \"s2\" } ]\n\n[[stage]]\nid = \"s2\"\non_enter = [ { do = \"stage\", to = \"s3\" } ]\n\n[[stage]]\nid = \"s3\"\non_enter = [ { do = \"stage\", to = \"s4\" } ]\n\n[[stage]]\nid = \"s4\"\non_enter = [ { do = \"stage\", to = \"s5\" } ]\n\n[[stage]]\nid = \"s5\"\non_enter = [ { do = \"stage\", to = \"s6\" } ]\n\n[[stage]]\nid = \"s6\"\non_enter = [ { do = \"stage\", to = \"s7\" } ]\n\n[[stage]]\nid = \"s7\"\nrules = [ { on = \"talk\", npc = \"smuggler\", node = \"job\", do = [{ do = \"stage\", to = \"s8\" }] }, { on = \"talk\", npc = \"smuggler\", node = \"job\", do = [{ do = \"set_flag\", flag = \"late\" }] } ]\n\n[[stage]]\nid = \"s8\"\non_enter = [ { do = \"complete\" } ]\n"
+        },
+        "players": [
+          {
+            "pid": 1,
+            "name": "Pilot1",
+            "track": [
+              {
+                "tick": 0,
+                "x": 100,
+                "y": 100
+              }
+            ]
+          }
+        ],
+        "script": [
+          {
+            "tick": 5,
+            "ev": "talk",
+            "pid": 1,
+            "npc": "smuggler",
+            "node": "job"
+          }
+        ],
+        "ticks": 10
+      },
+      "expect": {
+        "ok": {
+          "events": [
+            {
+              "tick": 5,
+              "ev": "start",
+              "quest": "q",
+              "inst": 0,
+              "pids": [
+                1
+              ]
+            },
+            {
+              "tick": 5,
+              "ev": "stage",
+              "inst": 0,
+              "stage": "s0"
+            },
+            {
+              "tick": 5,
+              "ev": "action",
+              "inst": 0,
+              "do": "stage",
+              "to": "s1"
+            },
+            {
+              "tick": 5,
+              "ev": "stage",
+              "inst": 0,
+              "stage": "s1"
+            },
+            {
+              "tick": 5,
+              "ev": "action",
+              "inst": 0,
+              "do": "stage",
+              "to": "s2"
+            },
+            {
+              "tick": 5,
+              "ev": "stage",
+              "inst": 0,
+              "stage": "s2"
+            },
+            {
+              "tick": 5,
+              "ev": "action",
+              "inst": 0,
+              "do": "stage",
+              "to": "s3"
+            },
+            {
+              "tick": 5,
+              "ev": "stage",
+              "inst": 0,
+              "stage": "s3"
+            },
+            {
+              "tick": 5,
+              "ev": "action",
+              "inst": 0,
+              "do": "stage",
+              "to": "s4"
+            },
+            {
+              "tick": 5,
+              "ev": "stage",
+              "inst": 0,
+              "stage": "s4"
+            },
+            {
+              "tick": 5,
+              "ev": "action",
+              "inst": 0,
+              "do": "stage",
+              "to": "s5"
+            },
+            {
+              "tick": 5,
+              "ev": "stage",
+              "inst": 0,
+              "stage": "s5"
+            },
+            {
+              "tick": 5,
+              "ev": "action",
+              "inst": 0,
+              "do": "stage",
+              "to": "s6"
+            },
+            {
+              "tick": 5,
+              "ev": "stage",
+              "inst": 0,
+              "stage": "s6"
+            },
+            {
+              "tick": 5,
+              "ev": "action",
+              "inst": 0,
+              "do": "stage",
+              "to": "s7"
+            },
+            {
+              "tick": 5,
+              "ev": "stage",
+              "inst": 0,
+              "stage": "s7"
+            },
+            {
+              "tick": 5,
+              "ev": "action",
+              "inst": 0,
+              "do": "stage",
+              "to": "s8"
+            },
+            {
+              "tick": 6,
+              "ev": "stage",
+              "inst": 0,
+              "stage": "s8"
+            },
+            {
+              "tick": 6,
+              "ev": "complete",
+              "inst": 0,
+              "quest": "q",
+              "pids": [
+                1
+              ]
+            }
+          ],
+          "players": [
+            {
+              "pid": 1,
+              "level": 1,
+              "xp": 0,
+              "credits": 0,
+              "flags": [],
+              "items": {},
+              "standing": {},
+              "titles": [],
+              "looks": [],
+              "banners": [],
+              "wearing": "still",
+              "records": {},
+              "quests": {
+                "q": "done"
+              }
+            }
+          ],
+          "world": []
+        }
+      }
     }
   ]
 }

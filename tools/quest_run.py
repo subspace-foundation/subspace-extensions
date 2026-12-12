@@ -6,7 +6,7 @@ signals). It reports stage changes, goals, actions, grants and the end of every 
 as in run_npc, and all arithmetic is whole numbers.
 """
 
-from npc_check import OPS, TOK_RE, check_pack
+from npc_check import PACK_ID_RE, OPS, TOK_RE, check_pack
 import npc_run
 from npc_run import PPM, Places, Player, Rng, num, ppm
 from quest_check import SIZE_RE
@@ -49,6 +49,8 @@ class World:
         self.rng = Rng(seed)
         self.clock = inp.get("clock", 0)
         self.pack_id = inp.get("pack_id", DEFAULT_PACK_ID)
+        if not isinstance(self.pack_id, str) or not PACK_ID_RE.match(self.pack_id):
+            raise ValueError("pack_id must be a pack id")
         self.values = {k.lower(): v for k, v in (inp.get("values") or {}).items()}
         self.scripts = dict(inp.get("scripts", {}))
         self.players = {p["pid"]: QPlayer(p) for p in inp.get("players", [])}
@@ -511,10 +513,6 @@ class World:
     def step(self, inst, evs):
         q = inst.quest
         t = self.t
-        if inst.pending is not None:
-            # a stage change carried over from the last tick; the attempt sees nothing more this tick
-            self.enter_stage(inst, inst.pending)
-            return
         # people who come near a nearby event join it
         if q["who"] == "nearby":
             for x in self.present():
@@ -532,6 +530,12 @@ class World:
                     inst.hits[e["pid"]] = inst.hits.get(e["pid"], 0) + 1
                 if e["on"] == "death":
                     inst.deaths[e["pid"]] = inst.deaths.get(e["pid"], 0) + 1
+        if inst.pending is not None:
+            # a stage change carried over from the last tick: counting above still happens, and the time
+            # limit below, but no timer, event or trigger this tick
+            self.enter_stage(inst, inst.pending)
+            self.time_limit(inst)
+            return
         # timers
         own = []
         for name, (at, every) in sorted(inst.timers.items()):
@@ -544,27 +548,36 @@ class World:
         own.append({"on": "_tick"})
         stage = inst.stage
         for e in evs + own:
-            if inst.done or inst.stage != stage:
+            if self.moved(inst, stage):
                 break
             self.handle(inst, e)
-        if not inst.done and q["time_limit"] and t - inst.start_tick >= q["time_limit"] * 100:
+        self.time_limit(inst)
+
+    def time_limit(self, inst):
+        q = inst.quest
+        if not inst.done and q["time_limit"] and self.t - inst.start_tick >= q["time_limit"] * 100:
             self.end(inst, False, "", False, why="time")
+
+    @staticmethod
+    def moved(inst, stage):
+        """The attempt has ended or left the stage, or a stage change waits for the next tick."""
+        return inst.done or inst.stage != stage or inst.pending is not None
 
     def handle(self, inst, e):
         st = inst.quest["stage"][inst.stage]
         stage = inst.stage
         for i, r in enumerate(st["rules"]):
-            if inst.done or inst.stage != stage:
+            if self.moved(inst, stage):
                 return
             for pid in self.fires(inst, ("rule", i), r, e):
-                if inst.done or inst.stage != stage:
+                if self.moved(inst, stage):
                     return
                 p = self.players.get(pid) if pid is not None else self.leader(inst)
                 if self.cond(r["if"], inst, p):
                     self.run_actions(inst, r["do"], pid)
         met_now = []
         for g in st["goals"]:
-            if inst.done or inst.stage != stage:
+            if self.moved(inst, stage):
                 return
             gs = inst.goals[g["id"]]
             if gs["met"]:
@@ -594,7 +607,7 @@ class World:
                         self.run_actions(inst, rw, None)
                     break
         # every goal has seen the event; then the stage may end, by the first goal met on it
-        if met_now and not inst.done and inst.stage == stage:
+        if met_now and not self.moved(inst, stage):
             self.check_stage_end(inst, met_now)
 
     def leader(self, inst):
