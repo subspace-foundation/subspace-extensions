@@ -42,9 +42,12 @@ conformance/
   schema/                JSON Schemas for vector files and for spec page front matter
   vectors/<spec id>/     conformance cases for spec/<spec id>.md, as JSON
   fixtures/<spec id>/    binary inputs that cases refer to (zips, captures made up for the test)
+templates/
+  banner-pack/           a starting point for an animated banner pack, with a guide
 tools/
   validate.py            the checker the ci job runs
-  tests/                 tests for the checker
+  banner_kit.py          check, build and preview banner packs (spec/banners.md)
+  tests/                 tests for the tools
 ```
 
 How to write and read a vector file is in
