@@ -1,4 +1,4 @@
-"""The lua-server-api 0.11.0 grants vectors are up to date and cover their codes."""
+"""The lua-server-api 0.11.1 grants vectors are up to date and cover their codes."""
 
 import json
 import sys
@@ -33,7 +33,7 @@ class LuaServerApiGrants(unittest.TestCase):
         for items in gen_lua_server_api_grants.ITEMS.values():
             for item in items:
                 self.assertTrue(item.startswith("example."), item)
-        self.assertEqual(doc["spec_version"], "0.11.0")
+        self.assertEqual(doc["spec_version"], "0.11.1")
 
 
 if __name__ == "__main__":

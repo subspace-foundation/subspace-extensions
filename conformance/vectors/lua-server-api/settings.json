@@ -2016,7 +2016,7 @@
       "section": "module-manifest",
       "op": "parse_settings",
       "input": {
-        "manifest": "id = \"testmode\"\nname = \"Test mode\"\nversion = \"1.2.3\"\napi = \"0.11.1\"\n"
+        "manifest": "id = \"testmode\"\nname = \"Test mode\"\nversion = \"1.2.3\"\napi = \"0.11.2\"\n"
       },
       "expect": {
         "ok": {

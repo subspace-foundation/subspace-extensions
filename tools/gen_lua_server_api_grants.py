@@ -1,4 +1,4 @@
-"""Vectors for lua-server-api 0.11.0: the grants global.
+"""Vectors for lua-server-api 0.11.1: the grants global.
 
 The expectations are written by hand from the page, as the page's other vectors are; this file only keeps
 them in one place and writes conformance/vectors/lua-server-api/grants.json. Every name and number is invented.
@@ -156,13 +156,46 @@ def build():
                                     "return a, b, c"},
          ok([True, None, "quota"],
             [{"score": {"pid": 1, "points": 1}} for _ in range(99)] + [give_fx(1, "banner", LANTERN)]))
+    case("grants-quota-refused-costs", "A give refused as unknown, or as bot, still costs its unit: after 99 score "
+         "changes and that refusal, the next give is quota.", Q,
+         {"host": host(), "source": "function fill() for i = 1, 99 do score.add(1, 1) end end\n"
+                                    "function unknown_then_give()\n"
+                                    "  local a, b = grants.give(1, 'banner', 'example.banners/nope')\n"
+                                    f"  local c, d = grants.give(1, 'banner', '{LANTERN}')\n"
+                                    "  return a, b, c, d\nend\n"
+                                    "function bot_then_give()\n"
+                                    f"  local a, b = grants.give(7, 'banner', '{LANTERN}')\n"
+                                    f"  local c, d = grants.give(1, 'banner', '{LANTERN}')\n"
+                                    "  return a, b, c, d\nend",
+          "steps": [{"call": "fill"}, {"call": "unknown_then_give"},
+                    {"at_ms": 1000, "call": "fill"}, {"at_ms": 1000, "call": "bot_then_give"}]},
+         ok([], [], [st([], [{"score": {"pid": 1, "points": 1}} for _ in range(99)]),
+                     st([None, "unknown", None, "quota"]),
+                     st([], [{"score": {"pid": 1, "points": 1}} for _ in range(99)]),
+                     st([None, "bot", None, "quota"])]), ["negative"])
+    case("grants-quota-false-costs", "A give that answers false, the item already held, still costs its unit.", Q,
+         {"host": host(held={"1": [f"banner:{LANTERN}"]}),
+          "source": "for i = 1, 99 do score.add(1, 1) end\n"
+                    f"local a = grants.give(1, 'banner', '{LANTERN}')\n"
+                    f"local b, c = grants.give(2, 'banner', '{LANTERN}')\n"
+                    "return a, b, c"},
+         ok([False, None, "quota"], [{"score": {"pid": 1, "points": 1}} for _ in range(99)]), ["negative"])
+    case("grants-order-not-allowed-before-quota", "The kind is checked before the quota: with the quota used up, "
+         "a kind ScriptKinds doesn't list is not_allowed, a listed one quota, and neither costs or records "
+         "anything.", Q,
+         {"host": host(), "source": "for i = 1, 100 do score.add(1, 1) end\n"
+                                    "local a, b = grants.give(1, 'skin', 'example.looks/rust-warbird')\n"
+                                    f"local c, d = grants.take(1, 'banner', '{LANTERN}')\n"
+                                    "return a, b, c, d"},
+         ok([None, "not_allowed", None, "quota"], [{"score": {"pid": 1, "points": 1}} for _ in range(100)]),
+         ["negative"])
 
 
 def render():
     CASES.clear()
     build()
-    doc = {"$schema": "../../schema/vectors.schema.json", "spec": "lua-server-api", "spec_version": "0.11.0",
-           "description": "Grants (0.11.0): grants.give, take and has, limited to [Grants] ScriptKinds, against the "
+    doc = {"$schema": "../../schema/vectors.schema.json", "spec": "lua-server-api", "spec_version": "0.11.1",
+           "description": "Grants (0.11.1): grants.give, take and has, limited to [Grants] ScriptKinds, against the "
                           "test host's grants member.",
            "cases": CASES}
     return json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
