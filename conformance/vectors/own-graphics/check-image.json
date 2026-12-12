@@ -1,0 +1,269 @@
+{
+  "$schema": "../../schema/vectors.schema.json",
+  "spec": "own-graphics",
+  "spec_version": "0.1.0",
+  "description": "Checking a worn file before it is used.",
+  "cases": [
+    {
+      "id": "check-worked-example",
+      "description": "The worked example: the start of a 160×208 PNG worn as bombs.",
+      "section": "checking-a-file",
+      "op": "check_image",
+      "input": {
+        "slot": "bombs",
+        "item_size": 24,
+        "sha256": "09447a2b20182d692f63318e8853689a25a3535c7717003e3c737d849754d860",
+        "bytes_hex": "89504e470d0a1a0a0000000d49484452000000a0000000d0"
+      },
+      "expect": {
+        "ok": {
+          "width": 160,
+          "height": 208,
+          "format": "png"
+        }
+      }
+    },
+    {
+      "id": "check-png-whole-ihdr",
+      "description": "A PNG with its whole IHDR chunk.",
+      "section": "checking-a-file",
+      "op": "check_image",
+      "input": {
+        "slot": "bombs",
+        "item_size": 33,
+        "sha256": "a2e70574f39342f9113ff6d41a7cb44bfaa9bc40e15ec271b64e379abd56a1bd",
+        "bytes_hex": "89504e470d0a1a0a0000000d49484452000000a0000000d0080600000080ed6aec"
+      },
+      "expect": {
+        "ok": {
+          "width": 160,
+          "height": 208,
+          "format": "png"
+        }
+      }
+    },
+    {
+      "id": "check-ship-png",
+      "description": "A ship sheet on ship 3.",
+      "section": "checking-a-file",
+      "op": "check_image",
+      "input": {
+        "slot": "ship",
+        "ship": 3,
+        "item_size": 33,
+        "sha256": "ed2653bdc5ce9cb22e94ed9f8030d22a3886a087ba4f814d4dca1ee9c36463c5",
+        "bytes_hex": "89504e470d0a1a0a0000000d49484452000001680000009008060000002553f115"
+      },
+      "expect": {
+        "ok": {
+          "width": 360,
+          "height": 144,
+          "format": "png"
+        }
+      }
+    },
+    {
+      "id": "check-bmp-bottom-up",
+      "description": "A BMP of the item icons sheet, rows bottom-up.",
+      "section": "checking-a-file",
+      "op": "check_image",
+      "input": {
+        "slot": "icons",
+        "item_size": 54,
+        "sha256": "05c9617e4b0e9c28695187774beed914a2c703b44908699c105b11200afcb151",
+        "bytes_hex": "424d168b0100000000003600000028000000ea00000090000000010018000000000000000000130b0000130b00000000000000000000"
+      },
+      "expect": {
+        "ok": {
+          "width": 234,
+          "height": 144,
+          "format": "bmp"
+        }
+      }
+    },
+    {
+      "id": "check-bmp-top-down",
+      "description": "A BMP with a negative height (rows top-down) is its absolute size.",
+      "section": "checking-a-file",
+      "op": "check_image",
+      "input": {
+        "slot": "gradient",
+        "item_size": 54,
+        "sha256": "f0797e9294be1e35a0331982629c43a660b9b1270233417f2ecd82ae23b25fa5",
+        "bytes_hex": "424d860100000000000036000000280000000e000000f8ffffff010018000000000000000000130b0000130b00000000000000000000"
+      },
+      "expect": {
+        "ok": {
+          "width": 14,
+          "height": 8,
+          "format": "bmp"
+        }
+      }
+    },
+    {
+      "id": "check-wrong-size",
+      "description": "A 160×200 PNG is not a bombs sheet.",
+      "section": "checking-a-file",
+      "op": "check_image",
+      "input": {
+        "slot": "bombs",
+        "item_size": 33,
+        "sha256": "03a9b6d43a660cdac3dd90eceb438465897304bdf7719aebe75af3182ff66151",
+        "bytes_hex": "89504e470d0a1a0a0000000d49484452000000a0000000c808060000006f68ea1a"
+      },
+      "expect": {
+        "error": "wrong_size"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "check-shared-size-wrong-slot",
+      "description": "A 160×16 sheet fits prizes but not flag (160×32).",
+      "section": "checking-a-file",
+      "op": "check_image",
+      "input": {
+        "slot": "flag",
+        "item_size": 33,
+        "sha256": "dcbd3df5ea5e10a44d7224309b1c46b63e2548d4bb3a52a0c6bb61fc4dd81fc1",
+        "bytes_hex": "89504e470d0a1a0a0000000d49484452000000a000000010080600000091057458"
+      },
+      "expect": {
+        "error": "wrong_size"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "check-not-image",
+      "description": "GIF bytes are not a PNG or BMP.",
+      "section": "checking-a-file",
+      "op": "check_image",
+      "input": {
+        "slot": "bombs",
+        "item_size": 13,
+        "sha256": "d4b230f78c0a9c57b01760d3083bcb58d54e97e81d1bf16727daf17e13056623",
+        "bytes_hex": "474946383961a000d000000000"
+      },
+      "expect": {
+        "error": "not_image"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "check-png-no-ihdr",
+      "description": "A PNG signature followed by another chunk first.",
+      "section": "checking-a-file",
+      "op": "check_image",
+      "input": {
+        "slot": "bombs",
+        "item_size": 20,
+        "sha256": "942fe3d5d8ccf0fd68d4223ec65c56e07d324eee766aae2d806123d12ce8d5fc",
+        "bytes_hex": "89504e470d0a1a0a0000000049454e44ae426082"
+      },
+      "expect": {
+        "error": "not_image"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "check-bmp-short-header",
+      "description": "A BMP whose header is cut short.",
+      "section": "checking-a-file",
+      "op": "check_image",
+      "input": {
+        "slot": "bombs",
+        "item_size": 20,
+        "sha256": "814041f213b388d38399353fbc9ee2f46ba489f99bd33f055d85880fe64d816c",
+        "bytes_hex": "424d36860100000000003600000028000000a000"
+      },
+      "expect": {
+        "error": "not_image"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "check-digest-mismatch",
+      "description": "Bytes that are not the item's SHA-256.",
+      "section": "checking-a-file",
+      "op": "check_image",
+      "input": {
+        "slot": "bombs",
+        "item_size": 33,
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "bytes_hex": "89504e470d0a1a0a0000000d49484452000000a0000000d0080600000080ed6aec"
+      },
+      "expect": {
+        "error": "digest_mismatch"
+      },
+      "tags": [
+        "negative",
+        "security"
+      ]
+    },
+    {
+      "id": "check-item-too-large",
+      "description": "An item over 2 MiB is refused before its digest or header.",
+      "section": "checking-a-file",
+      "op": "check_image",
+      "input": {
+        "slot": "bombs",
+        "item_size": 2097153,
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "bytes_hex": "89504e470d0a1a0a0000000d49484452000000a0000000d0080600000080ed6aec"
+      },
+      "expect": {
+        "error": "too_large"
+      },
+      "tags": [
+        "negative",
+        "security"
+      ]
+    },
+    {
+      "id": "check-item-2-mib",
+      "description": "Exactly 2 MiB is allowed.",
+      "section": "checking-a-file",
+      "op": "check_image",
+      "input": {
+        "slot": "bombs",
+        "item_size": 2097152,
+        "sha256": "a2e70574f39342f9113ff6d41a7cb44bfaa9bc40e15ec271b64e379abd56a1bd",
+        "bytes_hex": "89504e470d0a1a0a0000000d49484452000000a0000000d0080600000080ed6aec"
+      },
+      "expect": {
+        "ok": {
+          "width": 160,
+          "height": 208,
+          "format": "png"
+        }
+      }
+    },
+    {
+      "id": "check-unknown-slot",
+      "description": "A slot that is not a sheet.",
+      "section": "checking-a-file",
+      "op": "check_image",
+      "input": {
+        "slot": "ships",
+        "item_size": 33,
+        "sha256": "ad1964548db57930dcbcfdae5e7a7dcc67ee1473001ea772c3efd38a08076dc3",
+        "bytes_hex": "89504e470d0a1a0a0000000d4948445200000168000004800806000000d2cad79d"
+      },
+      "expect": {
+        "error": "unknown_slot"
+      },
+      "tags": [
+        "negative"
+      ]
+    }
+  ]
+}
