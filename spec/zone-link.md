@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.19.0
+version: 0.19.1
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link]
 errors: [malformed, oversize, unknown_type]
@@ -1871,6 +1871,15 @@ write. Result `{"arena": <name>, "npc_pack": {"id", "version", "sha256"}
 or null}`. The event's `change` is `{"what": "npc_pack", "npc_pack": <the
 same>}`.
 
+Since 0.19.1. Since an owner NPC pack reaches the arena without staff
+review, a zone SHOULD show its operator, wherever it shows what owners
+have put in their arenas (an in-game status command, an admin page, its
+logs), each arena's owner NPC pack: its `id`, `version` and `sha256`, who
+set it and when. An operator who finds one unwelcome can take it out with
+`set_arena_npc_pack` and `url` `null` while `OwnerWrites` names `npcs`, or
+in the zone's own configuration; taking `npcs` off `OwnerWrites` stops new
+ones, for staff too, and leaves those already set in place.
+
 #### `arena_content`
 
 Arguments: `name`. Result:
@@ -2786,7 +2795,11 @@ The vectors drive seven pure functions, so a harness needs no network.
   - `served_packs`: archive name (`<pack_id>-<version>.zip`) → SHA-256 of the
     packs the zone serves (default `{}`);
   - `fetch` as for the feature ops, where a url may also give
-    `{"data_hex"}`, the response's bytes;
+    `{"data_hex"}`, the response's bytes, and since 0.19.1 an
+    `{"archive_file"}` entry may also have `append_zeros`, a number of zero
+    bytes the response has after the file's, as feature-bundle's
+    `check_feature` takes it, so a vector can describe a response over a
+    limit without the repository holding one;
   - `arena_changes`: whether this connection's `ready` had it `true`
     (default `false`);
   - `begun`: arena name → the times, in seconds since 1970-01-01 UTC, of
@@ -2991,6 +3004,16 @@ it can check for itself.
   configuration, or denies those keys too.
 
 ## Changes
+
+- **0.19.1** — A zone SHOULD show its operator each arena's owner NPC pack
+  ([`set_arena_npc_pack`](#set_arena_npc_pack)); no change on the wire.
+  The harness's `fetch` takes `append_zeros`. New vectors in
+  `npc-packs.json`: `install_feature` refusing a feature whose id starts
+  with `owner.` (`snp-feature-owner-id`), which 0.19.0 made a
+  `pack_conflict` where earlier versions accepted it; and
+  `set_arena_npc_pack`'s fetch refusals (over the bundle limit,
+  `hash_mismatch`, `fetch_failed`, `source_denied`) and `not_data_only` for
+  a bundle that is not an NPC pack.
 
 - **0.19.0** — [`set_arena_npc_pack`](#set_arena_npc_pack), an owner write
   that puts a [data-only NPC pack](feature-bundle.md#npc-packs)

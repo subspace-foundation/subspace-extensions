@@ -63,7 +63,7 @@ class ZoneLinkNpc(unittest.TestCase):
         frames = [c["expect"]["ok"]["frames"][0] for c in json.loads(gen_zone_link_npc.render())["cases"]]
         seen = {f["error"]["code"] for f in frames if "error" in f}
         self.assertEqual({"forbidden", "invalid_npc_pack", "not_data_only", "has_pack", "unmet",
-                          "pack_conflict"} - seen, set())
+                          "pack_conflict", "fetch_failed", "hash_mismatch", "source_denied"} - seen, set())
 
 
 if __name__ == "__main__":
