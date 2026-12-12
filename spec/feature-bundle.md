@@ -1,7 +1,7 @@
 ---
 id: feature-bundle
 title: Feature bundles
-version: 0.9.0
+version: 0.9.1
 status: draft
 ops: [parse_feature, check_feature, resolve, migrate, verify_signature]
 errors: []
@@ -435,12 +435,10 @@ different routes:
   rides in with it either. It runs no Lua, on the server or in clients; the
   zone's NPC engine only reads its files. So an arena's
   owner may install one in their own arena without a signature, with the
-  zone operator's leave: through a zone link [owner
-  write](zone-link.md#owner-writes), `set_arena_npc_pack`, which the zone
-  allows when its `OwnerWrites` names `npcs`, and which checks the bundle
-  with `check_feature` when it is installed. The zone link defines that
-  write in a later version; until then a data-only pack installs as other
-  bundles do.
+  zone operator's leave: through the zone link's owner write
+  [`set_arena_npc_pack`](zone-link.md#set_arena_npc_pack) (zone-link
+  0.19.0), which the zone allows when its `OwnerWrites` names `npcs`, and
+  which checks the bundle when it is installed.
 - An NPC pack **with hooks** has a module whose manifest sets `npc = true`,
   holding its hooks files (`server/scripts/`) and script callbacks
   ([Lua server module API](lua-server-api.md#npcs-rpg-and-quests)). It
@@ -1103,13 +1101,17 @@ result that says it is invalid. So this page defines no error codes.
 
 ## Changes
 
+- **0.9.1** — [NPC packs](#npc-packs) and the 0.9.0 entry link the zone
+  link's [`set_arena_npc_pack`](zone-link.md#set_arena_npc_pack)
+  (zone-link 0.19.0), the owner write they named. No change in behaviour.
+
 - **0.9.0** — [NPC packs](#npc-packs): `kind = "npcs"` marks a bundle as an
   NPC pack, whose `server/` holds the NPC page's files (`npcs/*.npc.toml`,
   `loot/*.toml`, `quests/*.quest.toml`, `places.toml`, `rewards.toml`,
   `spawners.toml`); `check_feature` runs `check_npc_pack` on them (step
   14). A data-only pack has no module and may be installed by an arena's
-  owner, unsigned, with the operator's leave, through a zone link owner
-  write, `set_arena_npc_pack`, in a later zone link version; a pack with hooks has a module with `npc = true` and
+  owner, unsigned, with the operator's leave, through the zone link's
+  [`set_arena_npc_pack`](zone-link.md#set_arena_npc_pack); a pack with hooks has a module with `npc = true` and
   installs signed, as any module does. `[uses] banners` names the banner
   packs it grants from. A mode bundle names the NPC packs its module uses in
   `[requires] features`, and may carry an `arena/` folder with a map and

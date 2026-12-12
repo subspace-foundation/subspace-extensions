@@ -23,13 +23,13 @@ directory of conformance vectors, `conformance/vectors/<page id>/`.
 | [Command discovery](commands.md) | 0.1.0 | draft | [commands](../conformance/vectors/commands/) |
 | [Matchmaking DATA messages](matchmaking.md) | 0.2.0 | draft | [matchmaking](../conformance/vectors/matchmaking/) |
 | [Player card DATA messages](player-card.md) | 0.1.0 | draft | [player-card](../conformance/vectors/player-card/) |
-| [Zone link](zone-link.md) | 0.18.0 | draft | [zone-link](../conformance/vectors/zone-link/) |
+| [Zone link](zone-link.md) | 0.19.0 | draft | [zone-link](../conformance/vectors/zone-link/) |
 | [Hill DATA messages](hill.md) | 0.1.0 | draft | [hill](../conformance/vectors/hill/) |
 | [Bots DATA messages](bots.md) | 0.4.0 | draft | [bots](../conformance/vectors/bots/) |
 | [Pack settings](pack-settings.md) | 0.4.0 | draft | [pack-settings](../conformance/vectors/pack-settings/) |
 | [Name effects DATA messages](name-effects.md) | 0.1.0 | draft | [name-effects](../conformance/vectors/name-effects/) |
 | [Game HUD DATA messages](game-hud.md) | 0.3.0 | draft | [game-hud](../conformance/vectors/game-hud/) |
-| [Feature bundles](feature-bundle.md) | 0.9.0 | draft | [feature-bundle](../conformance/vectors/feature-bundle/) |
+| [Feature bundles](feature-bundle.md) | 0.9.1 | draft | [feature-bundle](../conformance/vectors/feature-bundle/) |
 | [A pilot's own graphics](own-graphics.md) | 0.1.0 | draft | [own-graphics](../conformance/vectors/own-graphics/) |
 | [NPC packs](npc.md) | 0.3.1 | draft | [npc](../conformance/vectors/npc/) |
 | [Animated banners](banners.md) | 0.1.0 | draft | [banners](../conformance/vectors/banners/) |

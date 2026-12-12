@@ -58801,6 +58801,7 @@
               "add_arena_file",
               "remove_arena_file",
               "set_arena_pack",
+              "set_arena_npc_pack",
               "arena_content",
               "install_arena_feature",
               "set_arena_feature_settings",
