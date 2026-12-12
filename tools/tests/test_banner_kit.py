@@ -124,6 +124,28 @@ class Files(unittest.TestCase):
                + kit._chunk(b"PLTE", bytes(768)) + kit._chunk(b"IDAT", zlib.compress(bytes(raw))) + kit._chunk(b"IEND", b""))
         self.assertEqual(kit.read_png(png)["pixels"], b"".join(rows))
 
+    def test_png_decompression_is_bounded(self):
+        # A 12x8 indexed PNG whose data inflates to 16 MiB is refused without inflating it all.
+        bomb = (b"\x89PNG\r\n\x1a\n" + kit._chunk(b"IHDR", struct.pack(">IIBBBBB", 12, 8, 8, 3, 0, 0, 0))
+                + kit._chunk(b"PLTE", bytes(768)) + kit._chunk(b"IDAT", zlib.compress(bytes(16 << 20), 9))
+                + kit._chunk(b"IEND", b""))
+        self.assertLess(len(bomb), 64 * 1024)
+        with self.assertRaisesRegex(ValueError, "doesn't match"):
+            kit.read_png(bomb)
+
+    def test_png_short_data_refused(self):
+        png = (b"\x89PNG\r\n\x1a\n" + kit._chunk(b"IHDR", struct.pack(">IIBBBBB", 12, 8, 8, 3, 0, 0, 0))
+               + kit._chunk(b"PLTE", bytes(768)) + kit._chunk(b"IDAT", zlib.compress(bytes(13 * 7)))
+               + kit._chunk(b"IEND", b""))
+        with self.assertRaisesRegex(ValueError, "doesn't match"):
+            kit.read_png(png)
+
+    def test_png_too_large_refused(self):
+        png = (b"\x89PNG\r\n\x1a\n" + kit._chunk(b"IHDR", struct.pack(">IIBBBBB", 4096, 8, 8, 3, 0, 0, 0))
+               + kit._chunk(b"IEND", b""))
+        with self.assertRaisesRegex(ValueError, "outside"):
+            kit.read_png(png)
+
     def test_bmp_palette(self):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "pal.bmp"

@@ -33,6 +33,7 @@ MAX_BANNERS = 256
 FLASH_STEP = 0.20            # a brightness swing bigger than this counts
 FLASH_MAX = 3                # more swings than this in any second is flashing
 NO_PID = 0xFFFF
+MAX_PNG_SIDE = 2048         # the pack image limit (pack-format.md, Image limits)
 
 FORMS = {0: "none", 1: "frames", 2: "pack", 3: "options"}
 KEY_RE = re.compile(r"^[a-z0-9_-]{1,32}$")
@@ -342,9 +343,16 @@ def read_png(data: bytes) -> dict:
     w, h, depth, ctype, _, _, interlace = hdr
     if depth != 8 or ctype not in (2, 3, 6) or interlace:
         raise ValueError("only 8-bit, non-interlaced indexed, RGB or RGBA PNGs")
+    if not 1 <= w <= MAX_PNG_SIDE or not 1 <= h <= MAX_PNG_SIDE:
+        raise ValueError(f"a {w}x{h} PNG is outside 1-{MAX_PNG_SIDE} pixels a side")
     bpp = {2: 3, 3: 1, 6: 4}[ctype]
-    raw = zlib.decompress(idat)
     stride = w * bpp
+    # Decompress no more than the image can hold, so a hostile file can't expand into memory.
+    expected = h * (stride + 1)
+    inflate = zlib.decompressobj()
+    raw = inflate.decompress(idat, expected)
+    if inflate.unconsumed_tail or len(raw) < expected:
+        raise ValueError("the image data doesn't match the PNG's size")
     rows, prev = [], bytearray(stride)
     for y in range(h):
         f = raw[y * (stride + 1)]

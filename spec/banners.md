@@ -160,8 +160,11 @@ A server assembles `BANNER_SEQ_SET` the same way, for the sender only.
   30 by default. A change is a `BANNER_SEQ_SET` or a `?banner` choice. A change sooner than
   that is refused, and the player is told when they may change it again.
 - **Classic banners.** A classic banner set with C2S `0x19` replaces the player's own sequence
-  with that one still frame. The core packet's own rules apply to it, not the change limit, so
-  the classic way of setting a banner keeps working.
+  with that one still frame, and takes off any granted banner they wear: they wear their own,
+  now still, banner. The grant itself is kept, so `?banner <key>` can wear it again. The core
+  packet's own rules apply to `0x19`, not the change limit: it is never refused for the limit,
+  and it does not start or reset the player's change clock. So the classic way of setting a
+  banner keeps working.
 
 **Storage.** A server keeps each player's own sequence and their choice per player name, so
 they survive reconnects.
@@ -277,6 +280,11 @@ them.
 A client keeps the player's own sequence. After entering a zone that grants `animated_banners`,
 it sends it with `BANNER_SEQ_SET` unless the zone already holds the same one (the zone's own
 copy arrives as the player's `BANNER_SEQ`). The zone's limits apply as to any change.
+
+When the copy the zone sends back has fewer frames than the client sent, the zone cut it to its
+`MaxFrames`. The client tells the player once in that zone, for example "This zone shows the
+first 8 frames of your banner." It keeps the full sequence, so a zone that allows more shows
+all of it.
 
 ## Operations
 
