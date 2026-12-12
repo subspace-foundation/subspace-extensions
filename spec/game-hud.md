@@ -40,12 +40,14 @@ messages under another id.
 - The pack only draws. Nothing it does changes the game.
 - **Older packs.** Since 0.3.0, a HUD pack states the version of this page it
   reads with a `game_hud` field in its [manifest](pack-format.md#manifest-fields),
-  for example `game_hud = "0.3.0"`. The pack format ignores fields it does
-  not define, so older clients load such a pack unchanged. A server sends
-  the 0.3.0 message types (`0x06`–`0x0D`) and the banner styles `boss` and
-  `quest` only to a pack whose `game_hud` is 0.3.0 or a later minor version
-  of the same major. A pack without the field, or with an earlier version,
-  never receives them: it would treat them as `unknown_msg` or `malformed`.
+  for example `game_hud = "0.3.0"`: a `major.minor.patch` string of whole
+  numbers. A value of another form counts as absent. The pack format
+  ignores fields it does not define, so older clients load such a pack
+  unchanged. A server sends the 0.3.0 message types (`0x06`–`0x0D`) and the
+  banner styles `boss` and `quest` only to a pack whose `game_hud` is 0.3.0
+  or later with the same major number: while the major is 0, that is any
+  0.y.z with y at least 3. A pack without the field, or with an earlier
+  version, never receives them: it would treat them as `unknown_msg` or `malformed`.
   For such a pack a server MAY send a `boss` or `quest` banner's text with
   style `info` instead. The server also ignores `DIALOG_PICK` from a pack
   that does not declare 0.3.0.

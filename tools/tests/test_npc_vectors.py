@@ -28,6 +28,37 @@ class NpcVectorsTest(unittest.TestCase):
         for case in cases:
             self.assertEqual(case["expect"]["ok"]["problems"], [], case["id"])
 
+    def test_vectors_replay(self):
+        """Every case's expectation is what its op gives on the stored input (the JSON round trip included)."""
+        import json
+        from npc_check import check_npc_pack
+        from npc_run import run_npc
+        from quest_run import run_quest
+        ops = {"check_npc_pack": check_npc_pack, "run_npc": run_npc, "run_quest": run_quest}
+        for path in sorted(gen_npc_vectors.OUT.glob("*.json")):
+            for case in json.loads(path.read_text())["cases"]:
+                got = ops[case["op"]](case["input"])
+                self.assertEqual(json.loads(json.dumps(got)), case["expect"]["ok"], f"{path.name}: {case['id']}")
+
+    def test_quest_codes_covered(self):
+        """Each problem code 0.3.0 adds is produced by some case."""
+        gen_npc_vectors.render()
+        seen = {p["code"] for cases in gen_npc_vectors.FILES.values() for c in cases
+                if c["op"] == "check_npc_pack" for p in c["expect"]["ok"]["problems"]}
+        for code in ("bad_size", "bad_banner", "unknown_banner", "ambiguous_banner", "banner_pack_not_used",
+                     "unknown_banner_pack", "unknown_banner_key", "stage_loop"):
+            self.assertIn(code, seen)
+
+    def test_quest_triggers_and_actions_covered(self):
+        """The every-form case uses every trigger and action the checker knows."""
+        import quest_check
+        from gen_quest_cases import CONTRABAND, EVERY, LANTERN_RUN, RIFT_SURGE, THE_NEEDLE
+        text = EVERY + LANTERN_RUN + RIFT_SURGE + CONTRABAND + THE_NEEDLE
+        for t in quest_check.TRIGGERS:
+            self.assertIn(f'on = "{t}"', text, t)
+        for a in quest_check.ACTIONS:
+            self.assertIn(f'do = "{a}"', text, a)
+
 
 if __name__ == "__main__":
     unittest.main()

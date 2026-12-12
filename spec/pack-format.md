@@ -102,7 +102,9 @@ not bytes.
 | `[[variant]]` | no | list of tables | The pack's art, sound and font variants; see [Look](#look). |
 | `[[setting]]` | no | list of tables | The pack's look settings; see [Look](#look). |
 
-Fields this page does not define are ignored, so later versions can add them.
+Fields this page does not define are ignored, so later versions can add them. Other pages define
+some: a HUD pack's `game_hud` field, for one, states the version of the
+[game HUD](game-hud.md#compatibility) page it reads.
 `[[ship_sheet]]` tables are defined by the [ship visuals](ship-visual.md#ship-sheets)
 page; an invalid sheet does not make the pack invalid.
 The `[lighting]` table is defined by the [lighting](lighting.md#the-lighting-table)

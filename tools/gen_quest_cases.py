@@ -1,0 +1,758 @@
+"""Quest and world event cases for the npc vectors (npc 0.3.0): check_npc_pack on quest files, and run_quest.
+
+gen_npc_vectors.py calls build_quests(case, run_case_fn) after its other cases. Every name, number and line
+of text here is invented for the vectors.
+"""
+
+import json
+
+from quest_run import run_quest
+
+LANTERN_RUN = '''format = 1
+id = "lantern-run"
+name = "The Lantern Run"
+kind = "quest"
+who = "party"
+party_max = 4
+join_range = 600
+start = { talk = "ilse", node = "thanks" }
+requires = "level >= 5"
+repeat = "daily"
+time_limit = 420
+
+[[stage]]
+id = "escort"
+text = "Escort the lantern barge to the halfway buoy."
+on_enter = [
+  { do = "spawn", npc = "lantern-barge", at = "dock_slip", ref = "barge" },
+  { do = "npc_path", npc = "@barge", path = "lantern_route" },
+  { do = "banner", text = "The Lantern Run", style = "quest" },
+]
+rules = [
+  { on = "npc_arrive", npc = "@barge", at = "wp1", do = [{ do = "spawn_group", npc = "raider", at = "wp1", size = "party + 1" }] },
+  { on = "npc_hp", npc = "@barge", below = 0.5, do = [{ do = "bark", npc = "@barge", text = "Hull breach! Keep them off me!" }] },
+  { on = "npc_death", npc = "@barge", do = [{ do = "fail", text = "The lantern is lost." }] },
+]
+goals = [ { id = "half", on = "npc_arrive", npc = "@barge", at = "halfway", text = "Reach the halfway buoy" } ]
+next = "restart"
+
+[[stage]]
+id = "restart"
+text = "The barge has stalled. Hold the buoy while it restarts."
+on_enter = [
+  { do = "npc_state", npc = "@barge", state = "hold" },
+  { do = "spawn_group", npc = "raider", at = "halfway", size = "party * 2" },
+]
+rules = [ { on = "npc_death", npc = "@barge", do = [{ do = "fail", text = "The lantern is lost." }] } ]
+goals = [ { id = "hold", on = "hold", region = "halfway", seconds = 30, text = "Hold the buoy 30 s" } ]
+next = "home"
+
+[[stage]]
+id = "home"
+text = "Bring the barge to the Rift beacon."
+on_enter = [ { do = "npc_path", npc = "@barge", path = "lantern_route_2" } ]
+rules = [
+  { on = "npc_arrive", npc = "@barge", at = "wp3", do = [{ do = "spawn_group", npc = "raider", at = "wp3", size = "party + 2" }] },
+  { on = "npc_death", npc = "@barge", do = [{ do = "fail", text = "The lantern is lost." }] },
+]
+goals = [
+  { id = "arrive", on = "npc_arrive", npc = "@barge", at = "rift_beacon", text = "Reach the beacon" },
+  { id = "unscathed", on = "npc_arrive", npc = "@barge", at = "rift_beacon", if = "npc_hp:@barge >= 0.5", optional = true, text = "Bonus: barge above half health" },
+]
+
+[rewards]
+on_complete = [
+  { do = "give_xp", amount = 450 },
+  { do = "standing", faction = "dock", amount = 10 },
+  { do = "title", id = "lanternkeeper", banner = "lanternkeeper" },
+]
+on_goal.unscathed = [ { do = "give_credits", amount = 150 } ]
+'''
+
+THE_NEEDLE = '''format = 1
+id = "the-needle"
+name = "The Needle"
+kind = "quest"
+who = "solo"
+start = { on = "enter", region = "needle_start" }
+repeat = "always"
+cooldown_s = 20
+
+[[stage]]
+id = "run"
+text = "Thread all eight gates in order."
+on_enter = [ { do = "sound", id = "start_horn" } ]
+rules = [
+  { on = "death", do = [{ do = "fail", text = "Crashed out." }] },
+  { on = "elapsed", seconds = 60, do = [{ do = "fail", text = "Too slow. Try again." }] },
+]
+goals = [
+  { id = "gates", on = "gate", gates = ["n1", "n2", "n3", "n4", "n5", "n6", "n7", "n8"], text = "Gates" },
+  { id = "silver", on = "gate", gates = ["n8"], if = "elapsed < 45", optional = true, text = "Under 45 s" },
+  { id = "gold", on = "gate", gates = ["n8"], if = "elapsed < 38", optional = true, hidden = true, text = "Under 38 s" },
+]
+
+[rewards]
+on_complete = [ { do = "give_xp", amount = 60, once_per_day = true }, { do = "record", board = "needle" } ]
+on_goal.silver = [ { do = "look", id = "needle" } ]
+on_goal.gold = [ { do = "title", id = "threader" } ]
+'''
+
+DANCE = '''format = 1
+id = "dance-with-the-warden"
+name = "Dance with the Warden"
+kind = "quest"
+who = "solo"
+start = { on = "npc_phase", npc = "vesper", phase = "lantern" }
+auto_join = true
+quiet = true
+repeat = "always"
+
+[[stage]]
+id = "lantern"
+rules = [ { on = "hit_taken", do = [{ do = "fail", silent = true }] } ]
+goals = [ { id = "clean", on = "npc_phase", npc = "vesper", phase = "frenzy", if = "alive", hidden = true, text = "Survive the Lantern phase untouched" } ]
+
+[rewards]
+on_complete = [ { do = "title", id = "untouched" }, { do = "message", to = "arena", text = "$player danced through the Lantern untouched." } ]
+'''
+
+CONTRABAND = '''format = 1
+id = "contraband"
+name = "Contraband"
+kind = "quest"
+who = "solo"
+start = { talk = "smuggler", node = "job" }
+requires = "not flag:contraband_done"
+repeat = "never"
+
+[[stage]]
+id = "pickup"
+text = "Take the sealed crate from the wreck."
+on_enter = [ { do = "spawn_ball", at = "wreck_hold", ref = "crate", lvz = "crate_skin" } ]
+goals = [ { id = "got", on = "ball_carry", ball = "@crate", text = "Pick up the crate" } ]
+next = "run"
+
+[[stage]]
+id = "run"
+text = "Carry the crate to the buyer at the north buoy. Patrols will try to stop you."
+on_enter = [ { do = "npc_attitude", faction = "patrol", attitude = "hostile", to = "player", for = 300 } ]
+rules = [
+  { on = "talk", npc = "harbourmaster", node = "crate_offer", if = "carried > 0", do = [{ do = "stage", to = "choice" }] },
+  { on = "ball_goal", ball = "@crate", do = [{ do = "fail", text = "The crate went into a goal. Your buyer won't be pleased." }] },
+]
+goals = [ { id = "delivered", on = "ball_carry", ball = "@crate", to = "fence", text = "Deliver to the buyer" } ]
+next = "smugglers"
+
+[[stage]]
+id = "choice"
+text = "The harbourmaster wants the crate. Who gets it?"
+goals = [
+  { id = "to_dock", on = "choice", npc = "harbourmaster", node = "crate_offer", option = 0, text = "Hand it over" },
+  { id = "to_fence", on = "ball_carry", ball = "@crate", to = "fence", text = "Deliver to the buyer" },
+]
+need = "any"
+branch = { to_dock = "dock", to_fence = "smugglers" }
+
+[[stage]]
+id = "dock"
+on_enter = [
+  { do = "standing", faction = "dock", amount = 20 },
+  { do = "standing", faction = "smugglers", amount = -40 },
+  { do = "unlock", flag = "dock_discount" },
+  { do = "complete" },
+]
+
+[[stage]]
+id = "smugglers"
+on_enter = [
+  { do = "standing", faction = "smugglers", amount = 20 },
+  { do = "standing", faction = "dock", amount = -40 },
+  { do = "unlock", flag = "hideout_door" },
+  { do = "complete" },
+]
+
+[rewards]
+on_complete = [ { do = "give_xp", amount = 300 }, { do = "set_flag", flag = "contraband_done" } ]
+'''
+
+RIFT_SURGE = '''format = 1
+id = "rift-surge"
+name = "Rift Surge"
+kind = "event"
+who = "nearby"
+join_range = 900
+start = { on = "schedule", every_s = 1500, jitter_s = 900, pick_region = ["surge_a", "surge_b", "surge_c"], ref = "zone" }
+requires = "team_count:arena >= 4"
+
+[[stage]]
+id = "surge"
+text = "The rift is open. Hold it shut together."
+on_enter = [
+  { do = "banner", text = "RIFT SURGE", style = "boss", to = "arena" },
+  { do = "sound", id = "rift_open", to = "arena" },
+  { do = "lvz", show = "rift_tear", at = "@zone", to = "arena" },
+  { do = "timer", name = "wave", s = 20, repeat = true },
+]
+rules = [
+  { on = "timer", name = "wave", do = [{ do = "spawn_group", npc = "rift-spawn", at = "@zone", size = "party + 2" }] },
+  { on = "elapsed", seconds = 240, do = [{ do = "stage", to = "spread" }] },
+]
+goals = [ { id = "held", on = "hold", region = "@zone", seconds = 90, total = true, text = "Hold the rift 90 s" } ]
+next = "sealed"
+
+[[stage]]
+id = "sealed"
+on_enter = [
+  { do = "lvz", hide = "rift_tear", at = "@zone", to = "arena" },
+  { do = "clear_bricks", id = "vault_door" },
+  { do = "world_flag", flag = "vault_open", for = 600 },
+  { do = "spawn", npc = "rift-sentinel", at = "vault", ref = "keeper" },
+  { do = "message", to = "arena", text = "The rift is sealed. The vault stands open for 10 minutes." },
+  { do = "complete" },
+]
+
+[[stage]]
+id = "spread"
+on_enter = [
+  { do = "world_flag", flag = "rift_spread", until = "next_event" },
+  { do = "spawn_group", npc = "rift-turret", at = "@zone", size = 3 },
+  { do = "message", to = "arena", text = "The rift spreads. Its region is hostile until the next surge." },
+  { do = "fail", silent = true },
+]
+
+[rewards]
+on_complete = [ { do = "give_xp", amount = 250 }, { do = "loot", table = "surge" } ]
+'''
+
+
+def mini_npc(nid, name, friendly=False, nodes=""):
+    att = "friendly" if friendly else "hostile"
+    return (f'format = 1\nid = "{nid}"\nname = "{name}"\nattitude = "{att}"\n[stats]\nhp = 1000\nship = 3\n'
+            f'[behaviour]\ninitial = "w"\nstates = [ {{ id = "w", kind = "idle" }} ]\n{nodes}')
+
+
+SMUGGLER_TALK = '''[dialogue]
+start = "job"
+node = [
+  { id = "job", text = "Quiet, pilot. A crate needs moving, and nobody asks what is in it.", options = [ { text = "I'll carry it.", do = "start_quest", arg = "contraband" }, { text = "Not my business.", do = "end" } ] },
+]
+'''
+HARBOURMASTER_TALK = '''[dialogue]
+start = "root"
+node = [
+  { id = "root", text = "The harbour never sleeps.", options = [ { text = "About that crate.", go = "crate_offer" }, { text = "Goodbye.", do = "end" } ] },
+  { id = "crate_offer", text = "Hand that crate to me and the dock will remember it.", options = [ { text = "It's yours.", do = "end" }, { text = "No deal.", do = "end" } ] },
+]
+'''
+
+QUEST_PLACES = '''[circle]
+wreck_hold = { x = 2000, y = 2000, r = 80 }
+fence = { x = 2000, y = 600, r = 120 }
+surge_a = { x = 9000, y = 3000, r = 300 }
+surge_b = { x = 10000, y = 4000, r = 300 }
+surge_c = { x = 11000, y = 3000, r = 300 }
+vault = { x = 10000, y = 2000, r = 100 }
+n1 = { x = 5100, y = 5000, r = 60 }
+n2 = { x = 5300, y = 5000, r = 60 }
+n3 = { x = 5500, y = 5000, r = 60 }
+n4 = { x = 5700, y = 5000, r = 60 }
+n5 = { x = 5900, y = 5000, r = 60 }
+n6 = { x = 6100, y = 5000, r = 60 }
+n7 = { x = 6300, y = 5000, r = 60 }
+n8 = { x = 6500, y = 5000, r = 60 }
+
+[path]
+loop = [[9800, 2000], [10200, 2000], [10000, 2300]]
+
+[rect]
+needle_start = { x = 4800, y = 4900, w = 150, h = 200 }
+'''
+
+QUEST_REWARDS = '''titles = [
+  { id = "untouched", text = "Untouched" },
+  { id = "threader", text = "Threader" },
+]
+looks = [
+  { id = "needle", name = "Needle", sheet = "sheets/needle.png", ships = [1, 2, 3] },
+]
+items = [
+  { id = "gem", name = "Rift Gem" },
+]
+'''
+
+QUEST_FILES = {
+    "server/places.toml": QUEST_PLACES,
+    "server/rewards.toml": QUEST_REWARDS,
+    "server/loot/surge.toml": 'drops = [ { points = 200 }, { credits = 50, chance = 0.5 } ]\n',
+    "server/npcs/smuggler.npc.toml": mini_npc("smuggler", "Wreck Smuggler", True, SMUGGLER_TALK),
+    "server/npcs/harbourmaster.npc.toml": mini_npc("harbourmaster", "Harbourmaster", True, HARBOURMASTER_TALK),
+    "server/npcs/vesper.npc.toml": mini_npc("vesper", "Vesper"),
+    "server/npcs/rift-sentinel.npc.toml": mini_npc("rift-sentinel", "Rift Sentinel"),
+    "server/npcs/rift-spawn.npc.toml": mini_npc("rift-spawn", "Rift Spawn"),
+    "server/npcs/rift-turret.npc.toml": mini_npc("rift-turret", "Rift Turret"),
+    "server/quests/contraband.quest.toml": CONTRABAND,
+    "server/quests/dance-with-the-warden.quest.toml": DANCE,
+    "server/quests/rift-surge.quest.toml": RIFT_SURGE,
+    "server/quests/the-needle.quest.toml": THE_NEEDLE,
+}
+
+BANNER_PACKS = {"example.banners-dock": ["lanternkeeper", "lantern", "anchor"],
+                "example.banners-sea": ["anchor", "gull"]}
+
+
+def evs(out, ev, **kw):
+    return [e for e in out["events"] if e["ev"] == ev and all(e.get(k) == v for k, v in kw.items())]
+
+
+def pl(pid, x, y, **kw):
+    d = {"pid": pid, "name": f"Pilot{pid}", "track": [{"tick": 0, "x": x, "y": y}]}
+    d.update(kw)
+    return d
+
+
+def track(pid, points, **kw):
+    d = {"pid": pid, "name": f"Pilot{pid}", "track": [{"tick": t, "x": x, "y": y} for t, x, y in points]}
+    d.update(kw)
+    return d
+
+
+def quest_only(text, extra=None, path="server/quests/q.quest.toml"):
+    files = dict(QUEST_FILES)
+    for k in [k for k in files if k.startswith("server/quests/")]:
+        del files[k]
+    files[path] = text
+    files.update(extra or {})
+    return files
+
+
+MINIQ = '''format = 1
+id = "q"
+name = "A Test"
+start = { on = "enter", region = "needle_start" }
+[[stage]]
+id = "one"
+goals = [ { id = "g", on = "enter", region = "fence" } ]
+'''
+
+
+def build_quests(case, run_case, dock_files):
+    """case(file, id, description, section, input, codes) and run_case(file, id, description, section, input,
+    check) add one case each."""
+    dock = dict(dock_files)
+    dock["server/quests/lantern-run.quest.toml"] = LANTERN_RUN
+    ex = "examples"
+    case(ex, "example-quests", "The example quest pack: The Needle, Dance with the Warden, Contraband and Rift Surge, "
+         "with the NPCs, places and rewards they use, checks clean.", "quest-files",
+         {"files": QUEST_FILES}, [])
+    case(ex, "example-lantern-run", "The dock pack with The Lantern Run, whose reward grants the title "
+         "Lanternkeeper with the banner of the same key, checks clean against the zone's banner packs.",
+         "quest-files", {"files": dock, "banner_packs": BANNER_PACKS}, [])
+
+    E = "errors"
+    bad = [
+        ("quest-id-mismatch", "The id differs from the file name.", MINIQ.replace('id = "q"', 'id = "other"'),
+         ["id_mismatch"], "quest-files"),
+        ("quest-no-stage", "A quest needs at least one stage.", MINIQ.split("[[stage]]")[0] + "stage = []\n",
+         ["too_few"], "quest-files"),
+        ("quest-bad-trigger", "on must be a trigger.", MINIQ.replace('on = "enter", region = "fence"',
+                                                                      'on = "teleport"'), ["bad_value"], "triggers"),
+        ("quest-event-talk-start", "An event starts on a schedule or a world flag, never from dialogue.",
+         MINIQ.replace('start = { on = "enter", region = "needle_start" }',
+                       'kind = "event"\nstart = { talk = "smuggler", node = "job" }'), ["bad_value"], "starting"),
+        ("quest-nearby", "who = \"nearby\" is for events.", MINIQ.replace('name = "A Test"',
+                                                                         'name = "A Test"\nwho = "nearby"'),
+         ["bad_value"], "who-takes-part"),
+        ("quest-bad-condition", "A quest condition uses the quest atoms.",
+         MINIQ.replace('region = "fence" }', 'region = "fence", if = "hp < 0.5" }'), ["bad_condition"], "conditions-in-quests"),
+        ("quest-condition-paren", "bad_condition names what is wrong: a parenthesis left open.",
+         MINIQ.replace('region = "fence" }', 'region = "fence", if = "(level > 2 and alive" }'), ["bad_condition"],
+         "conditions-in-quests"),
+        ("quest-condition-chance", "bad_condition: chance takes 1 to 99.",
+         MINIQ.replace('region = "fence" }', 'region = "fence", if = "chance:100" }'), ["bad_condition"],
+         "conditions-in-quests"),
+        ("quest-condition-trailing", "bad_condition: two conditions with nothing joining them.",
+         MINIQ.replace('region = "fence" }', 'region = "fence", if = "alive level > 2" }'), ["bad_condition"],
+         "conditions-in-quests"),
+        ("quest-condition-standing-form", "bad_condition: a faction id after standing: that is not one.",
+         MINIQ.replace('region = "fence" }', 'region = "fence", if = "standing:Dock > 2" }'), ["bad_condition"],
+         "conditions-in-quests"),
+        ("quest-unknown-npc-ref", "@barge is not bound by any spawn in the file.",
+         MINIQ.replace('goals = [ { id = "g", on = "enter", region = "fence" } ]',
+                       'goals = [ { id = "g", on = "npc_death", npc = "@barge" } ]'), ["unknown_ref"], "references-in-quests"),
+        ("quest-unknown-stage", "next names no stage of the file.", MINIQ + 'next = "two"\n', ["unknown_ref"],
+         "stages"),
+        ("quest-branch-goal", "A branch key must be a goal of its stage.",
+         MINIQ + 'branch = { h = "one" }\n', ["unknown_ref"], "stages"),
+        ("quest-next-and-branch", "next and branch cannot both be set.",
+         MINIQ + 'next = "one"\nbranch = { g = "one" }\n', ["conflict"], "stages"),
+        ("quest-bad-size", "A size is a whole number or party with an operator.",
+         MINIQ.replace('id = "one"', 'id = "one"\non_enter = [ { do = "spawn_group", npc = "rift-spawn", '
+                                     'at = "vault", size = "party / 2" } ]'), ["bad_size"], "actions"),
+        ("quest-unknown-title", "A title must be in rewards.toml.",
+         MINIQ + '[rewards]\non_complete = [ { do = "title", id = "champion" } ]\n', ["unknown_ref"],
+         "lasting-results"),
+        ("quest-unknown-goal-reward", "on_goal names a goal no stage has.",
+         MINIQ + '[rewards]\non_goal.nope = [ { do = "give_xp", amount = 5 } ]\n', ["unknown_ref"], "rewards-of-a-quest"),
+        ("quest-too-many-goals", "A stage may have at most 8 goals.",
+         MINIQ.replace('goals = [ { id = "g", on = "enter", region = "fence" } ]', "goals = [ " + ", ".join(
+             f'{{ id = "g{i}", on = "enter", region = "fence" }}' for i in range(9)) + " ]"), ["too_many"], "limits-of-quests"),
+        ("quest-duplicate-ref", "Two spawns bind the same ref.",
+         MINIQ.replace('id = "one"', 'id = "one"\non_enter = [ { do = "spawn", npc = "vesper", at = "vault", ref = "boss" }, '
+                                     '{ do = "spawn", npc = "rift-spawn", at = "vault", ref = "boss" } ]'),
+         ["duplicate_id"], "references-in-quests"),
+        ("quest-stage-self-loop", "A stage whose on_enter moves to itself.",
+         MINIQ.replace('id = "one"', 'id = "one"\non_enter = [ { do = "stage", to = "one" } ]'), ["stage_loop"],
+         "stages"),
+        ("quest-stage-loop", "Two stages whose on_enter move to each other.",
+         MINIQ.replace('id = "one"', 'id = "one"\non_enter = [ { do = "give_xp", amount = 5 }, { do = "stage", to = "two" } ]')
+         + '\n[[stage]]\nid = "two"\non_enter = [ { do = "stage", to = "one" } ]\n', ["stage_loop"], "stages"),
+        ("quest-timer-needs-s", "A timer that is not stopped needs s.",
+         MINIQ.replace('id = "one"', 'id = "one"\non_enter = [ { do = "timer", name = "t" } ]'), ["missing_field"],
+         "actions"),
+    ]
+    for cid, desc, text, codes, sec in bad:
+        case(E, cid, desc, sec, {"files": quest_only(text)}, codes)
+
+    def talk_files(option):
+        files = dict(QUEST_FILES)
+        files["server/npcs/smuggler.npc.toml"] = mini_npc("smuggler", "Wreck Smuggler", True, SMUGGLER_TALK.replace(
+            '{ text = "Not my business.", do = "end" }', option))
+        return {"files": files}
+    case(E, "dialogue-standing-full-id", "A dialogue option's standing names a faction of its own pack: a full "
+         "<pack_id>/<faction> there is not an id.", "dialogue",
+         talk_files('{ text = "Not my business.", do = "standing", arg = "example.npc-harbour/dock", amount = 5 }'),
+         ["bad_id"])
+    case(E, "dialogue-start-quest-bad-id", "start_quest's arg is a quest id.", "dialogue",
+         talk_files('{ text = "Not my business.", do = "start_quest", arg = "Contraband!" }'), ["bad_id"])
+
+    # banners
+    def banner_pack(reward, uses, packs=BANNER_PACKS):
+        files = quest_only(MINIQ + f'[rewards]\non_complete = [ {reward} ]\n')
+        files["server/rewards.toml"] = QUEST_REWARDS + f"uses_banners = {json.dumps(uses)}\n"
+        inp = {"files": files}
+        if packs is not None:
+            inp["banner_packs"] = packs
+        return inp
+    B = "errors"
+    case(B, "banner-bare-ambiguous", "A bare key that two of the banner packs the pack uses both have is ambiguous.",
+         "banner-references", banner_pack('{ do = "grant_banner", banner = "anchor" }',
+                                          ["example.banners-dock", "example.banners-sea"]), ["ambiguous_banner"])
+    case(B, "banner-bare-unknown", "A bare key that none of the used banner packs has.", "banner-references",
+         banner_pack('{ do = "grant_banner", banner = "kraken" }', ["example.banners-dock"]), ["unknown_banner"])
+    case(B, "banner-pack-not-used", "A full id whose pack is not in uses_banners.", "banner-references",
+         banner_pack('{ do = "grant_banner", banner = "example.banners-sea/gull" }', ["example.banners-dock"]),
+         ["banner_pack_not_used"])
+    case(B, "banner-pack-not-in-zone", "A full id whose pack the NPC pack uses but the zone does not have.",
+         "banner-references", banner_pack('{ do = "grant_banner", banner = "example.banners-sky/gull" }',
+                                          ["example.banners-dock", "example.banners-sky"]), ["unknown_banner_pack"])
+    case(B, "banner-key-not-in-pack", "A full id whose key the named pack does not have.", "banner-references",
+         banner_pack('{ do = "title", id = "threader", banner = "example.banners-dock/gull" }',
+                     ["example.banners-dock"]), ["unknown_banner_key"])
+    case(B, "banner-bad-id", "A banner id with an upper-case key.", "banner-references",
+         banner_pack('{ do = "grant_banner", banner = "Anchor" }', ["example.banners-dock"]), ["bad_banner"])
+    V = "values"
+    case(V, "banner-full-ambiguous-key", "The full form names one pack, even for a key two packs share.",
+         "banner-references", banner_pack('{ do = "grant_banner", banner = "example.banners-sea/anchor" }',
+                                          ["example.banners-dock", "example.banners-sea"]), [])
+    case(V, "banner-bare-one-used", "A key two zone packs share is not ambiguous when the pack uses only one.",
+         "banner-references", banner_pack('{ do = "grant_banner", banner = "anchor" }', ["example.banners-sea"]), [])
+    case(V, "banner-no-zone-list", "Without banner_packs, bare keys are not resolved and full ids are checked "
+         "only against uses_banners.", "banner-references",
+         banner_pack('{ do = "grant_banner", banner = "kraken" }', ["example.banners-dock"], packs=None), [])
+    case(V, "quest-every-trigger-action", "Every trigger and action form checks clean.", "quest-files",
+         {"files": quest_only(EVERY, {"server/scripts/quests.lua": "-- hooks\n",
+                                     "server/rewards.toml": QUEST_REWARDS + 'uses_banners = ["example.banners-dock"]\n'}),
+          "banner_packs": BANNER_PACKS}, [])
+
+    # ---- run_quest
+    R = "run-quests"
+    needle = {"files": QUEST_FILES, "regions": {}, "clock": 1700000000}
+    gate_path = [(0, 4700, 5000), (40, 4870, 5000)] + [(100 + 300 * i, 5100 + 200 * i, 5000) for i in range(8)] \
+        + [(2500, 6700, 5000)]
+    run_case(R, "the-needle", "A pilot flies The Needle: the gates in order in 21 s, the silver and the hidden "
+             "gold goal, the look and title, XP once a day and a best time on the board; a second run inside the "
+             "cooldown is refused.", "running-quests",
+             dict(needle, players=[track(1, gate_path + [(2600, 4870, 5000)])], ticks=2700),
+             lambda o: evs(o, "complete") and evs(o, "grant", kind="title") and evs(o, "refused", why="cooldown"))
+    run_case(R, "the-needle-too-slow", "Too slow: the elapsed rule fails the attempt at 60 s.", "running-quests",
+             dict(needle, players=[track(1, [(0, 4700, 5000), (40, 4870, 5000), (100, 5100, 5000),
+                                             (7000, 5100, 5000)])], ticks=6200),
+             lambda o: evs(o, "fail"))
+    run_case(R, "the-needle-daily-xp", "XP once a day: a run after the day turns gives XP again.", "running-quests",
+             dict(needle, clock=1700006400 - 30, players=[track(1, gate_path + [(2600, 6700, 4000), (4400, 4700, 4000), (4500, 4700, 5000),
+                                            (4540, 4870, 5000)] + [
+                 (4600 + 300 * i, 5100 + 200 * i, 5000) for i in range(8)])], ticks=7000),
+             lambda o: len(evs(o, "xp")) == 2)
+    dance = {"files": QUEST_FILES, "clock": 0}
+    run_case(R, "dance-with-the-warden", "Vesper enters its Lantern phase: every pilot present is enrolled; one is "
+             "hit and fails silently, the other reaches the Frenzy phase untouched and earns the title.",
+             "running-quests", dict(dance, players=[pl(1, 100, 100), pl(2, 200, 100)], script=[
+                 {"tick": 10, "ev": "npc_phase", "npc": "vesper", "phase": "lantern"},
+                 {"tick": 50, "ev": "hit_taken", "pid": 1},
+                 {"tick": 90, "ev": "npc_phase", "npc": "vesper", "phase": "frenzy"}], ticks=100),
+             lambda o: len(evs(o, "start")) == 2 and evs(o, "fail", pids=[1]) and evs(o, "grant", pid=2))
+    contraband = {"files": QUEST_FILES, "clock": 0}
+    run_case(R, "contraband-to-the-buyer", "The crate carried to the buyer: the smugglers' side.", "running-quests",
+             dict(contraband, players=[track(1, [(0, 2000, 2100), (100, 2000, 2000), (300, 2000, 600)])], script=[
+                 {"tick": 5, "ev": "talk", "pid": 1, "npc": "smuggler", "node": "job"},
+                 {"tick": 100, "ev": "ball_carry", "pid": 1, "ball": 0}], ticks=320),
+             lambda o: [e["stage"] for e in evs(o, "stage")] == ["pickup", "run", "smugglers"])
+    run_case(R, "contraband-to-the-dock", "The crate handed to the harbourmaster: a branch to the dock's side, "
+             "and a second start is refused because it repeats never.", "running-quests",
+             dict(contraband, players=[track(1, [(0, 2000, 2100), (100, 2000, 2000), (200, 2000, 1500)])], script=[
+                 {"tick": 5, "ev": "talk", "pid": 1, "npc": "smuggler", "node": "job"},
+                 {"tick": 100, "ev": "ball_carry", "pid": 1, "ball": 0},
+                 {"tick": 150, "ev": "talk", "pid": 1, "npc": "harbourmaster", "node": "crate_offer"},
+                 {"tick": 160, "ev": "choice", "pid": 1, "npc": "harbourmaster", "node": "crate_offer", "option": 0},
+                 {"tick": 200, "ev": "talk", "pid": 1, "npc": "smuggler", "node": "job"}], ticks=220),
+             lambda o: [e["stage"] for e in evs(o, "stage")] == ["pickup", "run", "choice", "dock"]
+             and evs(o, "refused", why="repeat"))
+    surge = {"files": QUEST_FILES, "clock": 0, "seed": 4}
+    four = [pl(1, 9000, 3000), pl(2, 10000, 4000), pl(3, 11000, 3000), pl(4, 400, 400)]
+    from quest_run import World
+    t0 = World(dict(surge, players=four)).schedule["rift-surge"]
+    run_case(R, "rift-surge-sealed", "The surge starts on its schedule in a region drawn from the seed, nearby "
+             "pilots join, waves come every 20 s, and 90 s of holding seal it: the vault flag is set for 10 "
+             "minutes, then clears.", "running-quests",
+             dict(surge, players=four, ticks=t0 + 9000 + 60000 + 200),
+             lambda o: evs(o, "complete") and evs(o, "world", flag="vault_open", set=False))
+    run_case(R, "rift-surge-spread", "Nobody is near the rift: the event runs with no participants, and at 240 s "
+             "it spreads and fails silently; the spread flag stays set.",
+             "running-quests",
+             dict(surge, players=[pl(1, 400, 400), pl(2, 500, 400), pl(3, 600, 400), pl(4, 700, 400)],
+                  ticks=t0 + 24000 + 10),
+             lambda o: evs(o, "fail") and "rift_spread" in o["world"])
+    run_case(R, "rift-surge-too-few", "At its scheduled time only 3 pilots are present: requires fails, nothing "
+             "starts, and the next time is drawn.", "running-quests",
+             dict(surge, players=four[:3], ticks=t0 + 1),
+             lambda o: evs(o, "refused", why="requires") and not evs(o, "start"))
+    lantern = {"files": dock, "banner_packs": BANNER_PACKS, "clock": 0}
+    party = [pl(1, 8200, 8650, level=8), pl(2, 8250, 8650, level=6), pl(3, 9500, 8650, level=9),
+             pl(4, 8300, 8650, level=7, freq=1)]
+    run_case(R, "lantern-run", "The Lantern Run with a party of two: the barge spawns, raiders come at the "
+             "waypoints, the buoy is held 30 s, the barge reaches the beacon above half health for the bonus; the "
+             "title and its banner are granted, the banner worn at once.", "running-quests",
+             dict(lantern, players=[dict(party[0], track=[{"tick": 0, "x": 8200, "y": 8650},
+                                                           {"tick": 200, "x": 6400, "y": 7200}]),
+                                    dict(party[1], track=[{"tick": 0, "x": 8250, "y": 8650},
+                                                          {"tick": 200, "x": 6450, "y": 7200}]),
+                                    party[2], party[3]],
+                  script=[{"tick": 5, "ev": "talk", "pid": 1, "npc": "ilse", "node": "thanks"},
+                          {"tick": 100, "ev": "npc_arrive", "npc": 0, "at": "wp1"},
+                          {"tick": 150, "ev": "npc_hp", "npc": 0, "hp": 0.6},
+                          {"tick": 300, "ev": "npc_arrive", "npc": 0, "at": "halfway"},
+                          {"tick": 3400, "ev": "npc_arrive", "npc": 0, "at": "wp3"},
+                          {"tick": 3600, "ev": "npc_arrive", "npc": 0, "at": "rift_beacon"},
+                          {"tick": 3700, "ev": "talk", "pid": 1, "npc": "ilse", "node": "thanks"}], ticks=3710),
+             lambda o: evs(o, "complete") and evs(o, "grant", kind="banner", worn=True)
+             and evs(o, "refused", why="repeat"))
+    run_case(R, "lantern-run-next-day", "repeat = daily: refused the same day, started again after midnight "
+             "(clock is the Unix time at tick 0).", "running-quests",
+             dict(lantern, clock=1700006400 - 40, players=[dict(party[0], track=[
+                 {"tick": 0, "x": 8200, "y": 8650}, {"tick": 8, "x": 6400, "y": 7200}])], script=[
+                 {"tick": 5, "ev": "talk", "pid": 1, "npc": "ilse", "node": "thanks"},
+                 {"tick": 10, "ev": "npc_arrive", "npc": 0, "at": "halfway"},
+                 {"tick": 20, "ev": "npc_arrive", "npc": 0, "at": "rift_beacon"},
+                 {"tick": 3100, "ev": "npc_arrive", "npc": 0, "at": "rift_beacon"},
+                 {"tick": 3200, "ev": "talk", "pid": 1, "npc": "ilse", "node": "thanks"},
+                 {"tick": 4100, "ev": "talk", "pid": 1, "npc": "ilse", "node": "thanks"}], ticks=4110),
+             lambda o: evs(o, "complete") and evs(o, "refused", why="repeat") and len(evs(o, "start")) == 2)
+    run_case(R, "lantern-run-lost", "The barge falls below half health, then is destroyed: the bark, then the "
+             "attempt fails for both pilots.", "running-quests",
+             dict(lantern, players=party[:2], script=[
+                 {"tick": 5, "ev": "talk", "pid": 1, "npc": "ilse", "node": "thanks"},
+                 {"tick": 100, "ev": "npc_hp", "npc": 0, "hp": 0.4},
+                 {"tick": 120, "ev": "npc_death", "npc": 0}], ticks=130),
+             lambda o: evs(o, "fail") and evs(o, "action", do="bark"))
+    run_case(R, "lantern-run-requires", "A pilot below level 5 cannot start it.", "running-quests",
+             dict(lantern, players=[pl(1, 8200, 8650, level=3)], script=[
+                 {"tick": 5, "ev": "talk", "pid": 1, "npc": "ilse", "node": "thanks"}], ticks=10),
+             lambda o: evs(o, "refused", why="requires"))
+    run_case(R, "lantern-run-time-limit", "The time limit of 420 s fails the attempt.", "running-quests",
+             dict(lantern, players=party[:1], script=[
+                 {"tick": 5, "ev": "talk", "pid": 1, "npc": "ilse", "node": "thanks"}], ticks=42010),
+             lambda o: evs(o, "fail", why="time"))
+
+    # zone-wide results
+    Z = "run-quest-zone"
+    standing_q = (MINIQ.replace('start = { on = "enter", region = "needle_start" }',
+                                'start = { talk = "smuggler", node = "job" }\nrepeat = "always"')
+                  .replace('goals = [ { id = "g", on = "enter", region = "fence" } ]',
+                           'on_enter = [ { do = "standing", faction = "dock", amount = 10 } ]\n'
+                           'rules = [ { on = "signal", name = "check", if = "standing:example.npc-harbour/dock >= 50 '
+                           'and standing:dock >= 10", do = [{ do = "complete" }] } ]'))
+    run_case(Z, "standing-by-pack", "Standing is kept under <pack_id>/<faction>: this pack's dock is "
+             "example.npc-dock/dock, apart from another pack's dock, which a condition may read by its full id.",
+             "lasting-results",
+             {"files": quest_only(standing_q), "pack_id": "example.npc-dock",
+              "players": [pl(1, 100, 100, standing={"example.npc-harbour/dock": 50})],
+              "script": [{"tick": 5, "ev": "talk", "pid": 1, "npc": "smuggler", "node": "job"},
+                         {"tick": 10, "ev": "signal", "name": "check"}], "ticks": 20},
+             lambda o: o["players"][0]["standing"] == {"example.npc-dock/dock": 10, "example.npc-harbour/dock": 50}
+             and evs(o, "complete"))
+    xp_a = (MINIQ.replace('id = "q"', 'id = "first"')
+            .replace('start = { on = "enter", region = "needle_start" }', 'start = { talk = "smuggler", node = "job" }\nwho = "arena"')
+            .replace('goals = [ { id = "g", on = "enter", region = "fence" } ]',
+                     'on_enter = [ { do = "give_xp", amount = 250 }, { do = "give_credits", amount = 40 }, { do = "complete" } ]'))
+    xp_b = xp_a.replace('id = "first"', 'id = "second"').replace("250", "125")
+    files = quest_only(xp_a, path="server/quests/first.quest.toml")
+    files["server/quests/second.quest.toml"] = xp_b
+    run_case(Z, "one-xp-total", "give_xp adds to the player's one zone-wide XP total, which every pack and the "
+             "zone share, and give_credits to their credits; levels come from the zone and carry no perks: two "
+             "pilots of levels 1 and 60 get the same, and neither level changes.", "lasting-results",
+             {"files": files, "players": [pl(1, 100, 100, level=1, xp=1000, credits=5),
+                                          pl(2, 200, 100, level=60, xp=90000)],
+              "script": [{"tick": 5, "ev": "talk", "pid": 1, "npc": "smuggler", "node": "job"}], "ticks": 10},
+             lambda o: [p["xp"] for p in o["players"]] == [1375, 90375]
+             and [p["level"] for p in o["players"]] == [1, 60] and o["players"][0]["credits"] == 85)
+    loot_q = (MINIQ.replace('start = { on = "enter", region = "needle_start" }', 'start = { talk = "smuggler", node = "job" }')
+              .replace('goals = [ { id = "g", on = "enter", region = "fence" } ]',
+                       'on_enter = [ { do = "loot", table = "cache" }, { do = "take_item", item = "gem", count = 1 } ]'))
+    run_case(Z, "personal-loot", "A quest's loot is personal: the table is rolled for each participant, and what "
+             "they win goes to the zone's ledger like give_item, so a later take_item finds it.", "lasting-results",
+             {"files": quest_only(loot_q, {"server/loot/cache.toml":
+                                           'drops = [ { points = 100 }, { credits = 30, chance = 0.5 }, '
+                                           '{ item = "gem", count = 2, chance = 0.5 } ]\n'}),
+              "seed": 14, "players": [pl(1, 100, 100)],
+              "script": [{"tick": 5, "ev": "talk", "pid": 1, "npc": "smuggler", "node": "job"}], "ticks": 10},
+             lambda o: o["players"][0]["items"] == {"gem": 1} and o["players"][0]["credits"] == 30)
+    chain = 'format = 1\nid = "q"\nname = "Chain"\nstart = { talk = "smuggler", node = "job" }\n' + "".join(
+        f'\n[[stage]]\nid = "s{i}"\non_enter = [ {{ do = "stage", to = "s{i + 1}" }} ]\n' for i in range(10)) \
+        + '\n[[stage]]\nid = "s10"\non_enter = [ { do = "complete" } ]\n'
+    run_case(Z, "stage-cap", "At most 8 stages are entered in one tick for one attempt: an on_enter chain of 11 "
+             "stages enters 8 on the start tick and the rest on the next.", "running-quests",
+             {"files": quest_only(chain), "players": [pl(1, 100, 100)],
+              "script": [{"tick": 5, "ev": "talk", "pid": 1, "npc": "smuggler", "node": "job"}], "ticks": 10},
+             lambda o: [e["tick"] for e in evs(o, "stage")] == [5] * 8 + [6] * 3 and evs(o, "complete"))
+    chain2 = 'format = 1\nid = "q"\nname = "Chain"\nstart = { talk = "smuggler", node = "job" }\n' + "".join(
+        f'\n[[stage]]\nid = "s{i}"\non_enter = [ {{ do = "stage", to = "s{i + 1}" }} ]\n' for i in range(7)) \
+        + ('\n[[stage]]\nid = "s7"\nrules = [ { on = "talk", npc = "smuggler", node = "job", '
+           'do = [{ do = "stage", to = "s8" }] }, { on = "talk", npc = "smuggler", node = "job", '
+           'do = [{ do = "set_flag", flag = "late" }] } ]\n'
+           '\n[[stage]]\nid = "s8"\non_enter = [ { do = "complete" } ]\n')
+    run_case(Z, "stage-cap-ends-tick", "A stage change carried over by the cap ends the attempt's tick as any stage "
+             "change does: s7's second rule on the same event does not run, and s8 is entered on the next tick.",
+             "running-quests",
+             {"files": quest_only(chain2), "players": [pl(1, 100, 100)],
+              "script": [{"tick": 5, "ev": "talk", "pid": 1, "npc": "smuggler", "node": "job"}], "ticks": 10},
+             lambda o: not evs(o, "flag") and [e["tick"] for e in evs(o, "stage")] == [5] * 8 + [6]
+             and evs(o, "complete"))
+
+    # the parts, one at a time
+    P = "run-quest-parts"
+    parts = quest_only(PARTS)
+    run_case(P, "parts", "Triggers and actions one by one: count, within, together, world flags with for, "
+             "signals delivered on the next tick, a repeating timer, standing and items; taking more items than "
+             "a pilot has takes what they have.", "running-quests",
+             {"files": parts, "players": [track(1, [(0, 2000, 900), (50, 2000, 600)]),
+                                          track(2, [(0, 2100, 900), (100, 2000, 610)])],
+              "world": ["calm"], "script": [
+                  {"tick": 1, "ev": "talk", "pid": 1, "npc": "smuggler", "node": "job"},
+                  {"tick": 10, "ev": "prize", "pid": 1, "kind": "thor"},
+                  {"tick": 20, "ev": "prize", "pid": 1, "kind": "thor"},
+                  {"tick": 30, "ev": "kill", "pid": 1, "npc": "rift-spawn"},
+                  {"tick": 40, "ev": "signal", "name": "go"},
+                  {"tick": 300, "ev": "world", "flag": "calm", "set": False}], "ticks": 900},
+             lambda o: evs(o, "complete") and evs(o, "goal", goal="at_fence", met=True))
+
+
+EVERY = '''format = 1
+id = "q"
+name = "Every Form"
+kind = "quest"
+hooks = "scripts/quests.lua"
+who = "party"
+start = { on = "npc_death", npc = "vesper" }
+requires = "level >= 1 and not flag:x or quest:contraband = done or items:gem > 0 and standing:dock >= -5"
+
+[[stage]]
+id = "one"
+text = "Everything at once, $player."
+on_enter = [
+  { do = "spawn", npc = "vesper", at = "vault", ref = "boss" },
+  { do = "spawn_ball", at = "wreck_hold", ref = "ball" },
+  { do = "spawn_flag", at = "fence", ref = "flag" },
+  { do = "spawn_group", npc = "rift-spawn", at = [10000, 2000], size = "party * 2" },
+  { do = "set_flag", flag = "a" }, { do = "clear_flag", flag = "a" }, { do = "give_xp", amount = 1 },
+  { do = "give_credits", amount = 1 }, { do = "give_item", item = "gem", count = 2 },
+  { do = "take_item", item = "gem" }, { do = "signal", name = "s" }, { do = "despawn", npc = "@boss" },
+  { do = "npc_path", npc = "@boss", path = "loop" }, { do = "npc_state", npc = "@boss", state = "w" },
+  { do = "npc_attitude", npc = "@boss", attitude = "friendly", to = "team", for = 60 },
+  { do = "bark", npc = "@boss", text = "Hello." },
+]
+rules = [
+  { on = "enter", region = "fence", do = [{ do = "bricks", id = "door" }, { do = "clear_bricks", id = "door" }] },
+  { on = "leave", region = "fence", do = [{ do = "lvz", show = "x", at = "vault" }, { do = "lvz", hide = "x" }] },
+  { on = "near", at = "vault", radius = 100, do = [{ do = "world_flag", flag = "w", for = 5 }] },
+  { on = "near", npc = "@boss", do = [{ do = "world_flag", flag = "w", set = false }] },
+  { on = "hold", region = "vault", seconds = 5, total = true, do = [{ do = "world_flag", flag = "v", until = "next_event" }] },
+  { on = "ball_carry", ball = "@ball", to = "fence", do = [{ do = "prize", kind = "thor" }] },
+  { on = "ball_goal", ball = "@ball", do = [{ do = "warp", to = "vault" }] },
+  { on = "flag_pickup", flag = "@flag", at = "fence", do = [{ do = "timer", name = "t", s = 5, repeat = true }] },
+  { on = "flag_drop", do = [{ do = "timer", name = "t", stop = true }] },
+  { on = "prize", kind = "burst", do = [{ do = "start", quest = "q" }] },
+  { on = "attach", do = [{ do = "banner", text = "Hi", style = "info", to = "arena" }] },
+  { on = "npc_arrive", npc = "@boss", at = "vault", do = [{ do = "message", text = "Arrived." }] },
+]
+goals = [
+  { id = "a", on = "npc_death", npc = "vesper", count = 2, within = 60 },
+  { id = "b", on = "npc_phase", npc = "@boss", phase = "two", together = true },
+  { id = "c", on = "npc_state", npc = "vesper", state = "w", hidden = true },
+  { id = "d", on = "talk", npc = "harbourmaster", node = "root", optional = true },
+  { id = "e", on = "choice", npc = "harbourmaster", node = "crate_offer", option = 1 },
+  { id = "f", on = "hit_taken", if = "hits_taken > 2 and deaths < 1 and elapsed < 30.5 and carried >= 0" },
+  { id = "g", on = "death", if = "party >= 1 and alive and in:vault and team_count:vault >= 1 and hour < 24" },
+  { id = "h", on = "kill", npc = "rift-spawn", if = "chance:50 and world:w and title:threader and ship = 1" },
+]
+next = "two"
+
+[[stage]]
+id = "two"
+rules = [
+  { on = "ship_change", ship = 2, do = [{ do = "music", id = "m" }] },
+  { on = "npc_hp", npc = "@boss", above = 0.9, if = "npc_hp:@boss > 0.9", do = [{ do = "sound", id = "s1" }] },
+  { on = "timer", name = "t", do = [{ do = "standing", faction = "dock", amount = 5 }] },
+  { on = "elapsed", seconds = 10, do = [{ do = "title", id = "threader" }, { do = "look", id = "needle" },
+                                         { do = "grant_banner", banner = "example.banners-dock/anchor" }] },
+  { on = "world", flag = "w", set = false, do = [{ do = "unlock", flag = "u" }, { do = "loot", table = "surge" }] },
+  { on = "signal", name = "s", do = [{ do = "record", board = "b" }, { do = "script", fn = "on_signal" }] },
+  { on = "kill", do = [{ do = "fail", text = "No." }] },
+]
+branch = { z = "one" }
+goals = [ { id = "z", on = "elapsed", seconds = 20 } ]
+
+[rewards]
+on_complete = [ { do = "complete" } ]
+on_goal.z = [ { do = "give_xp", amount = 2 } ]
+'''
+
+PARTS = '''format = 1
+id = "q"
+name = "Parts"
+who = "party"
+join_range = 500
+start = { talk = "smuggler", node = "job" }
+
+[[stage]]
+id = "one"
+text = "Counts and windows."
+on_enter = [ { do = "timer", name = "tick", s = 1, repeat = true } ]
+rules = [
+  { on = "timer", name = "tick", if = "world:calm", do = [{ do = "give_credits", amount = 1 }] },
+  { on = "signal", name = "go", do = [{ do = "world_flag", flag = "gate_open", for = 2 }, { do = "signal", name = "echo" }] },
+  { on = "signal", name = "echo", do = [{ do = "standing", faction = "dock", amount = 7 }, { do = "give_item", item = "gem", count = 3 }] },
+  { on = "world", flag = "gate_open", set = false, do = [{ do = "message", text = "The gate closes, $player." }] },
+]
+goals = [
+  { id = "two_thors", on = "prize", kind = "thor", count = 2 },
+  { id = "quick_kill", on = "kill", npc = "rift-spawn", within = 1 },
+  { id = "at_fence", on = "enter", region = "fence", together = true },
+  { id = "calm_ends", on = "world", flag = "calm", set = false },
+]
+next = "two"
+
+[[stage]]
+id = "two"
+on_enter = [ { do = "timer", name = "tick", stop = true }, { do = "take_item", item = "gem", count = 5 }, { do = "complete" } ]
+'''

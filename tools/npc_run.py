@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 
 from decimal import ROUND_HALF_UP, Decimal  # noqa: E402
-from npc_check import (FN_RE, ID_RE, NUM_RE, OPS, QUEST_STATES, STANDARD_SETTINGS, TOK_RE, check_pack)
+from npc_check import (PACK_ID_RE, FN_RE, ID_RE, NUM_RE, OPS, QUEST_STATES, STANDARD_SETTINGS, TOK_RE, check_pack)
 
 MASK = (1 << 64) - 1
 ROT = [(0, -1000), (156, -988), (309, -951), (454, -891), (588, -809), (707, -707), (809, -588), (891, -454),
@@ -283,6 +283,9 @@ class World:
         if not isinstance(seed, int) or isinstance(seed, bool) or not 0 <= seed < 1 << 64:
             raise ValueError("seed must be an integer from 0 to 2^64 - 1")
         self.rng = Rng(seed)
+        self.pack_id = inp.get("pack_id", "example.pack")
+        if not isinstance(self.pack_id, str) or not PACK_ID_RE.match(self.pack_id):
+            raise ValueError("pack_id must be a pack id")
         zone = inp.get("zone") or {}
         self.max_npcs = min(min(zone.get("MaxPerArena", 24), 64), min(zone.get("MaxPerZone", 64), 256))
         self.emits_npc = zone.get("EmitsPerNpc", 60)
@@ -1752,7 +1755,7 @@ def player_ctx(w, p):
         if name == "items":
             return p.items.get(arg, 0)
         if name == "standing":
-            return p.standing.get(arg, 0)
+            return p.standing.get(arg if "/" in arg else f"{w.pack_id}/{arg}", 0)
         if name == "flag":
             return arg in p.flags
         if name == "title":
@@ -1829,7 +1832,8 @@ def dialog_pick(w, n, p, node, option):
             w.emit("xp", pid=p.pid, npc=n.index, amount=o["amount"] * ppm(w.std("XpScale")) // PPM,
                    reason="dialogue")
         elif o["do"] == "standing":
-            p.standing[o["arg"]] = p.standing.get(o["arg"], 0) + o["amount"]
+            key = f"{w.pack_id}/{o['arg']}"
+            p.standing[key] = max(-1000, min(1000, p.standing.get(key, 0) + o["amount"]))
         elif o["do"] == "start_quest":
             p.quests[o["arg"]] = "active"
         elif o["do"] == "signal":
