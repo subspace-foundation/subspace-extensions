@@ -1,7 +1,7 @@
 ---
 id: lua-client-api
 title: Lua client pack API
-version: 0.15.0
+version: 0.16.0
 status: draft
 ops: [run]
 errors: []
@@ -283,6 +283,7 @@ world context `g` of `on_draw_world`, in world pixels with the game's camera.
 | `ui.from_world(x, y)` | Where world pixel (`x`, `y`) is on this context: two numbers. |
 | `ui.image_size(asset)` | API 2: an image's width and height in pixels, or `nil` ([more options](#more-options)). |
 | `ui.window`, `ui.toggle`, `ui.slider`, `ui.input`, `ui.list` | API 2, HUD context only: [widgets](#widgets-api-2). |
+| `ui.ref(name)` | HUD context only: where a part of the game's own HUD is this frame ([the game's HUD places](#the-games-hud-places)). |
 
 The options, all optional:
 
@@ -321,6 +322,39 @@ There is no circle: an image (a ring, an arrow) is the way to draw one.
   outside 0 to `ui.width` or `ui.height` when the point is off screen; an
   arrow at the screen's edge toward something off screen starts from that.
   On the world context, `g.from_world(x, y)` returns `x, y` unchanged.
+
+### The game's HUD places
+
+Since 0.16.0, in API 1 and API 2. `ui.ref(name)` returns `x, y`: where a
+part of the game's own HUD is this frame, in HUD units, so a pack can place
+something beside it (a bar under the energy bar, a line above the radar)
+rather than guess where the client draws it. For `"energy_below"` it returns
+a third value, `half_width`: half the width of the energy bar as drawn this
+frame, 0 when it is not drawn.
+
+The names are the reference points of LVZ screen objects, and a client
+returns the same point it places those objects by:
+
+| Name | LVZ | Where |
+|---|---|---|
+| `"top_left"` | (none) | The top left corner of the screen. |
+| `"center"` | `C` | The centre of the screen. |
+| `"bottom_right"` | `B` | The bottom right corner of the screen. |
+| `"stat_box"` | `S` | The bottom right corner of the stat box (the player list) as drawn. |
+| `"specials_top"` | `G` | The top right of the item column on the left. |
+| `"specials_bottom"` | `F` | The bottom right of the item column on the left. |
+| `"energy_below"` | `E` | The centre, just below the energy bar. |
+| `"chat_top"` | `T` | The top left of the chat lines. |
+| `"radar"` | `R` | The top left of the radar. |
+| `"radar_text"` | `O` | The top left of the text above the radar. |
+| `"weapons_top"` | `W` | The top left of the weapon column on the right. |
+| `"weapons_bottom"` | `V` | The bottom left of the weapon column on the right. |
+
+These places move with the HUD: the stat box changes size, the chat gains
+lines, the text above the radar changes width. A pack reads them in each
+`on_draw_hud` run rather than keeping them. They describe only the player's
+own screen, never the game. A name not in the table, or a value that is not
+a string, is a runtime error. On the world context, `ref` is `nil`.
 
 ### Colours
 
@@ -1440,7 +1474,13 @@ on it deliver nothing, when its `alpha` is below 0.05 or it is past half of
 that HUD's area ([the player's way past](#widgets-api-2)).
 
 A drawing context in a step's arguments, `{ "ui": {...} }`, has `width`,
-`height` and `scale`, and for `from_world` `camera_x`, `camera_y` and `zoom`:
+`height` and `scale`, and optionally `refs`: the
+[HUD places](#the-games-hud-places) `ui.ref` returns, an object of name to
+`[x, y]` in HUD units (`[x, y, half_width]` for `"energy_below"`). A name it
+does not give is, for the test host, `[0, 0]`, except `"center"`
+`[floor(width / 2), floor(height / 2)]`, `"bottom_right"` `[width, height]`
+and `"energy_below"` `[floor(width / 2), 28, 240]`. It also has, for
+`from_world`, `camera_x`, `camera_y` and `zoom`:
 the world pixel at the centre of the context, and HUD units per world pixel.
 `from_world(x, y)` on a HUD context returns
 `(x - camera_x) * zoom + width / 2` and `(y - camera_y) * zoom + height / 2`.
@@ -1625,6 +1665,7 @@ effects.
 
 ## Changes
 
+- **0.16.0**: [The game's HUD places](#the-games-hud-places): `ui.ref(name)` on the HUD context, in API 1 and API 2, with the twelve LVZ reference points and the energy bar's `half_width`; the drawing context's `refs` in tests. Vectors `ui-ref.json`.
 - **0.15.0**: [Look](#look): `oss.look()`, the `on_look` hook and `oss.variant_path`, for the look a pack declares ([pack-format 0.5.0](pack-format.md#look)); each value resolved from the player's override (settings with `player = true` only), the arena's `look.<key>`, then the default, skipping one that is not valid; the player's overrides kept on their machine and never sent. The host's `look`, and the `look_override` game step. Vectors `look.json`.
 - **0.14.0**: [Following a ship](#following-a-ship): the `follow` option places a world or under shape relative to a player's ship every frame, and is a runtime error on the HUD. When the followed player leaves the arena the shape is dropped. [When draw hooks run](#when-draw-hooks-run) (API 2 only; API 1 packs draw as before): after any call to the pack, after anything the client would call a hook for whether or not the pack defines it (arena changes included), on start and reload, after a screen change, and on every tick only while the hook's last run read state the client may change without a call, or failed. A shape without a key keeps its `spin` and `pulse` clock from the run that drew it. Vectors `follow.json`.
 - **0.13.0**: [Sound and music (API 2)](#sound-and-music-api-2): pack audio never drowns out the game's (a "Pack sounds" level under the sound-effects volume, 100 % by default, a "Pack music" level defaulting to 30 %, an "Allow pack music" option, game sounds take voices first); placed sounds, in every pack, are held to the screen; sounds follow pack-format's [sound limits](pack-format.md#sound-limits); `oss.sound(asset, opts)` with `volume`, `x`, `y`, `pitch` and `key` ([sound options](#sound-options)); keyed sounds and `oss.stop_sound`; at most 16 sounds of a pack at once; [music](#music) with `oss.music` (`volume`, `loop`, `fade`, `crossfade`), one track a pack, the most recent heard, 2 changes a second, streamed; `ogg` sounds; the `pitch` and `key` of the `sound` effect and the `stop_sound` and `music` effects.

@@ -10,7 +10,7 @@ directory of conformance vectors, `conformance/vectors/<page id>/`.
 | [Extension packet and capability handshake](extension-packet.md) | 0.11.0 | draft | [extension-packet](../conformance/vectors/extension-packet/) |
 | [Voice Menu DATA messages](voice-menu.md) | 0.2.0 | draft | [voice-menu](../conformance/vectors/voice-menu/) |
 | [Lua sandbox](lua-sandbox.md) | 0.2.0 | draft | [lua-sandbox](../conformance/vectors/lua-sandbox/) |
-| [Lua client pack API](lua-client-api.md) | 0.15.0 | draft | [lua-client-api](../conformance/vectors/lua-client-api/) |
+| [Lua client pack API](lua-client-api.md) | 0.16.0 | draft | [lua-client-api](../conformance/vectors/lua-client-api/) |
 | [Lua server module API](lua-server-api.md) | 0.9.1 | draft | [lua-server-api](../conformance/vectors/lua-server-api/) |
 | [Pack format, zone declaration, download and cache](pack-format.md) | 0.5.0 | draft | [pack-format](../conformance/vectors/pack-format/) |
 | [Extended positions (POS_EXT)](positions-ext.md) | 0.1.0 | draft | [positions-ext](../conformance/vectors/positions-ext/) |
@@ -28,7 +28,7 @@ directory of conformance vectors, `conformance/vectors/<page id>/`.
 | [Bots DATA messages](bots.md) | 0.4.0 | draft | [bots](../conformance/vectors/bots/) |
 | [Pack settings](pack-settings.md) | 0.4.0 | draft | [pack-settings](../conformance/vectors/pack-settings/) |
 | [Name effects DATA messages](name-effects.md) | 0.1.0 | draft | [name-effects](../conformance/vectors/name-effects/) |
-| [Game HUD DATA messages](game-hud.md) | 0.2.0 | draft | [game-hud](../conformance/vectors/game-hud/) |
+| [Game HUD DATA messages](game-hud.md) | 0.3.0 | draft | [game-hud](../conformance/vectors/game-hud/) |
 | [Feature bundles](feature-bundle.md) | 0.8.0 | draft | [feature-bundle](../conformance/vectors/feature-bundle/) |
 | [A pilot's own graphics](own-graphics.md) | 0.1.0 | draft | [own-graphics](../conformance/vectors/own-graphics/) |
 
