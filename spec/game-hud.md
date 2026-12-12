@@ -38,6 +38,17 @@ messages under another id.
   A server SHOULD also tell the arena in ordinary arena messages what the
   banners say, so players without the pack can follow the game.
 - The pack only draws. Nothing it does changes the game.
+- **Older packs.** Since 0.3.0, a HUD pack states the version of this page it
+  reads with a `game_hud` field in its [manifest](pack-format.md#manifest-fields),
+  for example `game_hud = "0.3.0"`. The pack format ignores fields it does
+  not define, so older clients load such a pack unchanged. A server sends
+  the 0.3.0 message types (`0x06`–`0x0D`) and the banner styles `boss` and
+  `quest` only to a pack whose `game_hud` is 0.3.0 or a later minor version
+  of the same major. A pack without the field, or with an earlier version,
+  never receives them: it would treat them as `unknown_msg` or `malformed`.
+  For such a pack a server MAY send a `boss` or `quest` banner's text with
+  style `info` instead. The server also ignores `DIALOG_PICK` from a pack
+  that does not declare 0.3.0.
 
 ## Payload
 
@@ -586,14 +597,23 @@ is anything else and `node` is `0xFFFF`.
 01                the second option
 ```
 
-A server:
+A server holds, for each player and unit, the `node` of the last
+`HUD_DIALOG` it sent that player for that unit, or none. It:
 
-- acts on a pick only for the `node` it last sent that player for that unit,
-  and for an option that was enabled; it ignores any other, so a client can't
-  skip ahead or choose what it wasn't offered;
+- checks the rate first: at most 5 `DIALOG_PICK` per player per second of
+  server time, counted in whole seconds (a fixed window, as the
+  [player card](player-card.md#server-behaviour) counts requests). Later
+  ones in the same second are dropped;
+- acts on a pick only when it holds a node for that unit, the pick's `node`
+  is that node, and `option` is one the node offered, enabled. It drops any
+  other pick silently, with no answer, so a client can't skip ahead or
+  choose what it wasn't offered;
+- clears the node it holds for that unit when it acts on a pick, and when it
+  takes a `close` for the node it holds. A pick it acts on usually leads to a
+  new `HUD_DIALOG`, which it then holds; a `close` has no answer;
 - decides itself whether the player may talk to the unit (how close, whether
-  they are fighting), and answers an `open` it refuses with nothing;
-- takes at most 5 `DIALOG_PICK` a second from a player and drops the rest.
+  they are fighting), and answers an `open` it refuses with nothing. A
+  `HUD_DIALOG` with `node` `0xFFFF` (close) also clears the node it holds.
 
 ### `HUD_QUEST` (S2C, 0x0C)
 
@@ -701,7 +721,7 @@ prominence; how it draws them is the pack's choice.
   - `{ "msg": "state", "phase", "round", "timer", "objective", "scores": [ { "freq", "score" } ] }`,
     where `phase` is `"none"`, `"warmup"`, `"playing"` or `"over"` and
     `timer` is `null` (bit 0 clear) or `{ "ms", "running", "up" }`;
-  - `{ "msg": "banner", "style": "info" | "win" | "alert", "freq", "ms", "text" }`;
+  - `{ "msg": "banner", "style": "info" | "win" | "alert", "freq", "ms", "text" }`, and since 0.3.0 also `"style": "boss" | "quest"`;
   - `{ "msg": "point", "freq", "delta", "pid" }`;
   - since 0.2.0, `{ "msg": "marker", "id", "kind": "object" | "zone" | "waypoint", "freq", "x", "y", "state", "radius" }`,
     where `state` is `"idle"`, `"moving"`, `"contested"` or `"returning"`,
@@ -778,6 +798,10 @@ prominence; how it draws them is the pack's choice.
   `HUD_LOOT`, `HUD_DIALOG`, `HUD_QUEST`, `HUD_TITLE`, the first
   client-to-server message `DIALOG_PICK`, and the banner styles `boss` and
   `quest`. Types 0x06 and banner style 3, which earlier vectors used as
-  unknown, are now defined.
+  unknown, are now defined. A pack declares the version it reads with the
+  manifest field `game_hud`; a server sends the 0.3.0 messages only to packs
+  that declare it. A server holds one dialogue node per player and unit,
+  drops picks that don't match it silently, and counts the pick rate in
+  whole seconds.
 - **0.2.0**: `HUD_MARKER` and `HUD_TRACK`.
 - **0.1.0**: First version.
