@@ -7,7 +7,7 @@ directory of conformance vectors, `conformance/vectors/<page id>/`.
 
 | Page | Version | Status | Vectors |
 |---|---|---|---|
-| [Extension packet and capability handshake](extension-packet.md) | 0.10.0 | draft | [extension-packet](../conformance/vectors/extension-packet/) |
+| [Extension packet and capability handshake](extension-packet.md) | 0.11.0 | draft | [extension-packet](../conformance/vectors/extension-packet/) |
 | [Voice Menu DATA messages](voice-menu.md) | 0.2.0 | draft | [voice-menu](../conformance/vectors/voice-menu/) |
 | [Lua sandbox](lua-sandbox.md) | 0.2.0 | draft | [lua-sandbox](../conformance/vectors/lua-sandbox/) |
 | [Lua client pack API](lua-client-api.md) | 0.15.0 | draft | [lua-client-api](../conformance/vectors/lua-client-api/) |
@@ -30,6 +30,7 @@ directory of conformance vectors, `conformance/vectors/<page id>/`.
 | [Name effects DATA messages](name-effects.md) | 0.1.0 | draft | [name-effects](../conformance/vectors/name-effects/) |
 | [Game HUD DATA messages](game-hud.md) | 0.2.0 | draft | [game-hud](../conformance/vectors/game-hud/) |
 | [Feature bundles](feature-bundle.md) | 0.8.0 | draft | [feature-bundle](../conformance/vectors/feature-bundle/) |
+| [A pilot's own graphics](own-graphics.md) | 0.1.0 | draft | [own-graphics](../conformance/vectors/own-graphics/) |
 
 Add a row to the table when a page merges.
 

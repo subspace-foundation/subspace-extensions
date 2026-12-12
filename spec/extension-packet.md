@@ -1,7 +1,7 @@
 ---
 id: extension-packet
 title: Extension packet and capability handshake
-version: 0.10.0
+version: 0.11.0
 status: draft
 ops: [decode, encode, check_ack, transport_limits, assemble_pack_list]
 errors: [truncated, wrong_type, unknown_proto, unknown_msg, length_mismatch, oversize, bad_pack_idx, malformed, not_offered]
@@ -473,9 +473,10 @@ Capabilities are a list of entries, each:
 | `0x0A` | `personal_packs` | list of u8 scope ids, in preference order: `0x01` all | The client may run the player's own packs in this zone, within the granted scope ([personal packs](pack-format.md#personal-packs)). | The player's own packs stay off in this zone. |
 | `0x0B` | `pack_list` | none | `CAPS_ACK` lists no packs; the whole list follows in [`PACK_LIST`](#pack_list-s2c-0x17) frames, so a zone may offer any number of packs. | `CAPS_ACK` lists the packs that fit in one frame. |
 | `0x0C` | `pack_settings` | none | The zone sends each pack's settings for the player's arena, and the player's packs may ask to change them ([pack settings](pack-settings.md)). | Packs run on their own defaults. |
+| `0x0D` | `own_graphics` | none | The client may draw the pilot's own Armory graphics for the pilot alone ([own graphics](own-graphics.md)). | Own graphics stay off in this zone. |
 
 `ext_protocol` is a field of `CAPS` and `CAPS_ACK` rather than a capability
-entry. Ids `0x0D`–`0xFF` are reserved for later versions; `0x00` is never
+entry. Ids `0x0E`–`0xFF` are reserved for later versions; `0x00` is never
 used. Encoders SHOULD write entries in ascending `cap_id` order; decoders MUST
 accept any order. How each feature behaves is defined by its own page; this
 page only negotiates it.
@@ -698,6 +699,11 @@ Vectors use these operations. Bytes are hex, as in
   exactly as without the grant.
 
 ## Changes
+
+- **0.11.0** — Assigns capability `0x0D` to `own_graphics`, which takes no
+  value. Its meaning is in [own graphics](own-graphics.md): granted, the
+  client may draw the pilot's own graphics for the pilot alone. Sessions
+  without the grant are unchanged.
 
 - **0.10.0** — Assigns msg `0x1B` to `PACK_LIST_ADD`, a catalogue update for
   clients granted `pack_list`, so packs a zone adds during a session (for

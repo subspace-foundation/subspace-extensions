@@ -1,0 +1,385 @@
+{
+  "$schema": "../../schema/vectors.schema.json",
+  "spec": "own-graphics",
+  "spec_version": "0.1.0",
+  "description": "Choosing whose graphic draws.",
+  "cases": [
+    {
+      "id": "resolve-shot-own-ship",
+      "description": "A bomb from ship 2 uses the bombs worn for ship 2.",
+      "section": "choosing-what-draws",
+      "op": "resolve",
+      "input": {
+        "show": true,
+        "slots": [
+          {
+            "slot": "bombs",
+            "ship": 0,
+            "item": "Ab3dEfGh1jKlMn0p"
+          },
+          {
+            "slot": "bombs",
+            "ship": 2,
+            "item": "Zz9yXw8vUt7sRq6p"
+          },
+          {
+            "slot": "ship",
+            "ship": 5,
+            "item": "Qw3rTy-u1oPa_sDf"
+          },
+          {
+            "slot": "explode1",
+            "ship": 0,
+            "item": "Ic0nSheetItem001"
+          }
+        ],
+        "zone": [],
+        "draw": {
+          "sheet": "bombs",
+          "ship": 2
+        }
+      },
+      "expect": {
+        "ok": {
+          "from": "own",
+          "item": "Zz9yXw8vUt7sRq6p"
+        }
+      }
+    },
+    {
+      "id": "resolve-shot-every-ship",
+      "description": "A bomb from ship 4 falls back to the bombs worn for every ship.",
+      "section": "choosing-what-draws",
+      "op": "resolve",
+      "input": {
+        "show": true,
+        "slots": [
+          {
+            "slot": "bombs",
+            "ship": 0,
+            "item": "Ab3dEfGh1jKlMn0p"
+          },
+          {
+            "slot": "bombs",
+            "ship": 2,
+            "item": "Zz9yXw8vUt7sRq6p"
+          },
+          {
+            "slot": "ship",
+            "ship": 5,
+            "item": "Qw3rTy-u1oPa_sDf"
+          },
+          {
+            "slot": "explode1",
+            "ship": 0,
+            "item": "Ic0nSheetItem001"
+          }
+        ],
+        "zone": [],
+        "draw": {
+          "sheet": "bombs",
+          "ship": 4
+        }
+      },
+      "expect": {
+        "ok": {
+          "from": "own",
+          "item": "Ab3dEfGh1jKlMn0p"
+        }
+      }
+    },
+    {
+      "id": "resolve-ship-worn",
+      "description": "Ship 5's sheet is the one worn on ship 5.",
+      "section": "choosing-what-draws",
+      "op": "resolve",
+      "input": {
+        "show": true,
+        "slots": [
+          {
+            "slot": "bombs",
+            "ship": 0,
+            "item": "Ab3dEfGh1jKlMn0p"
+          },
+          {
+            "slot": "bombs",
+            "ship": 2,
+            "item": "Zz9yXw8vUt7sRq6p"
+          },
+          {
+            "slot": "ship",
+            "ship": 5,
+            "item": "Qw3rTy-u1oPa_sDf"
+          },
+          {
+            "slot": "explode1",
+            "ship": 0,
+            "item": "Ic0nSheetItem001"
+          }
+        ],
+        "zone": [],
+        "draw": {
+          "sheet": "ship5",
+          "ship": 5
+        }
+      },
+      "expect": {
+        "ok": {
+          "from": "own",
+          "item": "Qw3rTy-u1oPa_sDf"
+        }
+      }
+    },
+    {
+      "id": "resolve-ship-not-worn-zone",
+      "description": "Ship 1 has nothing worn: the zone's replacement.",
+      "section": "choosing-what-draws",
+      "op": "resolve",
+      "input": {
+        "show": true,
+        "slots": [
+          {
+            "slot": "bombs",
+            "ship": 0,
+            "item": "Ab3dEfGh1jKlMn0p"
+          },
+          {
+            "slot": "bombs",
+            "ship": 2,
+            "item": "Zz9yXw8vUt7sRq6p"
+          },
+          {
+            "slot": "ship",
+            "ship": 5,
+            "item": "Qw3rTy-u1oPa_sDf"
+          },
+          {
+            "slot": "explode1",
+            "ship": 0,
+            "item": "Ic0nSheetItem001"
+          }
+        ],
+        "zone": [
+          "ship1"
+        ],
+        "draw": {
+          "sheet": "ship1",
+          "ship": 1
+        }
+      },
+      "expect": {
+        "ok": {
+          "from": "zone"
+        }
+      }
+    },
+    {
+      "id": "resolve-other-sheet",
+      "description": "An explosion uses its one worn item, over the zone's.",
+      "section": "choosing-what-draws",
+      "op": "resolve",
+      "input": {
+        "show": true,
+        "slots": [
+          {
+            "slot": "bombs",
+            "ship": 0,
+            "item": "Ab3dEfGh1jKlMn0p"
+          },
+          {
+            "slot": "bombs",
+            "ship": 2,
+            "item": "Zz9yXw8vUt7sRq6p"
+          },
+          {
+            "slot": "ship",
+            "ship": 5,
+            "item": "Qw3rTy-u1oPa_sDf"
+          },
+          {
+            "slot": "explode1",
+            "ship": 0,
+            "item": "Ic0nSheetItem001"
+          }
+        ],
+        "zone": [
+          "explode1"
+        ],
+        "draw": {
+          "sheet": "explode1"
+        }
+      },
+      "expect": {
+        "ok": {
+          "from": "own",
+          "item": "Ic0nSheetItem001"
+        }
+      }
+    },
+    {
+      "id": "resolve-not-worn-stock",
+      "description": "Nothing worn and no zone replacement: stock.",
+      "section": "choosing-what-draws",
+      "op": "resolve",
+      "input": {
+        "show": true,
+        "slots": [
+          {
+            "slot": "bombs",
+            "ship": 0,
+            "item": "Ab3dEfGh1jKlMn0p"
+          },
+          {
+            "slot": "bombs",
+            "ship": 2,
+            "item": "Zz9yXw8vUt7sRq6p"
+          },
+          {
+            "slot": "ship",
+            "ship": 5,
+            "item": "Qw3rTy-u1oPa_sDf"
+          },
+          {
+            "slot": "explode1",
+            "ship": 0,
+            "item": "Ic0nSheetItem001"
+          }
+        ],
+        "zone": [],
+        "draw": {
+          "sheet": "mines",
+          "ship": 1
+        }
+      },
+      "expect": {
+        "ok": {
+          "from": "stock"
+        }
+      }
+    },
+    {
+      "id": "resolve-hidden",
+      "description": "With own graphics not shown, the zone's, even where something is worn.",
+      "section": "choosing-what-draws",
+      "op": "resolve",
+      "input": {
+        "show": false,
+        "slots": [
+          {
+            "slot": "bombs",
+            "ship": 0,
+            "item": "Ab3dEfGh1jKlMn0p"
+          },
+          {
+            "slot": "bombs",
+            "ship": 2,
+            "item": "Zz9yXw8vUt7sRq6p"
+          },
+          {
+            "slot": "ship",
+            "ship": 5,
+            "item": "Qw3rTy-u1oPa_sDf"
+          },
+          {
+            "slot": "explode1",
+            "ship": 0,
+            "item": "Ic0nSheetItem001"
+          }
+        ],
+        "zone": [
+          "bombs"
+        ],
+        "draw": {
+          "sheet": "bombs",
+          "ship": 2
+        }
+      },
+      "expect": {
+        "ok": {
+          "from": "zone"
+        }
+      }
+    },
+    {
+      "id": "resolve-hidden-stock",
+      "description": "Not shown and no zone replacement: stock.",
+      "section": "choosing-what-draws",
+      "op": "resolve",
+      "input": {
+        "show": false,
+        "slots": [
+          {
+            "slot": "bombs",
+            "ship": 0,
+            "item": "Ab3dEfGh1jKlMn0p"
+          },
+          {
+            "slot": "bombs",
+            "ship": 2,
+            "item": "Zz9yXw8vUt7sRq6p"
+          },
+          {
+            "slot": "ship",
+            "ship": 5,
+            "item": "Qw3rTy-u1oPa_sDf"
+          },
+          {
+            "slot": "explode1",
+            "ship": 0,
+            "item": "Ic0nSheetItem001"
+          }
+        ],
+        "zone": [],
+        "draw": {
+          "sheet": "explode1"
+        }
+      },
+      "expect": {
+        "ok": {
+          "from": "stock"
+        }
+      }
+    },
+    {
+      "id": "resolve-unknown",
+      "description": "A sheet that is not on the page.",
+      "section": "choosing-what-draws",
+      "op": "resolve",
+      "input": {
+        "show": true,
+        "slots": [
+          {
+            "slot": "bombs",
+            "ship": 0,
+            "item": "Ab3dEfGh1jKlMn0p"
+          },
+          {
+            "slot": "bombs",
+            "ship": 2,
+            "item": "Zz9yXw8vUt7sRq6p"
+          },
+          {
+            "slot": "ship",
+            "ship": 5,
+            "item": "Qw3rTy-u1oPa_sDf"
+          },
+          {
+            "slot": "explode1",
+            "ship": 0,
+            "item": "Ic0nSheetItem001"
+          }
+        ],
+        "zone": [],
+        "draw": {
+          "sheet": "tileset"
+        }
+      },
+      "expect": {
+        "error": "unknown_slot"
+      },
+      "tags": [
+        "negative"
+      ]
+    }
+  ]
+}
