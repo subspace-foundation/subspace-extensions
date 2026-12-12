@@ -222,8 +222,11 @@ named as Lua identifiers of at most 64 bytes (`bad_fn`):
 - a condition atom `script:<function>`;
 - a dialogue option `do = "script"`.
 
-Any of these in an NPC without `hooks` is an error (`needs_hooks`). How the
-functions are called, and their limits, are part of the script API.
+Any of these in an NPC without `hooks` is an error (`needs_hooks`). What
+the engine does with each one's answers is in
+[Script hooks at run time](#script-hooks-at-run-time). How the functions
+are called, and how often and for how long they may run, are part of the
+script API ([lua-server-api](lua-server-api.md)).
 
 ## The NPC file
 
@@ -754,8 +757,11 @@ and a mode cannot raise them:
 | `[Npc] EmitsPerNpc` | 60 | | projectiles a second from one NPC; the checker's budget |
 
 A spawn past either NPC limit does not happen. Emits past a budget in the
-current second are dropped. `run_npc` does not apply the limits: its vectors
-stay within them.
+current second are dropped, as in
+[Emit budgets at run time](#emit-budgets-at-run-time). `run_npc` models one
+arena in a zone with no other NPCs, so both NPC limits count its living
+NPCs, and its input's `zone` may set the four values (`MaxPerArena` and
+`MaxPerZone` are capped at 64 and 256).
 
 ### Time and numbers
 
@@ -767,11 +773,21 @@ by dividing by 10, rounded down. Everything else is whole numbers:
   down).
 - Fractions and multipliers (health fractions, armor, `mult`,
   `damage_mult`, scales, setting values) become **millionths**: the value ×
-  1000000, rounded half away from zero. A product `a × m` with `m` in
+  1000000, rounded half away from zero. This is worked exactly from the
+  number's decimal text, as written in the pack or the input, never through
+  binary floating point: `0.0001245` is 125 millionths and `1.0000025` is
+  1000003. (A reader that has already parsed a number as a 64-bit float
+  gets the text back as the shortest decimal that reads as the same float,
+  which is the written text for up to 15 significant digits.) A product `a × m` with `m` in
   millionths is `a × m ÷ 1000000`, rounded down, and a chain of them is
   worked left to right, rounding after each step.
 - `isqrt(n)` is the integer square root, rounded down. A division of
-  positions "toward zero" is the integer quotient with the fraction dropped.
+  positions "toward zero" is the integer quotient with the fraction dropped;
+  any other division here is of non-negative numbers and rounds down.
+- Every value outside the random streams fits in a 64-bit signed integer,
+  intermediate products included, for packs that check valid and inputs
+  within their stated ranges. The random streams are unsigned 64-bit
+  arithmetic modulo 2⁶⁴.
 - **Directions** are the 40 classic rotations. Rotation `k` is 9k degrees
   clockwise from up (−y), with the unit vector `ROT[k]` in thousandths:
 
@@ -799,7 +815,8 @@ by dividing by 10, rounded down. Everything else is whole numbers:
 ### Random numbers
 
 Random choices come from named **streams** of SplitMix64, seeded by the
-run's `seed`. A stream's state starts at `seed XOR FNV-1a-64(name)` (the
+run's `seed`, an integer from 0 to 2⁶⁴ − 1 used as it is (no other value is
+valid input). A stream's state starts at `seed XOR FNV-1a-64(name)` (the
 64-bit FNV-1a of the name's UTF-8 bytes). Each draw adds
 `0x9E3779B97F4A7C15` to the state, then mixes a copy `z`:
 `z = (z ^ (z >> 30)) × 0xBF58476D1CE4E5B9`,
@@ -808,9 +825,17 @@ run's `seed`. A stream's state starts at `seed XOR FNV-1a-64(name)` (the
 `wander:<i>`, `spawn:<s>`, `skill:<i>`, `target:<i>`, `gaps:<i>`, `bark:<i>`
 and `loot:<i>`, where `<i>` is the NPC's index and `<s>` the spawner's.
 
+An area's **bounding box** is inclusive, from `(x0, y0)` to `(x1, y1)`:
+for a circle `x ± r` and `y ± r`, so it is `2r + 1` wide; for a rect or map
+region `x` to `x + w − 1` and `y` to `y + h − 1`; for a polygon the least
+and greatest of its vertices' coordinates. Its width is `x1 − x0 + 1` and
+its height `y1 − y0 + 1`. An area's **centre** is a circle's `(x, y)`, a
+rect's or region's `(x + w ÷ 2, y + h ÷ 2)`, and a polygon's vertex sums
+divided by the vertex count, each rounded down.
+
 A **random point** in an area draws `x` then `y` below the width and height
-of its bounding box (from its top-left corner) until the point is inside,
-at most 64 times, and then uses the area's centre. A point is inside a
+of its bounding box (added to `x0` and `y0`) until the point is inside, at
+most 64 times, and then uses the area's centre. A point is inside a
 circle when `dx² + dy² ≤ r²`, inside a rect or map region when
 `x ≤ px < x + w` and `y ≤ py < y + h`, and inside a polygon by the even-odd
 rule, comparing `(px − xi)(yj − yi)` with `(py − yi)(xj − xi)` for each
@@ -884,6 +909,8 @@ A `speed` left out is `stats.speed`. Each tick, in its current state:
 - `return` flies home ignoring players. Entering it clears the NPC's
   threat, target and skills. On arriving it heals to full if `heal`, and
   raises `home_reached`.
+- `script` moves as its function decides, as in
+  [Script hooks at run time](#script-hooks-at-run-time).
 
 A phase's `move` replaces the state's movement, except in `return`. A `move`
 step replaces both until it is done.
@@ -985,9 +1012,10 @@ toward the target, or the NPC's facing; in millidegrees:
 | `ring` | `base + 360000 × i ÷ count` |
 | `spiral` | `start + volley × step + 360000 × arm ÷ arms` |
 | `sweep` | `from + volley × step`, toward `to` |
-| `rain` | `angle_deg`, default 180; positions: `columns` points spaced evenly along the top of its area's bounding box, `x0 + (x1 − x0) × (2i + 1) ÷ (2 × columns)`, less `gaps` of them drawn from `gaps:<i>` |
+| `rain` | `angle_deg`, default 180; positions: `columns` points spaced evenly along the top of its area's bounding box, `x0 + (x1 − x0) × (2i + 1) ÷ (2 × columns)`, less `gaps` distinct columns: draws below `columns` from `gaps:<i>`, a draw already taken being drawn again, until there are `gaps` of them |
 | `mines` | none; positions: `around` at `ROT[40i ÷ count] × spacing` from the NPC (its position for one mine), `trail` behind it every `spacing` pixels, `at` on the target |
-| `repel`, `script:` | none |
+| `script:` | as its function answers, below |
+| `repel` | none |
 
 A telegraph is reported for each of up to `count` selected targets, at its
 `at`, or at the target for a circle, or at the NPC; its rotation is
@@ -1000,6 +1028,45 @@ set a part active; `shield` blocks hits for `ms`; `summon` spawns at `at` or
 the NPC; `say`, `signal`, `heal` (by `amount`, or `fraction` of full
 health), `restore` (a part's health, active state and life) and `script`
 are reported.
+
+### Emit budgets at run time
+
+Each emit counts its projectiles: one per direction, or one per position
+for `rain`, `mines` and `script:` (a `repel` counts none). Counting goes by
+whole seconds of the run (the tick ÷ 100, rounded down) and starts again
+at each second. An emit may use what is left of the NPC's `EmitsPerNpc`
+and of the arena's `EmitsPerArena` in the current second, whichever is
+less: it keeps its first projectiles, in the order the table above gives
+them, up to that number, and the rest are dropped. Script emits count like
+any other.
+
+### Script hooks at run time
+
+A server calls the hooks file's functions through the script API, which
+also sets how often a function may run and for how long
+([lua-server-api](lua-server-api.md)). `run_npc` does not run Lua: its
+input's `scripts` gives each function's answers, and the engine does with
+them exactly what it would do with the function's results.
+
+- **Condition** `script:<fn>`: the answer is `true` or `false`; a function
+  with no answer is false.
+- **Behaviour** `kind = "script"`: entering the state (or spawning in it)
+  calls the function, reported as a `script` event with `call =
+  "behaviour"`. The answer is a list of moves `{ "tick", "to", "speed"? }`,
+  `tick` counted from entering the state and `to` a point in pixels. Each
+  tick in the state the NPC flies toward the `to` of the last move whose
+  `tick` has come, at its `speed` (default `stats.speed`); before the first,
+  or with no answer, it stays where it is. The script decides nothing else:
+  transitions, skills and threat work as for any state.
+- **Pattern** `script:<fn>`: each volley calls the function once. The
+  calls are counted for each NPC and function from 0, and call `k` uses
+  the `k`th answer of a list; past the end of the list, or with no answer,
+  it fires nothing. An answer is a list of shots `{ "rot", "dx"?, "dy"? }`:
+  a rotation from 0 to 39, from the emit's origin offset by `dx` and `dy`
+  pixels (default 0). The emit reports `call`, `rot` and `at` in the shots'
+  order, and the budget applies to it.
+- **Steps and dialogue options** `do = "script"` are reported as `script`
+  and `action` events; what the function then does is the script API's.
 
 ### Phases and enrage
 
@@ -1278,9 +1345,13 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     not used.
   - `regions`: the map's regions, name → `{ "x", "y", "w", "h" }`, in
     pixels.
-  - `world`: the world flags that are set; `scripts`: function name →
-    `true` or `false`, what each script condition returns (default false).
-  - `seed`: default 0.
+  - `world`: the world flags that are set.
+  - `scripts`: function name → its answers, as in
+    [Script hooks at run time](#script-hooks-at-run-time).
+  - `zone`: `{ "MaxPerArena"?, "MaxPerZone"?, "EmitsPerArena"?,
+    "EmitsPerNpc"? }`, the zone limits; defaults as in
+    [Zone limits](#zone-limits).
+  - `seed`: an integer from 0 to 2⁶⁴ − 1, default 0.
   - `players`: `{ "pid", "name"?, "level"?, "ship"?, "freq"?, "flags"?,
     "items"?, "standing"?, "titles"?, "quests"?, "track" }`, where `track`
     is keyframes `{ "tick", "x", "y" }`: the position at a tick between two
@@ -1303,12 +1374,13 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
   | `ev` | Members |
   |---|---|
   | `spawn` | `npc`, `id`, `x`, `y`, `hp`; `by` (a summoner), `respawn` |
+  | `spawn_refused` | `id`, `why` (`limit`) |
   | `state` | `npc`, `from`, `to`, `why` (the event) |
   | `aggro`, `target` | `npc`, `pid` (`null` for no target) |
   | `scale` | `npc`, `players`, `hp`, `hp_max` |
   | `skill` | `npc`, `skill` |
   | `telegraph` | `npc`, `skill`, `shape`, `x`, `y`, `rot` (a list), `size`, `size2`, `ms`, `hold_ms`, `safe` |
-  | `emit` | `npc`, `skill`, `pattern`, `weapon`, `level`, `x`, `y` (or `at`, a list of points), `rot` (a list); `from` (an emitter), `lead` |
+  | `emit` | `npc`, `skill`, `pattern`, `weapon`, `level`, `x`, `y` (or `at`, a list of points), `rot` (a list); `from` (an emitter), `lead`, `call` (a script pattern's call), `dropped` (projectiles past the budget) |
   | `hit` | `npc`, `pid`, `part`, `amount`, `kind` (`hit`, `weak_point`, `blocked`, `kill`) |
   | `part` | `npc`, `part`, `state` (`open`, `closed`, `destroyed`, `restored`) |
   | `shield` | `npc`, `on`, `ms` |
@@ -1317,7 +1389,7 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
   | `leash`, `home` | `npc` |
   | `heal` | `npc`, `amount`; `full` when `return` heals |
   | `warp` | `npc`, `x`, `y` |
-  | `say`, `signal`, `script`, `bricks` | `npc` and the step's `text` and `to`, `name`, `fn`, or `path` and `ms` |
+  | `say`, `signal`, `script`, `bricks` | `npc` and the step's `text` and `to`, `name`, `fn`, or `path` and `ms`; a script behaviour's `script` has `fn` and `call` (`behaviour`) |
   | `bark` | `npc`, `text`, `to` (pids within 1024 pixels) |
   | `death` | `npc`, `killer`, `contributors` |
   | `xp` | `pid`, `npc`, `amount`, `reason` (`kill`, `dialogue`) |
@@ -1359,6 +1431,6 @@ server's Lua sandbox, under its budgets.
   `run_npc`: ticks and whole-number arithmetic, the 40 rotations, seeded
   random streams, behaviours, transitions, threat, damage, skill choice,
   emits, phases, enrage, scaling, encounters, spawners, dialogue, XP and
-  loot; the zone's NPC limits.
+  loot; script hooks; emit budgets and the zone's NPC limits.
 - **0.1.0**: First version: the NPC file, loot tables, places, pack
   rewards, spawners, the standard settings, and `check_npc_pack`.

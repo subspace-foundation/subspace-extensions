@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 
+from decimal import ROUND_HALF_UP, Decimal  # noqa: E402
 from npc_check import (FN_RE, ID_RE, NUM_RE, OPS, QUEST_STATES, STANDARD_SETTINGS, TOK_RE, check_pack)
 
 MASK = (1 << 64) - 1
@@ -29,11 +30,15 @@ PPM = 1000000
 # ---------------------------------------------------------------- numbers
 
 def ppm(x) -> int:
-    """A fraction or multiplier as a whole number of millionths, rounded half away from zero."""
+    """A fraction or multiplier as a whole number of millionths, rounded half away from zero, worked exactly
+    from the number's decimal text (repr gives back the shortest text that reads as the same float, which is
+    the text as written for up to 15 significant digits)."""
+    if isinstance(x, bool):
+        raise TypeError(x)
     if isinstance(x, int):
         return x * PPM
-    v = x * PPM
-    return int(v + 0.5) if v >= 0 else -int(-v + 0.5)
+    d = Decimal(x if isinstance(x, str) else repr(x)) * PPM
+    return int(d.quantize(Decimal(1), rounding=ROUND_HALF_UP))
 
 
 def isqrt(n: int) -> int:
@@ -221,7 +226,7 @@ def evaluate(text, ctx):
 
 def num(text):
     """A number written in a condition or event, in millionths."""
-    return ppm(float(text)) if "." in text else int(text) * PPM
+    return ppm(text) if "." in text else int(text) * PPM
 
 
 def hp_event(text):
@@ -274,7 +279,17 @@ class World:
             raise ValueError("invalid pack")
         self.pack = pack
         self.places = Places(pack, inp.get("regions"))
-        self.rng = Rng(inp.get("seed", 0))
+        seed = inp.get("seed", 0)
+        if not isinstance(seed, int) or isinstance(seed, bool) or not 0 <= seed < 1 << 64:
+            raise ValueError("seed must be an integer from 0 to 2^64 - 1")
+        self.rng = Rng(seed)
+        zone = inp.get("zone") or {}
+        self.max_npcs = min(min(zone.get("MaxPerArena", 24), 64), min(zone.get("MaxPerZone", 64), 256))
+        self.emits_npc = zone.get("EmitsPerNpc", 60)
+        self.emits_arena = zone.get("EmitsPerArena", 160)
+        self.emit_second = -1
+        self.emit_counts = {}
+        self.script_calls = {}
         self.values = {k.lower(): v for k, v in (inp.get("values") or {}).items()}
         self.world_flags = set(inp.get("world", []))
         self.scripts = dict(inp.get("scripts", {}))
@@ -314,6 +329,20 @@ class World:
         if isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= 4:
             return v
         return None
+
+    def budget(self, n, count):
+        """How many of count projectiles this NPC may fire now: EmitsPerNpc for it and EmitsPerArena for all
+        NPCs, counted in whole seconds of the run (ticks t // 100)."""
+        sec = self.t // 100
+        if sec != self.emit_second:
+            self.emit_second = sec
+            self.emit_counts = {}
+        mine = self.emit_counts.get(n.index, 0)
+        arena = self.emit_counts.get("arena", 0)
+        ok = max(0, min(count, self.emits_npc - mine, self.emits_arena - arena))
+        self.emit_counts[n.index] = mine + ok
+        self.emit_counts["arena"] = arena + ok
+        return ok
 
     def emit(self, ev, **kw):
         e = {"tick": self.t, "ev": ev}
@@ -389,6 +418,9 @@ class World:
         d = self.pack.npc_data[nid]
         if not self.npc_setting("Enabled", nid):
             return None
+        if sum(1 for m in self.npcs if m.alive) >= self.max_npcs:
+            self.emit("spawn_refused", id=nid, why="limit")
+            return None
         n = Npc()
         n.index = len(self.npcs)
         n.id = nid
@@ -411,6 +443,7 @@ class World:
         if by is not None:
             kw["by"] = by
         self.emit("spawn", **kw)
+        script_behaviour(self, n)
         if enc:
             n.encounter = "idle"
         return n
@@ -1041,6 +1074,12 @@ def crossed(prev, now, full, op, frac):
     return f(b) and not f(a)
 
 
+def script_behaviour(w, n):
+    st = w.state_def(n) or {}
+    if st.get("kind") == "script":
+        w.emit("script", npc=n.index, fn=st["fn"], call="behaviour")
+
+
 def enter_state(w, n, to, why):
     w.emit("state", npc=n.index, **{"from": n.state, "to": to, "why": why})
     n.state = to
@@ -1050,6 +1089,7 @@ def enter_state(w, n, to, why):
     n.orbit_k = None
     n.dash_done = False
     n.state_move = None
+    script_behaviour(w, n)
     if (w.state_def(n) or {}).get("kind") == "return":
         n.threat = {}
         n.target = None
@@ -1454,6 +1494,16 @@ def emit_from(w, n, s, volley, skill, src):
             kw.pop("x")
             kw.pop("y")
             angles = [s["angle_deg"] * 1000 if s["angle_deg"] is not None else 180000]
+        elif pat == "script":
+            fn = pattern[len("script:"):]
+            key = (n.index, fn)
+            k = w.script_calls.get(key, 0)
+            w.script_calls[key] = k + 1
+            answers = w.scripts.get(fn)
+            shots = answers[k] if isinstance(answers, list) and k < len(answers) else []
+            kw["at"] = [[ox // 1000 + sh.get("dx", 0), oy // 1000 + sh.get("dy", 0)] for sh in shots]
+            kw["call"] = k
+            angles = [sh["rot"] * 9000 for sh in shots]
         elif pat == "mines":
             c, sp = s["count"], s["spacing"]
             if s["layout"] == "around":
@@ -1472,6 +1522,22 @@ def emit_from(w, n, s, volley, skill, src):
         kw["rot"] = [rot_of_mdeg(a) for a in angles]
         if s["lead"]:
             kw["lead"] = True
+        # the budget: count the projectiles, and keep the first ones it allows
+        if pat == "repel":
+            count = 0
+        elif "at" in kw:
+            count = len(kw["at"])
+        else:
+            count = len(kw["rot"])
+        ok = w.budget(n, count)
+        if ok < count:
+            if "at" in kw:
+                kw["at"] = kw["at"][:ok]
+                if len(kw["rot"]) == count:
+                    kw["rot"] = kw["rot"][:ok]
+            else:
+                kw["rot"] = kw["rot"][:ok]
+            kw["dropped"] = count - ok
         w.emit("emit", **kw)
 
 
@@ -1580,6 +1646,15 @@ def movement(w, n, events):
                 n.dash_done = True
     elif k in ("hold", "orbit"):
         move_kind(w, n, st, persistent=True)
+    elif k == "script":
+        moves = w.scripts.get(st["fn"])
+        el = t - n.state_tick
+        cur = None
+        for mv in moves if isinstance(moves, list) else []:
+            if mv["tick"] <= el:
+                cur = mv
+        if cur is not None:
+            w.step_toward(n, cur["to"][0] * 1000, cur["to"][1] * 1000, w.speed(n, cur.get("speed")))
     elif k == "return":
         if w.step_toward(n, *n.home, sp):
             if st["heal"] and n.hp < n.hp_max:

@@ -1372,6 +1372,92 @@ def build_run():
         lambda o: [e["phase"] for e in evs(o, "phase")][:2] == [1, 2])
 
 
+    X = "run-extensions"
+    scripted = ('[behaviour]\ninitial = "drift"\naggro_radius = 2000\nstates = [\n'
+                '  { id = "drift", kind = "script", fn = "drift_path" },\n'
+                '  { id = "fight", kind = "script", fn = "duel" },\n]\n'
+                'on = [ { from = "drift", when = "aggro", to = "fight" } ]\n'
+                '[[skill]]\nid = "fan"\ncooldown_ms = 500\nunfair_ok = true\nwhen = "script:angry"\n'
+                'steps = [ { do = "emit", pattern = "script:petals", shots = 2, every_ms = 100 } ]\n')
+    hooks = {"server/scripts/warden.lua": "-- hooks\n"}
+    run_case(X, "script-hooks", "A script behaviour moves the NPC to the points its function's answers give, from "
+             "the tick it enters the state; a script pattern fires the shots each call answers, and a call past the "
+             "answers fires none; a script condition gates the skill.", "script-hooks-at-run-time", {
+        "files": {"server/npcs/w.npc.toml": npc("w", scripted, top='hooks = "scripts/warden.lua"')} | hooks,
+        "players": [{"pid": 1, "name": "Pilot1", "track": [{"tick": 0, "x": 4000, "y": 1000},
+                                                          {"tick": 150, "x": 1300, "y": 1000}]}],
+        "spawns": [{"npc": "w", "at": [1000, 1000]}],
+        "scripts": {"drift_path": [{"tick": 0, "to": [1000, 1200]}, {"tick": 50, "to": [1100, 1200], "speed": 100}],
+                    "duel": [{"tick": 0, "to": [1200, 900], "speed": 400}],
+                    "angry": True,
+                    "petals": [[{"rot": 0}, {"rot": 10, "dx": 20}], [{"rot": 20, "dy": -20}]]},
+        "ticks": 200, "sample_every": 25},
+        lambda o: [len(e["rot"]) for e in evs(o, "emit")][:3] == [2, 1, 0] and len(evs(o, "script")) == 2
+        and o["npcs"][0]["x"] == 1200)
+    run_case(X, "script-condition-false", "The same NPC whose script condition answers false never uses the skill.",
+             "script-hooks-at-run-time", {
+        "files": {"server/npcs/w.npc.toml": npc("w", scripted, top='hooks = "scripts/warden.lua"')} | hooks,
+        "players": [pl(1, 1300, 1000)], "spawns": [{"npc": "w", "at": [1000, 1000]}],
+        "scripts": {"angry": False}, "ticks": 100},
+        lambda o: not evs(o, "skill"))
+    burst = ('[behaviour]\ninitial = "f"\naggro_radius = 2000\nstates = [ { id = "f", kind = "idle" } ]\n'
+             '[[skill]]\nid = "storm"\ncooldown_ms = 60000\nunfair_ok = true\n'
+             'steps = [ { do = "emit", pattern = "script:storm", shots = 3, every_ms = 500 } ]\n')
+    run_case(X, "script-over-budget", "A script pattern answering more shots than EmitsPerNpc allows in the second: "
+             "the first are fired and the rest dropped; the count starts again in the next second.",
+             "emit-budgets-at-run-time", {
+        "files": {"server/npcs/s.npc.toml": npc("s", burst, top='hooks = "scripts/warden.lua"')} | hooks,
+        "zone": {"EmitsPerNpc": 10}, "players": [pl(1, 1300, 1000)], "spawns": [{"npc": "s", "at": [1000, 1000]}],
+        "scripts": {"storm": [[{"rot": k} for k in range(0, 40, 5)]] * 3}, "ticks": 120},
+        lambda o: [e.get("dropped", 0) for e in evs(o, "emit")] == [0, 6, 0])
+    ringer = ('[behaviour]\ninitial = "f"\naggro_radius = 2000\nstates = [ { id = "f", kind = "idle" } ]\n'
+              '[[skill]]\nid = "r"\ncooldown_ms = 60000\nunfair_ok = true\n'
+              'steps = [ { do = "emit", pattern = "ring", count = 8 } ]\n')
+    run_case(X, "arena-budget", "Three NPCs ring at once under EmitsPerArena 20: the third keeps 4 of its 8 shots.",
+             "emit-budgets-at-run-time", {
+        "files": {"server/npcs/r.npc.toml": npc("r", ringer)}, "zone": {"EmitsPerArena": 20},
+        "players": [pl(1, 1300, 1000)],
+        "spawns": [{"npc": "r", "at": [1000, 1000]}, {"npc": "r", "at": [1000, 1100]}, {"npc": "r", "at": [1000, 1200]}],
+        "ticks": 5},
+        lambda o: [len(e["rot"]) for e in evs(o, "emit")] == [8, 8, 4])
+    run_case(X, "npc-limit", "With MaxPerArena 2, a third spawn is refused; after a death a later one succeeds.",
+             "zone-limits", {
+        "files": {"server/npcs/m.npc.toml": npc("m", '[behaviour]\ninitial = "f"\nstates = [ { id = "f", kind = "idle" } ]\n',
+                                                 hp=100)},
+        "zone": {"MaxPerArena": 2}, "players": [pl(1, 1300, 1000)],
+        "spawns": [{"npc": "m", "at": [1000, 1000]}, {"npc": "m", "at": [1100, 1000]}, {"npc": "m", "at": [1200, 1000]},
+                   {"npc": "m", "at": [1300, 1000], "tick": 20}],
+        "script": [{"tick": 10, "do": "hit", "pid": 1, "npc": 0, "damage": 100}], "ticks": 30},
+        lambda o: len(evs(o, "spawn")) == 3 and len(evs(o, "spawn_refused")) == 1)
+
+    N = "run-numbers"
+    run_case(N, "half-up-setting", "HpScale 1.0000025 is 1000003 millionths, rounded half away from zero from its "
+             "decimal text (binary floating point gives 1000002): health 1000000 becomes 1000003.", "time-and-numbers", {
+        "files": {"server/npcs/m.npc.toml": npc("m", '[behaviour]\ninitial = "f"\nstates = [ { id = "f", kind = "idle" } ]\n',
+                                                 hp=1000000)},
+        "values": {"HpScale": 1.0000025}, "spawns": [{"npc": "m", "at": [1000, 1000]}], "ticks": 0},
+        lambda o: o["npcs"][0]["hp_max"] == 1000003)
+    run_case(N, "half-up-condition", "hp < 0.0001245 is 125 millionths of full health: at 124 of 1000000 health the "
+             "transition fires (with 124 millionths it would not).", "time-and-numbers", {
+        "files": {"server/npcs/m.npc.toml": npc("m", '[behaviour]\ninitial = "a"\nstates = [ { id = "a", kind = "idle" }, '
+                                                 '{ id = "b", kind = "idle" } ]\non = [ { from = "a", when = "hp < 0.0001245", '
+                                                 'to = "b" } ]\n', hp=1000000)},
+        "players": [pl(1, 1300, 1000)], "spawns": [{"npc": "m", "at": [1000, 1000]}],
+        "script": [{"tick": 5, "do": "hit", "pid": 1, "npc": 0, "damage": 999876}], "ticks": 10},
+        lambda o: [e["why"] for e in evs(o, "state")] == ["hp < 0.0001245"])
+    run_case(N, "seed-max", "The largest seed, 2^64 - 1, is used as is.", "random-numbers", {
+        "files": {"server/npcs/drift.npc.toml": npc("drift", '[behaviour]\ninitial = "w"\nstates = [ { id = "w", '
+                  'kind = "wander", region = "yard", speed = 300, pause_ms = 500 } ]\n')},
+        "regions": YARD, "seed": (1 << 64) - 1, "spawns": [{"npc": "drift", "at": [1500, 1500]}], "ticks": 300,
+        "sample_every": 100})
+    run_case(N, "circle-bounds", "A circle's box is inclusive, 2r + 1 wide: wander points in a radius-1 circle.",
+             "random-numbers", {
+        "files": {"server/npcs/drift.npc.toml": npc("drift", '[behaviour]\ninitial = "w"\nstates = [ { id = "w", '
+                  'kind = "wander", region = "dot", speed = 100, pause_ms = 0 } ]\n'),
+                  "server/places.toml": '[circle]\ndot = { x = 1000, y = 1000, r = 1 }\n'},
+        "seed": 1, "spawns": [{"npc": "drift", "at": [1000, 1000]}], "ticks": 12, "sample_every": 1})
+
+
 RIFT_MAP = {"rift": {"x": 2000, "y": 2000, "w": 2000, "h": 2000},
             "rift_centre": {"x": 2900, "y": 2900, "w": 200, "h": 200},
             "rift_gate": {"x": 2900, "y": 3950, "w": 200, "h": 50},
@@ -1389,6 +1475,8 @@ DESCRIPTIONS = {
     "run-combat": "run_npc: threat, social aggro, skill choice, patterns, phases, shields, enrage and scaling.",
     "run-dialogue": "run_npc: dialogue walks, conditions, stale and refused picks.",
     "run-rewards": "run_npc: kill XP and personal loot rolls.",
+    "run-extensions": "run_npc: script behaviours, patterns and conditions, emit budgets and the NPC limit.",
+    "run-numbers": "run_npc: exact rounding, the seed's range and inclusive bounds.",
     "run-encounters": "run_npc: encounters (engage, wipe, reset, defeat, respawn, late join), spawners and the "
                       "example boss.",
 }
