@@ -1,7 +1,7 @@
 ---
 id: lua-client-api
 title: Lua client pack API
-version: 0.16.0
+version: 0.17.0
 status: draft
 ops: [run]
 errors: []
@@ -91,7 +91,7 @@ its listed values, is a runtime error.
 | `oss.is_wall(x, y)` | Whether the map stops a ship at a world pixel, or `nil`. |
 | `oss.bind_key(key)` | `true` if the key is now bound to the pack. |
 | `oss.bind_menu_key(key)` | `true` if the key now [opens the pack's menu](#menu-keys-and-key-capture). |
-| `oss.capture_keys()` | `true` if the pack now [holds the keyboard's letters](#menu-keys-and-key-capture). |
+| `oss.capture_keys(opts)` | `true` if the pack now [holds the keyboard's letters](#menu-keys-and-key-capture); `opts.edit` (since 0.17.0) asks for Enter, Delete and the arrow keys too. |
 | `oss.release_keys()` | `true` if the pack held the capture and gave it back. |
 | `oss.read(asset)` | The text of one of the pack's [data files](#reading-the-packs-files), or `nil`. |
 | `oss.save(key, value)` | `true` if saved, `false` if over the size cap. |
@@ -1075,6 +1075,28 @@ to `"Z"`, the digits `"0"` to `"9"`, `"Backspace"` and `"Esc"` to the pack
 alone. They do not type in the chat line, run the player's macros or act as
 game keys. Every other key, flying and firing among them, works as usual.
 
+**The editing capture** (since 0.17.0). `oss.capture_keys(opts)` takes an
+optional table. With `opts.edit` `true` the pack asks for an editing capture,
+for a form the player fills in from the keyboard: on top of the keys above,
+the client delivers `key` events for `"Enter"`, `"Delete"`, `"Up"`, `"Down"`,
+`"Left"` and `"Right"` to the pack alone, and `"Numpad Enter"` as `"Enter"`.
+While it holds, those keys do not act as game keys either: no steering, no
+thrust, no paging and no chat line. The player's steering waits until the
+capture ends, which it does just as a plain capture's does (below), so a pack
+that does not need these keys SHOULD NOT ask for them: a menu the player uses
+in flight keeps the plain capture.
+
+- `opts` is `nil` or a table, and `opts.edit` `nil` or a boolean; anything
+  else is a `runtime` error. `opts.edit` `false` or absent asks for a plain
+  capture, as `oss.capture_keys()` does.
+- Calling it while the pack holds the capture changes the kind: an editing
+  request widens a plain capture and a plain one narrows an editing capture.
+  Either returns `true`; a call that asks for the kind already held changes
+  nothing.
+- A client implementing an earlier version ignores the argument and gives a
+  plain capture, so the editing keys never arrive. A pack SHOULD keep a way
+  to do everything with the keys of a plain capture (letters and digits).
+
 - It may be called only while the client is delivering the pack's own `key`
   or `click` input to `on_ui_event`, as for [`oss.chat_input`](#the-chat-line).
   Called anywhere else it is a `runtime` error.
@@ -1090,8 +1112,8 @@ The capture ends when:
 3. the player presses `Esc`: the pack receives that key down, then the
    capture ends;
 4. **four seconds** of host time pass without a key down delivered to the
-   pack (only the captured keys count: other keys and clicks do not keep a
-   capture alive);
+   pack (only the captured keys count, those of an editing capture among
+   them: other keys and clicks do not keep a capture alive);
 5. the player presses a key that types and is not captured (`Space`, a
    punctuation mark, a character from an input method): the player is
    writing a message;
@@ -1447,7 +1469,9 @@ besides `print`:
 - `{ "configure": { "base", "changes" } }` when `oss.configure` sends a
   request: the revision held, and an object of key to the new value, or
   `null` for a delete (`false` and `""` alike).
-- `{ "capture_keys": {} }` when `oss.capture_keys` takes the capture, and
+- `{ "capture_keys": {} }` when `oss.capture_keys` takes a plain capture or
+  narrows an editing one, and `{ "capture_keys": { "edit": true } }` when it
+  takes an editing capture or widens a plain one (0.17.0); and
   `{ "release_keys": {} }` when the capture ends by `oss.release_keys`,
   `oss.chat_input` or the `release` game step. A call that changes nothing
   (already held, not held) gives no effect.
@@ -1591,6 +1615,10 @@ effects.
   A capture takes only letters, digits, Backspace and Esc, ends on Esc, four
   idle seconds or any other key that types, and is started only by the
   player's own key or click, so a pack cannot make the player stop flying.
+  An editing capture also takes Enter, Delete and the arrow keys, and so the
+  player's steering, but only after the player's own key or click, and it
+  ends the same ways: four seconds after the last key the pack took, at the
+  latest, the player flies again.
   A letter menu key works only while the chat line is empty, one letter per
   pack, only for a pack the player chose, and the player can turn it off.
   A letter menu does take the letters typed after its key: a pack that hands
@@ -1665,6 +1693,7 @@ effects.
 
 ## Changes
 
+- **0.17.0**: [The editing capture](#menu-keys-and-key-capture): `oss.capture_keys(opts)` with `opts.edit = true` also gives the pack `Enter` (and `Numpad Enter` as `Enter`), `Delete` and the four arrow keys, which then act as no game key until the capture ends; asking again widens or narrows a held capture; the `edit` member of the `capture_keys` effect. Vectors `capture-edit.json`.
 - **0.16.0**: [The game's HUD places](#the-games-hud-places): `ui.ref(name)` on the HUD context, in API 1 and API 2, with the twelve LVZ reference points and the energy bar's `half_width`; the drawing context's `refs` in tests. Vectors `ui-ref.json`.
 - **0.15.0**: [Look](#look): `oss.look()`, the `on_look` hook and `oss.variant_path`, for the look a pack declares ([pack-format 0.5.0](pack-format.md#look)); each value resolved from the player's override (settings with `player = true` only), the arena's `look.<key>`, then the default, skipping one that is not valid; the player's overrides kept on their machine and never sent. The host's `look`, and the `look_override` game step. Vectors `look.json`.
 - **0.14.0**: [Following a ship](#following-a-ship): the `follow` option places a world or under shape relative to a player's ship every frame, and is a runtime error on the HUD. When the followed player leaves the arena the shape is dropped. [When draw hooks run](#when-draw-hooks-run) (API 2 only; API 1 packs draw as before): after any call to the pack, after anything the client would call a hook for whether or not the pack defines it (arena changes included), on start and reload, after a screen change, and on every tick only while the hook's last run read state the client may change without a call, or failed. A shape without a key keeps its `spin` and `pulse` clock from the run that drew it. Vectors `follow.json`.
