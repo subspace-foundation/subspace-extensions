@@ -1,7 +1,7 @@
 ---
 id: lua-server-api
 title: Lua server module API
-version: 0.11.0
+version: 0.11.1
 status: draft
 ops: [run, parse_settings]
 errors: [bad_manifest, unbound]
@@ -1145,7 +1145,16 @@ checked in this order: its arguments, the kind against `ScriptKinds`, the
 quota, then the rest.
 
 `give` and `take` cost 1 against the [action quota](#action-quota), whatever
-they answer once past it. `has` is a read and costs nothing.
+they answer once past it: one refused as `unknown` or `bot`, or answering
+`false`, costs its unit too. One refused as `not_allowed` is stopped before
+the quota and costs nothing, so it answers `not_allowed` even with the quota
+used up. `has` is a read and costs nothing.
+
+A grant made with `give` is kept in the zone's grant store under the
+player's name, like every grant there and like the banner choice
+[banners](banners.md#grants-and-choosing) keeps per player name. It lasts
+past the session and the arena: `has` sees it in any later session until
+something takes it.
 
 What follows a change is the zone's, as for a grant made any other way: a
 player granted a banner while wearing only a still banner wears it at once,
@@ -1738,6 +1747,12 @@ implement, by the rule in [Module manifest](#module-manifest), is
   author chooses, and a zone owner installs modules knowingly.
 
 ## Changes
+
+- **0.11.1**: [Grants](#grants) says that a grant is kept in the grant
+  store under the player's name, and that a call refused as `unknown` or
+  `bot` (or answering `false`) still costs its quota unit while
+  `not_allowed` costs none. New vectors for both, and for the check order
+  with the quota used up.
 
 - **0.11.0**: [Grants](#grants): `grants.give`, `grants.take` and
   `grants.has`, limited to the kinds in the zone's `[Grants] ScriptKinds`,
