@@ -134,7 +134,7 @@
     },
     {
       "id": "npc-pack",
-      "description": "An NPC pack: kind = \"npcs\", a module with npc = true, and its NPC, loot, quest, places and rewards files, which check_npc_pack passes.",
+      "description": "An NPC pack with hooks: kind = \"npcs\", a module with npc = true holding the hooks file its NPC names, and its NPC, loot, quest, places and rewards files, which check_npc_pack passes. It installs signed, as any module does.",
       "section": "npc-packs",
       "op": "check_feature",
       "input": {
@@ -143,7 +143,7 @@
       "expect": {
         "ok": {
           "valid": true,
-          "archive_sha256_hex": "45bfd97ce497d9c84da8376a8a82725cd4e8cd45a1fa30cac45fb6e7582d1bef",
+          "archive_sha256_hex": "50678088852df987574af0e62d42189ae83363156fa910b4707491281510fc8c",
           "feature": {
             "id": "example.npc-rift",
             "version": "1.0.0",
@@ -188,10 +188,110 @@
             ],
             "quests": [
               "first-blood"
-            ]
+            ],
+            "hooks": true
           }
         }
       }
+    },
+    {
+      "id": "data-only",
+      "description": "A data-only NPC pack: no module, only NPC files. It runs no Lua, so an arena's owner may install it through set_arena_npc_pack.",
+      "section": "npc-packs",
+      "op": "check_feature",
+      "input": {
+        "archive_file": "feature-bundle/npc-data-only.feature.zip"
+      },
+      "expect": {
+        "ok": {
+          "valid": true,
+          "archive_sha256_hex": "abc0eb0a3682dd81bb2063b05717a1c91ab3be9164674ca490867fd7696ea86e",
+          "feature": {
+            "id": "example.npc-rift",
+            "version": "1.0.0",
+            "name": "Rift NPCs",
+            "summary": "The drones of the rift.",
+            "license": "MIT",
+            "authors": [],
+            "homepage": null,
+            "module": null,
+            "pack": null,
+            "requires": {
+              "server_api": null,
+              "client_api": null,
+              "server": [
+                "npc>=1"
+              ],
+              "features": []
+            },
+            "uses": {
+              "ledger": null,
+              "store": "none",
+              "scope": [
+                "zone",
+                "arena"
+              ],
+              "banners": []
+            },
+            "migrate": {},
+            "owner": null,
+            "pack_settings": {},
+            "kind": "npcs"
+          },
+          "module": null,
+          "pack": null,
+          "npc_pack": {
+            "npcs": [
+              "drone"
+            ],
+            "quests": [
+              "first-blood"
+            ],
+            "hooks": false
+          }
+        }
+      }
+    },
+    {
+      "id": "data-only-names-hooks",
+      "description": "A data-only pack whose NPC names a hooks file: it can hold none, so check_npc_pack refuses it.",
+      "section": "npc-packs",
+      "op": "check_feature",
+      "input": {
+        "archive_file": "feature-bundle/npc-data-only-names-hooks.feature.zip"
+      },
+      "expect": {
+        "ok": {
+          "valid": false,
+          "code": "npc_pack_invalid",
+          "where": "server/npcs/drone.npc.toml",
+          "message": "server/npcs/drone.npc.toml is not a valid NPC pack file: hooks names \"scripts/rift.lua\", but the pack has no file server/scripts/rift.lua.",
+          "inner": "missing_file"
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "data-only-with-script",
+      "description": "A Lua file makes a module: without module = \"server/\" it is module_undeclared.",
+      "section": "npc-packs",
+      "op": "check_feature",
+      "input": {
+        "archive_file": "feature-bundle/npc-data-only-with-script.feature.zip"
+      },
+      "expect": {
+        "ok": {
+          "valid": false,
+          "code": "module_undeclared",
+          "where": "module",
+          "message": "The bundle has a server/ folder, but feature.toml does not set module = \"server/\"."
+        }
+      },
+      "tags": [
+        "negative"
+      ]
     },
     {
       "id": "npc-pack-invalid",
@@ -248,26 +348,6 @@
           "code": "npc_kind_mismatch",
           "where": "server/module.toml",
           "message": "server/module.toml must set npc = true in a bundle of kind \"npcs\", and only there."
-        }
-      },
-      "tags": [
-        "negative"
-      ]
-    },
-    {
-      "id": "npc-pack-no-module",
-      "description": "An NPC pack needs a module, its server half.",
-      "section": "npc-packs",
-      "op": "check_feature",
-      "input": {
-        "archive_file": "feature-bundle/npc-npc-pack-no-module.feature.zip"
-      },
-      "expect": {
-        "ok": {
-          "valid": false,
-          "code": "npc_pack_no_module",
-          "where": "module",
-          "message": "A bundle of kind \"npcs\" must have a module."
         }
       },
       "tags": [
@@ -352,7 +432,8 @@
             ],
             "quests": [
               "first-blood"
-            ]
+            ],
+            "hooks": true
           }
         }
       }

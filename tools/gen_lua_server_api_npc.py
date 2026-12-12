@@ -166,6 +166,14 @@ def build():
                                     "respawn_s = 30 })\nreturn s:stop()"},
          ok([True], [{"spawner": {"number": 1, "id": f"{RIFT}/drone", "region": "rift_home", "max_alive": 4,
                                   "respawn_s": 30, "params": {}}}, {"spawner_stop": 1}]))
+    case("spawner-range", "A spawner takes the ranges of a pack's spawners: max_alive up to 64, respawn_s from "
+         "0; past them is a runtime error.", S,
+         {"host": host(), "source": "npc.spawner('drone', { region = 'rift_home', max_alive = 64, respawn_s = 0 })\n"
+                                    "function past() return npc.spawner('drone', { region = 'rift_home', "
+                                    "max_alive = 65, respawn_s = 0 }) end",
+          "steps": [{"call": "past"}]},
+         ok([], [{"spawner": {"number": 1, "id": f"{RIFT}/drone", "region": "rift_home", "max_alive": 64,
+                              "respawn_s": 0, "params": {}}}], [{"error": "runtime"}]), ["negative"])
     case("find", "find returns the module's NPCs that match, in spawn order.", S,
          {"host": host(), "source": "npc.spawn('drone', { at = { 1, 1 } })\nnpc.spawn('drone', { at = { 2, 2 } })\n"
                                     "npc.spawn('warden', { at = { 3, 3 }, params = { path = 'p' } })\n"
@@ -272,6 +280,21 @@ def build():
                                                     "arg": "Burn!"}}]},
          ok([], [spawn_fx(1, "drone", 1, 1)],
             [st([], [{"npc_action": {"handle": 1, "do": "say", "text": "Burn!"}}])]))
+    cond = lambda ms: {"game": "npc_script", "data": {"point": "condition", "fn": "first", "handle": 1}, "at_ms": ms}
+    case("callback-condition-100ms", "A condition is called at most once every 100 ms for one NPC and function; "
+         "between calls its last answer stands.", C,
+         {"host": host(), "source": base + "n = 0\nfunction first(h) n = n + 1 print(n) return n == 1 end",
+          "steps": [cond(0), cond(50), cond(99), cond(100)]},
+         ok([], [spawn_fx(1, "drone", 1, 1)],
+            [st([True], [{"print": "1"}]), st([True]), st([True]), st([False], [{"print": "2"}])]))
+    step = lambda ms: {"game": "npc_script", "data": {"point": "step", "fn": "tick", "handle": 1, "pid": None,
+                                                      "arg": None}, "at_ms": ms}
+    case("callback-limit", "Callbacks past the arena's limit in one second are not made, until the next second "
+         "(the vector lowers the limit from 400 to 2).", C,
+         {"host": host(callback_limit=2), "source": base + "n = 0\nfunction tick(h) n = n + 1 print(n) end",
+          "steps": [step(0), step(10), step(20), step(999), step(1000)]},
+         ok([], [spawn_fx(1, "drone", 1, 1)],
+            [st([], [{"print": "1"}]), st([], [{"print": "2"}]), st(), st(), st([], [{"print": "3"}])]))
 
     R = "rpg"
     players = {"1": {"xp": 1200, "level": 4, "flags": [f"{DOCK}/met_harbourmaster"], "quests": {},
@@ -328,6 +351,12 @@ def build():
          ok([40, 15, 1000, 1000],
             [{"standing": {"pid": 1, "faction": f"{RIFT}/dock", "amount": 15, "value": 15}},
              {"standing": {"pid": 1, "faction": f"{RIFT}/dock", "amount": 1000, "value": 1000}}]))
+    case("quest-standing-other-pack", "Another pack's standing is read but never changed: not_allowed, even with "
+         "rewards.", Q,
+         {"host": host(manifest(npcs=[DOCK], access=["rewards"]), players=players),
+          "source": f"local a, b = quest.standing(1, '{DOCK}/dock', 10)\n"
+                    f"return a, b, quest.standing(1, '{DOCK}/dock')"},
+         ok([None, "not_allowed", 40]), ["negative"])
     case("quest-needs-access", "Without quests in npc_access, starting and firing are not allowed; reading is.",
          Q, {"host": host(), "source": "local a, b = quest.start('lantern-run', 1)\nlocal c, d = quest.fire('go')\n"
                                        "return a, b, c, d, quest.state('lantern-run', 1)"},
@@ -341,13 +370,17 @@ def build():
 
     L = "spawning"
     case("roll-loot", "roll_loot draws for each drop in order; a draw is won when it is at most the chance.", L,
-         {"host": host(rolls=[40, 26]), "source": "local rows = npc.roll_loot('cache', { pid = 1 })\n"
+         {"host": host(manifest(access=["rewards"]), rolls=[40, 26]), "source": "local rows = npc.roll_loot('cache', { pid = 1 })\n"
                                                   "return #rows, rows[1].won, rows[2].won"},
          ok([2, True, False],
             [{"loot": {"pid": 1, "table": f"{RIFT}/cache", "kind": "credits", "amount": 30, "item": None,
                        "roll": 40, "need": 50, "won": True}},
              {"loot": {"pid": 1, "table": f"{RIFT}/cache", "kind": "item", "amount": 2, "item": "gem",
                        "roll": 26, "need": 25, "won": False}}]))
+    case("roll-loot-needs-rewards", "roll_loot pays the player, so it needs rewards: the default access, spawn "
+         "alone, is not allowed.", L,
+         {"host": host(rolls=[40, 26]), "source": "return npc.roll_loot('cache', { pid = 1 })"},
+         ok([None, "not_allowed"]), ["negative"])
 
     QU = "costs"
     src = "local n = 0\nfor i = 1, 101 do if quest.fire('s' .. i) then n = n + 1 end end\n" \

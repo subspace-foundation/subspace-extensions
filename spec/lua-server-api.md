@@ -900,8 +900,8 @@ flags and factions are named the same way.
 
 | Name | Allows |
 |---|---|
-| `spawn` | `npc.spawn`, `npc.spawn_group`, `npc.spawner`, `npc.roll_loot` and the handle actions |
-| `rewards` | `rpg.grant`, `rpg.set_flag`, and changing standing with `quest.standing` |
+| `spawn` | `npc.spawn`, `npc.spawn_group`, `npc.spawner` and the handle actions |
+| `rewards` | `npc.roll_loot`, `rpg.grant`, `rpg.set_flag`, and changing standing with `quest.standing`: everything that pays a player |
 | `quests` | `quest.start`, `quest.fire`, and setting world flags with `quest.world_flag` |
 
 The default is `["spawn"]`. Reading needs no access: `npc.find`, a
@@ -948,8 +948,8 @@ or `{ x, y }` in pixels, each 0–16383.
   It returns a list of handles and the group's number, or spawns none: a
   group never spawns in part.
 - `npc.spawner(id, opts)` starts a [spawner](npc.md#spawners) of the module
-  with `region` (an area), `max_alive` (1–16), `respawn_s` (1–3600) and
-  `params`. It returns a spawner handle whose `stop()` ends it; its NPCs
+  with `region` (an area), `max_alive` (1–64), `respawn_s` (0–86400), the
+  ranges of a spawner in a pack, and `params`. It returns a spawner handle whose `stop()` ends it; its NPCs
   stay until they die.
 - `npc.find(filter)` returns the handles of the module's NPCs that match
   `filter`, a table with any of `id`, `group` and `alive`, in the order
@@ -958,7 +958,8 @@ or `{ x, y }` in pixels, each 0–16383.
   engine rolls an NPC's for a contributor with the whole share, and grants
   what is won through the ledger as the engine does. It returns the rows,
   each `{ kind, amount, item, won, roll, need }` as `run_npc`'s `loot`
-  event has them. A bot is `nil, "bot"`.
+  event has them. It needs `rewards`, as it pays the player. A bot is
+  `nil, "bot"`.
 
 A handle has reads, which work while its NPC lives and answer `nil` after:
 
@@ -1019,7 +1020,7 @@ handler error.
 | condition `script:<fn>` in an NPC | `fn(h)` | truthy or not |
 | condition in a dialogue option | `fn(h, pid)` | truthy or not |
 | condition in a quest | `fn(q, pid)`, `pid` `nil` with no player | truthy or not |
-| behaviour `kind = "script"` | `fn(h)` | a list of moves `{ tick, x, y, speed }`, `speed` optional |
+| behaviour `kind = "script"` | `fn(h)` | a list of moves `{ tick, x, y, speed }`, `speed` optional: the NPC page's move `{ tick, to, speed }` with `to` the point `x`, `y` |
 | pattern `script:<fn>` | `fn(h, pid, emitter)`, `pid` the target or `nil`, `emitter` its name or `nil` | a list of shots `{ rot, dx, dy }`, `dx` and `dy` optional |
 | step or dialogue option `do = "script"` | `fn(h, pid, arg)`, `pid` `nil` in a step | ignored |
 | quest action `script` | `fn(q)` | ignored |
@@ -1029,7 +1030,10 @@ handler error.
 list in ascending `tick` (whole numbers from 0, `x` and `y` 0–16383,
 `speed` 1–10000), at most 64 moves, and a shot list of at most 32 shots
 (`rot` 0–39, `dx` and `dy` −1024 to 1024); an answer of another form, or
-past those lengths, is no answer.
+past those lengths, is no answer. The engine reads a move `{ tick, x, y,
+speed }` as the NPC page's `{ "tick", "to": [x, y], "speed" }`, with
+`speed` left out when absent, so a script behaviour runs as one described
+there.
 
 **Quotas.** A callback runs under the sandbox's limits for one handler.
 Conditions, behaviours and patterns only read: in them, every action of
@@ -1066,9 +1070,12 @@ function; between calls its last answer stands.
   set; `quest.world_flag(name, on, secs)` sets or clears it, for `secs`
   (1–86400) or with none for good, and returns `true`.
 - `quest.standing(pid, faction)` returns the player's standing with a
-  faction; `quest.standing(pid, faction, amount)` adds `amount` (−1000 to
-  1000) to one of the own pack, clamped to −1000 to 1000, and returns the
-  new value.
+  faction, named by its id for the own pack or `<pack_id>/<faction>` for
+  any pack the module may use; `quest.standing(pid, faction, amount)` adds
+  `amount` (−1000 to 1000) to a faction of the own pack, clamped to −1000
+  to 1000, and returns the new value. Changing another pack's faction is
+  `nil, "not_allowed"`: each pack's standing is changed only by that pack,
+  as each pack's flags are.
 - `quest.on(event, fn)` calls `fn` for the own pack's quests: `start`
   (`quest`, `inst`, `pids`), `stage` (`quest`, `inst`, `stage`), `goal`
   (`quest`, `inst`, `goal`, `pid`), `complete` and `fail` (`quest`,
@@ -1501,6 +1508,7 @@ zone has none, and `npc`, `rpg` and `quest` are `nil`.
 | `rolls` | The loot draws, each 1–100, taken in order. | `[]` |
 | `players` | pid (as a string) → `{ "xp", "level", "flags", "quests", "standing" }`: XP and level (0 and 1), flags as `<pack_id>/<name>`, quest id → state, faction as `<pack_id>/<faction>` → value. | `{}` |
 | `world` | The world flags set. | `[]` |
+| `callback_limit` | Callback calls an arena makes in one second; a vector may lower it to show the limit with few steps. | `400` |
 
 The test host keeps what the calls change (XP, flags, standing, world
 flags, quest states it starts as `active`) so that later reads see it, but
@@ -1509,9 +1517,13 @@ first state, until a step says otherwise. Handles are numbered 1, 2, 3 … in
 the order the calls made them; a refused call makes none. An NPC's player
 has the pid 99 plus its handle's number, and while it lives it is in
 `server.players()` and `server.player`, with the NPC's `name`, ship 0,
-frequency 9999, its place, `bot = true` and `npc`. The test host makes
-every callback a step asks for: the 100 ms and 400-a-second limits on
-callbacks are the engine's. Calls record effects:
+frequency 9999, its place, `bot = true` and `npc`. The test host keeps the
+callback limits of [Quotas](#script-callbacks) on `npc_script` steps, by
+host time: a condition step less than 100 ms after the last call for the
+same handle and function answers the last answer without calling, and a
+step past `callback_limit` calls in one whole second makes no call and
+answers no answer (`false` for a condition, `null` for a behaviour or
+pattern, empty values for the others). Calls record effects:
 
 - `{ "npc_spawn": { "handle", "id", "pid", "x", "y", "params", "group" } }`,
   `id` as `<pack_id>/<id>`, `params` as given (`{}` for none), `group`

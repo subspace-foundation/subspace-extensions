@@ -161,6 +161,10 @@ def npc_result(files):
     return res
 
 
+def npc_out(res, hooks):
+    return {"npcs": [n["id"] for n in res["npcs"]], "quests": [q["id"] for q in res["quests"]], "hooks": hooks}
+
+
 def build():
     M = "manifest-fields"
     parse_case("parse-kind-npcs", "kind = \"npcs\" and [uses] banners are read; kind is null and banners [] "
@@ -182,14 +186,38 @@ def build():
 
     L = "npc-packs"
     base = {"feature.toml": feature_toml(), "server/module.toml": module_toml(), "server/main.lua": "-- hooks\n"}
-    files = dict(base, **npc_files())
+    hooked = DRONE.replace('attitude = "hostile"\n', 'attitude = "hostile"\nhooks = "scripts/rift.lua"\n')
+    files = dict(base, **npc_files(drone=hooked), **{"server/scripts/rift.lua": "function strong(h) return true end\n"})
     res = npc_result(files)
     assert res["valid"], res
-    check_case("npc-pack", "An NPC pack: kind = \"npcs\", a module with npc = true, and its NPC, loot, quest, "
-               "places and rewards files, which check_npc_pack passes.", L, files,
+    check_case("npc-pack", "An NPC pack with hooks: kind = \"npcs\", a module with npc = true holding the hooks "
+               "file its NPC names, and its NPC, loot, quest, places and rewards files, which check_npc_pack passes. "
+               "It installs signed, as any module does.", L, files,
                {"valid": True, "feature": feature_out(), "module": {"id": "rift_npcs", "version": "1.0.0",
                                                                     "api": "0.10.0"}, "pack": None,
-                "npc_pack": {"npcs": [n["id"] for n in res["npcs"]], "quests": [q["id"] for q in res["quests"]]}})
+                "npc_pack": npc_out(res, True)})
+    data = dict({"feature.toml": feature_toml(module=False)}, **npc_files())
+    res = npc_result(data)
+    assert res["valid"], res
+    check_case("data-only", "A data-only NPC pack: no module, only NPC files. It runs no Lua, so an arena's "
+               "owner may install it through set_arena_npc_pack.", L, data,
+               {"valid": True, "feature": feature_out(module=False), "module": None, "pack": None,
+                "npc_pack": npc_out(res, False)})
+    unhooked = dict({"feature.toml": feature_toml(module=False)}, **npc_files(drone=hooked))
+    res = npc_result(unhooked)
+    first = next(p for p in res["problems"] if p["severity"] == "error")
+    assert first["code"] == "missing_file", first
+    check_case("data-only-names-hooks", "A data-only pack whose NPC names a hooks file: it can hold none, so "
+               "check_npc_pack refuses it.", L, unhooked,
+               dict(bad("npc_pack_invalid", first["file"], f'{first["file"]} is not a valid NPC pack file: '
+                                                           f'{first["message"]}'), inner=first["code"]),
+               ["negative"])
+    check_case("data-only-with-script", "A Lua file makes a module: without module = \"server/\" it is "
+               "module_undeclared.", L,
+               dict(unhooked, **{"server/scripts/rift.lua": "function strong(h) return true end\n"}),
+               bad("module_undeclared", "module",
+                   'The bundle has a server/ folder, but feature.toml does not set module = "server/".'),
+               ["negative"])
     broken = dict(base, **npc_files(drone=DRONE.replace("hp = 300", "hp = 0")))
     res = npc_result(broken)
     first = next(p for p in res["problems"] if p["severity"] == "error")
@@ -207,9 +235,6 @@ def build():
                bad("npc_kind_mismatch", "server/module.toml",
                    'server/module.toml must set npc = true in a bundle of kind "npcs", and only there.'),
                ["negative"])
-    check_case("npc-pack-no-module", "An NPC pack needs a module, its server half.", L,
-               {"feature.toml": feature_toml(module=False)},
-               bad("npc_pack_no_module", "module", 'A bundle of kind "npcs" must have a module.'), ["negative"])
     check_case("banners-not-used", "rewards.toml uses a banner pack that [uses] banners does not list.", L,
                dict(base, **npc_files(rewards=REWARDS_BANNERS)),
                bad("banners_not_used", "server/rewards.toml",
@@ -221,7 +246,7 @@ def build():
     check_case("banners-used", "A banner pack named in uses_banners and [uses] banners.", L, with_b,
                {"valid": True, "feature": feature_out(banners=["example.banners-rift"]),
                 "module": {"id": "rift_npcs", "version": "1.0.0", "api": "0.10.0"}, "pack": None,
-                "npc_pack": {"npcs": [n["id"] for n in res["npcs"]], "quests": [q["id"] for q in res["quests"]]}})
+                "npc_pack": npc_out(res, True)})
     check_case("arena-in-npc-pack", "An NPC pack holds no arena/ files: those belong to a mode.", L,
                dict(base, **npc_files(), **{"arena/rift.lvl": map_bytes()}),
                bad("arena_in_npc_pack", "arena/rift.lvl",
