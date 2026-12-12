@@ -1,7 +1,7 @@
 ---
 id: extension-packet
 title: Extension packet and capability handshake
-version: 0.11.0
+version: 0.12.0
 status: draft
 ops: [decode, encode, check_ack, transport_limits, assemble_pack_list]
 errors: [truncated, wrong_type, unknown_proto, unknown_msg, length_mismatch, oversize, bad_pack_idx, malformed, not_offered]
@@ -160,6 +160,8 @@ page.
 | `0x19` | `SETTINGS_SET` | C2S | yes | the same |
 | `0x1A` | `SETTINGS_RESULT` | S2C | yes | the same |
 | `0x1B` | `PACK_LIST_ADD` | S2C | yes | [PACK_LIST_ADD](#pack_list_add-s2c-0x1b) |
+| `0x1C` | `BANNER_SEQ` | S2C | yes | [BANNER_SEQ and BANNER_SEQ_SET](#banner_seq-s2c-0x1c-banner_seq_set-c2s-0x1d), body in [banners](banners.md) (draft) |
+| `0x1D` | `BANNER_SEQ_SET` | C2S | yes | the same |
 
 A message sent in the wrong direction is ignored.
 
@@ -449,6 +451,14 @@ that page; at this layer they are opaque. They are sent only after
 `pack_settings` was granted, always as reliable datagrams within the frame
 limit.
 
+### `BANNER_SEQ` (S2C, 0x1C), `BANNER_SEQ_SET` (C2S, 0x1D)
+
+[Animated banners](banners.md): a player's banner as a sequence of classic 12×8
+frames, sent once when it changes rather than once a frame, and a player
+setting their own. Their bodies are defined on that page; at this layer they
+are opaque. They are sent only after `animated_banners` was granted, always as
+reliable datagrams within the frame limit.
+
 ## Capabilities
 
 Capabilities are a list of entries, each:
@@ -474,9 +484,10 @@ Capabilities are a list of entries, each:
 | `0x0B` | `pack_list` | none | `CAPS_ACK` lists no packs; the whole list follows in [`PACK_LIST`](#pack_list-s2c-0x17) frames, so a zone may offer any number of packs. | `CAPS_ACK` lists the packs that fit in one frame. |
 | `0x0C` | `pack_settings` | none | The zone sends each pack's settings for the player's arena, and the player's packs may ask to change them ([pack settings](pack-settings.md)). | Packs run on their own defaults. |
 | `0x0D` | `own_graphics` | none | The client may draw the pilot's own Armory graphics for the pilot alone ([own graphics](own-graphics.md)). | Own graphics stay off in this zone. |
+| `0x0E` | `animated_banners` | none | `BANNER_SEQ` and `BANNER_SEQ_SET` messages: players' banners may be sequences of frames that the client animates ([animated banners](banners.md)). | Every banner is the still 12×8 core banner. |
 
 `ext_protocol` is a field of `CAPS` and `CAPS_ACK` rather than a capability
-entry. Ids `0x0E`–`0xFF` are reserved for later versions; `0x00` is never
+entry. Ids `0x0F`–`0xFF` are reserved for later versions; `0x00` is never
 used. Encoders SHOULD write entries in ascending `cap_id` order; decoders MUST
 accept any order. How each feature behaves is defined by its own page; this
 page only negotiates it.
@@ -615,7 +626,8 @@ Vectors use these operations. Bytes are hex, as in
   (`"caps"`, `"caps_ack"`, `"pack_want"`, `"pack_blob"`, `"pack_unavailable"`,
   `"compressed"`, `"data"`, `"tile_layer"`, `"ship_visual"`, `"cmd_list_req"`,
   `"cmd_list"`, `"cmd_list_changed"`, `"pack_list"`, `"settings"`,
-  `"settings_set"`, `"settings_result"`, `"pack_list_add"`) and `body` is:
+  `"settings_set"`, `"settings_result"`, `"pack_list_add"`, `"banner_seq"`,
+  `"banner_seq_set"`) and `body` is:
   - `caps`: `{ "ext_protocol", "api_version", "caps", "packs" }`
   - `caps_ack`: `{ "ext_protocol", "caps", "packs" }`, each pack also with
     `"required"` (boolean) and `"pack_idx"`
@@ -627,6 +639,7 @@ Vectors use these operations. Bytes are hex, as in
   - `tile_layer`: `{ "body_hex" }`
   - `cmd_list_req`, `cmd_list`, `cmd_list_changed`: `{ "body_hex" }`
   - `settings`, `settings_set`, `settings_result`: `{ "body_hex" }`
+  - `banner_seq`, `banner_seq_set`: `{ "body_hex" }`
   - `pack_list`: `{ "total", "packs" }`, each pack as in `caps_ack`
   - `pack_list_add`: `{ "packs" }`, each pack as in `caps_ack`
   - `ship_visual`: `{ "pid", "radius_px", "ship_kind", "sprite_id",
@@ -699,6 +712,12 @@ Vectors use these operations. Bytes are hex, as in
   exactly as without the grant.
 
 ## Changes
+
+- **0.12.0** — Assigns capability `0x0E` to `animated_banners`, which takes no
+  value, and msg `0x1C` and `0x1D` to `BANNER_SEQ` and `BANNER_SEQ_SET`,
+  defined in [animated banners](banners.md). Sessions without the grant, and
+  Continuum clients, are unchanged. The decode vector for an unassigned msg
+  now uses `0x1E`.
 
 - **0.11.0** — Assigns capability `0x0D` to `own_graphics`, which takes no
   value. Its meaning is in [own graphics](own-graphics.md): granted, the
