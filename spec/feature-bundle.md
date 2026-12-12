@@ -1,7 +1,7 @@
 ---
 id: feature-bundle
 title: Feature bundles
-version: 0.9.1
+version: 0.9.2
 status: draft
 ops: [parse_feature, check_feature, resolve, migrate, verify_signature]
 errors: []
@@ -163,7 +163,7 @@ scope = ["arena"]
 
 | Field | Required | Type | Rule |
 |---|---|---|---|
-| `id` | yes | text | 1–64 of `a`–`z`, `0`–`9`, `.`, `_`, `-`, as a pack id. Unique per feature. |
+| `id` | yes | text | 1–64 of `a`–`z`, `0`–`9`, `.`, `_`, `-`, as a pack id. Unique per feature. An id that starts with `owner.` is reserved for what an arena's owner installs through the zone link ([owner pack ids](zone-link.md#owner-pack-ids)): a zone refuses a feature with one through the feature ops. |
 | `version` | yes | text | `major.minor.patch`, as a pack's `version`. One version for the whole bundle. |
 | `name` | yes | text | 1–64 characters, shown to zone owners. |
 | `summary` | yes | text | 1–200 characters: one line on what it does. |
@@ -1100,6 +1100,10 @@ result that says it is invalid. So this page defines no error codes.
   `feature.toml` and the embedded pack included.
 
 ## Changes
+
+- **0.9.2** — The `id` field says that ids starting with `owner.` are
+  reserved for owner installs, as the zone link (0.19.0) already refuses
+  them. No change in behaviour.
 
 - **0.9.1** — [NPC packs](#npc-packs) and the 0.9.0 entry link the zone
   link's [`set_arena_npc_pack`](zone-link.md#set_arena_npc_pack)
