@@ -1,7 +1,7 @@
 ---
 id: shop
 title: Shop DATA messages
-version: 0.2.1
+version: 0.3.0
 status: draft
 ops: [decode, encode, handle]
 errors: [truncated, unknown_msg, malformed]
@@ -42,6 +42,11 @@ these messages under another id.
   message's fields, and an unknown type), so a server sends them to every pack
   holder without asking which version the pack speaks. A pack that speaks 0.2
   shows exp only when `INVENTORY` carries it.
+- Since 0.3.0 a server may end `CATALOG` with each item's
+  [key](#item-keys). A pack older than 0.3 ignores it (bytes after the
+  message's fields), so a server sends it to every pack holder. A pack that
+  speaks 0.3 finds no keys in a catalogue from an older server, and treats
+  every item as having none.
 
 ## Payload
 
@@ -118,6 +123,7 @@ module's business; this page defines only whether the use is allowed.
 | 6 | … | | categories | `category_count` × { `u8 category_id` 1–255, `str8 name` 1–32 bytes }. |
 | … | 2 | u16 | `item_count` | 0–4096. More is `malformed`. |
 | … | … | | items | `item_count` items, below. |
+| … | … | | keys | Optional, since 0.3.0: `item_count` × `str8 key`, one per item in the order of the items. See [item keys](#item-keys). |
 
 Each item:
 
@@ -143,6 +149,35 @@ in the message, is `malformed`.
 the keys are ship setting names in lower case, chosen by the server. The pack
 MAY use them to preview a purchase. They are a description, not a command;
 the effect of an item is whatever the server applies.
+
+#### Item keys
+
+An item's **key** is the zone's stable name for it, such as `capacitor-bank`:
+1–32 bytes, each `a`–`z`, `0`–`9`, `_` or `-`. It stays the same when the
+zone renames the item, renumbers it or reprices it, so a pack can tie art and
+other presentation to it.
+
+- The keys block is present when any bytes follow the items. It then holds
+  exactly `item_count` strings; fewer is `truncated`.
+- An empty string (length 0) means the item has no key. Any other key outside
+  the characters and length above is `malformed`, and so is a key that two
+  items share.
+- A catalogue that ends right after its items has no keys (a server older than
+  0.3.0, or a zone that gives its items none). A server whose items have no
+  keys SHOULD leave the block out.
+- Bytes after the keys block are ignored.
+
+**Art by key.** A pack that draws a picture for an item finds it by the
+item's key and nothing else:
+
+1. the picture the pack carries for that key (a sheet entry or a file named
+   by the key), as the pack's current [variant](pack-format.md#look) for it
+   resolves it, so a zone that picks a variant picks the art;
+2. otherwise, no picture.
+
+An item without a key has no picture. A pack MUST NOT pick a picture from an
+item's name, description, props or id, so that two different items are never
+shown with art chosen for something else.
 
 A catalogue is normally larger than the frame limit, so the server sends it in
 a sized transfer. A `CATALOG` payload MUST NOT exceed 256 KiB.
@@ -331,9 +366,13 @@ carry over a ship change.
   - `catalog`: `catalog_id`, `categories` as a list of
     `{ "category_id", "name" }`, `items` as a list of `{ "item_id",
     "category_id", "name", "description", "buy_price", "sell_price", "ships",
-    "max_count", "usable", "consumed", "cooldown", "props" }`, with `ships` a
+    "max_count", "usable", "consumed", "cooldown", "props" }` and, since
+    0.3.0, `"key"` on an item that has a non-empty key, with `ships` a
     list of ship numbers ascending, `usable` and `consumed` booleans, and
     `props` a list of `{ "key", "delta" }`. Lists keep the wire order.
+    Encoding writes the keys block when at least one item has `key`, an
+    empty string for each item without one; an item's `key` that is empty
+    or breaks the rules is `malformed`.
   - `inventory`: `money`, `ship`, `items` as a list of `{ "item_id", "count" }`,
     and `exp` only when the payload carries it.
   - `result`: `req`, `action` (`"buy"`, `"sell"`, `"use"`), `status` (the
@@ -361,8 +400,8 @@ carry over a ship change.
 
 - **`truncated`** — the payload ended before the message's last field.
 - **`unknown_msg`** — the first byte is not a shop message type.
-- **`malformed`** — a value outside the range this page gives, a duplicate
-  or missing id, items out of order, or invalid UTF-8.
+- **`malformed`** — a value outside the range this page gives, a duplicate id or key
+  or a missing id, items out of order, or invalid UTF-8.
 
 ## Security considerations
 
@@ -382,6 +421,9 @@ carry over a ship change.
 
 ## Changes
 
+- **0.3.0** — Optional [item keys](#item-keys) at the end of `CATALOG`: the
+  zone's stable name for each item, so a pack picks each item's art by key and
+  never guesses it. Ignored by older packs.
 - **0.2.1** — Vector fix: `decode-unknown-type-s2c` still expected type 0x15 to be
   `unknown_msg`, which 0.2.0 made `REWARD`; it now uses 0x1f, and
   `decode-reward-type-only` covers a lone 0x15 (`truncated`). No change to the format.
