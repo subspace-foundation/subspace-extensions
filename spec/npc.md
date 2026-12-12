@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.3.0
+version: 0.3.1
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: []
@@ -67,6 +67,14 @@ quest's id is its file name without `.quest.toml`.
 The pack's [settings](lua-server-api.md#settings-schema) are declared in its
 module manifest, as for any server module. The engine adds a
 [standard block](#standard-settings) of its own.
+
+A pack may have no module at all: a **data-only** pack, only the files
+above without `server/scripts/`. It runs no Lua, so none of its NPCs or
+quests may name `hooks` (`missing_file`, there being no file to name) or
+use a [script extension point](#script-extension-points) (`needs_hooks`),
+and it has no settings but the standard block (`settings` `[]`). A pack
+with hooks has a module. How each kind is installed is the
+[feature bundle](feature-bundle.md#npc-packs) page's.
 
 ## Values
 
@@ -1906,6 +1914,10 @@ goes through the zone's usual chat and name rules. Hooks run in the
 server's Lua sandbox, under its budgets.
 
 ## Changes
+
+- **0.3.1**: [Pack layout](#pack-layout) names the data-only pack, one
+  with no module, and what it may not use. No change in behaviour: the
+  checks it relies on were already there.
 
 - **0.3.0**: [Quest files](#quest-files): quests and world events, with
   stages, rules, goals, triggers, quest conditions, actions and lasting
