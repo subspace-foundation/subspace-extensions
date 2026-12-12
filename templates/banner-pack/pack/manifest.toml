@@ -1,0 +1,27 @@
+pack_id = "example.banner-template"
+version = "1.0.0"
+api_version = 2
+name = "Banner template"
+description = "A starting point for an animated banner pack: one twinkling star."
+authors = ["Your name"]
+license = "MIT"
+cosmetic = true
+
+[[banner]]
+id = 1
+key = "twinkle"
+name = "Twinkle"
+frames = "assets/banners/star.png"
+hold = 30
+
+# Add one [[banner]] table per banner. To add the Lanternkeeper:
+#
+#   python templates/banner-pack/lantern.py --palette <tiles.bm2> \
+#       -o templates/banner-pack/pack/assets/banners/lanternkeeper.png
+#
+# [[banner]]
+# id = 2
+# key = "lanternkeeper"
+# name = "Lanternkeeper"
+# frames = "assets/banners/lanternkeeper.png"
+# hold = 12
