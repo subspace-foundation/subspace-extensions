@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.19.1
+version: 0.20.0
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link]
 errors: [malformed, oversize, unknown_type]
@@ -57,8 +57,9 @@ frame member, an op or a scope does not.
   and `arenas`.
 - **Feature:** a [feature bundle](feature-bundle.md) installed in the zone.
 - **Owned arena:** an arena a player asked for through the zone's [arena
-  ownership](#arena-ownership) rules. Its **owner** is that player, as the
-  zone's record of it names them.
+  ownership](#arena-ownership) rules, or since 0.20.0 one the zone's staff
+  [gave them](#adopt_arena). Its **owner** is that player, as the zone's
+  record of it names them.
 
 ## Transport
 
@@ -383,8 +384,8 @@ applies:
    ops](#arena-ownership), the owner writes, the [owner feature
    ops](#owner-features) and `arena_content` included,
    the arena the op names has no [record](#records); `request_arena` names a
-   new arena and skips this step. The [bot ops](#bots) need the arena to
-   exist, not a record.
+   new arena and skips this step. The [bot ops](#bots) and, since 0.20.0,
+   [`adopt_arena`](#adopt_arena) need the arena to exist, not a record.
 6. **`bad_request`:** for feature ops, `pack_required` with an arena that is
    [public](#arguments).
 7. **`forbidden`:** the binding's player may not do this (below).
@@ -1153,10 +1154,10 @@ storage:
 
 | Member | Meaning |
 |---|---|
-| `name` | The arena's name, a requestable name. |
+| `name` | The arena's name, a requestable name; or, for a record made by [`adopt_arena`](#adopt_arena), the adopted arena's name in lower case. |
 | `owner` | The owner's player name, in lower case. |
 | `state` | `requested`, `active`, `declined`, `suspended` or `archived`. |
-| `template` | The template it was made from. |
+| `template` | The template it was made from; the empty string for a record made by `adopt_arena`, which was not made from one. |
 | `pitch` | The owner's one-line description, 1–120 characters. |
 | `reason` | The public reason of the last `decline_arena` or `suspend_arena` while it is `declined` or `suspended`, otherwise `null`. |
 | `comods` | Since 0.10.0. The arena's [co-moderators](#co-moderators): player names in lower case, in the order they were added. Left out when there are none. |
@@ -1176,9 +1177,13 @@ name replaces it.
 | `active` | `archive_arena`, or no one entered it for `ArchiveAfterDays` | `archived` | `archived` |
 | `suspended`, `archived` | `revive_arena` | `active` | `revived` |
 | `active`, `suspended`, `archived` | `transfer_arena` | unchanged | `transferred` |
+| (none) | `adopt_arena` | `active` | `transferred` |
 
 - **`created`:** the zone copies the record's template to the new arena's
   configuration, so the arena exists from then on.
+- **`adopt_arena`:** since 0.20.0. The arena exists already, so nothing is
+  copied and there is no `created` event; its configuration and files stay
+  as they are.
 - **`active`:** players may enter the arena, and the zone gives its owner
   the group **`arenaowner`** in that arena only, unless the zone's staff
   list already gives them a group there (what that group may do is then the
@@ -1190,6 +1195,13 @@ name replaces it.
   there, chosen by the operator, and never with `zonelink_features` or
   `zonelink_arenas`. In every other state the owner and co-moderators have
   no group from the record.
+  Since 0.20.0 a zone SHOULD NOT let its staff give a player `arenaowner` or
+  `arenacomod` by hand (in ASSS-style servers, with `?setgroup`): those
+  groups come from records, and a hand-given one makes a player look like
+  staff of an arena that has no record. A zone may instead offer staff a
+  command that gives an arena an owner, which is `adopt_arena` for an arena
+  without a record and `transfer_arena` for one with a record (in
+  oss-server, `?arenaowner <arena> <player>`).
 - **`suspended`** and **`archived`:** the arena does not run and no one may
   enter it; players in it when it is suspended are sent to the zone's
   default arena. Its files and configuration are kept.
@@ -1261,8 +1273,9 @@ a binding: any player bound in the zone may ask. The zone binds only
 players who logged in to it, so a request always comes from an account the
 zone checked.
 
-`approve_arena`, `decline_arena`, `suspend_arena`, `archive_arena` and
-`transfer_arena` need `zonelink_arenas` in the player's **global** group.
+`approve_arena`, `decline_arena`, `suspend_arena`, `archive_arena`,
+`transfer_arena` and since 0.20.0 `adopt_arena` need `zonelink_arenas` in
+the player's **global** group.
 The [co-moderator ops](#co-moderators) have their own rule, in their
 section.
 `revive_arena` needs the same, except that the owner of an `archived` record
@@ -1371,6 +1384,35 @@ regard to case, that is one who has logged in to it (`unknown_player`); and
 in lower case, and in an active arena the group moves with it. Since 0.10.0
 the record's co-moderators are removed, and their groups with them: the new
 owner names their own. Result `{"arena": <record>}`.
+
+### `adopt_arena`
+
+Since 0.20.0. Gives an arena that exists, and has no record, an owner: an
+arena from the zone's own configuration, which nobody asked for. Arguments:
+`name`, `to`, and optionally `pitch` (default: the arena's name). An arena
+called `name` MUST [exist](#operations) (`not_found`, at step 5 of
+[Authorizing a request](#authorizing-a-request), before `forbidden`). Then
+the zone checks, in this order:
+
+1. it is not a public arena, one whose name is only digits, and `name` is
+   not [reserved](#names) (`name_refused`);
+2. no record that is not `declined` has the name (`wrong_state`: an arena
+   with a record changes owner with `transfer_arena`);
+3. the zone knows a player called `to`, compared without regard to case,
+   that is one who has logged in to it (`unknown_player`).
+
+Then it makes an `active` record for the arena: `name` in lower case,
+`owner` `to` in lower case, `template` the empty string, `pitch`, and
+`reason` `null`, in place of a `declined` record of that name if there is
+one. Its one event is `transferred`, with `by` the staff player, so a site
+that knows only 0.3 reads it as an owner change. The owner gets the group
+`arenaowner` there as for any active record.
+
+`PerPlayer` is not checked: it limits what players ask for, and staff give
+an arena on purpose. The name need not be requestable, since the arena
+already has it; only the public arenas and the reserved names are refused,
+so the zone's main arenas never become a player's. Result
+`{"arena": <record>}`.
 
 ### Co-moderators
 
@@ -2695,10 +2737,10 @@ The vectors drive seven pure functions, so a harness needs no network.
   - `in_flight`: requests already in progress (0 when absent);
   - `request`: a `req` frame.
 
-  Result: the `res` frame. `ops` in `zone_info` is the thirty-nine ops of
+  Result: the `res` frame. `ops` in `zone_info` is the forty ops of
   this page other than the [bot ops](#bots), in the order of their
   headings (since 0.10.0 `add_arena_comod` and `remove_arena_comod` follow
-  `transfer_arena`, since 0.16.0 the [control ops](#arena-controls)
+  `transfer_arena`, since 0.20.0 after `adopt_arena`, which follows `transfer_arena`; since 0.16.0 the [control ops](#arena-controls)
   follow `remove_arena_feature`, and since 0.19.0 `set_arena_npc_pack`
   follows `set_arena_pack`), followed by `list_bots` and `set_bots` when the input has
   `bots` (below). A `zone_info` case whose `scopes`
@@ -3004,6 +3046,19 @@ it can check for itself.
   configuration, or denies those keys too.
 
 ## Changes
+
+- **0.20.0** — [`adopt_arena`](#adopt_arena): staff with `zonelink_arenas`
+  give an arena that exists and has no record (one from the zone's own
+  configuration) an owner. It makes an `active` record with an empty
+  `template`, and logs one `transferred` event, so a 0.3 site needs no new
+  event kind. Before this, such an arena could have no owner at all:
+  `list_my_arenas` never listed it and every owner write on it was
+  `not_found`. Records' `name` may be an adopted arena's name, which need
+  not be requestable. A zone SHOULD NOT let staff give `arenaowner` or
+  `arenacomod` by hand, since those groups come from records. `zone_info`'s
+  `ops` gains the op after `transfer_arena`. Vectors in `arenas.json`; the
+  `zone_info` vectors list the new op. A minor version: a 0.19 site ignores
+  the new op, and a 0.19 zone has none.
 
 - **0.19.1** — A zone SHOULD show its operator each arena's owner NPC pack
   ([`set_arena_npc_pack`](#set_arena_npc_pack)); no change on the wire.
