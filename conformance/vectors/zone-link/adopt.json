@@ -1,11 +1,11 @@
 {
   "spec": "zone-link",
-  "spec_version": "0.20.0",
+  "spec_version": "0.20.1",
   "description": "adopt_arena: staff give an arena that exists and has no record an owner; its checks in order, its one transferred event, and list_my_arenas after it.",
   "cases": [
     {
       "id": "adopt",
-      "description": "Staff give an arena from the zone's configuration, which has no record, an owner: an active record with an empty template, one transferred event.",
+      "description": "Staff give an arena from the zone's configuration, which has no record, an owner: an active record whose template is the arena's own name, one transferred event.",
       "section": "adopt_arena",
       "op": "answer",
       "input": {
@@ -301,7 +301,7 @@
                   "name": "base",
                   "owner": "river wren",
                   "state": "active",
-                  "template": "",
+                  "template": "base",
                   "pitch": "base",
                   "reason": null
                 }
@@ -322,7 +322,7 @@
                 "name": "base",
                 "owner": "river wren",
                 "state": "active",
-                "template": "",
+                "template": "base",
                 "pitch": "base",
                 "reason": null
               }
@@ -334,7 +334,7 @@
                 "name": "base",
                 "owner": "river wren",
                 "state": "active",
-                "template": "",
+                "template": "base",
                 "pitch": "base",
                 "reason": null
               },
@@ -395,8 +395,8 @@
       }
     },
     {
-      "id": "adopt-unrequestable-over-limit",
-      "description": "An arena whose name is not requestable may be adopted, with a pitch, by a player already at PerPlayer: the limit is not checked.",
+      "id": "adopt-over-limit",
+      "description": "An arena may be given, with a pitch, to a player already at PerPlayer: the limit is not checked.",
       "section": "adopt_arena",
       "op": "answer",
       "input": {
@@ -676,7 +676,7 @@
           "op": "adopt_arena",
           "binding": "b_mod",
           "args": {
-            "name": "Duel7",
+            "name": "Base",
             "to": "Nova Pilot",
             "pitch": "Two pilots, one pit."
           }
@@ -690,10 +690,10 @@
               "id": "121",
               "ok": {
                 "arena": {
-                  "name": "duel7",
+                  "name": "base",
                   "owner": "nova pilot",
                   "state": "active",
-                  "template": "",
+                  "template": "base",
                   "pitch": "Two pilots, one pit.",
                   "reason": null
                 }
@@ -704,17 +704,17 @@
               "event": {
                 "seq": 15,
                 "at": 1765300000,
-                "arena": "duel7",
+                "arena": "base",
                 "kind": "transferred",
                 "owner": "nova pilot",
                 "by": "zone mod",
                 "reason": null
               },
               "record": {
-                "name": "duel7",
+                "name": "base",
                 "owner": "nova pilot",
                 "state": "active",
-                "template": "",
+                "template": "base",
                 "pitch": "Two pilots, one pit.",
                 "reason": null
               }
@@ -723,10 +723,10 @@
           "after": {
             "records": [
               {
-                "name": "duel7",
+                "name": "base",
                 "owner": "nova pilot",
                 "state": "active",
-                "template": "",
+                "template": "base",
                 "pitch": "Two pilots, one pit.",
                 "reason": null
               },
@@ -775,7 +775,7 @@
               {
                 "seq": 15,
                 "at": 1765300000,
-                "arena": "duel7",
+                "arena": "base",
                 "kind": "transferred",
                 "owner": "nova pilot",
                 "by": "zone mod",
@@ -785,6 +785,714 @@
           }
         }
       }
+    },
+    {
+      "id": "adopt-unrequestable-digit",
+      "description": "An arena whose name ends in a digit is not requestable: name_refused, as records and frames carry only requestable names.",
+      "section": "adopt_arena",
+      "op": "answer",
+      "input": {
+        "zone": {
+          "name": "Example Zone",
+          "software": {
+            "name": "example-server",
+            "version": "1.4.0"
+          },
+          "players": 6,
+          "arenas": [
+            {
+              "name": "0",
+              "live": true,
+              "players": 3,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "base",
+              "live": true,
+              "players": 1,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "duel7",
+              "live": false,
+              "players": 0,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "skyhall",
+              "live": true,
+              "players": 2,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "oldyard",
+              "live": false,
+              "players": 0,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "frostbite",
+              "live": false,
+              "players": 0,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            }
+          ]
+        },
+        "scopes": [
+          "read",
+          "arenas"
+        ],
+        "bindings": {
+          "b_new": "Kite Flyer",
+          "b_nova": "Nova Pilot",
+          "b_gale": "Gale Runner",
+          "b_ash": "Ash Vane",
+          "b_frost": "Frost Byte",
+          "b_mod": "Zone Mod",
+          "b_sys": "Zone Sysop"
+        },
+        "groups": {
+          "zone mod": {
+            "global": [
+              "zonelink_arenas"
+            ],
+            "arenas": {}
+          },
+          "zone sysop": {
+            "global": [
+              "zonelink_zone",
+              "zonelink_features"
+            ],
+            "arenas": {}
+          },
+          "nova pilot": {
+            "global": [],
+            "arenas": {
+              "skyhall": [
+                "zonelink_arena",
+                "zonelink_arenas"
+              ]
+            }
+          }
+        },
+        "policy": {},
+        "records": [
+          {
+            "name": "skyhall",
+            "owner": "nova pilot",
+            "state": "active",
+            "template": "default",
+            "pitch": "Open sky, long lanes.",
+            "reason": null
+          },
+          {
+            "name": "rockpit",
+            "owner": "gale runner",
+            "state": "requested",
+            "template": "default",
+            "pitch": "A tight cave for duels.",
+            "reason": null
+          },
+          {
+            "name": "oldyard",
+            "owner": "ash vane",
+            "state": "archived",
+            "template": "default",
+            "pitch": "Old base, still standing.",
+            "reason": null
+          },
+          {
+            "name": "frostbite",
+            "owner": "frost byte",
+            "state": "suspended",
+            "template": "default",
+            "pitch": "Ice map.",
+            "reason": "Pitch broke the zone rules."
+          },
+          {
+            "name": "mossden",
+            "owner": "kite flyer",
+            "state": "declined",
+            "template": "default",
+            "pitch": "Moss everywhere.",
+            "reason": "Too close to an existing arena."
+          }
+        ],
+        "log": [
+          {
+            "seq": 1,
+            "at": 1764400000,
+            "arena": "skyhall",
+            "kind": "requested",
+            "owner": "nova pilot",
+            "by": "nova pilot",
+            "reason": null
+          },
+          {
+            "seq": 2,
+            "at": 1764400000,
+            "arena": "skyhall",
+            "kind": "approved",
+            "owner": "nova pilot",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 3,
+            "at": 1764400000,
+            "arena": "skyhall",
+            "kind": "created",
+            "owner": "nova pilot",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 4,
+            "at": 1764500000,
+            "arena": "oldyard",
+            "kind": "requested",
+            "owner": "ash vane",
+            "by": "ash vane",
+            "reason": null
+          },
+          {
+            "seq": 5,
+            "at": 1764500000,
+            "arena": "oldyard",
+            "kind": "approved",
+            "owner": "ash vane",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 6,
+            "at": 1764500000,
+            "arena": "oldyard",
+            "kind": "created",
+            "owner": "ash vane",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 7,
+            "at": 1764800000,
+            "arena": "oldyard",
+            "kind": "archived",
+            "owner": "ash vane",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 8,
+            "at": 1764900000,
+            "arena": "frostbite",
+            "kind": "requested",
+            "owner": "frost byte",
+            "by": "frost byte",
+            "reason": null
+          },
+          {
+            "seq": 9,
+            "at": 1764900000,
+            "arena": "frostbite",
+            "kind": "approved",
+            "owner": "frost byte",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 10,
+            "at": 1764900000,
+            "arena": "frostbite",
+            "kind": "created",
+            "owner": "frost byte",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 11,
+            "at": 1765000000,
+            "arena": "frostbite",
+            "kind": "suspended",
+            "owner": "frost byte",
+            "by": "zone mod",
+            "reason": "Pitch broke the zone rules."
+          },
+          {
+            "seq": 12,
+            "at": 1765100000,
+            "arena": "mossden",
+            "kind": "requested",
+            "owner": "kite flyer",
+            "by": "kite flyer",
+            "reason": null
+          },
+          {
+            "seq": 13,
+            "at": 1765200000,
+            "arena": "mossden",
+            "kind": "declined",
+            "owner": "kite flyer",
+            "by": "zone mod",
+            "reason": "Too close to an existing arena."
+          },
+          {
+            "seq": 14,
+            "at": 1765250000,
+            "arena": "rockpit",
+            "kind": "requested",
+            "owner": "gale runner",
+            "by": "gale runner",
+            "reason": null
+          }
+        ],
+        "known": [
+          "river wren"
+        ],
+        "now": 1765300000,
+        "request": {
+          "type": "req",
+          "id": "135",
+          "op": "adopt_arena",
+          "binding": "b_mod",
+          "args": {
+            "name": "duel7",
+            "to": "River Wren"
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "frames": [
+            {
+              "type": "res",
+              "id": "135",
+              "error": {
+                "code": "name_refused",
+                "message": ""
+              }
+            }
+          ],
+          "after": {
+            "records": [
+              {
+                "name": "frostbite",
+                "owner": "frost byte",
+                "state": "suspended",
+                "template": "default",
+                "pitch": "Ice map.",
+                "reason": "Pitch broke the zone rules."
+              },
+              {
+                "name": "mossden",
+                "owner": "kite flyer",
+                "state": "declined",
+                "template": "default",
+                "pitch": "Moss everywhere.",
+                "reason": "Too close to an existing arena."
+              },
+              {
+                "name": "oldyard",
+                "owner": "ash vane",
+                "state": "archived",
+                "template": "default",
+                "pitch": "Old base, still standing.",
+                "reason": null
+              },
+              {
+                "name": "rockpit",
+                "owner": "gale runner",
+                "state": "requested",
+                "template": "default",
+                "pitch": "A tight cave for duels.",
+                "reason": null
+              },
+              {
+                "name": "skyhall",
+                "owner": "nova pilot",
+                "state": "active",
+                "template": "default",
+                "pitch": "Open sky, long lanes.",
+                "reason": null
+              }
+            ],
+            "events": []
+          }
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "adopt-unrequestable-dashes",
+      "description": "An arena whose name has -- is not requestable: name_refused.",
+      "section": "adopt_arena",
+      "op": "answer",
+      "input": {
+        "zone": {
+          "name": "Example Zone",
+          "software": {
+            "name": "example-server",
+            "version": "1.4.0"
+          },
+          "players": 6,
+          "arenas": [
+            {
+              "name": "0",
+              "live": true,
+              "players": 3,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "base",
+              "live": true,
+              "players": 1,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "duel7",
+              "live": false,
+              "players": 0,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "skyhall",
+              "live": true,
+              "players": 2,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "oldyard",
+              "live": false,
+              "players": 0,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "frostbite",
+              "live": false,
+              "players": 0,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "dark--den",
+              "live": false,
+              "players": 0,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            }
+          ]
+        },
+        "scopes": [
+          "read",
+          "arenas"
+        ],
+        "bindings": {
+          "b_new": "Kite Flyer",
+          "b_nova": "Nova Pilot",
+          "b_gale": "Gale Runner",
+          "b_ash": "Ash Vane",
+          "b_frost": "Frost Byte",
+          "b_mod": "Zone Mod",
+          "b_sys": "Zone Sysop"
+        },
+        "groups": {
+          "zone mod": {
+            "global": [
+              "zonelink_arenas"
+            ],
+            "arenas": {}
+          },
+          "zone sysop": {
+            "global": [
+              "zonelink_zone",
+              "zonelink_features"
+            ],
+            "arenas": {}
+          },
+          "nova pilot": {
+            "global": [],
+            "arenas": {
+              "skyhall": [
+                "zonelink_arena",
+                "zonelink_arenas"
+              ]
+            }
+          }
+        },
+        "policy": {},
+        "records": [
+          {
+            "name": "skyhall",
+            "owner": "nova pilot",
+            "state": "active",
+            "template": "default",
+            "pitch": "Open sky, long lanes.",
+            "reason": null
+          },
+          {
+            "name": "rockpit",
+            "owner": "gale runner",
+            "state": "requested",
+            "template": "default",
+            "pitch": "A tight cave for duels.",
+            "reason": null
+          },
+          {
+            "name": "oldyard",
+            "owner": "ash vane",
+            "state": "archived",
+            "template": "default",
+            "pitch": "Old base, still standing.",
+            "reason": null
+          },
+          {
+            "name": "frostbite",
+            "owner": "frost byte",
+            "state": "suspended",
+            "template": "default",
+            "pitch": "Ice map.",
+            "reason": "Pitch broke the zone rules."
+          },
+          {
+            "name": "mossden",
+            "owner": "kite flyer",
+            "state": "declined",
+            "template": "default",
+            "pitch": "Moss everywhere.",
+            "reason": "Too close to an existing arena."
+          }
+        ],
+        "log": [
+          {
+            "seq": 1,
+            "at": 1764400000,
+            "arena": "skyhall",
+            "kind": "requested",
+            "owner": "nova pilot",
+            "by": "nova pilot",
+            "reason": null
+          },
+          {
+            "seq": 2,
+            "at": 1764400000,
+            "arena": "skyhall",
+            "kind": "approved",
+            "owner": "nova pilot",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 3,
+            "at": 1764400000,
+            "arena": "skyhall",
+            "kind": "created",
+            "owner": "nova pilot",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 4,
+            "at": 1764500000,
+            "arena": "oldyard",
+            "kind": "requested",
+            "owner": "ash vane",
+            "by": "ash vane",
+            "reason": null
+          },
+          {
+            "seq": 5,
+            "at": 1764500000,
+            "arena": "oldyard",
+            "kind": "approved",
+            "owner": "ash vane",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 6,
+            "at": 1764500000,
+            "arena": "oldyard",
+            "kind": "created",
+            "owner": "ash vane",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 7,
+            "at": 1764800000,
+            "arena": "oldyard",
+            "kind": "archived",
+            "owner": "ash vane",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 8,
+            "at": 1764900000,
+            "arena": "frostbite",
+            "kind": "requested",
+            "owner": "frost byte",
+            "by": "frost byte",
+            "reason": null
+          },
+          {
+            "seq": 9,
+            "at": 1764900000,
+            "arena": "frostbite",
+            "kind": "approved",
+            "owner": "frost byte",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 10,
+            "at": 1764900000,
+            "arena": "frostbite",
+            "kind": "created",
+            "owner": "frost byte",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 11,
+            "at": 1765000000,
+            "arena": "frostbite",
+            "kind": "suspended",
+            "owner": "frost byte",
+            "by": "zone mod",
+            "reason": "Pitch broke the zone rules."
+          },
+          {
+            "seq": 12,
+            "at": 1765100000,
+            "arena": "mossden",
+            "kind": "requested",
+            "owner": "kite flyer",
+            "by": "kite flyer",
+            "reason": null
+          },
+          {
+            "seq": 13,
+            "at": 1765200000,
+            "arena": "mossden",
+            "kind": "declined",
+            "owner": "kite flyer",
+            "by": "zone mod",
+            "reason": "Too close to an existing arena."
+          },
+          {
+            "seq": 14,
+            "at": 1765250000,
+            "arena": "rockpit",
+            "kind": "requested",
+            "owner": "gale runner",
+            "by": "gale runner",
+            "reason": null
+          }
+        ],
+        "known": [
+          "river wren"
+        ],
+        "now": 1765300000,
+        "request": {
+          "type": "req",
+          "id": "136",
+          "op": "adopt_arena",
+          "binding": "b_mod",
+          "args": {
+            "name": "dark--den",
+            "to": "River Wren"
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "frames": [
+            {
+              "type": "res",
+              "id": "136",
+              "error": {
+                "code": "name_refused",
+                "message": ""
+              }
+            }
+          ],
+          "after": {
+            "records": [
+              {
+                "name": "frostbite",
+                "owner": "frost byte",
+                "state": "suspended",
+                "template": "default",
+                "pitch": "Ice map.",
+                "reason": "Pitch broke the zone rules."
+              },
+              {
+                "name": "mossden",
+                "owner": "kite flyer",
+                "state": "declined",
+                "template": "default",
+                "pitch": "Moss everywhere.",
+                "reason": "Too close to an existing arena."
+              },
+              {
+                "name": "oldyard",
+                "owner": "ash vane",
+                "state": "archived",
+                "template": "default",
+                "pitch": "Old base, still standing.",
+                "reason": null
+              },
+              {
+                "name": "rockpit",
+                "owner": "gale runner",
+                "state": "requested",
+                "template": "default",
+                "pitch": "A tight cave for duels.",
+                "reason": null
+              },
+              {
+                "name": "skyhall",
+                "owner": "nova pilot",
+                "state": "active",
+                "template": "default",
+                "pitch": "Open sky, long lanes.",
+                "reason": null
+              }
+            ],
+            "events": []
+          }
+        }
+      },
+      "tags": [
+        "negative"
+      ]
     },
     {
       "id": "adopt-replaces-declined",
@@ -1092,7 +1800,7 @@
                   "name": "mossden",
                   "owner": "gale runner",
                   "state": "active",
-                  "template": "",
+                  "template": "mossden",
                   "pitch": "mossden",
                   "reason": null
                 }
@@ -1113,7 +1821,7 @@
                 "name": "mossden",
                 "owner": "gale runner",
                 "state": "active",
-                "template": "",
+                "template": "mossden",
                 "pitch": "mossden",
                 "reason": null
               }
@@ -1133,7 +1841,7 @@
                 "name": "mossden",
                 "owner": "gale runner",
                 "state": "active",
-                "template": "",
+                "template": "mossden",
                 "pitch": "mossden",
                 "reason": null
               },
@@ -5217,7 +5925,7 @@
             "name": "base",
             "owner": "river wren",
             "state": "active",
-            "template": "",
+            "template": "base",
             "pitch": "base",
             "reason": null
           }
@@ -5373,7 +6081,7 @@
                     "name": "base",
                     "owner": "river wren",
                     "state": "active",
-                    "template": "",
+                    "template": "base",
                     "pitch": "base",
                     "reason": null
                   }
@@ -5387,7 +6095,7 @@
                 "name": "base",
                 "owner": "river wren",
                 "state": "active",
-                "template": "",
+                "template": "base",
                 "pitch": "base",
                 "reason": null
               },

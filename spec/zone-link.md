@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.20.0
+version: 0.20.1
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link]
 errors: [malformed, oversize, unknown_type]
@@ -1154,10 +1154,10 @@ storage:
 
 | Member | Meaning |
 |---|---|
-| `name` | The arena's name, a requestable name; or, for a record made by [`adopt_arena`](#adopt_arena), the adopted arena's name in lower case. |
+| `name` | The arena's name, a requestable name. |
 | `owner` | The owner's player name, in lower case. |
 | `state` | `requested`, `active`, `declined`, `suspended` or `archived`. |
-| `template` | The template it was made from; the empty string for a record made by `adopt_arena`, which was not made from one. |
+| `template` | The template it was made from; for a record made by [`adopt_arena`](#adopt_arena), which was not made from one, the arena's own name. |
 | `pitch` | The owner's one-line description, 1–120 characters. |
 | `reason` | The public reason of the last `decline_arena` or `suspend_arena` while it is `declined` or `suspended`, otherwise `null`. |
 | `comods` | Since 0.10.0. The arena's [co-moderators](#co-moderators): player names in lower case, in the order they were added. Left out when there are none. |
@@ -1394,24 +1394,30 @@ called `name` MUST [exist](#operations) (`not_found`, at step 5 of
 [Authorizing a request](#authorizing-a-request), before `forbidden`). Then
 the zone checks, in this order:
 
-1. it is not a public arena, one whose name is only digits, and `name` is
-   not [reserved](#names) (`name_refused`);
+1. `name` is a [requestable name](#names) and not reserved
+   (`name_refused`), so a public arena, whose name is only digits, is
+   refused too;
 2. no record that is not `declined` has the name (`wrong_state`: an arena
    with a record changes owner with `transfer_arena`);
 3. the zone knows a player called `to`, compared without regard to case,
    that is one who has logged in to it (`unknown_player`).
 
 Then it makes an `active` record for the arena: `name` in lower case,
-`owner` `to` in lower case, `template` the empty string, `pitch`, and
+`owner` `to` in lower case, `template` the arena's own name, `pitch`, and
 `reason` `null`, in place of a `declined` record of that name if there is
 one. Its one event is `transferred`, with `by` the staff player, so a site
 that knows only 0.3 reads it as an owner change. The owner gets the group
 `arenaowner` there as for any active record.
 
 `PerPlayer` is not checked: it limits what players ask for, and staff give
-an arena on purpose. The name need not be requestable, since the arena
-already has it; only the public arenas and the reserved names are refused,
-so the zone's main arenas never become a player's. Result
+an arena on purpose. The public arenas and the reserved names are refused,
+so the zone's main arenas never become a player's. The name MUST be
+requestable because records and the [`arena_event`](#arena_event-z2s)
+frame carry only requestable names: a site that knows any version would
+refuse a frame naming anything else. An operator who wants to give an
+owner a configuration arena whose name isn't requestable (one that ends in
+a digit or `-`, or has `--`, such as `duel2v2`) first renames its folder to
+a requestable name, while nobody is in it, and then adopts it. Result
 `{"arena": <record>}`.
 
 ### Co-moderators
@@ -3047,14 +3053,25 @@ it can check for itself.
 
 ## Changes
 
+- **0.20.1** — An adopted record stays within the
+  [`arena_event`](#arena_event-z2s) frame rules, which 0.20.0 broke: every
+  site, whatever its version, would have refused a frame for an adopted
+  arena as `malformed`. `adopt_arena` now refuses a name that isn't
+  requestable (`name_refused`), an adopted record's `template` is the
+  arena's own name rather than the empty string, and records' `name` is
+  always a requestable name again. The page says how an operator renames
+  a configuration arena so it can be adopted. `adopt.json`'s cases follow.
+  No zone implemented 0.20.0's forms.
+
 - **0.20.0** — [`adopt_arena`](#adopt_arena): staff with `zonelink_arenas`
   give an arena that exists and has no record (one from the zone's own
-  configuration) an owner. It makes an `active` record with an empty
-  `template`, and logs one `transferred` event, so a 0.3 site needs no new
-  event kind. Before this, such an arena could have no owner at all:
-  `list_my_arenas` never listed it and every owner write on it was
-  `not_found`. Records' `name` may be an adopted arena's name, which need
-  not be requestable. A zone SHOULD NOT let staff give `arenaowner` or
+  configuration) an owner. It makes an `active` record and logs one
+  `transferred` event, so a 0.3 site needs no new event kind. Before this,
+  such an arena could have no owner at all: `list_my_arenas` never listed
+  it and every owner write on it was `not_found`. (As first published it
+  gave an adopted record an empty `template` and allowed a name that isn't
+  requestable, which the frame rules refuse; 0.20.1 corrects both.) A zone
+  SHOULD NOT let staff give `arenaowner` or
   `arenacomod` by hand, since those groups come from records. `zone_info`'s
   `ops` gains the op after `transfer_arena`. Vectors in `arenas.json`; the
   `zone_info` vectors list the new op. A minor version: a 0.19 site ignores
