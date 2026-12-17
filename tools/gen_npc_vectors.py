@@ -21,7 +21,7 @@ from gen_quest_cases import build_quests  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
 OUT = REPO / "conformance" / "vectors" / "npc"
-SPEC_VERSION = "0.7.1"
+SPEC_VERSION = "0.8.0"
 
 # ---------------------------------------------------------------- example packs
 
@@ -1572,7 +1572,7 @@ def build_run():
                   "server/places.toml": '[circle]\ndot = { x = 1000, y = 1000, r = 1 }\n'},
         "seed": 1, "spawns": [{"npc": "drift", "at": [1000, 1000]}], "ticks": 12, "sample_every": 1})
 
-    # 0.7.1: the tile form's limits are input rules; a region outside them is bad_input
+    # 0.8.0: the tile form's limits are input rules; a region outside them is bad_input
     drift = {"server/npcs/drift.npc.toml": npc("drift", '[behaviour]\ninitial = "w"\nstates = [ { id = "w", '
                                                  'kind = "wander", region = "yard", speed = 300, pause_ms = 500 } ]\n')}
 
