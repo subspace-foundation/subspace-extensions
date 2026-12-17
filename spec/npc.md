@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.3.1
+version: 0.4.0
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: []
@@ -174,6 +174,8 @@ A **condition** is a test the engine evaluates when it needs it: a skill's
 `when`, a dialogue option's `if`. It combines atoms with `and`, `or`, `not`
 and parentheses; `not` binds tightest and `or` loosest. Atoms are separated
 by spaces; an operator may be written with or without spaces around it.
+`not` and `(` may nest at most 64 levels deep (since 0.4.0); anything
+deeper is `bad_condition`.
 
 ```
 atom      = name op number | name | "quest:" id ("=" | "!=") state | "script:" function
@@ -1914,6 +1916,11 @@ goes through the zone's usual chat and name rules. Hooks run in the
 server's Lua sandbox, under its budgets.
 
 ## Changes
+
+- **0.4.0**: [Conditions](#conditions): `not` and `(` may nest at most 64
+  levels deep; anything deeper is `bad_condition`. The reference checkers
+  now reject a trailing newline in every whole-text name, id and number
+  check, as the page has always meant.
 
 - **0.3.1**: [Pack layout](#pack-layout) names the data-only pack, one
   with no module, and what it may not use. No change in behaviour: the
