@@ -287,7 +287,7 @@ business; this page carries the bytes.
 | Size | Type | Field | Meaning |
 |---|---|---|---|
 | 32 | bytes | `sha256` | The hash asked for. |
-| 1 | u8 | `reason` | 1 not found, 2 refused, 3 busy (try later). Other values are reported as is and treated as refused. |
+| 1 | u8 | `reason` | 1 not found, 2 refused, 3 busy (try later: in a later session, since a client asks for a hash once per session). Other values are reported as is and treated as refused. |
 
 ### A `PACK_WANT` with no answer
 
@@ -296,22 +296,29 @@ A server SHOULD answer every `PACK_WANT` it receives, with `PACK_BLOB` or
 dropped requests it would not serve, and a lost reliable stream or a server
 restart during a transfer loses one too.
 
-- A client MAY treat a `PACK_WANT` as failed when nothing arrives for that
-  hash for a quiet period: no `PACK_BLOB` frame of that pack and no
-  `PACK_UNAVAILABLE` for it. The period counts from the request, and again
-  from each `PACK_BLOB` frame of that pack that arrives, so a large pack that
-  is still arriving is never failed.
+- A client MAY treat a `PACK_WANT` as failed after a **quiet period**: a time
+  in which neither its answer (`PACK_BLOB` or `PACK_UNAVAILABLE` for that
+  hash) nor any progress of a sized transfer from the server arrives. The
+  period counts from the request, and again from each slice of a sized
+  transfer (the core protocol's `00 0A`) the client receives, of any pack.
+  A `PACK_BLOB` is one frame that the client sees only once its whole
+  transfer has arrived, so slices are the progress it can see; and counting
+  every transfer's slices means a pack queued behind another pack's transfer
+  is not failed while the server is still sending.
 - The quiet period MUST be at least **30 seconds**. The exact value is the
   client's.
 - A client that gives up reports it as it reports `PACK_UNAVAILABLE`: the pack
-  is left inactive and the player is told which pack failed and why
+  is left inactive, and the player is told which pack failed and that the
+  server did not answer the request
   ([pack format: failures](pack-format.md#download-and-cache)).
 - A client MUST NOT send a second `PACK_WANT` for the same hash in the same
   session, after giving up or otherwise, so a slow server is not flooded. It
   MAY ask again in a later session, for example after reconnecting.
-- A `PACK_BLOB` or `PACK_UNAVAILABLE` for a hash the client has given up on
-  arrives like any answer it did not wait for: the client MAY use a
-  `PACK_BLOB` that passes its checks, and otherwise ignores it.
+- An answer that arrives after the client gave up does not change that
+  session: the pack stays inactive. A late `PACK_UNAVAILABLE` is ignored. A
+  late `PACK_BLOB` MAY be stored in the client's cache once it passes the
+  hash and [archive checks](pack-format.md#archive-checks), so a later
+  session has it; otherwise it is discarded.
 
 ### `COMPRESSED` (both, 0x06)
 
@@ -781,11 +788,15 @@ Vectors use these operations. Bytes are hex, as in
 - **0.14.0** — Says what a client does when a `PACK_WANT` gets no answer
   ([A `PACK_WANT` with no answer](#a-pack_want-with-no-answer)): it MAY give
   up after a quiet period of at least 30 seconds, counted from the request and
-  from each `PACK_BLOB` frame of that pack, reports it as `PACK_UNAVAILABLE`
-  is reported, and sends no second `PACK_WANT` for that hash in the session.
-  A server SHOULD answer every `PACK_WANT`. The wire format is unchanged; the
-  rule has no vectors because it is about time, which no operation takes, and
-  the exact period is the client's.
+  from each slice of a sized transfer from the server, reports it as
+  `PACK_UNAVAILABLE` is reported, and sends no second `PACK_WANT` for that
+  hash in the session. A late answer leaves the pack inactive for the session
+  (a late archive may be cached). Reason 3's "try later" means a later
+  session.
+  A server SHOULD answer every `PACK_WANT`. The wire format is unchanged.
+  The rule has no vectors: no operation on this page or pack format's models
+  a client's clock or its outstanding requests, and adding one is left for
+  later; the exact period is the client's anyway.
 
 - **0.13.0** — Assigns capability `0x0F` to `hud_layout`, which takes no value,
   and msg `0x1E` to `HUD_POLICY` (S2C): the zone's `pack_slots` and whether

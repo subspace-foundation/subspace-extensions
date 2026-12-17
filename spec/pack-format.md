@@ -1,7 +1,7 @@
 ---
 id: pack-format
 title: Pack format, zone declaration, download and cache
-version: 0.11.2
+version: 0.12.0
 status: draft
 ops: [check_image, validate_manifest, validate_archive, content_hash, parse_packs_setting, personal_packs, load_layouts, load_look, read_look_value, stock_sheets]
 errors: []
@@ -583,8 +583,8 @@ pack the client does not hold, whether or not it holds it or was sent it, so
 the server refuses that client the arena as [Compatibility](#compatibility)
 says. A server SHOULD NOT send such a pack: to a `PACK_WANT` for one it
 answers `PACK_UNAVAILABLE` with reason 2 (refused), so the client still gets
-an answer, as [Download and cache](#download-and-cache) step 3 requires, and
-stops waiting for it.
+an answer, as [Download and cache](#download-and-cache) step 3 asks, and stops
+waiting for it.
 
 ### Validation messages
 
@@ -842,10 +842,13 @@ an optional one is left out of the list. A required pack whose manifest says
 1. After `CAPS_ACK`, the client knows each pack's id, version, archive hash and
    whether it is required.
 2. For each pack it lacks in its cache, the client sends `PACK_WANT` with the
-   hash. It SHOULD fetch required packs first and have at most one request
-   outstanding per hash.
-3. The server answers with `PACK_BLOB` in a sized transfer, or
-   `PACK_UNAVAILABLE`. It MUST only serve hashes it offered to that client.
+   hash. It SHOULD fetch required packs first. It MUST NOT send a second
+   `PACK_WANT` for the same hash in the same session
+   ([a `PACK_WANT` with no answer](extension-packet.md#a-pack_want-with-no-answer)).
+3. The server SHOULD answer every `PACK_WANT`, with `PACK_BLOB` in a sized
+   transfer or with `PACK_UNAVAILABLE`. It MUST only serve hashes it offered to
+   that client. A client MAY give up on a request that gets no answer, under
+   the rule linked above.
 4. The client checks that the SHA-256 of the received archive equals the hash,
    runs the [archive checks](#archive-checks), and only then stores and loads
    it.
@@ -1081,9 +1084,12 @@ result that says it is invalid. So this page defines no error codes.
 
 ## Changes
 
-- **0.11.2** — Lists a `PACK_WANT` the client gave up on, under the rule in
-  [extension packet 0.14.0](extension-packet.md#a-pack_want-with-no-answer),
-  among the failures that leave a pack inactive. Prose only.
+- **0.12.0** — Brings Download and cache in line with
+  [extension packet 0.14.0](extension-packet.md#a-pack_want-with-no-answer):
+  a client sends one `PACK_WANT` per hash per session (MUST NOT ask again; it
+  was a SHOULD of one outstanding request), the server SHOULD answer every
+  `PACK_WANT`, and a request the client gave up on is among the failures that
+  leave a pack inactive. The wire format and the vectors are unchanged.
 
 - **0.11.1** — Says a client checks three rules of [Stock sheets](#stock-sheets)
   itself, because the `stock_sheets` operation's result does not show them:
