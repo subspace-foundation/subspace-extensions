@@ -2,10 +2,10 @@
   "$schema": "../../schema/vectors.schema.json",
   "spec": "zone-link",
   "spec_version": "0.23.0",
-  "description": "The zone's own packs (not features): list_zone_packs reports them with their look and values; configure_zone_pack sets look. values for the zone or one arena, checked as a feature's look settings, written to every arena's store in the writer's form. Owners get no route in this version.",
+  "description": "The zone's own packs (not features): list_zone_packs reports them with their look and values; configure_zone_pack sets look. values for the zone or one arena, checked as a feature's look settings, written to every arena's store in the writer's form. A pack an installed feature has is the feature's. Owners get no route in this version.",
   "cases": [
     {
-      "id": "zone-packs-list",
+      "id": "zone-packs-list-admin",
       "description": "A zone admin (zonelink_zone) lists the zone's own packs, sorted by pack_id: the one with a look carries it and the values set zone-wide and per arena, as given, without look.banner, which the pack does not read; the one without a look has no look member.",
       "section": "list_zone_packs",
       "op": "answer",
@@ -154,7 +154,7 @@
                   {
                     "pack_id": "example.zone-hud",
                     "version": "1.0.0",
-                    "sha256": "a5b88a97488f3f1b11dfb41320e5d8b1b1f3d07d0b85ef428b14096a41be07d8",
+                    "sha256": "7dc8ba88ee32a0dd909de1f47401e05f6ab4de0465e958b66a130ecf61715b7d",
                     "required": true,
                     "settings": {
                       "duel": {
@@ -165,7 +165,6 @@
                       }
                     },
                     "look": {
-                      "variants": [],
                       "settings": [
                         {
                           "key": "credits",
@@ -175,6 +174,7 @@
                           "help": null,
                           "player": false,
                           "per_team": null,
+                          "show_if": null,
                           "choices": [
                             {
                               "id": "radar",
@@ -189,8 +189,7 @@
                               "name": "Hidden"
                             }
                           ],
-                          "default": "radar",
-                          "show_if": null
+                          "default": "radar"
                         },
                         {
                           "key": "notices",
@@ -200,8 +199,8 @@
                           "help": null,
                           "player": false,
                           "per_team": null,
-                          "default": true,
-                          "show_if": null
+                          "show_if": null,
+                          "default": true
                         },
                         {
                           "key": "notice_secs",
@@ -211,15 +210,15 @@
                           "help": null,
                           "player": false,
                           "per_team": null,
+                          "show_if": {
+                            "key": "notices",
+                            "equals": true
+                          },
                           "min": 1,
                           "max": 10,
                           "step": 1,
                           "unit": "s",
-                          "default": 4,
-                          "show_if": {
-                            "key": "notices",
-                            "equals": true
-                          }
+                          "default": 4
                         },
                         {
                           "key": "accent",
@@ -229,11 +228,27 @@
                           "help": null,
                           "player": false,
                           "per_team": null,
+                          "show_if": null,
                           "palette": null,
-                          "default": "#46E0EE",
-                          "show_if": null
+                          "default": "#46E0EE"
+                        },
+                        {
+                          "key": "panel",
+                          "type": "anchor",
+                          "name": "Notice panel",
+                          "group": "HUD",
+                          "help": null,
+                          "player": false,
+                          "per_team": null,
+                          "show_if": null,
+                          "default": {
+                            "anchor": "tr",
+                            "dx": 0,
+                            "dy": 0
+                          }
                         }
-                      ]
+                      ],
+                      "variants": []
                     }
                   }
                 ]
@@ -255,7 +270,7 @@
               {
                 "pack_id": "example.zone-hud",
                 "version": "1.0.0",
-                "sha256": "a5b88a97488f3f1b11dfb41320e5d8b1b1f3d07d0b85ef428b14096a41be07d8",
+                "sha256": "7dc8ba88ee32a0dd909de1f47401e05f6ab4de0465e958b66a130ecf61715b7d",
                 "required": true,
                 "settings": {
                   "duel": {
@@ -266,7 +281,6 @@
                   }
                 },
                 "look": {
-                  "variants": [],
                   "settings": [
                     {
                       "key": "credits",
@@ -276,6 +290,7 @@
                       "help": null,
                       "player": false,
                       "per_team": null,
+                      "show_if": null,
                       "choices": [
                         {
                           "id": "radar",
@@ -290,8 +305,7 @@
                           "name": "Hidden"
                         }
                       ],
-                      "default": "radar",
-                      "show_if": null
+                      "default": "radar"
                     },
                     {
                       "key": "notices",
@@ -301,8 +315,8 @@
                       "help": null,
                       "player": false,
                       "per_team": null,
-                      "default": true,
-                      "show_if": null
+                      "show_if": null,
+                      "default": true
                     },
                     {
                       "key": "notice_secs",
@@ -312,15 +326,15 @@
                       "help": null,
                       "player": false,
                       "per_team": null,
+                      "show_if": {
+                        "key": "notices",
+                        "equals": true
+                      },
                       "min": 1,
                       "max": 10,
                       "step": 1,
                       "unit": "s",
-                      "default": 4,
-                      "show_if": {
-                        "key": "notices",
-                        "equals": true
-                      }
+                      "default": 4
                     },
                     {
                       "key": "accent",
@@ -330,11 +344,27 @@
                       "help": null,
                       "player": false,
                       "per_team": null,
+                      "show_if": null,
                       "palette": null,
-                      "default": "#46E0EE",
-                      "show_if": null
+                      "default": "#46E0EE"
+                    },
+                    {
+                      "key": "panel",
+                      "type": "anchor",
+                      "name": "Notice panel",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "default": {
+                        "anchor": "tr",
+                        "dx": 0,
+                        "dy": 0
+                      }
                     }
-                  ]
+                  ],
+                  "variants": []
                 }
               }
             ],
@@ -361,8 +391,1295 @@
       }
     },
     {
+      "id": "zone-packs-list-sys",
+      "description": "A sysop (zonelink_features) lists the zone's own packs, sorted by pack_id: the one with a look carries it and the values set zone-wide and per arena, as given, without look.banner, which the pack does not read; the one without a look has no look member.",
+      "section": "list_zone_packs",
+      "op": "answer",
+      "input": {
+        "zone": {
+          "name": "Example Zone",
+          "software": {
+            "name": "example-server",
+            "version": "1.3.0"
+          },
+          "players": 4,
+          "arenas": [
+            {
+              "name": "0",
+              "live": true,
+              "players": 3,
+              "public": true,
+              "regions": [
+                "goal_a"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "duel",
+              "live": true,
+              "players": 1,
+              "regions": [
+                "goal_a",
+                "goal_b"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "pub",
+              "live": false,
+              "players": 0,
+              "regions": [
+                "goal_a"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            }
+          ]
+        },
+        "scopes": [
+          "read",
+          "features"
+        ],
+        "bindings": {
+          "b_sys": "Zone Sysop",
+          "b_admin": "Zone Admin",
+          "b_owner": "Duel Owner",
+          "b_none": "Some Player"
+        },
+        "groups": {
+          "zone sysop": {
+            "global": [
+              "zonelink_zone",
+              "zonelink_features"
+            ],
+            "arenas": {}
+          },
+          "zone admin": {
+            "global": [
+              "zonelink_zone"
+            ],
+            "arenas": {}
+          },
+          "duel owner": {
+            "global": [],
+            "arenas": {
+              "duel": [
+                "zonelink_arena",
+                "zonelink_features"
+              ]
+            }
+          }
+        },
+        "server": {
+          "server_api": "0.4.2",
+          "capabilities": {
+            "ledger": 1,
+            "voice": 1
+          }
+        },
+        "keys": [
+          "b35975e6bf4132db218df12e1f400b0fc4a522f281876a26b0ace680051da6be"
+        ],
+        "installed": [],
+        "modules": {},
+        "zone_packs": {
+          "required": [
+            "example.zone-hud 1.0.0"
+          ],
+          "optional": [
+            "example.owner-skin 1.0.0"
+          ]
+        },
+        "zone_pack_files": {
+          "example.zone-hud 1.0.0": {
+            "archive_file": "zone-link/example.zone-hud-1.0.0.zip"
+          },
+          "example.owner-skin 1.0.0": {
+            "archive_file": "zone-link/example.owner-skin-1.0.0.zip"
+          }
+        },
+        "zone_pack_settings": {
+          "example.zone-hud": {
+            "zone": {
+              "look.credits": "top_right",
+              "look.banner": "neon"
+            },
+            "duel": {
+              "look.notices": "0"
+            }
+          }
+        },
+        "request": {
+          "type": "req",
+          "id": "r1",
+          "op": "list_zone_packs",
+          "binding": "b_sys",
+          "args": {}
+        }
+      },
+      "expect": {
+        "ok": {
+          "frames": [
+            {
+              "type": "res",
+              "id": "r1",
+              "ok": {
+                "packs": [
+                  {
+                    "pack_id": "example.owner-skin",
+                    "version": "1.0.0",
+                    "sha256": "ddf942eee975be78d635b4094228cabb51d8ac77e9f69e551626d3d30e62acb4",
+                    "required": false,
+                    "settings": {}
+                  },
+                  {
+                    "pack_id": "example.zone-hud",
+                    "version": "1.0.0",
+                    "sha256": "7dc8ba88ee32a0dd909de1f47401e05f6ab4de0465e958b66a130ecf61715b7d",
+                    "required": true,
+                    "settings": {
+                      "duel": {
+                        "look.notices": "0"
+                      },
+                      "zone": {
+                        "look.credits": "top_right"
+                      }
+                    },
+                    "look": {
+                      "settings": [
+                        {
+                          "key": "credits",
+                          "type": "choice",
+                          "name": "Credits line",
+                          "group": "HUD",
+                          "help": null,
+                          "player": false,
+                          "per_team": null,
+                          "show_if": null,
+                          "choices": [
+                            {
+                              "id": "radar",
+                              "name": "Above the radar"
+                            },
+                            {
+                              "id": "top_right",
+                              "name": "Top right"
+                            },
+                            {
+                              "id": "hidden",
+                              "name": "Hidden"
+                            }
+                          ],
+                          "default": "radar"
+                        },
+                        {
+                          "key": "notices",
+                          "type": "bool",
+                          "name": "Trade notices",
+                          "group": "HUD",
+                          "help": null,
+                          "player": false,
+                          "per_team": null,
+                          "show_if": null,
+                          "default": true
+                        },
+                        {
+                          "key": "notice_secs",
+                          "type": "int",
+                          "name": "Notice time",
+                          "group": "HUD",
+                          "help": null,
+                          "player": false,
+                          "per_team": null,
+                          "show_if": {
+                            "key": "notices",
+                            "equals": true
+                          },
+                          "min": 1,
+                          "max": 10,
+                          "step": 1,
+                          "unit": "s",
+                          "default": 4
+                        },
+                        {
+                          "key": "accent",
+                          "type": "color",
+                          "name": "Accent",
+                          "group": "HUD",
+                          "help": null,
+                          "player": false,
+                          "per_team": null,
+                          "show_if": null,
+                          "palette": null,
+                          "default": "#46E0EE"
+                        },
+                        {
+                          "key": "panel",
+                          "type": "anchor",
+                          "name": "Notice panel",
+                          "group": "HUD",
+                          "help": null,
+                          "player": false,
+                          "per_team": null,
+                          "show_if": null,
+                          "default": {
+                            "anchor": "tr",
+                            "dx": 0,
+                            "dy": 0
+                          }
+                        }
+                      ],
+                      "variants": []
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "after": {
+            "features": [],
+            "blocked": false,
+            "audit": [],
+            "zone_packs": [
+              {
+                "pack_id": "example.owner-skin",
+                "version": "1.0.0",
+                "sha256": "ddf942eee975be78d635b4094228cabb51d8ac77e9f69e551626d3d30e62acb4",
+                "required": false,
+                "settings": {}
+              },
+              {
+                "pack_id": "example.zone-hud",
+                "version": "1.0.0",
+                "sha256": "7dc8ba88ee32a0dd909de1f47401e05f6ab4de0465e958b66a130ecf61715b7d",
+                "required": true,
+                "settings": {
+                  "duel": {
+                    "look.notices": "0"
+                  },
+                  "zone": {
+                    "look.credits": "top_right"
+                  }
+                },
+                "look": {
+                  "settings": [
+                    {
+                      "key": "credits",
+                      "type": "choice",
+                      "name": "Credits line",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "choices": [
+                        {
+                          "id": "radar",
+                          "name": "Above the radar"
+                        },
+                        {
+                          "id": "top_right",
+                          "name": "Top right"
+                        },
+                        {
+                          "id": "hidden",
+                          "name": "Hidden"
+                        }
+                      ],
+                      "default": "radar"
+                    },
+                    {
+                      "key": "notices",
+                      "type": "bool",
+                      "name": "Trade notices",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "default": true
+                    },
+                    {
+                      "key": "notice_secs",
+                      "type": "int",
+                      "name": "Notice time",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": {
+                        "key": "notices",
+                        "equals": true
+                      },
+                      "min": 1,
+                      "max": 10,
+                      "step": 1,
+                      "unit": "s",
+                      "default": 4
+                    },
+                    {
+                      "key": "accent",
+                      "type": "color",
+                      "name": "Accent",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "palette": null,
+                      "default": "#46E0EE"
+                    },
+                    {
+                      "key": "panel",
+                      "type": "anchor",
+                      "name": "Notice panel",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "default": {
+                        "anchor": "tr",
+                        "dx": 0,
+                        "dy": 0
+                      }
+                    }
+                  ],
+                  "variants": []
+                }
+              }
+            ],
+            "stores": {
+              "0": {
+                "example.zone-hud": {
+                  "look.credits": "top_right"
+                }
+              },
+              "duel": {
+                "example.zone-hud": {
+                  "look.credits": "top_right",
+                  "look.notices": "0"
+                }
+              },
+              "pub": {
+                "example.zone-hud": {
+                  "look.credits": "top_right"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "zone-packs-list-new-version",
+      "description": "The operator lists 1.1.0, which has no notice_secs: duel's notice time is kept but neither reported nor written, its other values carry over, and values for an arena that does not exist (gone) are not reported.",
+      "section": "zone-packs",
+      "op": "answer",
+      "input": {
+        "zone": {
+          "name": "Example Zone",
+          "software": {
+            "name": "example-server",
+            "version": "1.3.0"
+          },
+          "players": 4,
+          "arenas": [
+            {
+              "name": "0",
+              "live": true,
+              "players": 3,
+              "public": true,
+              "regions": [
+                "goal_a"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "duel",
+              "live": true,
+              "players": 1,
+              "regions": [
+                "goal_a",
+                "goal_b"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "pub",
+              "live": false,
+              "players": 0,
+              "regions": [
+                "goal_a"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            }
+          ]
+        },
+        "scopes": [
+          "read",
+          "features"
+        ],
+        "bindings": {
+          "b_sys": "Zone Sysop",
+          "b_admin": "Zone Admin",
+          "b_owner": "Duel Owner",
+          "b_none": "Some Player"
+        },
+        "groups": {
+          "zone sysop": {
+            "global": [
+              "zonelink_zone",
+              "zonelink_features"
+            ],
+            "arenas": {}
+          },
+          "zone admin": {
+            "global": [
+              "zonelink_zone"
+            ],
+            "arenas": {}
+          },
+          "duel owner": {
+            "global": [],
+            "arenas": {
+              "duel": [
+                "zonelink_arena",
+                "zonelink_features"
+              ]
+            }
+          }
+        },
+        "server": {
+          "server_api": "0.4.2",
+          "capabilities": {
+            "ledger": 1,
+            "voice": 1
+          }
+        },
+        "keys": [
+          "b35975e6bf4132db218df12e1f400b0fc4a522f281876a26b0ace680051da6be"
+        ],
+        "installed": [],
+        "modules": {},
+        "zone_packs": {
+          "required": [
+            "example.zone-hud 1.1.0"
+          ],
+          "optional": []
+        },
+        "zone_pack_files": {
+          "example.zone-hud 1.1.0": {
+            "archive_file": "zone-link/example.zone-hud-1.1.0.zip"
+          }
+        },
+        "zone_pack_settings": {
+          "example.zone-hud": {
+            "zone": {
+              "look.credits": "top_right",
+              "look.banner": "neon"
+            },
+            "duel": {
+              "look.notices": "0",
+              "look.notice_secs": "7"
+            },
+            "gone": {
+              "look.notices": "0"
+            }
+          }
+        },
+        "request": {
+          "type": "req",
+          "id": "r1",
+          "op": "list_zone_packs",
+          "binding": "b_sys",
+          "args": {}
+        }
+      },
+      "expect": {
+        "ok": {
+          "frames": [
+            {
+              "type": "res",
+              "id": "r1",
+              "ok": {
+                "packs": [
+                  {
+                    "pack_id": "example.zone-hud",
+                    "version": "1.1.0",
+                    "sha256": "ac37a0860b37fe46658bba63090a401f790a4bfb3ef450e63be07e036cf855ca",
+                    "required": true,
+                    "settings": {
+                      "duel": {
+                        "look.notices": "0"
+                      },
+                      "zone": {
+                        "look.credits": "top_right"
+                      }
+                    },
+                    "look": {
+                      "settings": [
+                        {
+                          "key": "credits",
+                          "type": "choice",
+                          "name": "Credits line",
+                          "group": "HUD",
+                          "help": null,
+                          "player": false,
+                          "per_team": null,
+                          "show_if": null,
+                          "choices": [
+                            {
+                              "id": "radar",
+                              "name": "Above the radar"
+                            },
+                            {
+                              "id": "top_right",
+                              "name": "Top right"
+                            },
+                            {
+                              "id": "hidden",
+                              "name": "Hidden"
+                            }
+                          ],
+                          "default": "radar"
+                        },
+                        {
+                          "key": "notices",
+                          "type": "bool",
+                          "name": "Trade notices",
+                          "group": "HUD",
+                          "help": null,
+                          "player": false,
+                          "per_team": null,
+                          "show_if": null,
+                          "default": true
+                        },
+                        {
+                          "key": "accent",
+                          "type": "color",
+                          "name": "Accent",
+                          "group": "HUD",
+                          "help": null,
+                          "player": false,
+                          "per_team": null,
+                          "show_if": null,
+                          "palette": null,
+                          "default": "#46E0EE"
+                        },
+                        {
+                          "key": "panel",
+                          "type": "anchor",
+                          "name": "Notice panel",
+                          "group": "HUD",
+                          "help": null,
+                          "player": false,
+                          "per_team": null,
+                          "show_if": null,
+                          "default": {
+                            "anchor": "tr",
+                            "dx": 0,
+                            "dy": 0
+                          }
+                        }
+                      ],
+                      "variants": []
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "after": {
+            "features": [],
+            "blocked": false,
+            "audit": [],
+            "zone_packs": [
+              {
+                "pack_id": "example.zone-hud",
+                "version": "1.1.0",
+                "sha256": "ac37a0860b37fe46658bba63090a401f790a4bfb3ef450e63be07e036cf855ca",
+                "required": true,
+                "settings": {
+                  "duel": {
+                    "look.notices": "0"
+                  },
+                  "zone": {
+                    "look.credits": "top_right"
+                  }
+                },
+                "look": {
+                  "settings": [
+                    {
+                      "key": "credits",
+                      "type": "choice",
+                      "name": "Credits line",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "choices": [
+                        {
+                          "id": "radar",
+                          "name": "Above the radar"
+                        },
+                        {
+                          "id": "top_right",
+                          "name": "Top right"
+                        },
+                        {
+                          "id": "hidden",
+                          "name": "Hidden"
+                        }
+                      ],
+                      "default": "radar"
+                    },
+                    {
+                      "key": "notices",
+                      "type": "bool",
+                      "name": "Trade notices",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "default": true
+                    },
+                    {
+                      "key": "accent",
+                      "type": "color",
+                      "name": "Accent",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "palette": null,
+                      "default": "#46E0EE"
+                    },
+                    {
+                      "key": "panel",
+                      "type": "anchor",
+                      "name": "Notice panel",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "default": {
+                        "anchor": "tr",
+                        "dx": 0,
+                        "dy": 0
+                      }
+                    }
+                  ],
+                  "variants": []
+                }
+              }
+            ],
+            "stores": {
+              "0": {
+                "example.zone-hud": {
+                  "look.credits": "top_right"
+                }
+              },
+              "duel": {
+                "example.zone-hud": {
+                  "look.credits": "top_right",
+                  "look.notices": "0"
+                }
+              },
+              "pub": {
+                "example.zone-hud": {
+                  "look.credits": "top_right"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "zone-packs-list-forbidden-none",
+      "description": "A player with no zone link capability may not list zone packs: forbidden.",
+      "section": "zone-packs",
+      "op": "answer",
+      "input": {
+        "zone": {
+          "name": "Example Zone",
+          "software": {
+            "name": "example-server",
+            "version": "1.3.0"
+          },
+          "players": 4,
+          "arenas": [
+            {
+              "name": "0",
+              "live": true,
+              "players": 3,
+              "public": true,
+              "regions": [
+                "goal_a"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "duel",
+              "live": true,
+              "players": 1,
+              "regions": [
+                "goal_a",
+                "goal_b"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "pub",
+              "live": false,
+              "players": 0,
+              "regions": [
+                "goal_a"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            }
+          ]
+        },
+        "scopes": [
+          "read",
+          "features"
+        ],
+        "bindings": {
+          "b_sys": "Zone Sysop",
+          "b_admin": "Zone Admin",
+          "b_owner": "Duel Owner",
+          "b_none": "Some Player"
+        },
+        "groups": {
+          "zone sysop": {
+            "global": [
+              "zonelink_zone",
+              "zonelink_features"
+            ],
+            "arenas": {}
+          },
+          "zone admin": {
+            "global": [
+              "zonelink_zone"
+            ],
+            "arenas": {}
+          },
+          "duel owner": {
+            "global": [],
+            "arenas": {
+              "duel": [
+                "zonelink_arena",
+                "zonelink_features"
+              ]
+            }
+          }
+        },
+        "server": {
+          "server_api": "0.4.2",
+          "capabilities": {
+            "ledger": 1,
+            "voice": 1
+          }
+        },
+        "keys": [
+          "b35975e6bf4132db218df12e1f400b0fc4a522f281876a26b0ace680051da6be"
+        ],
+        "installed": [],
+        "modules": {},
+        "zone_packs": {
+          "required": [
+            "example.zone-hud 1.0.0"
+          ],
+          "optional": [
+            "example.owner-skin 1.0.0"
+          ]
+        },
+        "zone_pack_files": {
+          "example.zone-hud 1.0.0": {
+            "archive_file": "zone-link/example.zone-hud-1.0.0.zip"
+          },
+          "example.owner-skin 1.0.0": {
+            "archive_file": "zone-link/example.owner-skin-1.0.0.zip"
+          }
+        },
+        "zone_pack_settings": {
+          "example.zone-hud": {
+            "zone": {
+              "look.credits": "top_right",
+              "look.banner": "neon"
+            },
+            "duel": {
+              "look.notices": "0"
+            }
+          }
+        },
+        "request": {
+          "type": "req",
+          "id": "r1",
+          "op": "list_zone_packs",
+          "binding": "b_none",
+          "args": {}
+        }
+      },
+      "expect": {
+        "ok": {
+          "frames": [
+            {
+              "type": "res",
+              "id": "r1",
+              "error": {
+                "code": "forbidden",
+                "message": ""
+              }
+            }
+          ],
+          "after": {
+            "features": [],
+            "blocked": false,
+            "audit": [],
+            "zone_packs": [
+              {
+                "pack_id": "example.owner-skin",
+                "version": "1.0.0",
+                "sha256": "ddf942eee975be78d635b4094228cabb51d8ac77e9f69e551626d3d30e62acb4",
+                "required": false,
+                "settings": {}
+              },
+              {
+                "pack_id": "example.zone-hud",
+                "version": "1.0.0",
+                "sha256": "7dc8ba88ee32a0dd909de1f47401e05f6ab4de0465e958b66a130ecf61715b7d",
+                "required": true,
+                "settings": {
+                  "duel": {
+                    "look.notices": "0"
+                  },
+                  "zone": {
+                    "look.credits": "top_right"
+                  }
+                },
+                "look": {
+                  "settings": [
+                    {
+                      "key": "credits",
+                      "type": "choice",
+                      "name": "Credits line",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "choices": [
+                        {
+                          "id": "radar",
+                          "name": "Above the radar"
+                        },
+                        {
+                          "id": "top_right",
+                          "name": "Top right"
+                        },
+                        {
+                          "id": "hidden",
+                          "name": "Hidden"
+                        }
+                      ],
+                      "default": "radar"
+                    },
+                    {
+                      "key": "notices",
+                      "type": "bool",
+                      "name": "Trade notices",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "default": true
+                    },
+                    {
+                      "key": "notice_secs",
+                      "type": "int",
+                      "name": "Notice time",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": {
+                        "key": "notices",
+                        "equals": true
+                      },
+                      "min": 1,
+                      "max": 10,
+                      "step": 1,
+                      "unit": "s",
+                      "default": 4
+                    },
+                    {
+                      "key": "accent",
+                      "type": "color",
+                      "name": "Accent",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "palette": null,
+                      "default": "#46E0EE"
+                    },
+                    {
+                      "key": "panel",
+                      "type": "anchor",
+                      "name": "Notice panel",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "default": {
+                        "anchor": "tr",
+                        "dx": 0,
+                        "dy": 0
+                      }
+                    }
+                  ],
+                  "variants": []
+                }
+              }
+            ],
+            "stores": {
+              "0": {
+                "example.zone-hud": {
+                  "look.credits": "top_right"
+                }
+              },
+              "duel": {
+                "example.zone-hud": {
+                  "look.credits": "top_right",
+                  "look.notices": "0"
+                }
+              },
+              "pub": {
+                "example.zone-hud": {
+                  "look.credits": "top_right"
+                }
+              }
+            }
+          }
+        }
+      },
+      "tags": [
+        "negative",
+        "security"
+      ]
+    },
+    {
+      "id": "zone-packs-list-forbidden-owner",
+      "description": "An arena's owner, with zonelink_features in their arena's group only, may not list zone packs: arena capabilities never allow a feature op.",
+      "section": "zone-packs",
+      "op": "answer",
+      "input": {
+        "zone": {
+          "name": "Example Zone",
+          "software": {
+            "name": "example-server",
+            "version": "1.3.0"
+          },
+          "players": 4,
+          "arenas": [
+            {
+              "name": "0",
+              "live": true,
+              "players": 3,
+              "public": true,
+              "regions": [
+                "goal_a"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "duel",
+              "live": true,
+              "players": 1,
+              "regions": [
+                "goal_a",
+                "goal_b"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "pub",
+              "live": false,
+              "players": 0,
+              "regions": [
+                "goal_a"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            }
+          ]
+        },
+        "scopes": [
+          "read",
+          "features"
+        ],
+        "bindings": {
+          "b_sys": "Zone Sysop",
+          "b_admin": "Zone Admin",
+          "b_owner": "Duel Owner",
+          "b_none": "Some Player"
+        },
+        "groups": {
+          "zone sysop": {
+            "global": [
+              "zonelink_zone",
+              "zonelink_features"
+            ],
+            "arenas": {}
+          },
+          "zone admin": {
+            "global": [
+              "zonelink_zone"
+            ],
+            "arenas": {}
+          },
+          "duel owner": {
+            "global": [],
+            "arenas": {
+              "duel": [
+                "zonelink_arena",
+                "zonelink_features"
+              ]
+            }
+          }
+        },
+        "server": {
+          "server_api": "0.4.2",
+          "capabilities": {
+            "ledger": 1,
+            "voice": 1
+          }
+        },
+        "keys": [
+          "b35975e6bf4132db218df12e1f400b0fc4a522f281876a26b0ace680051da6be"
+        ],
+        "installed": [],
+        "modules": {},
+        "zone_packs": {
+          "required": [
+            "example.zone-hud 1.0.0"
+          ],
+          "optional": [
+            "example.owner-skin 1.0.0"
+          ]
+        },
+        "zone_pack_files": {
+          "example.zone-hud 1.0.0": {
+            "archive_file": "zone-link/example.zone-hud-1.0.0.zip"
+          },
+          "example.owner-skin 1.0.0": {
+            "archive_file": "zone-link/example.owner-skin-1.0.0.zip"
+          }
+        },
+        "zone_pack_settings": {
+          "example.zone-hud": {
+            "zone": {
+              "look.credits": "top_right",
+              "look.banner": "neon"
+            },
+            "duel": {
+              "look.notices": "0"
+            }
+          }
+        },
+        "request": {
+          "type": "req",
+          "id": "r1",
+          "op": "list_zone_packs",
+          "binding": "b_owner",
+          "args": {}
+        }
+      },
+      "expect": {
+        "ok": {
+          "frames": [
+            {
+              "type": "res",
+              "id": "r1",
+              "error": {
+                "code": "forbidden",
+                "message": ""
+              }
+            }
+          ],
+          "after": {
+            "features": [],
+            "blocked": false,
+            "audit": [],
+            "zone_packs": [
+              {
+                "pack_id": "example.owner-skin",
+                "version": "1.0.0",
+                "sha256": "ddf942eee975be78d635b4094228cabb51d8ac77e9f69e551626d3d30e62acb4",
+                "required": false,
+                "settings": {}
+              },
+              {
+                "pack_id": "example.zone-hud",
+                "version": "1.0.0",
+                "sha256": "7dc8ba88ee32a0dd909de1f47401e05f6ab4de0465e958b66a130ecf61715b7d",
+                "required": true,
+                "settings": {
+                  "duel": {
+                    "look.notices": "0"
+                  },
+                  "zone": {
+                    "look.credits": "top_right"
+                  }
+                },
+                "look": {
+                  "settings": [
+                    {
+                      "key": "credits",
+                      "type": "choice",
+                      "name": "Credits line",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "choices": [
+                        {
+                          "id": "radar",
+                          "name": "Above the radar"
+                        },
+                        {
+                          "id": "top_right",
+                          "name": "Top right"
+                        },
+                        {
+                          "id": "hidden",
+                          "name": "Hidden"
+                        }
+                      ],
+                      "default": "radar"
+                    },
+                    {
+                      "key": "notices",
+                      "type": "bool",
+                      "name": "Trade notices",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "default": true
+                    },
+                    {
+                      "key": "notice_secs",
+                      "type": "int",
+                      "name": "Notice time",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": {
+                        "key": "notices",
+                        "equals": true
+                      },
+                      "min": 1,
+                      "max": 10,
+                      "step": 1,
+                      "unit": "s",
+                      "default": 4
+                    },
+                    {
+                      "key": "accent",
+                      "type": "color",
+                      "name": "Accent",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "palette": null,
+                      "default": "#46E0EE"
+                    },
+                    {
+                      "key": "panel",
+                      "type": "anchor",
+                      "name": "Notice panel",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "default": {
+                        "anchor": "tr",
+                        "dx": 0,
+                        "dy": 0
+                      }
+                    }
+                  ],
+                  "variants": []
+                }
+              }
+            ],
+            "stores": {
+              "0": {
+                "example.zone-hud": {
+                  "look.credits": "top_right"
+                }
+              },
+              "duel": {
+                "example.zone-hud": {
+                  "look.credits": "top_right",
+                  "look.notices": "0"
+                }
+              },
+              "pub": {
+                "example.zone-hud": {
+                  "look.credits": "top_right"
+                }
+              }
+            }
+          }
+        }
+      },
+      "tags": [
+        "negative",
+        "security"
+      ]
+    },
+    {
       "id": "zone-packs-configure-zone",
-      "description": "A sysop sets the zone's accent and removes its credits value: look.banner, which the pack does not read, goes too and is listed as a change. Every arena's store gets the writer's form (#FF8800), duel keeps its own notices, and the op is in the audit log.",
+      "description": "A sysop sets the zone's accent and panel and removes its credits value: look.banner, which the pack does not read, goes too and is listed as a change. Every arena's store gets the writer's form (#FF8800, the anchor br alone), duel keeps its own notices, and the op is in the audit log.",
       "section": "configure_zone_pack",
       "op": "answer",
       "input": {
@@ -494,7 +1811,8 @@
             "target": "zone",
             "settings": {
               "look.accent": "#ff8800",
-              "look.credits": null
+              "look.credits": null,
+              "look.panel": "br,0,0"
             }
           }
         }
@@ -521,23 +1839,28 @@
                     "key": "look.credits",
                     "old": "top_right",
                     "new": null
+                  },
+                  {
+                    "key": "look.panel",
+                    "old": null,
+                    "new": "br,0,0"
                   }
                 ],
                 "pack": {
                   "pack_id": "example.zone-hud",
                   "version": "1.0.0",
-                  "sha256": "a5b88a97488f3f1b11dfb41320e5d8b1b1f3d07d0b85ef428b14096a41be07d8",
+                  "sha256": "7dc8ba88ee32a0dd909de1f47401e05f6ab4de0465e958b66a130ecf61715b7d",
                   "required": true,
                   "settings": {
                     "duel": {
                       "look.notices": "0"
                     },
                     "zone": {
-                      "look.accent": "#ff8800"
+                      "look.accent": "#ff8800",
+                      "look.panel": "br,0,0"
                     }
                   },
                   "look": {
-                    "variants": [],
                     "settings": [
                       {
                         "key": "credits",
@@ -547,6 +1870,7 @@
                         "help": null,
                         "player": false,
                         "per_team": null,
+                        "show_if": null,
                         "choices": [
                           {
                             "id": "radar",
@@ -561,8 +1885,7 @@
                             "name": "Hidden"
                           }
                         ],
-                        "default": "radar",
-                        "show_if": null
+                        "default": "radar"
                       },
                       {
                         "key": "notices",
@@ -572,8 +1895,8 @@
                         "help": null,
                         "player": false,
                         "per_team": null,
-                        "default": true,
-                        "show_if": null
+                        "show_if": null,
+                        "default": true
                       },
                       {
                         "key": "notice_secs",
@@ -583,15 +1906,15 @@
                         "help": null,
                         "player": false,
                         "per_team": null,
+                        "show_if": {
+                          "key": "notices",
+                          "equals": true
+                        },
                         "min": 1,
                         "max": 10,
                         "step": 1,
                         "unit": "s",
-                        "default": 4,
-                        "show_if": {
-                          "key": "notices",
-                          "equals": true
-                        }
+                        "default": 4
                       },
                       {
                         "key": "accent",
@@ -601,11 +1924,27 @@
                         "help": null,
                         "player": false,
                         "per_team": null,
+                        "show_if": null,
                         "palette": null,
-                        "default": "#46E0EE",
-                        "show_if": null
+                        "default": "#46E0EE"
+                      },
+                      {
+                        "key": "panel",
+                        "type": "anchor",
+                        "name": "Notice panel",
+                        "group": "HUD",
+                        "help": null,
+                        "player": false,
+                        "per_team": null,
+                        "show_if": null,
+                        "default": {
+                          "anchor": "tr",
+                          "dx": 0,
+                          "dy": 0
+                        }
                       }
-                    ]
+                    ],
+                    "variants": []
                   }
                 }
               }
@@ -622,7 +1961,7 @@
                 "id": "example.zone-hud",
                 "from": "1.0.0",
                 "to": "1.0.0",
-                "sha256": "a5b88a97488f3f1b11dfb41320e5d8b1b1f3d07d0b85ef428b14096a41be07d8",
+                "sha256": "7dc8ba88ee32a0dd909de1f47401e05f6ab4de0465e958b66a130ecf61715b7d",
                 "result": "done"
               }
             ],
@@ -637,18 +1976,18 @@
               {
                 "pack_id": "example.zone-hud",
                 "version": "1.0.0",
-                "sha256": "a5b88a97488f3f1b11dfb41320e5d8b1b1f3d07d0b85ef428b14096a41be07d8",
+                "sha256": "7dc8ba88ee32a0dd909de1f47401e05f6ab4de0465e958b66a130ecf61715b7d",
                 "required": true,
                 "settings": {
                   "duel": {
                     "look.notices": "0"
                   },
                   "zone": {
-                    "look.accent": "#ff8800"
+                    "look.accent": "#ff8800",
+                    "look.panel": "br,0,0"
                   }
                 },
                 "look": {
-                  "variants": [],
                   "settings": [
                     {
                       "key": "credits",
@@ -658,6 +1997,7 @@
                       "help": null,
                       "player": false,
                       "per_team": null,
+                      "show_if": null,
                       "choices": [
                         {
                           "id": "radar",
@@ -672,8 +2012,7 @@
                           "name": "Hidden"
                         }
                       ],
-                      "default": "radar",
-                      "show_if": null
+                      "default": "radar"
                     },
                     {
                       "key": "notices",
@@ -683,8 +2022,8 @@
                       "help": null,
                       "player": false,
                       "per_team": null,
-                      "default": true,
-                      "show_if": null
+                      "show_if": null,
+                      "default": true
                     },
                     {
                       "key": "notice_secs",
@@ -694,15 +2033,15 @@
                       "help": null,
                       "player": false,
                       "per_team": null,
+                      "show_if": {
+                        "key": "notices",
+                        "equals": true
+                      },
                       "min": 1,
                       "max": 10,
                       "step": 1,
                       "unit": "s",
-                      "default": 4,
-                      "show_if": {
-                        "key": "notices",
-                        "equals": true
-                      }
+                      "default": 4
                     },
                     {
                       "key": "accent",
@@ -712,29 +2051,458 @@
                       "help": null,
                       "player": false,
                       "per_team": null,
+                      "show_if": null,
                       "palette": null,
-                      "default": "#46E0EE",
-                      "show_if": null
+                      "default": "#46E0EE"
+                    },
+                    {
+                      "key": "panel",
+                      "type": "anchor",
+                      "name": "Notice panel",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "default": {
+                        "anchor": "tr",
+                        "dx": 0,
+                        "dy": 0
+                      }
                     }
-                  ]
+                  ],
+                  "variants": []
                 }
               }
             ],
             "stores": {
               "0": {
                 "example.zone-hud": {
-                  "look.accent": "#FF8800"
+                  "look.accent": "#FF8800",
+                  "look.panel": "br"
                 }
               },
               "duel": {
                 "example.zone-hud": {
                   "look.accent": "#FF8800",
-                  "look.notices": "0"
+                  "look.notices": "0",
+                  "look.panel": "br"
                 }
               },
               "pub": {
                 "example.zone-hud": {
-                  "look.accent": "#FF8800"
+                  "look.accent": "#FF8800",
+                  "look.panel": "br"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "zone-packs-configure-arena",
+      "description": "A sysop sets duel's notice time and, as look.Notices, its notices: the new value replaces look.notices (keys match without regard to case) and is kept with the new spelling. Only duel's store changes, keys written as the pack spells them, and the zone's credits stay under them.",
+      "section": "configure_zone_pack",
+      "op": "answer",
+      "input": {
+        "zone": {
+          "name": "Example Zone",
+          "software": {
+            "name": "example-server",
+            "version": "1.3.0"
+          },
+          "players": 4,
+          "arenas": [
+            {
+              "name": "0",
+              "live": true,
+              "players": 3,
+              "public": true,
+              "regions": [
+                "goal_a"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "duel",
+              "live": true,
+              "players": 1,
+              "regions": [
+                "goal_a",
+                "goal_b"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "pub",
+              "live": false,
+              "players": 0,
+              "regions": [
+                "goal_a"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            }
+          ]
+        },
+        "scopes": [
+          "read",
+          "features"
+        ],
+        "bindings": {
+          "b_sys": "Zone Sysop",
+          "b_admin": "Zone Admin",
+          "b_owner": "Duel Owner",
+          "b_none": "Some Player"
+        },
+        "groups": {
+          "zone sysop": {
+            "global": [
+              "zonelink_zone",
+              "zonelink_features"
+            ],
+            "arenas": {}
+          },
+          "zone admin": {
+            "global": [
+              "zonelink_zone"
+            ],
+            "arenas": {}
+          },
+          "duel owner": {
+            "global": [],
+            "arenas": {
+              "duel": [
+                "zonelink_arena",
+                "zonelink_features"
+              ]
+            }
+          }
+        },
+        "server": {
+          "server_api": "0.4.2",
+          "capabilities": {
+            "ledger": 1,
+            "voice": 1
+          }
+        },
+        "keys": [
+          "b35975e6bf4132db218df12e1f400b0fc4a522f281876a26b0ace680051da6be"
+        ],
+        "installed": [],
+        "modules": {},
+        "zone_packs": {
+          "required": [
+            "example.zone-hud 1.0.0"
+          ],
+          "optional": [
+            "example.owner-skin 1.0.0"
+          ]
+        },
+        "zone_pack_files": {
+          "example.zone-hud 1.0.0": {
+            "archive_file": "zone-link/example.zone-hud-1.0.0.zip"
+          },
+          "example.owner-skin 1.0.0": {
+            "archive_file": "zone-link/example.owner-skin-1.0.0.zip"
+          }
+        },
+        "zone_pack_settings": {
+          "example.zone-hud": {
+            "zone": {
+              "look.credits": "top_right",
+              "look.banner": "neon"
+            },
+            "duel": {
+              "look.notices": "0"
+            }
+          }
+        },
+        "request": {
+          "type": "req",
+          "id": "r1",
+          "op": "configure_zone_pack",
+          "binding": "b_sys",
+          "args": {
+            "pack_id": "example.zone-hud",
+            "target": "duel",
+            "settings": {
+              "look.Notice_Secs": "7",
+              "look.Notices": "1"
+            }
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "frames": [
+            {
+              "type": "res",
+              "id": "r1",
+              "ok": {
+                "changes": [
+                  {
+                    "key": "look.Notice_Secs",
+                    "old": null,
+                    "new": "7"
+                  },
+                  {
+                    "key": "look.Notices",
+                    "old": "0",
+                    "new": "1"
+                  }
+                ],
+                "pack": {
+                  "pack_id": "example.zone-hud",
+                  "version": "1.0.0",
+                  "sha256": "7dc8ba88ee32a0dd909de1f47401e05f6ab4de0465e958b66a130ecf61715b7d",
+                  "required": true,
+                  "settings": {
+                    "duel": {
+                      "look.Notice_Secs": "7",
+                      "look.Notices": "1"
+                    },
+                    "zone": {
+                      "look.credits": "top_right"
+                    }
+                  },
+                  "look": {
+                    "settings": [
+                      {
+                        "key": "credits",
+                        "type": "choice",
+                        "name": "Credits line",
+                        "group": "HUD",
+                        "help": null,
+                        "player": false,
+                        "per_team": null,
+                        "show_if": null,
+                        "choices": [
+                          {
+                            "id": "radar",
+                            "name": "Above the radar"
+                          },
+                          {
+                            "id": "top_right",
+                            "name": "Top right"
+                          },
+                          {
+                            "id": "hidden",
+                            "name": "Hidden"
+                          }
+                        ],
+                        "default": "radar"
+                      },
+                      {
+                        "key": "notices",
+                        "type": "bool",
+                        "name": "Trade notices",
+                        "group": "HUD",
+                        "help": null,
+                        "player": false,
+                        "per_team": null,
+                        "show_if": null,
+                        "default": true
+                      },
+                      {
+                        "key": "notice_secs",
+                        "type": "int",
+                        "name": "Notice time",
+                        "group": "HUD",
+                        "help": null,
+                        "player": false,
+                        "per_team": null,
+                        "show_if": {
+                          "key": "notices",
+                          "equals": true
+                        },
+                        "min": 1,
+                        "max": 10,
+                        "step": 1,
+                        "unit": "s",
+                        "default": 4
+                      },
+                      {
+                        "key": "accent",
+                        "type": "color",
+                        "name": "Accent",
+                        "group": "HUD",
+                        "help": null,
+                        "player": false,
+                        "per_team": null,
+                        "show_if": null,
+                        "palette": null,
+                        "default": "#46E0EE"
+                      },
+                      {
+                        "key": "panel",
+                        "type": "anchor",
+                        "name": "Notice panel",
+                        "group": "HUD",
+                        "help": null,
+                        "player": false,
+                        "per_team": null,
+                        "show_if": null,
+                        "default": {
+                          "anchor": "tr",
+                          "dx": 0,
+                          "dy": 0
+                        }
+                      }
+                    ],
+                    "variants": []
+                  }
+                }
+              }
+            }
+          ],
+          "after": {
+            "features": [],
+            "blocked": false,
+            "audit": [
+              {
+                "binding": "b_sys",
+                "name": "zone sysop",
+                "op": "configure_zone_pack",
+                "id": "example.zone-hud",
+                "from": "1.0.0",
+                "to": "1.0.0",
+                "sha256": "7dc8ba88ee32a0dd909de1f47401e05f6ab4de0465e958b66a130ecf61715b7d",
+                "result": "done"
+              }
+            ],
+            "zone_packs": [
+              {
+                "pack_id": "example.owner-skin",
+                "version": "1.0.0",
+                "sha256": "ddf942eee975be78d635b4094228cabb51d8ac77e9f69e551626d3d30e62acb4",
+                "required": false,
+                "settings": {}
+              },
+              {
+                "pack_id": "example.zone-hud",
+                "version": "1.0.0",
+                "sha256": "7dc8ba88ee32a0dd909de1f47401e05f6ab4de0465e958b66a130ecf61715b7d",
+                "required": true,
+                "settings": {
+                  "duel": {
+                    "look.Notice_Secs": "7",
+                    "look.Notices": "1"
+                  },
+                  "zone": {
+                    "look.credits": "top_right"
+                  }
+                },
+                "look": {
+                  "settings": [
+                    {
+                      "key": "credits",
+                      "type": "choice",
+                      "name": "Credits line",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "choices": [
+                        {
+                          "id": "radar",
+                          "name": "Above the radar"
+                        },
+                        {
+                          "id": "top_right",
+                          "name": "Top right"
+                        },
+                        {
+                          "id": "hidden",
+                          "name": "Hidden"
+                        }
+                      ],
+                      "default": "radar"
+                    },
+                    {
+                      "key": "notices",
+                      "type": "bool",
+                      "name": "Trade notices",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "default": true
+                    },
+                    {
+                      "key": "notice_secs",
+                      "type": "int",
+                      "name": "Notice time",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": {
+                        "key": "notices",
+                        "equals": true
+                      },
+                      "min": 1,
+                      "max": 10,
+                      "step": 1,
+                      "unit": "s",
+                      "default": 4
+                    },
+                    {
+                      "key": "accent",
+                      "type": "color",
+                      "name": "Accent",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "palette": null,
+                      "default": "#46E0EE"
+                    },
+                    {
+                      "key": "panel",
+                      "type": "anchor",
+                      "name": "Notice panel",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "default": {
+                        "anchor": "tr",
+                        "dx": 0,
+                        "dy": 0
+                      }
+                    }
+                  ],
+                  "variants": []
+                }
+              }
+            ],
+            "stores": {
+              "0": {
+                "example.zone-hud": {
+                  "look.credits": "top_right"
+                }
+              },
+              "duel": {
+                "example.zone-hud": {
+                  "look.credits": "top_right",
+                  "look.notice_secs": "7",
+                  "look.notices": "1"
+                }
+              },
+              "pub": {
+                "example.zone-hud": {
+                  "look.credits": "top_right"
                 }
               }
             }
@@ -919,7 +2687,7 @@
               {
                 "pack_id": "example.zone-hud",
                 "version": "1.0.0",
-                "sha256": "a5b88a97488f3f1b11dfb41320e5d8b1b1f3d07d0b85ef428b14096a41be07d8",
+                "sha256": "7dc8ba88ee32a0dd909de1f47401e05f6ab4de0465e958b66a130ecf61715b7d",
                 "required": true,
                 "settings": {
                   "duel": {
@@ -930,7 +2698,6 @@
                   }
                 },
                 "look": {
-                  "variants": [],
                   "settings": [
                     {
                       "key": "credits",
@@ -940,6 +2707,7 @@
                       "help": null,
                       "player": false,
                       "per_team": null,
+                      "show_if": null,
                       "choices": [
                         {
                           "id": "radar",
@@ -954,8 +2722,7 @@
                           "name": "Hidden"
                         }
                       ],
-                      "default": "radar",
-                      "show_if": null
+                      "default": "radar"
                     },
                     {
                       "key": "notices",
@@ -965,8 +2732,8 @@
                       "help": null,
                       "player": false,
                       "per_team": null,
-                      "default": true,
-                      "show_if": null
+                      "show_if": null,
+                      "default": true
                     },
                     {
                       "key": "notice_secs",
@@ -976,15 +2743,15 @@
                       "help": null,
                       "player": false,
                       "per_team": null,
+                      "show_if": {
+                        "key": "notices",
+                        "equals": true
+                      },
                       "min": 1,
                       "max": 10,
                       "step": 1,
                       "unit": "s",
-                      "default": 4,
-                      "show_if": {
-                        "key": "notices",
-                        "equals": true
-                      }
+                      "default": 4
                     },
                     {
                       "key": "accent",
@@ -994,11 +2761,27 @@
                       "help": null,
                       "player": false,
                       "per_team": null,
+                      "show_if": null,
                       "palette": null,
-                      "default": "#46E0EE",
-                      "show_if": null
+                      "default": "#46E0EE"
+                    },
+                    {
+                      "key": "panel",
+                      "type": "anchor",
+                      "name": "Notice panel",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "default": {
+                        "anchor": "tr",
+                        "dx": 0,
+                        "dy": 0
+                      }
                     }
-                  ]
+                  ],
+                  "variants": []
                 }
               }
             ],
@@ -1025,8 +2808,304 @@
       }
     },
     {
-      "id": "zone-packs-configure-arena",
-      "description": "A sysop sets duel's notice time and removes its notices value: only duel's store changes, its key written as the pack spells it, and the zone's credits stay under it.",
+      "id": "zone-packs-preview-drops-unread",
+      "description": "A preview for the zone lists the removal of look.banner, which the pack does not read, though the request does not name it.",
+      "section": "configure_zone_pack",
+      "op": "answer",
+      "input": {
+        "zone": {
+          "name": "Example Zone",
+          "software": {
+            "name": "example-server",
+            "version": "1.3.0"
+          },
+          "players": 4,
+          "arenas": [
+            {
+              "name": "0",
+              "live": true,
+              "players": 3,
+              "public": true,
+              "regions": [
+                "goal_a"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "duel",
+              "live": true,
+              "players": 1,
+              "regions": [
+                "goal_a",
+                "goal_b"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "pub",
+              "live": false,
+              "players": 0,
+              "regions": [
+                "goal_a"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            }
+          ]
+        },
+        "scopes": [
+          "read",
+          "features"
+        ],
+        "bindings": {
+          "b_sys": "Zone Sysop",
+          "b_admin": "Zone Admin",
+          "b_owner": "Duel Owner",
+          "b_none": "Some Player"
+        },
+        "groups": {
+          "zone sysop": {
+            "global": [
+              "zonelink_zone",
+              "zonelink_features"
+            ],
+            "arenas": {}
+          },
+          "zone admin": {
+            "global": [
+              "zonelink_zone"
+            ],
+            "arenas": {}
+          },
+          "duel owner": {
+            "global": [],
+            "arenas": {
+              "duel": [
+                "zonelink_arena",
+                "zonelink_features"
+              ]
+            }
+          }
+        },
+        "server": {
+          "server_api": "0.4.2",
+          "capabilities": {
+            "ledger": 1,
+            "voice": 1
+          }
+        },
+        "keys": [
+          "b35975e6bf4132db218df12e1f400b0fc4a522f281876a26b0ace680051da6be"
+        ],
+        "installed": [],
+        "modules": {},
+        "zone_packs": {
+          "required": [
+            "example.zone-hud 1.0.0"
+          ],
+          "optional": [
+            "example.owner-skin 1.0.0"
+          ]
+        },
+        "zone_pack_files": {
+          "example.zone-hud 1.0.0": {
+            "archive_file": "zone-link/example.zone-hud-1.0.0.zip"
+          },
+          "example.owner-skin 1.0.0": {
+            "archive_file": "zone-link/example.owner-skin-1.0.0.zip"
+          }
+        },
+        "zone_pack_settings": {
+          "example.zone-hud": {
+            "zone": {
+              "look.credits": "top_right",
+              "look.banner": "neon"
+            },
+            "duel": {
+              "look.notices": "0"
+            }
+          }
+        },
+        "request": {
+          "type": "req",
+          "id": "r1",
+          "op": "configure_zone_pack",
+          "binding": "b_sys",
+          "args": {
+            "pack_id": "example.zone-hud",
+            "target": "zone",
+            "settings": {
+              "look.notices": "1"
+            },
+            "preview": true
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "frames": [
+            {
+              "type": "res",
+              "id": "r1",
+              "ok": {
+                "changes": [
+                  {
+                    "key": "look.banner",
+                    "old": "neon",
+                    "new": null
+                  },
+                  {
+                    "key": "look.notices",
+                    "old": null,
+                    "new": "1"
+                  }
+                ]
+              }
+            }
+          ],
+          "after": {
+            "features": [],
+            "blocked": false,
+            "audit": [],
+            "zone_packs": [
+              {
+                "pack_id": "example.owner-skin",
+                "version": "1.0.0",
+                "sha256": "ddf942eee975be78d635b4094228cabb51d8ac77e9f69e551626d3d30e62acb4",
+                "required": false,
+                "settings": {}
+              },
+              {
+                "pack_id": "example.zone-hud",
+                "version": "1.0.0",
+                "sha256": "7dc8ba88ee32a0dd909de1f47401e05f6ab4de0465e958b66a130ecf61715b7d",
+                "required": true,
+                "settings": {
+                  "duel": {
+                    "look.notices": "0"
+                  },
+                  "zone": {
+                    "look.credits": "top_right"
+                  }
+                },
+                "look": {
+                  "settings": [
+                    {
+                      "key": "credits",
+                      "type": "choice",
+                      "name": "Credits line",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "choices": [
+                        {
+                          "id": "radar",
+                          "name": "Above the radar"
+                        },
+                        {
+                          "id": "top_right",
+                          "name": "Top right"
+                        },
+                        {
+                          "id": "hidden",
+                          "name": "Hidden"
+                        }
+                      ],
+                      "default": "radar"
+                    },
+                    {
+                      "key": "notices",
+                      "type": "bool",
+                      "name": "Trade notices",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "default": true
+                    },
+                    {
+                      "key": "notice_secs",
+                      "type": "int",
+                      "name": "Notice time",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": {
+                        "key": "notices",
+                        "equals": true
+                      },
+                      "min": 1,
+                      "max": 10,
+                      "step": 1,
+                      "unit": "s",
+                      "default": 4
+                    },
+                    {
+                      "key": "accent",
+                      "type": "color",
+                      "name": "Accent",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "palette": null,
+                      "default": "#46E0EE"
+                    },
+                    {
+                      "key": "panel",
+                      "type": "anchor",
+                      "name": "Notice panel",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "default": {
+                        "anchor": "tr",
+                        "dx": 0,
+                        "dy": 0
+                      }
+                    }
+                  ],
+                  "variants": []
+                }
+              }
+            ],
+            "stores": {
+              "0": {
+                "example.zone-hud": {
+                  "look.credits": "top_right"
+                }
+              },
+              "duel": {
+                "example.zone-hud": {
+                  "look.credits": "top_right",
+                  "look.notices": "0"
+                }
+              },
+              "pub": {
+                "example.zone-hud": {
+                  "look.credits": "top_right"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "zone-packs-preview-bad",
+      "description": "A preview checks as a write does: an invalid value is bad_settings at checking, and nothing is logged.",
       "section": "configure_zone_pack",
       "op": "answer",
       "input": {
@@ -1157,9 +3236,9 @@
             "pack_id": "example.zone-hud",
             "target": "duel",
             "settings": {
-              "look.Notice_Secs": "7",
-              "look.notices": null
-            }
+              "look.panel": "middle"
+            },
+            "preview": true
           }
         }
       },
@@ -1169,122 +3248,25 @@
             {
               "type": "res",
               "id": "r1",
-              "ok": {
-                "changes": [
+              "error": {
+                "code": "bad_settings",
+                "message": "",
+                "stage": "checking",
+                "rolled_back": false,
+                "settings": [
                   {
-                    "key": "look.Notice_Secs",
-                    "old": null,
-                    "new": "7"
-                  },
-                  {
-                    "key": "look.notices",
-                    "old": "0",
-                    "new": null
+                    "arena": "duel",
+                    "key": "look.panel",
+                    "problem": "invalid"
                   }
-                ],
-                "pack": {
-                  "pack_id": "example.zone-hud",
-                  "version": "1.0.0",
-                  "sha256": "a5b88a97488f3f1b11dfb41320e5d8b1b1f3d07d0b85ef428b14096a41be07d8",
-                  "required": true,
-                  "settings": {
-                    "duel": {
-                      "look.Notice_Secs": "7"
-                    },
-                    "zone": {
-                      "look.credits": "top_right"
-                    }
-                  },
-                  "look": {
-                    "variants": [],
-                    "settings": [
-                      {
-                        "key": "credits",
-                        "type": "choice",
-                        "name": "Credits line",
-                        "group": "HUD",
-                        "help": null,
-                        "player": false,
-                        "per_team": null,
-                        "choices": [
-                          {
-                            "id": "radar",
-                            "name": "Above the radar"
-                          },
-                          {
-                            "id": "top_right",
-                            "name": "Top right"
-                          },
-                          {
-                            "id": "hidden",
-                            "name": "Hidden"
-                          }
-                        ],
-                        "default": "radar",
-                        "show_if": null
-                      },
-                      {
-                        "key": "notices",
-                        "type": "bool",
-                        "name": "Trade notices",
-                        "group": "HUD",
-                        "help": null,
-                        "player": false,
-                        "per_team": null,
-                        "default": true,
-                        "show_if": null
-                      },
-                      {
-                        "key": "notice_secs",
-                        "type": "int",
-                        "name": "Notice time",
-                        "group": "HUD",
-                        "help": null,
-                        "player": false,
-                        "per_team": null,
-                        "min": 1,
-                        "max": 10,
-                        "step": 1,
-                        "unit": "s",
-                        "default": 4,
-                        "show_if": {
-                          "key": "notices",
-                          "equals": true
-                        }
-                      },
-                      {
-                        "key": "accent",
-                        "type": "color",
-                        "name": "Accent",
-                        "group": "HUD",
-                        "help": null,
-                        "player": false,
-                        "per_team": null,
-                        "palette": null,
-                        "default": "#46E0EE",
-                        "show_if": null
-                      }
-                    ]
-                  }
-                }
+                ]
               }
             }
           ],
           "after": {
             "features": [],
             "blocked": false,
-            "audit": [
-              {
-                "binding": "b_sys",
-                "name": "zone sysop",
-                "op": "configure_zone_pack",
-                "id": "example.zone-hud",
-                "from": "1.0.0",
-                "to": "1.0.0",
-                "sha256": "a5b88a97488f3f1b11dfb41320e5d8b1b1f3d07d0b85ef428b14096a41be07d8",
-                "result": "done"
-              }
-            ],
+            "audit": [],
             "zone_packs": [
               {
                 "pack_id": "example.owner-skin",
@@ -1296,18 +3278,17 @@
               {
                 "pack_id": "example.zone-hud",
                 "version": "1.0.0",
-                "sha256": "a5b88a97488f3f1b11dfb41320e5d8b1b1f3d07d0b85ef428b14096a41be07d8",
+                "sha256": "7dc8ba88ee32a0dd909de1f47401e05f6ab4de0465e958b66a130ecf61715b7d",
                 "required": true,
                 "settings": {
                   "duel": {
-                    "look.Notice_Secs": "7"
+                    "look.notices": "0"
                   },
                   "zone": {
                     "look.credits": "top_right"
                   }
                 },
                 "look": {
-                  "variants": [],
                   "settings": [
                     {
                       "key": "credits",
@@ -1317,6 +3298,7 @@
                       "help": null,
                       "player": false,
                       "per_team": null,
+                      "show_if": null,
                       "choices": [
                         {
                           "id": "radar",
@@ -1331,8 +3313,7 @@
                           "name": "Hidden"
                         }
                       ],
-                      "default": "radar",
-                      "show_if": null
+                      "default": "radar"
                     },
                     {
                       "key": "notices",
@@ -1342,8 +3323,8 @@
                       "help": null,
                       "player": false,
                       "per_team": null,
-                      "default": true,
-                      "show_if": null
+                      "show_if": null,
+                      "default": true
                     },
                     {
                       "key": "notice_secs",
@@ -1353,15 +3334,15 @@
                       "help": null,
                       "player": false,
                       "per_team": null,
+                      "show_if": {
+                        "key": "notices",
+                        "equals": true
+                      },
                       "min": 1,
                       "max": 10,
                       "step": 1,
                       "unit": "s",
-                      "default": 4,
-                      "show_if": {
-                        "key": "notices",
-                        "equals": true
-                      }
+                      "default": 4
                     },
                     {
                       "key": "accent",
@@ -1371,11 +3352,27 @@
                       "help": null,
                       "player": false,
                       "per_team": null,
+                      "show_if": null,
                       "palette": null,
-                      "default": "#46E0EE",
-                      "show_if": null
+                      "default": "#46E0EE"
+                    },
+                    {
+                      "key": "panel",
+                      "type": "anchor",
+                      "name": "Notice panel",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "default": {
+                        "anchor": "tr",
+                        "dx": 0,
+                        "dy": 0
+                      }
                     }
-                  ]
+                  ],
+                  "variants": []
                 }
               }
             ],
@@ -1388,7 +3385,307 @@
               "duel": {
                 "example.zone-hud": {
                   "look.credits": "top_right",
-                  "look.notice_secs": "7"
+                  "look.notices": "0"
+                }
+              },
+              "pub": {
+                "example.zone-hud": {
+                  "look.credits": "top_right"
+                }
+              }
+            }
+          }
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "zone-packs-preview-blocked",
+      "description": "A preview changes nothing, so a blocked zone still answers it.",
+      "section": "configure_zone_pack",
+      "op": "answer",
+      "input": {
+        "zone": {
+          "name": "Example Zone",
+          "software": {
+            "name": "example-server",
+            "version": "1.3.0"
+          },
+          "players": 4,
+          "arenas": [
+            {
+              "name": "0",
+              "live": true,
+              "players": 3,
+              "public": true,
+              "regions": [
+                "goal_a"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "duel",
+              "live": true,
+              "players": 1,
+              "regions": [
+                "goal_a",
+                "goal_b"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "pub",
+              "live": false,
+              "players": 0,
+              "regions": [
+                "goal_a"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            }
+          ]
+        },
+        "scopes": [
+          "read",
+          "features"
+        ],
+        "bindings": {
+          "b_sys": "Zone Sysop",
+          "b_admin": "Zone Admin",
+          "b_owner": "Duel Owner",
+          "b_none": "Some Player"
+        },
+        "groups": {
+          "zone sysop": {
+            "global": [
+              "zonelink_zone",
+              "zonelink_features"
+            ],
+            "arenas": {}
+          },
+          "zone admin": {
+            "global": [
+              "zonelink_zone"
+            ],
+            "arenas": {}
+          },
+          "duel owner": {
+            "global": [],
+            "arenas": {
+              "duel": [
+                "zonelink_arena",
+                "zonelink_features"
+              ]
+            }
+          }
+        },
+        "server": {
+          "server_api": "0.4.2",
+          "capabilities": {
+            "ledger": 1,
+            "voice": 1
+          }
+        },
+        "keys": [
+          "b35975e6bf4132db218df12e1f400b0fc4a522f281876a26b0ace680051da6be"
+        ],
+        "installed": [],
+        "modules": {},
+        "zone_packs": {
+          "required": [
+            "example.zone-hud 1.0.0"
+          ],
+          "optional": [
+            "example.owner-skin 1.0.0"
+          ]
+        },
+        "zone_pack_files": {
+          "example.zone-hud 1.0.0": {
+            "archive_file": "zone-link/example.zone-hud-1.0.0.zip"
+          },
+          "example.owner-skin 1.0.0": {
+            "archive_file": "zone-link/example.owner-skin-1.0.0.zip"
+          }
+        },
+        "zone_pack_settings": {
+          "example.zone-hud": {
+            "zone": {
+              "look.credits": "top_right",
+              "look.banner": "neon"
+            },
+            "duel": {
+              "look.notices": "0"
+            }
+          }
+        },
+        "request": {
+          "type": "req",
+          "id": "r1",
+          "op": "configure_zone_pack",
+          "binding": "b_sys",
+          "args": {
+            "pack_id": "example.zone-hud",
+            "target": "zone",
+            "settings": {
+              "look.notices": "1"
+            },
+            "preview": true
+          }
+        },
+        "blocked": true
+      },
+      "expect": {
+        "ok": {
+          "frames": [
+            {
+              "type": "res",
+              "id": "r1",
+              "ok": {
+                "changes": [
+                  {
+                    "key": "look.banner",
+                    "old": "neon",
+                    "new": null
+                  },
+                  {
+                    "key": "look.notices",
+                    "old": null,
+                    "new": "1"
+                  }
+                ]
+              }
+            }
+          ],
+          "after": {
+            "features": [],
+            "blocked": true,
+            "audit": [],
+            "zone_packs": [
+              {
+                "pack_id": "example.owner-skin",
+                "version": "1.0.0",
+                "sha256": "ddf942eee975be78d635b4094228cabb51d8ac77e9f69e551626d3d30e62acb4",
+                "required": false,
+                "settings": {}
+              },
+              {
+                "pack_id": "example.zone-hud",
+                "version": "1.0.0",
+                "sha256": "7dc8ba88ee32a0dd909de1f47401e05f6ab4de0465e958b66a130ecf61715b7d",
+                "required": true,
+                "settings": {
+                  "duel": {
+                    "look.notices": "0"
+                  },
+                  "zone": {
+                    "look.credits": "top_right"
+                  }
+                },
+                "look": {
+                  "settings": [
+                    {
+                      "key": "credits",
+                      "type": "choice",
+                      "name": "Credits line",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "choices": [
+                        {
+                          "id": "radar",
+                          "name": "Above the radar"
+                        },
+                        {
+                          "id": "top_right",
+                          "name": "Top right"
+                        },
+                        {
+                          "id": "hidden",
+                          "name": "Hidden"
+                        }
+                      ],
+                      "default": "radar"
+                    },
+                    {
+                      "key": "notices",
+                      "type": "bool",
+                      "name": "Trade notices",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "default": true
+                    },
+                    {
+                      "key": "notice_secs",
+                      "type": "int",
+                      "name": "Notice time",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": {
+                        "key": "notices",
+                        "equals": true
+                      },
+                      "min": 1,
+                      "max": 10,
+                      "step": 1,
+                      "unit": "s",
+                      "default": 4
+                    },
+                    {
+                      "key": "accent",
+                      "type": "color",
+                      "name": "Accent",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "palette": null,
+                      "default": "#46E0EE"
+                    },
+                    {
+                      "key": "panel",
+                      "type": "anchor",
+                      "name": "Notice panel",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "default": {
+                        "anchor": "tr",
+                        "dx": 0,
+                        "dy": 0
+                      }
+                    }
+                  ],
+                  "variants": []
+                }
+              }
+            ],
+            "stores": {
+              "0": {
+                "example.zone-hud": {
+                  "look.credits": "top_right"
+                }
+              },
+              "duel": {
+                "example.zone-hud": {
+                  "look.credits": "top_right",
+                  "look.notices": "0"
                 }
               },
               "pub": {
@@ -1403,7 +3700,7 @@
     },
     {
       "id": "zone-packs-bad-settings",
-      "description": "Unknown keys come first in byte order (a look. key the pack lacks, and a key outside look.), then each invalid value in the pack's [[setting]] order, each with arena duel: a choice it does not offer, an int over its max, a colour not in #RRGGBB. Nothing changes; the refusal is logged.",
+      "description": "Unknown keys come first in byte order, with arena null (a look. key the pack lacks, and a key outside look.), then each invalid value in the pack's [[setting]] order with arena duel: a choice it does not offer, an int over its max, a colour not in #RRGGBB. Nothing changes; the refusal is logged.",
       "section": "configure_zone_pack",
       "op": "answer",
       "input": {
@@ -1556,12 +3853,12 @@
                 "rolled_back": false,
                 "settings": [
                   {
-                    "arena": "duel",
+                    "arena": null,
                     "key": "look.nope",
                     "problem": "unknown"
                   },
                   {
-                    "arena": "duel",
+                    "arena": null,
                     "key": "speed",
                     "problem": "unknown"
                   },
@@ -1595,7 +3892,7 @@
                 "id": "example.zone-hud",
                 "from": "1.0.0",
                 "to": "1.0.0",
-                "sha256": "a5b88a97488f3f1b11dfb41320e5d8b1b1f3d07d0b85ef428b14096a41be07d8",
+                "sha256": "7dc8ba88ee32a0dd909de1f47401e05f6ab4de0465e958b66a130ecf61715b7d",
                 "result": "bad_settings"
               }
             ],
@@ -1610,7 +3907,7 @@
               {
                 "pack_id": "example.zone-hud",
                 "version": "1.0.0",
-                "sha256": "a5b88a97488f3f1b11dfb41320e5d8b1b1f3d07d0b85ef428b14096a41be07d8",
+                "sha256": "7dc8ba88ee32a0dd909de1f47401e05f6ab4de0465e958b66a130ecf61715b7d",
                 "required": true,
                 "settings": {
                   "duel": {
@@ -1621,7 +3918,6 @@
                   }
                 },
                 "look": {
-                  "variants": [],
                   "settings": [
                     {
                       "key": "credits",
@@ -1631,6 +3927,7 @@
                       "help": null,
                       "player": false,
                       "per_team": null,
+                      "show_if": null,
                       "choices": [
                         {
                           "id": "radar",
@@ -1645,8 +3942,7 @@
                           "name": "Hidden"
                         }
                       ],
-                      "default": "radar",
-                      "show_if": null
+                      "default": "radar"
                     },
                     {
                       "key": "notices",
@@ -1656,8 +3952,8 @@
                       "help": null,
                       "player": false,
                       "per_team": null,
-                      "default": true,
-                      "show_if": null
+                      "show_if": null,
+                      "default": true
                     },
                     {
                       "key": "notice_secs",
@@ -1667,15 +3963,15 @@
                       "help": null,
                       "player": false,
                       "per_team": null,
+                      "show_if": {
+                        "key": "notices",
+                        "equals": true
+                      },
                       "min": 1,
                       "max": 10,
                       "step": 1,
                       "unit": "s",
-                      "default": 4,
-                      "show_if": {
-                        "key": "notices",
-                        "equals": true
-                      }
+                      "default": 4
                     },
                     {
                       "key": "accent",
@@ -1685,11 +3981,27 @@
                       "help": null,
                       "player": false,
                       "per_team": null,
+                      "show_if": null,
                       "palette": null,
-                      "default": "#46E0EE",
-                      "show_if": null
+                      "default": "#46E0EE"
+                    },
+                    {
+                      "key": "panel",
+                      "type": "anchor",
+                      "name": "Notice panel",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "default": {
+                        "anchor": "tr",
+                        "dx": 0,
+                        "dy": 0
+                      }
                     }
-                  ]
+                  ],
+                  "variants": []
                 }
               }
             ],
@@ -1720,7 +4032,7 @@
     },
     {
       "id": "zone-packs-no-look",
-      "description": "A pack without a look takes no values: every key is unknown, with arena null for the zone target.",
+      "description": "A pack without a look takes no values: every key is unknown.",
       "section": "configure_zone_pack",
       "op": "answer",
       "input": {
@@ -1903,7 +4215,7 @@
               {
                 "pack_id": "example.zone-hud",
                 "version": "1.0.0",
-                "sha256": "a5b88a97488f3f1b11dfb41320e5d8b1b1f3d07d0b85ef428b14096a41be07d8",
+                "sha256": "7dc8ba88ee32a0dd909de1f47401e05f6ab4de0465e958b66a130ecf61715b7d",
                 "required": true,
                 "settings": {
                   "duel": {
@@ -1914,7 +4226,6 @@
                   }
                 },
                 "look": {
-                  "variants": [],
                   "settings": [
                     {
                       "key": "credits",
@@ -1924,6 +4235,7 @@
                       "help": null,
                       "player": false,
                       "per_team": null,
+                      "show_if": null,
                       "choices": [
                         {
                           "id": "radar",
@@ -1938,8 +4250,7 @@
                           "name": "Hidden"
                         }
                       ],
-                      "default": "radar",
-                      "show_if": null
+                      "default": "radar"
                     },
                     {
                       "key": "notices",
@@ -1949,8 +4260,8 @@
                       "help": null,
                       "player": false,
                       "per_team": null,
-                      "default": true,
-                      "show_if": null
+                      "show_if": null,
+                      "default": true
                     },
                     {
                       "key": "notice_secs",
@@ -1960,15 +4271,15 @@
                       "help": null,
                       "player": false,
                       "per_team": null,
+                      "show_if": {
+                        "key": "notices",
+                        "equals": true
+                      },
                       "min": 1,
                       "max": 10,
                       "step": 1,
                       "unit": "s",
-                      "default": 4,
-                      "show_if": {
-                        "key": "notices",
-                        "equals": true
-                      }
+                      "default": 4
                     },
                     {
                       "key": "accent",
@@ -1978,11 +4289,27 @@
                       "help": null,
                       "player": false,
                       "per_team": null,
+                      "show_if": null,
                       "palette": null,
-                      "default": "#46E0EE",
-                      "show_if": null
+                      "default": "#46E0EE"
+                    },
+                    {
+                      "key": "panel",
+                      "type": "anchor",
+                      "name": "Notice panel",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "default": {
+                        "anchor": "tr",
+                        "dx": 0,
+                        "dy": 0
+                      }
                     }
-                  ]
+                  ],
+                  "variants": []
                 }
               }
             ],
@@ -1999,6 +4326,1001 @@
                 }
               },
               "pub": {
+                "example.zone-hud": {
+                  "look.credits": "top_right"
+                }
+              }
+            }
+          }
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "zone-packs-feature-pack-list",
+      "description": "example.look-hud is on the zone's list and is also the installed feature's pack at that version: it is the feature's, so list_zone_packs leaves it out, and its kept zone pack value is not written; the store has the feature's look.banner.",
+      "section": "zone-packs",
+      "op": "answer",
+      "input": {
+        "zone": {
+          "name": "Example Zone",
+          "software": {
+            "name": "example-server",
+            "version": "1.3.0"
+          },
+          "players": 4,
+          "arenas": [
+            {
+              "name": "0",
+              "live": true,
+              "players": 3,
+              "public": true,
+              "regions": [
+                "goal_a"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "duel",
+              "live": true,
+              "players": 1,
+              "regions": [
+                "goal_a",
+                "goal_b"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "pub",
+              "live": false,
+              "players": 0,
+              "regions": [
+                "goal_a"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            }
+          ]
+        },
+        "scopes": [
+          "read",
+          "features"
+        ],
+        "bindings": {
+          "b_sys": "Zone Sysop",
+          "b_admin": "Zone Admin",
+          "b_owner": "Duel Owner",
+          "b_none": "Some Player"
+        },
+        "groups": {
+          "zone sysop": {
+            "global": [
+              "zonelink_zone",
+              "zonelink_features"
+            ],
+            "arenas": {}
+          },
+          "zone admin": {
+            "global": [
+              "zonelink_zone"
+            ],
+            "arenas": {}
+          },
+          "duel owner": {
+            "global": [],
+            "arenas": {
+              "duel": [
+                "zonelink_arena",
+                "zonelink_features"
+              ]
+            }
+          }
+        },
+        "server": {
+          "server_api": "0.4.2",
+          "capabilities": {
+            "ledger": 1,
+            "voice": 1
+          }
+        },
+        "keys": [
+          "b35975e6bf4132db218df12e1f400b0fc4a522f281876a26b0ace680051da6be"
+        ],
+        "installed": [
+          {
+            "bundle_file": "zone-link/look-race-1.0.0.feature.zip",
+            "scope": "zone",
+            "arenas": [],
+            "pack_required": false,
+            "settings": {
+              "zone": {
+                "look.banner": "neon"
+              }
+            }
+          }
+        ],
+        "modules": {},
+        "zone_packs": {
+          "required": [
+            "example.zone-hud 1.0.0"
+          ],
+          "optional": [
+            "example.look-hud 1.0.0"
+          ]
+        },
+        "zone_pack_files": {
+          "example.zone-hud 1.0.0": {
+            "archive_file": "zone-link/example.zone-hud-1.0.0.zip"
+          },
+          "example.look-hud 1.0.0": {
+            "archive_file": "zone-link/example.look-hud-1.0.0.zip"
+          }
+        },
+        "zone_pack_settings": {
+          "example.zone-hud": {
+            "zone": {
+              "look.credits": "top_right",
+              "look.banner": "neon"
+            },
+            "duel": {
+              "look.notices": "0"
+            }
+          },
+          "example.look-hud": {
+            "zone": {
+              "look.banner": "classic"
+            }
+          }
+        },
+        "request": {
+          "type": "req",
+          "id": "r1",
+          "op": "list_zone_packs",
+          "binding": "b_sys",
+          "args": {}
+        }
+      },
+      "expect": {
+        "ok": {
+          "frames": [
+            {
+              "type": "res",
+              "id": "r1",
+              "ok": {
+                "packs": [
+                  {
+                    "pack_id": "example.zone-hud",
+                    "version": "1.0.0",
+                    "sha256": "7dc8ba88ee32a0dd909de1f47401e05f6ab4de0465e958b66a130ecf61715b7d",
+                    "required": true,
+                    "settings": {
+                      "duel": {
+                        "look.notices": "0"
+                      },
+                      "zone": {
+                        "look.credits": "top_right"
+                      }
+                    },
+                    "look": {
+                      "settings": [
+                        {
+                          "key": "credits",
+                          "type": "choice",
+                          "name": "Credits line",
+                          "group": "HUD",
+                          "help": null,
+                          "player": false,
+                          "per_team": null,
+                          "show_if": null,
+                          "choices": [
+                            {
+                              "id": "radar",
+                              "name": "Above the radar"
+                            },
+                            {
+                              "id": "top_right",
+                              "name": "Top right"
+                            },
+                            {
+                              "id": "hidden",
+                              "name": "Hidden"
+                            }
+                          ],
+                          "default": "radar"
+                        },
+                        {
+                          "key": "notices",
+                          "type": "bool",
+                          "name": "Trade notices",
+                          "group": "HUD",
+                          "help": null,
+                          "player": false,
+                          "per_team": null,
+                          "show_if": null,
+                          "default": true
+                        },
+                        {
+                          "key": "notice_secs",
+                          "type": "int",
+                          "name": "Notice time",
+                          "group": "HUD",
+                          "help": null,
+                          "player": false,
+                          "per_team": null,
+                          "show_if": {
+                            "key": "notices",
+                            "equals": true
+                          },
+                          "min": 1,
+                          "max": 10,
+                          "step": 1,
+                          "unit": "s",
+                          "default": 4
+                        },
+                        {
+                          "key": "accent",
+                          "type": "color",
+                          "name": "Accent",
+                          "group": "HUD",
+                          "help": null,
+                          "player": false,
+                          "per_team": null,
+                          "show_if": null,
+                          "palette": null,
+                          "default": "#46E0EE"
+                        },
+                        {
+                          "key": "panel",
+                          "type": "anchor",
+                          "name": "Notice panel",
+                          "group": "HUD",
+                          "help": null,
+                          "player": false,
+                          "per_team": null,
+                          "show_if": null,
+                          "default": {
+                            "anchor": "tr",
+                            "dx": 0,
+                            "dy": 0
+                          }
+                        }
+                      ],
+                      "variants": []
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "after": {
+            "features": [
+              {
+                "id": "example.look-race",
+                "version": "1.0.0",
+                "sha256": "1b9d0c6196e572a0a04b1fbe843ff5b1bbee263f235a91c44783b0b362e655b9",
+                "name": "Look race",
+                "module": null,
+                "pack": {
+                  "id": "example.look-hud",
+                  "version": "1.0.0",
+                  "sha256": "80e283480f33a570ff10baf4c6ea977ba374cb425ba5f658bd88fd91078bbf1a",
+                  "required": false
+                },
+                "scope": "zone",
+                "arenas": [],
+                "uses": {
+                  "ledger": null,
+                  "store": "none",
+                  "scope": [
+                    "zone",
+                    "arena"
+                  ]
+                },
+                "settings": {
+                  "zone": {
+                    "look.banner": "neon"
+                  }
+                },
+                "status": [
+                  {
+                    "arena": "0",
+                    "state": "running",
+                    "error": null
+                  },
+                  {
+                    "arena": "duel",
+                    "state": "running",
+                    "error": null
+                  },
+                  {
+                    "arena": "pub",
+                    "state": "stopped",
+                    "error": null
+                  }
+                ],
+                "look": {
+                  "settings": [
+                    {
+                      "key": "team_colors",
+                      "type": "color",
+                      "name": "Team colours",
+                      "group": null,
+                      "help": null,
+                      "player": true,
+                      "per_team": 2,
+                      "palette": null,
+                      "default": [
+                        "#F5D04A",
+                        "#4AA8F5"
+                      ],
+                      "show_if": null
+                    },
+                    {
+                      "key": "banner",
+                      "type": "variant",
+                      "name": "Banner style",
+                      "group": null,
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "from": "banner",
+                      "default": "classic",
+                      "show_if": null
+                    },
+                    {
+                      "key": "capture_text",
+                      "type": "text",
+                      "name": "Capture text",
+                      "group": null,
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "max": 32,
+                      "tokens": [
+                        "team"
+                      ],
+                      "default": "{team} CAPTURES!",
+                      "show_if": null
+                    },
+                    {
+                      "key": "mode",
+                      "type": "choice",
+                      "name": "Score display",
+                      "group": null,
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "choices": [
+                        {
+                          "id": "bar",
+                          "name": "Bar"
+                        },
+                        {
+                          "id": "digits",
+                          "name": "Digits"
+                        }
+                      ],
+                      "default": "bar",
+                      "show_if": null
+                    },
+                    {
+                      "key": "panel_scale",
+                      "type": "scale",
+                      "name": "Panel size",
+                      "group": null,
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "min": 0.5,
+                      "max": 1.5,
+                      "default": 1.0,
+                      "show_if": null
+                    }
+                  ],
+                  "variants": [
+                    {
+                      "set": "banner",
+                      "id": "classic",
+                      "name": "Classic",
+                      "description": null,
+                      "dir": "assets/banners/classic",
+                      "preview": null
+                    },
+                    {
+                      "set": "banner",
+                      "id": "neon",
+                      "name": "Neon",
+                      "description": null,
+                      "dir": "assets/banners/neon",
+                      "preview": null
+                    }
+                  ]
+                }
+              }
+            ],
+            "blocked": false,
+            "audit": [],
+            "zone_packs": [
+              {
+                "pack_id": "example.zone-hud",
+                "version": "1.0.0",
+                "sha256": "7dc8ba88ee32a0dd909de1f47401e05f6ab4de0465e958b66a130ecf61715b7d",
+                "required": true,
+                "settings": {
+                  "duel": {
+                    "look.notices": "0"
+                  },
+                  "zone": {
+                    "look.credits": "top_right"
+                  }
+                },
+                "look": {
+                  "settings": [
+                    {
+                      "key": "credits",
+                      "type": "choice",
+                      "name": "Credits line",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "choices": [
+                        {
+                          "id": "radar",
+                          "name": "Above the radar"
+                        },
+                        {
+                          "id": "top_right",
+                          "name": "Top right"
+                        },
+                        {
+                          "id": "hidden",
+                          "name": "Hidden"
+                        }
+                      ],
+                      "default": "radar"
+                    },
+                    {
+                      "key": "notices",
+                      "type": "bool",
+                      "name": "Trade notices",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "default": true
+                    },
+                    {
+                      "key": "notice_secs",
+                      "type": "int",
+                      "name": "Notice time",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": {
+                        "key": "notices",
+                        "equals": true
+                      },
+                      "min": 1,
+                      "max": 10,
+                      "step": 1,
+                      "unit": "s",
+                      "default": 4
+                    },
+                    {
+                      "key": "accent",
+                      "type": "color",
+                      "name": "Accent",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "palette": null,
+                      "default": "#46E0EE"
+                    },
+                    {
+                      "key": "panel",
+                      "type": "anchor",
+                      "name": "Notice panel",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "default": {
+                        "anchor": "tr",
+                        "dx": 0,
+                        "dy": 0
+                      }
+                    }
+                  ],
+                  "variants": []
+                }
+              }
+            ],
+            "stores": {
+              "0": {
+                "example.look-hud": {
+                  "look.banner": "neon"
+                },
+                "example.zone-hud": {
+                  "look.credits": "top_right"
+                }
+              },
+              "duel": {
+                "example.look-hud": {
+                  "look.banner": "neon"
+                },
+                "example.zone-hud": {
+                  "look.credits": "top_right",
+                  "look.notices": "0"
+                }
+              },
+              "pub": {
+                "example.look-hud": {
+                  "look.banner": "neon"
+                },
+                "example.zone-hud": {
+                  "look.credits": "top_right"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "zone-packs-feature-pack-configure",
+      "description": "configure_zone_pack refuses a pack an installed feature has: no_such_pack. Its look is set through configure_feature.",
+      "section": "zone-packs",
+      "op": "answer",
+      "input": {
+        "zone": {
+          "name": "Example Zone",
+          "software": {
+            "name": "example-server",
+            "version": "1.3.0"
+          },
+          "players": 4,
+          "arenas": [
+            {
+              "name": "0",
+              "live": true,
+              "players": 3,
+              "public": true,
+              "regions": [
+                "goal_a"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "duel",
+              "live": true,
+              "players": 1,
+              "regions": [
+                "goal_a",
+                "goal_b"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "pub",
+              "live": false,
+              "players": 0,
+              "regions": [
+                "goal_a"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            }
+          ]
+        },
+        "scopes": [
+          "read",
+          "features"
+        ],
+        "bindings": {
+          "b_sys": "Zone Sysop",
+          "b_admin": "Zone Admin",
+          "b_owner": "Duel Owner",
+          "b_none": "Some Player"
+        },
+        "groups": {
+          "zone sysop": {
+            "global": [
+              "zonelink_zone",
+              "zonelink_features"
+            ],
+            "arenas": {}
+          },
+          "zone admin": {
+            "global": [
+              "zonelink_zone"
+            ],
+            "arenas": {}
+          },
+          "duel owner": {
+            "global": [],
+            "arenas": {
+              "duel": [
+                "zonelink_arena",
+                "zonelink_features"
+              ]
+            }
+          }
+        },
+        "server": {
+          "server_api": "0.4.2",
+          "capabilities": {
+            "ledger": 1,
+            "voice": 1
+          }
+        },
+        "keys": [
+          "b35975e6bf4132db218df12e1f400b0fc4a522f281876a26b0ace680051da6be"
+        ],
+        "installed": [
+          {
+            "bundle_file": "zone-link/look-race-1.0.0.feature.zip",
+            "scope": "zone",
+            "arenas": [],
+            "pack_required": false,
+            "settings": {
+              "zone": {
+                "look.banner": "neon"
+              }
+            }
+          }
+        ],
+        "modules": {},
+        "zone_packs": {
+          "required": [
+            "example.zone-hud 1.0.0"
+          ],
+          "optional": [
+            "example.look-hud 1.0.0"
+          ]
+        },
+        "zone_pack_files": {
+          "example.zone-hud 1.0.0": {
+            "archive_file": "zone-link/example.zone-hud-1.0.0.zip"
+          },
+          "example.look-hud 1.0.0": {
+            "archive_file": "zone-link/example.look-hud-1.0.0.zip"
+          }
+        },
+        "zone_pack_settings": {
+          "example.zone-hud": {
+            "zone": {
+              "look.credits": "top_right",
+              "look.banner": "neon"
+            },
+            "duel": {
+              "look.notices": "0"
+            }
+          },
+          "example.look-hud": {
+            "zone": {
+              "look.banner": "classic"
+            }
+          }
+        },
+        "request": {
+          "type": "req",
+          "id": "r1",
+          "op": "configure_zone_pack",
+          "binding": "b_sys",
+          "args": {
+            "pack_id": "example.look-hud",
+            "target": "zone",
+            "settings": {
+              "look.banner": "classic"
+            }
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "frames": [
+            {
+              "type": "res",
+              "id": "r1",
+              "error": {
+                "code": "no_such_pack",
+                "message": "",
+                "stage": null,
+                "rolled_back": false
+              }
+            }
+          ],
+          "after": {
+            "features": [
+              {
+                "id": "example.look-race",
+                "version": "1.0.0",
+                "sha256": "1b9d0c6196e572a0a04b1fbe843ff5b1bbee263f235a91c44783b0b362e655b9",
+                "name": "Look race",
+                "module": null,
+                "pack": {
+                  "id": "example.look-hud",
+                  "version": "1.0.0",
+                  "sha256": "80e283480f33a570ff10baf4c6ea977ba374cb425ba5f658bd88fd91078bbf1a",
+                  "required": false
+                },
+                "scope": "zone",
+                "arenas": [],
+                "uses": {
+                  "ledger": null,
+                  "store": "none",
+                  "scope": [
+                    "zone",
+                    "arena"
+                  ]
+                },
+                "settings": {
+                  "zone": {
+                    "look.banner": "neon"
+                  }
+                },
+                "status": [
+                  {
+                    "arena": "0",
+                    "state": "running",
+                    "error": null
+                  },
+                  {
+                    "arena": "duel",
+                    "state": "running",
+                    "error": null
+                  },
+                  {
+                    "arena": "pub",
+                    "state": "stopped",
+                    "error": null
+                  }
+                ],
+                "look": {
+                  "settings": [
+                    {
+                      "key": "team_colors",
+                      "type": "color",
+                      "name": "Team colours",
+                      "group": null,
+                      "help": null,
+                      "player": true,
+                      "per_team": 2,
+                      "palette": null,
+                      "default": [
+                        "#F5D04A",
+                        "#4AA8F5"
+                      ],
+                      "show_if": null
+                    },
+                    {
+                      "key": "banner",
+                      "type": "variant",
+                      "name": "Banner style",
+                      "group": null,
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "from": "banner",
+                      "default": "classic",
+                      "show_if": null
+                    },
+                    {
+                      "key": "capture_text",
+                      "type": "text",
+                      "name": "Capture text",
+                      "group": null,
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "max": 32,
+                      "tokens": [
+                        "team"
+                      ],
+                      "default": "{team} CAPTURES!",
+                      "show_if": null
+                    },
+                    {
+                      "key": "mode",
+                      "type": "choice",
+                      "name": "Score display",
+                      "group": null,
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "choices": [
+                        {
+                          "id": "bar",
+                          "name": "Bar"
+                        },
+                        {
+                          "id": "digits",
+                          "name": "Digits"
+                        }
+                      ],
+                      "default": "bar",
+                      "show_if": null
+                    },
+                    {
+                      "key": "panel_scale",
+                      "type": "scale",
+                      "name": "Panel size",
+                      "group": null,
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "min": 0.5,
+                      "max": 1.5,
+                      "default": 1.0,
+                      "show_if": null
+                    }
+                  ],
+                  "variants": [
+                    {
+                      "set": "banner",
+                      "id": "classic",
+                      "name": "Classic",
+                      "description": null,
+                      "dir": "assets/banners/classic",
+                      "preview": null
+                    },
+                    {
+                      "set": "banner",
+                      "id": "neon",
+                      "name": "Neon",
+                      "description": null,
+                      "dir": "assets/banners/neon",
+                      "preview": null
+                    }
+                  ]
+                }
+              }
+            ],
+            "blocked": false,
+            "audit": [],
+            "zone_packs": [
+              {
+                "pack_id": "example.zone-hud",
+                "version": "1.0.0",
+                "sha256": "7dc8ba88ee32a0dd909de1f47401e05f6ab4de0465e958b66a130ecf61715b7d",
+                "required": true,
+                "settings": {
+                  "duel": {
+                    "look.notices": "0"
+                  },
+                  "zone": {
+                    "look.credits": "top_right"
+                  }
+                },
+                "look": {
+                  "settings": [
+                    {
+                      "key": "credits",
+                      "type": "choice",
+                      "name": "Credits line",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "choices": [
+                        {
+                          "id": "radar",
+                          "name": "Above the radar"
+                        },
+                        {
+                          "id": "top_right",
+                          "name": "Top right"
+                        },
+                        {
+                          "id": "hidden",
+                          "name": "Hidden"
+                        }
+                      ],
+                      "default": "radar"
+                    },
+                    {
+                      "key": "notices",
+                      "type": "bool",
+                      "name": "Trade notices",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "default": true
+                    },
+                    {
+                      "key": "notice_secs",
+                      "type": "int",
+                      "name": "Notice time",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": {
+                        "key": "notices",
+                        "equals": true
+                      },
+                      "min": 1,
+                      "max": 10,
+                      "step": 1,
+                      "unit": "s",
+                      "default": 4
+                    },
+                    {
+                      "key": "accent",
+                      "type": "color",
+                      "name": "Accent",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "palette": null,
+                      "default": "#46E0EE"
+                    },
+                    {
+                      "key": "panel",
+                      "type": "anchor",
+                      "name": "Notice panel",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "default": {
+                        "anchor": "tr",
+                        "dx": 0,
+                        "dy": 0
+                      }
+                    }
+                  ],
+                  "variants": []
+                }
+              }
+            ],
+            "stores": {
+              "0": {
+                "example.look-hud": {
+                  "look.banner": "neon"
+                },
+                "example.zone-hud": {
+                  "look.credits": "top_right"
+                }
+              },
+              "duel": {
+                "example.look-hud": {
+                  "look.banner": "neon"
+                },
+                "example.zone-hud": {
+                  "look.credits": "top_right",
+                  "look.notices": "0"
+                }
+              },
+              "pub": {
+                "example.look-hud": {
+                  "look.banner": "neon"
+                },
                 "example.zone-hud": {
                   "look.credits": "top_right"
                 }
@@ -2141,7 +5463,7 @@
           "op": "configure_zone_pack",
           "binding": "b_sys",
           "args": {
-            "pack_id": "example.look-hud",
+            "pack_id": "example.nothing",
             "target": "zone",
             "settings": {
               "look.banner": "neon"
@@ -2178,7 +5500,7 @@
               {
                 "pack_id": "example.zone-hud",
                 "version": "1.0.0",
-                "sha256": "a5b88a97488f3f1b11dfb41320e5d8b1b1f3d07d0b85ef428b14096a41be07d8",
+                "sha256": "7dc8ba88ee32a0dd909de1f47401e05f6ab4de0465e958b66a130ecf61715b7d",
                 "required": true,
                 "settings": {
                   "duel": {
@@ -2189,7 +5511,6 @@
                   }
                 },
                 "look": {
-                  "variants": [],
                   "settings": [
                     {
                       "key": "credits",
@@ -2199,6 +5520,7 @@
                       "help": null,
                       "player": false,
                       "per_team": null,
+                      "show_if": null,
                       "choices": [
                         {
                           "id": "radar",
@@ -2213,8 +5535,7 @@
                           "name": "Hidden"
                         }
                       ],
-                      "default": "radar",
-                      "show_if": null
+                      "default": "radar"
                     },
                     {
                       "key": "notices",
@@ -2224,8 +5545,8 @@
                       "help": null,
                       "player": false,
                       "per_team": null,
-                      "default": true,
-                      "show_if": null
+                      "show_if": null,
+                      "default": true
                     },
                     {
                       "key": "notice_secs",
@@ -2235,15 +5556,15 @@
                       "help": null,
                       "player": false,
                       "per_team": null,
+                      "show_if": {
+                        "key": "notices",
+                        "equals": true
+                      },
                       "min": 1,
                       "max": 10,
                       "step": 1,
                       "unit": "s",
-                      "default": 4,
-                      "show_if": {
-                        "key": "notices",
-                        "equals": true
-                      }
+                      "default": 4
                     },
                     {
                       "key": "accent",
@@ -2253,11 +5574,27 @@
                       "help": null,
                       "player": false,
                       "per_team": null,
+                      "show_if": null,
                       "palette": null,
-                      "default": "#46E0EE",
-                      "show_if": null
+                      "default": "#46E0EE"
+                    },
+                    {
+                      "key": "panel",
+                      "type": "anchor",
+                      "name": "Notice panel",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "default": {
+                        "anchor": "tr",
+                        "dx": 0,
+                        "dy": 0
+                      }
                     }
-                  ]
+                  ],
+                  "variants": []
                 }
               }
             ],
@@ -2453,7 +5790,7 @@
               {
                 "pack_id": "example.zone-hud",
                 "version": "1.0.0",
-                "sha256": "a5b88a97488f3f1b11dfb41320e5d8b1b1f3d07d0b85ef428b14096a41be07d8",
+                "sha256": "7dc8ba88ee32a0dd909de1f47401e05f6ab4de0465e958b66a130ecf61715b7d",
                 "required": true,
                 "settings": {
                   "duel": {
@@ -2464,7 +5801,6 @@
                   }
                 },
                 "look": {
-                  "variants": [],
                   "settings": [
                     {
                       "key": "credits",
@@ -2474,6 +5810,7 @@
                       "help": null,
                       "player": false,
                       "per_team": null,
+                      "show_if": null,
                       "choices": [
                         {
                           "id": "radar",
@@ -2488,8 +5825,7 @@
                           "name": "Hidden"
                         }
                       ],
-                      "default": "radar",
-                      "show_if": null
+                      "default": "radar"
                     },
                     {
                       "key": "notices",
@@ -2499,8 +5835,8 @@
                       "help": null,
                       "player": false,
                       "per_team": null,
-                      "default": true,
-                      "show_if": null
+                      "show_if": null,
+                      "default": true
                     },
                     {
                       "key": "notice_secs",
@@ -2510,15 +5846,15 @@
                       "help": null,
                       "player": false,
                       "per_team": null,
+                      "show_if": {
+                        "key": "notices",
+                        "equals": true
+                      },
                       "min": 1,
                       "max": 10,
                       "step": 1,
                       "unit": "s",
-                      "default": 4,
-                      "show_if": {
-                        "key": "notices",
-                        "equals": true
-                      }
+                      "default": 4
                     },
                     {
                       "key": "accent",
@@ -2528,11 +5864,27 @@
                       "help": null,
                       "player": false,
                       "per_team": null,
+                      "show_if": null,
                       "palette": null,
-                      "default": "#46E0EE",
-                      "show_if": null
+                      "default": "#46E0EE"
+                    },
+                    {
+                      "key": "panel",
+                      "type": "anchor",
+                      "name": "Notice panel",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "default": {
+                        "anchor": "tr",
+                        "dx": 0,
+                        "dy": 0
+                      }
                     }
-                  ]
+                  ],
+                  "variants": []
                 }
               }
             ],
@@ -2564,7 +5916,7 @@
     },
     {
       "id": "zone-packs-forbidden-owner",
-      "description": "An arena's owner, with zonelink_features in their arena only, is forbidden: this version gives owners no way to set a zone pack's look, and the answer is never owner_route_removed.",
+      "description": "With OwnerMay listed, the active owner of duel is forbidden, never owner_route_removed: this version gives owners no way to set a zone pack's look.",
       "section": "zone-packs",
       "op": "answer",
       "input": {
@@ -2698,7 +6050,19 @@
               "look.notices": "1"
             }
           }
-        }
+        },
+        "owner_may": "listed",
+        "owner_list": [],
+        "records": [
+          {
+            "name": "duel",
+            "owner": "duel owner",
+            "state": "active",
+            "template": "default",
+            "pitch": "Two ships, one lane.",
+            "reason": null
+          }
+        ]
       },
       "expect": {
         "ok": {
@@ -2729,7 +6093,7 @@
               {
                 "pack_id": "example.zone-hud",
                 "version": "1.0.0",
-                "sha256": "a5b88a97488f3f1b11dfb41320e5d8b1b1f3d07d0b85ef428b14096a41be07d8",
+                "sha256": "7dc8ba88ee32a0dd909de1f47401e05f6ab4de0465e958b66a130ecf61715b7d",
                 "required": true,
                 "settings": {
                   "duel": {
@@ -2740,7 +6104,6 @@
                   }
                 },
                 "look": {
-                  "variants": [],
                   "settings": [
                     {
                       "key": "credits",
@@ -2750,6 +6113,7 @@
                       "help": null,
                       "player": false,
                       "per_team": null,
+                      "show_if": null,
                       "choices": [
                         {
                           "id": "radar",
@@ -2764,8 +6128,7 @@
                           "name": "Hidden"
                         }
                       ],
-                      "default": "radar",
-                      "show_if": null
+                      "default": "radar"
                     },
                     {
                       "key": "notices",
@@ -2775,8 +6138,8 @@
                       "help": null,
                       "player": false,
                       "per_team": null,
-                      "default": true,
-                      "show_if": null
+                      "show_if": null,
+                      "default": true
                     },
                     {
                       "key": "notice_secs",
@@ -2786,15 +6149,15 @@
                       "help": null,
                       "player": false,
                       "per_team": null,
+                      "show_if": {
+                        "key": "notices",
+                        "equals": true
+                      },
                       "min": 1,
                       "max": 10,
                       "step": 1,
                       "unit": "s",
-                      "default": 4,
-                      "show_if": {
-                        "key": "notices",
-                        "equals": true
-                      }
+                      "default": 4
                     },
                     {
                       "key": "accent",
@@ -2804,11 +6167,27 @@
                       "help": null,
                       "player": false,
                       "per_team": null,
+                      "show_if": null,
                       "palette": null,
-                      "default": "#46E0EE",
-                      "show_if": null
+                      "default": "#46E0EE"
+                    },
+                    {
+                      "key": "panel",
+                      "type": "anchor",
+                      "name": "Notice panel",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "default": {
+                        "anchor": "tr",
+                        "dx": 0,
+                        "dy": 0
+                      }
                     }
-                  ]
+                  ],
+                  "variants": []
                 }
               }
             ],
@@ -2836,6 +6215,878 @@
       "tags": [
         "negative",
         "security"
+      ]
+    },
+    {
+      "id": "zone-packs-busy",
+      "description": "Another op that changes features is in progress: busy.",
+      "section": "configure_zone_pack",
+      "op": "answer",
+      "input": {
+        "zone": {
+          "name": "Example Zone",
+          "software": {
+            "name": "example-server",
+            "version": "1.3.0"
+          },
+          "players": 4,
+          "arenas": [
+            {
+              "name": "0",
+              "live": true,
+              "players": 3,
+              "public": true,
+              "regions": [
+                "goal_a"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "duel",
+              "live": true,
+              "players": 1,
+              "regions": [
+                "goal_a",
+                "goal_b"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "pub",
+              "live": false,
+              "players": 0,
+              "regions": [
+                "goal_a"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            }
+          ]
+        },
+        "scopes": [
+          "read",
+          "features"
+        ],
+        "bindings": {
+          "b_sys": "Zone Sysop",
+          "b_admin": "Zone Admin",
+          "b_owner": "Duel Owner",
+          "b_none": "Some Player"
+        },
+        "groups": {
+          "zone sysop": {
+            "global": [
+              "zonelink_zone",
+              "zonelink_features"
+            ],
+            "arenas": {}
+          },
+          "zone admin": {
+            "global": [
+              "zonelink_zone"
+            ],
+            "arenas": {}
+          },
+          "duel owner": {
+            "global": [],
+            "arenas": {
+              "duel": [
+                "zonelink_arena",
+                "zonelink_features"
+              ]
+            }
+          }
+        },
+        "server": {
+          "server_api": "0.4.2",
+          "capabilities": {
+            "ledger": 1,
+            "voice": 1
+          }
+        },
+        "keys": [
+          "b35975e6bf4132db218df12e1f400b0fc4a522f281876a26b0ace680051da6be"
+        ],
+        "installed": [],
+        "modules": {},
+        "zone_packs": {
+          "required": [
+            "example.zone-hud 1.0.0"
+          ],
+          "optional": [
+            "example.owner-skin 1.0.0"
+          ]
+        },
+        "zone_pack_files": {
+          "example.zone-hud 1.0.0": {
+            "archive_file": "zone-link/example.zone-hud-1.0.0.zip"
+          },
+          "example.owner-skin 1.0.0": {
+            "archive_file": "zone-link/example.owner-skin-1.0.0.zip"
+          }
+        },
+        "zone_pack_settings": {
+          "example.zone-hud": {
+            "zone": {
+              "look.credits": "top_right",
+              "look.banner": "neon"
+            },
+            "duel": {
+              "look.notices": "0"
+            }
+          }
+        },
+        "request": {
+          "type": "req",
+          "id": "r1",
+          "op": "configure_zone_pack",
+          "binding": "b_sys",
+          "args": {
+            "pack_id": "example.zone-hud",
+            "target": "zone",
+            "settings": {
+              "look.notices": "1"
+            }
+          }
+        },
+        "changing": true
+      },
+      "expect": {
+        "ok": {
+          "frames": [
+            {
+              "type": "res",
+              "id": "r1",
+              "error": {
+                "code": "busy",
+                "message": "",
+                "stage": null,
+                "rolled_back": false
+              }
+            }
+          ],
+          "after": {
+            "features": [],
+            "blocked": false,
+            "audit": [],
+            "zone_packs": [
+              {
+                "pack_id": "example.owner-skin",
+                "version": "1.0.0",
+                "sha256": "ddf942eee975be78d635b4094228cabb51d8ac77e9f69e551626d3d30e62acb4",
+                "required": false,
+                "settings": {}
+              },
+              {
+                "pack_id": "example.zone-hud",
+                "version": "1.0.0",
+                "sha256": "7dc8ba88ee32a0dd909de1f47401e05f6ab4de0465e958b66a130ecf61715b7d",
+                "required": true,
+                "settings": {
+                  "duel": {
+                    "look.notices": "0"
+                  },
+                  "zone": {
+                    "look.credits": "top_right"
+                  }
+                },
+                "look": {
+                  "settings": [
+                    {
+                      "key": "credits",
+                      "type": "choice",
+                      "name": "Credits line",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "choices": [
+                        {
+                          "id": "radar",
+                          "name": "Above the radar"
+                        },
+                        {
+                          "id": "top_right",
+                          "name": "Top right"
+                        },
+                        {
+                          "id": "hidden",
+                          "name": "Hidden"
+                        }
+                      ],
+                      "default": "radar"
+                    },
+                    {
+                      "key": "notices",
+                      "type": "bool",
+                      "name": "Trade notices",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "default": true
+                    },
+                    {
+                      "key": "notice_secs",
+                      "type": "int",
+                      "name": "Notice time",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": {
+                        "key": "notices",
+                        "equals": true
+                      },
+                      "min": 1,
+                      "max": 10,
+                      "step": 1,
+                      "unit": "s",
+                      "default": 4
+                    },
+                    {
+                      "key": "accent",
+                      "type": "color",
+                      "name": "Accent",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "palette": null,
+                      "default": "#46E0EE"
+                    },
+                    {
+                      "key": "panel",
+                      "type": "anchor",
+                      "name": "Notice panel",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "default": {
+                        "anchor": "tr",
+                        "dx": 0,
+                        "dy": 0
+                      }
+                    }
+                  ],
+                  "variants": []
+                }
+              }
+            ],
+            "stores": {
+              "0": {
+                "example.zone-hud": {
+                  "look.credits": "top_right"
+                }
+              },
+              "duel": {
+                "example.zone-hud": {
+                  "look.credits": "top_right",
+                  "look.notices": "0"
+                }
+              },
+              "pub": {
+                "example.zone-hud": {
+                  "look.credits": "top_right"
+                }
+              }
+            }
+          }
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "zone-packs-blocked",
+      "description": "A blocked zone refuses a write: blocked.",
+      "section": "configure_zone_pack",
+      "op": "answer",
+      "input": {
+        "zone": {
+          "name": "Example Zone",
+          "software": {
+            "name": "example-server",
+            "version": "1.3.0"
+          },
+          "players": 4,
+          "arenas": [
+            {
+              "name": "0",
+              "live": true,
+              "players": 3,
+              "public": true,
+              "regions": [
+                "goal_a"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "duel",
+              "live": true,
+              "players": 1,
+              "regions": [
+                "goal_a",
+                "goal_b"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "pub",
+              "live": false,
+              "players": 0,
+              "regions": [
+                "goal_a"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            }
+          ]
+        },
+        "scopes": [
+          "read",
+          "features"
+        ],
+        "bindings": {
+          "b_sys": "Zone Sysop",
+          "b_admin": "Zone Admin",
+          "b_owner": "Duel Owner",
+          "b_none": "Some Player"
+        },
+        "groups": {
+          "zone sysop": {
+            "global": [
+              "zonelink_zone",
+              "zonelink_features"
+            ],
+            "arenas": {}
+          },
+          "zone admin": {
+            "global": [
+              "zonelink_zone"
+            ],
+            "arenas": {}
+          },
+          "duel owner": {
+            "global": [],
+            "arenas": {
+              "duel": [
+                "zonelink_arena",
+                "zonelink_features"
+              ]
+            }
+          }
+        },
+        "server": {
+          "server_api": "0.4.2",
+          "capabilities": {
+            "ledger": 1,
+            "voice": 1
+          }
+        },
+        "keys": [
+          "b35975e6bf4132db218df12e1f400b0fc4a522f281876a26b0ace680051da6be"
+        ],
+        "installed": [],
+        "modules": {},
+        "zone_packs": {
+          "required": [
+            "example.zone-hud 1.0.0"
+          ],
+          "optional": [
+            "example.owner-skin 1.0.0"
+          ]
+        },
+        "zone_pack_files": {
+          "example.zone-hud 1.0.0": {
+            "archive_file": "zone-link/example.zone-hud-1.0.0.zip"
+          },
+          "example.owner-skin 1.0.0": {
+            "archive_file": "zone-link/example.owner-skin-1.0.0.zip"
+          }
+        },
+        "zone_pack_settings": {
+          "example.zone-hud": {
+            "zone": {
+              "look.credits": "top_right",
+              "look.banner": "neon"
+            },
+            "duel": {
+              "look.notices": "0"
+            }
+          }
+        },
+        "request": {
+          "type": "req",
+          "id": "r1",
+          "op": "configure_zone_pack",
+          "binding": "b_sys",
+          "args": {
+            "pack_id": "example.zone-hud",
+            "target": "zone",
+            "settings": {
+              "look.notices": "1"
+            }
+          }
+        },
+        "blocked": true
+      },
+      "expect": {
+        "ok": {
+          "frames": [
+            {
+              "type": "res",
+              "id": "r1",
+              "error": {
+                "code": "blocked",
+                "message": "",
+                "stage": null,
+                "rolled_back": false
+              }
+            }
+          ],
+          "after": {
+            "features": [],
+            "blocked": true,
+            "audit": [],
+            "zone_packs": [
+              {
+                "pack_id": "example.owner-skin",
+                "version": "1.0.0",
+                "sha256": "ddf942eee975be78d635b4094228cabb51d8ac77e9f69e551626d3d30e62acb4",
+                "required": false,
+                "settings": {}
+              },
+              {
+                "pack_id": "example.zone-hud",
+                "version": "1.0.0",
+                "sha256": "7dc8ba88ee32a0dd909de1f47401e05f6ab4de0465e958b66a130ecf61715b7d",
+                "required": true,
+                "settings": {
+                  "duel": {
+                    "look.notices": "0"
+                  },
+                  "zone": {
+                    "look.credits": "top_right"
+                  }
+                },
+                "look": {
+                  "settings": [
+                    {
+                      "key": "credits",
+                      "type": "choice",
+                      "name": "Credits line",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "choices": [
+                        {
+                          "id": "radar",
+                          "name": "Above the radar"
+                        },
+                        {
+                          "id": "top_right",
+                          "name": "Top right"
+                        },
+                        {
+                          "id": "hidden",
+                          "name": "Hidden"
+                        }
+                      ],
+                      "default": "radar"
+                    },
+                    {
+                      "key": "notices",
+                      "type": "bool",
+                      "name": "Trade notices",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "default": true
+                    },
+                    {
+                      "key": "notice_secs",
+                      "type": "int",
+                      "name": "Notice time",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": {
+                        "key": "notices",
+                        "equals": true
+                      },
+                      "min": 1,
+                      "max": 10,
+                      "step": 1,
+                      "unit": "s",
+                      "default": 4
+                    },
+                    {
+                      "key": "accent",
+                      "type": "color",
+                      "name": "Accent",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "palette": null,
+                      "default": "#46E0EE"
+                    },
+                    {
+                      "key": "panel",
+                      "type": "anchor",
+                      "name": "Notice panel",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "default": {
+                        "anchor": "tr",
+                        "dx": 0,
+                        "dy": 0
+                      }
+                    }
+                  ],
+                  "variants": []
+                }
+              }
+            ],
+            "stores": {
+              "0": {
+                "example.zone-hud": {
+                  "look.credits": "top_right"
+                }
+              },
+              "duel": {
+                "example.zone-hud": {
+                  "look.credits": "top_right",
+                  "look.notices": "0"
+                }
+              },
+              "pub": {
+                "example.zone-hud": {
+                  "look.credits": "top_right"
+                }
+              }
+            }
+          }
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "zone-packs-not-found",
+      "description": "A target arena that does not exist is not_found.",
+      "section": "configure_zone_pack",
+      "op": "answer",
+      "input": {
+        "zone": {
+          "name": "Example Zone",
+          "software": {
+            "name": "example-server",
+            "version": "1.3.0"
+          },
+          "players": 4,
+          "arenas": [
+            {
+              "name": "0",
+              "live": true,
+              "players": 3,
+              "public": true,
+              "regions": [
+                "goal_a"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "duel",
+              "live": true,
+              "players": 1,
+              "regions": [
+                "goal_a",
+                "goal_b"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "pub",
+              "live": false,
+              "players": 0,
+              "regions": [
+                "goal_a"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            }
+          ]
+        },
+        "scopes": [
+          "read",
+          "features"
+        ],
+        "bindings": {
+          "b_sys": "Zone Sysop",
+          "b_admin": "Zone Admin",
+          "b_owner": "Duel Owner",
+          "b_none": "Some Player"
+        },
+        "groups": {
+          "zone sysop": {
+            "global": [
+              "zonelink_zone",
+              "zonelink_features"
+            ],
+            "arenas": {}
+          },
+          "zone admin": {
+            "global": [
+              "zonelink_zone"
+            ],
+            "arenas": {}
+          },
+          "duel owner": {
+            "global": [],
+            "arenas": {
+              "duel": [
+                "zonelink_arena",
+                "zonelink_features"
+              ]
+            }
+          }
+        },
+        "server": {
+          "server_api": "0.4.2",
+          "capabilities": {
+            "ledger": 1,
+            "voice": 1
+          }
+        },
+        "keys": [
+          "b35975e6bf4132db218df12e1f400b0fc4a522f281876a26b0ace680051da6be"
+        ],
+        "installed": [],
+        "modules": {},
+        "zone_packs": {
+          "required": [
+            "example.zone-hud 1.0.0"
+          ],
+          "optional": [
+            "example.owner-skin 1.0.0"
+          ]
+        },
+        "zone_pack_files": {
+          "example.zone-hud 1.0.0": {
+            "archive_file": "zone-link/example.zone-hud-1.0.0.zip"
+          },
+          "example.owner-skin 1.0.0": {
+            "archive_file": "zone-link/example.owner-skin-1.0.0.zip"
+          }
+        },
+        "zone_pack_settings": {
+          "example.zone-hud": {
+            "zone": {
+              "look.credits": "top_right",
+              "look.banner": "neon"
+            },
+            "duel": {
+              "look.notices": "0"
+            }
+          }
+        },
+        "request": {
+          "type": "req",
+          "id": "r1",
+          "op": "configure_zone_pack",
+          "binding": "b_sys",
+          "args": {
+            "pack_id": "example.zone-hud",
+            "target": "nowhere",
+            "settings": {
+              "look.notices": "1"
+            }
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "frames": [
+            {
+              "type": "res",
+              "id": "r1",
+              "error": {
+                "code": "not_found",
+                "message": "",
+                "stage": null,
+                "rolled_back": false
+              }
+            }
+          ],
+          "after": {
+            "features": [],
+            "blocked": false,
+            "audit": [],
+            "zone_packs": [
+              {
+                "pack_id": "example.owner-skin",
+                "version": "1.0.0",
+                "sha256": "ddf942eee975be78d635b4094228cabb51d8ac77e9f69e551626d3d30e62acb4",
+                "required": false,
+                "settings": {}
+              },
+              {
+                "pack_id": "example.zone-hud",
+                "version": "1.0.0",
+                "sha256": "7dc8ba88ee32a0dd909de1f47401e05f6ab4de0465e958b66a130ecf61715b7d",
+                "required": true,
+                "settings": {
+                  "duel": {
+                    "look.notices": "0"
+                  },
+                  "zone": {
+                    "look.credits": "top_right"
+                  }
+                },
+                "look": {
+                  "settings": [
+                    {
+                      "key": "credits",
+                      "type": "choice",
+                      "name": "Credits line",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "choices": [
+                        {
+                          "id": "radar",
+                          "name": "Above the radar"
+                        },
+                        {
+                          "id": "top_right",
+                          "name": "Top right"
+                        },
+                        {
+                          "id": "hidden",
+                          "name": "Hidden"
+                        }
+                      ],
+                      "default": "radar"
+                    },
+                    {
+                      "key": "notices",
+                      "type": "bool",
+                      "name": "Trade notices",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "default": true
+                    },
+                    {
+                      "key": "notice_secs",
+                      "type": "int",
+                      "name": "Notice time",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": {
+                        "key": "notices",
+                        "equals": true
+                      },
+                      "min": 1,
+                      "max": 10,
+                      "step": 1,
+                      "unit": "s",
+                      "default": 4
+                    },
+                    {
+                      "key": "accent",
+                      "type": "color",
+                      "name": "Accent",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "palette": null,
+                      "default": "#46E0EE"
+                    },
+                    {
+                      "key": "panel",
+                      "type": "anchor",
+                      "name": "Notice panel",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "default": {
+                        "anchor": "tr",
+                        "dx": 0,
+                        "dy": 0
+                      }
+                    }
+                  ],
+                  "variants": []
+                }
+              }
+            ],
+            "stores": {
+              "0": {
+                "example.zone-hud": {
+                  "look.credits": "top_right"
+                }
+              },
+              "duel": {
+                "example.zone-hud": {
+                  "look.credits": "top_right",
+                  "look.notices": "0"
+                }
+              },
+              "pub": {
+                "example.zone-hud": {
+                  "look.credits": "top_right"
+                }
+              }
+            }
+          }
+        }
+      },
+      "tags": [
+        "negative"
       ]
     },
     {
@@ -3003,7 +7254,7 @@
               {
                 "pack_id": "example.zone-hud",
                 "version": "1.0.0",
-                "sha256": "a5b88a97488f3f1b11dfb41320e5d8b1b1f3d07d0b85ef428b14096a41be07d8",
+                "sha256": "7dc8ba88ee32a0dd909de1f47401e05f6ab4de0465e958b66a130ecf61715b7d",
                 "required": true,
                 "settings": {
                   "duel": {
@@ -3014,7 +7265,6 @@
                   }
                 },
                 "look": {
-                  "variants": [],
                   "settings": [
                     {
                       "key": "credits",
@@ -3024,6 +7274,7 @@
                       "help": null,
                       "player": false,
                       "per_team": null,
+                      "show_if": null,
                       "choices": [
                         {
                           "id": "radar",
@@ -3038,8 +7289,7 @@
                           "name": "Hidden"
                         }
                       ],
-                      "default": "radar",
-                      "show_if": null
+                      "default": "radar"
                     },
                     {
                       "key": "notices",
@@ -3049,8 +7299,8 @@
                       "help": null,
                       "player": false,
                       "per_team": null,
-                      "default": true,
-                      "show_if": null
+                      "show_if": null,
+                      "default": true
                     },
                     {
                       "key": "notice_secs",
@@ -3060,15 +7310,15 @@
                       "help": null,
                       "player": false,
                       "per_team": null,
+                      "show_if": {
+                        "key": "notices",
+                        "equals": true
+                      },
                       "min": 1,
                       "max": 10,
                       "step": 1,
                       "unit": "s",
-                      "default": 4,
-                      "show_if": {
-                        "key": "notices",
-                        "equals": true
-                      }
+                      "default": 4
                     },
                     {
                       "key": "accent",
@@ -3078,11 +7328,317 @@
                       "help": null,
                       "player": false,
                       "per_team": null,
+                      "show_if": null,
                       "palette": null,
-                      "default": "#46E0EE",
-                      "show_if": null
+                      "default": "#46E0EE"
+                    },
+                    {
+                      "key": "panel",
+                      "type": "anchor",
+                      "name": "Notice panel",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "default": {
+                        "anchor": "tr",
+                        "dx": 0,
+                        "dy": 0
+                      }
                     }
-                  ]
+                  ],
+                  "variants": []
+                }
+              }
+            ],
+            "stores": {
+              "0": {
+                "example.zone-hud": {
+                  "look.credits": "top_right"
+                }
+              },
+              "duel": {
+                "example.zone-hud": {
+                  "look.credits": "top_right",
+                  "look.notices": "0"
+                }
+              },
+              "pub": {
+                "example.zone-hud": {
+                  "look.credits": "top_right"
+                }
+              }
+            }
+          }
+        }
+      },
+      "tags": [
+        "negative",
+        "security"
+      ]
+    },
+    {
+      "id": "zone-packs-scope-off",
+      "description": "A zone linked without scope features refuses the zone pack ops: scope_denied.",
+      "section": "zone-packs",
+      "op": "answer",
+      "input": {
+        "zone": {
+          "name": "Example Zone",
+          "software": {
+            "name": "example-server",
+            "version": "1.3.0"
+          },
+          "players": 4,
+          "arenas": [
+            {
+              "name": "0",
+              "live": true,
+              "players": 3,
+              "public": true,
+              "regions": [
+                "goal_a"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "duel",
+              "live": true,
+              "players": 1,
+              "regions": [
+                "goal_a",
+                "goal_b"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "pub",
+              "live": false,
+              "players": 0,
+              "regions": [
+                "goal_a"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            }
+          ]
+        },
+        "scopes": [
+          "read"
+        ],
+        "bindings": {
+          "b_sys": "Zone Sysop",
+          "b_admin": "Zone Admin",
+          "b_owner": "Duel Owner",
+          "b_none": "Some Player"
+        },
+        "groups": {
+          "zone sysop": {
+            "global": [
+              "zonelink_zone",
+              "zonelink_features"
+            ],
+            "arenas": {}
+          },
+          "zone admin": {
+            "global": [
+              "zonelink_zone"
+            ],
+            "arenas": {}
+          },
+          "duel owner": {
+            "global": [],
+            "arenas": {
+              "duel": [
+                "zonelink_arena",
+                "zonelink_features"
+              ]
+            }
+          }
+        },
+        "server": {
+          "server_api": "0.4.2",
+          "capabilities": {
+            "ledger": 1,
+            "voice": 1
+          }
+        },
+        "keys": [
+          "b35975e6bf4132db218df12e1f400b0fc4a522f281876a26b0ace680051da6be"
+        ],
+        "installed": [],
+        "modules": {},
+        "zone_packs": {
+          "required": [
+            "example.zone-hud 1.0.0"
+          ],
+          "optional": [
+            "example.owner-skin 1.0.0"
+          ]
+        },
+        "zone_pack_files": {
+          "example.zone-hud 1.0.0": {
+            "archive_file": "zone-link/example.zone-hud-1.0.0.zip"
+          },
+          "example.owner-skin 1.0.0": {
+            "archive_file": "zone-link/example.owner-skin-1.0.0.zip"
+          }
+        },
+        "zone_pack_settings": {
+          "example.zone-hud": {
+            "zone": {
+              "look.credits": "top_right",
+              "look.banner": "neon"
+            },
+            "duel": {
+              "look.notices": "0"
+            }
+          }
+        },
+        "request": {
+          "type": "req",
+          "id": "r1",
+          "op": "configure_zone_pack",
+          "binding": "b_sys",
+          "args": {
+            "pack_id": "example.zone-hud",
+            "target": "zone",
+            "settings": {
+              "look.notices": "1"
+            }
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "frames": [
+            {
+              "type": "res",
+              "id": "r1",
+              "error": {
+                "code": "scope_denied",
+                "message": "",
+                "stage": null,
+                "rolled_back": false
+              }
+            }
+          ],
+          "after": {
+            "features": [],
+            "blocked": false,
+            "audit": [],
+            "zone_packs": [
+              {
+                "pack_id": "example.owner-skin",
+                "version": "1.0.0",
+                "sha256": "ddf942eee975be78d635b4094228cabb51d8ac77e9f69e551626d3d30e62acb4",
+                "required": false,
+                "settings": {}
+              },
+              {
+                "pack_id": "example.zone-hud",
+                "version": "1.0.0",
+                "sha256": "7dc8ba88ee32a0dd909de1f47401e05f6ab4de0465e958b66a130ecf61715b7d",
+                "required": true,
+                "settings": {
+                  "duel": {
+                    "look.notices": "0"
+                  },
+                  "zone": {
+                    "look.credits": "top_right"
+                  }
+                },
+                "look": {
+                  "settings": [
+                    {
+                      "key": "credits",
+                      "type": "choice",
+                      "name": "Credits line",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "choices": [
+                        {
+                          "id": "radar",
+                          "name": "Above the radar"
+                        },
+                        {
+                          "id": "top_right",
+                          "name": "Top right"
+                        },
+                        {
+                          "id": "hidden",
+                          "name": "Hidden"
+                        }
+                      ],
+                      "default": "radar"
+                    },
+                    {
+                      "key": "notices",
+                      "type": "bool",
+                      "name": "Trade notices",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "default": true
+                    },
+                    {
+                      "key": "notice_secs",
+                      "type": "int",
+                      "name": "Notice time",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": {
+                        "key": "notices",
+                        "equals": true
+                      },
+                      "min": 1,
+                      "max": 10,
+                      "step": 1,
+                      "unit": "s",
+                      "default": 4
+                    },
+                    {
+                      "key": "accent",
+                      "type": "color",
+                      "name": "Accent",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "palette": null,
+                      "default": "#46E0EE"
+                    },
+                    {
+                      "key": "panel",
+                      "type": "anchor",
+                      "name": "Notice panel",
+                      "group": "HUD",
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "show_if": null,
+                      "default": {
+                        "anchor": "tr",
+                        "dx": 0,
+                        "dy": 0
+                      }
+                    }
+                  ],
+                  "variants": []
                 }
               }
             ],

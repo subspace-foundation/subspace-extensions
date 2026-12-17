@@ -1109,34 +1109,59 @@ the ones its configuration offers to every player (in `oss-server`, global
 [look](pack-format.md#look). Two ops in scope `features` do:
 `list_zone_packs` reports those packs and their look, and
 `configure_zone_pack` sets their look values for the zone or one arena.
-[Who may change features](#who-may-change-features) applies to them as to
-the feature ops, with one difference: a player whose global group does not
-allow them is `forbidden`, never `owner_route_removed`, because no owner
-route exists for zone packs.
+They are feature ops for [Authorizing a request](#authorizing-a-request)
+and [Who may change features](#who-may-change-features), with one
+difference: a player whose global group does not allow them is
+`forbidden`, never `owner_route_removed`, because no owner route exists for
+zone packs.
+
+The zone's **own packs** here are the packs it serves from its own list
+after pack-format's [checks](pack-format.md#zone-declaration): an entry it
+leaves out (a `pack_id` listed twice, an archive it cannot read or that
+fails its checks) is not one. Nor is a pack whose `pack_id` is an installed
+feature's pack, which [One pack per id](#one-pack-per-id) lets the feature
+use at the same version: its look is that feature's [look
+settings](#look-settings), set through the feature ops, and the zone writes
+none of its zone pack values while an installed feature has that pack, so
+the two never write the same store keys.
 
 **Owners.** This version defines no way for an arena's owner to set a zone
-pack's look. The owner feature ops and the owner writes never set one:
-`set_arena_settings` ignores section `Packs`, and players cannot write
-`look.` keys ([zone keys](pack-settings.md#zone-keys)). Whether owners may,
+pack's look. The owner feature ops and the owner writes never set one: an [owner
+setting](#owner-settings) in section `Packs` is ignored, and players cannot
+write `look.` keys ([zone keys](pack-settings.md#zone-keys)). Whether owners may,
 and how a zone would say which packs and settings, is not defined yet.
 
-A zone pack's **look values** are kept as a feature's look settings are,
-and written the same way:
+A zone pack's **look values** are kept with the zone's configuration, for
+the zone and for each arena, apart from any feature's settings (in
+ASSS-style servers, the section `[Look:<pack_id>]` of the zone's defaults
+and of the arena's configuration, a line `look.<key>` = value each), and
+written as a feature's look settings are:
 
 - A value is a setting's [text form](pack-format.md#look-values), named
   `look.<key>` (`look.credits`), and kept as it was given. Its key matches a
-  look setting without regard to case.
+  look setting without regard to case. A target holds at most one value per
+  key so matched: a new value replaces the one whose key matches it without
+  regard to case, and is kept with the new key's spelling.
 - For each arena that exists, and each look setting of the pack that the
   zone's value or the arena's own sets (the arena's on top), the zone writes
   the key `look.<key>`, the key as the pack spells it, in that arena's store
   for the pack's `pack_id`, in the form a writer writes ([Look in the
   store](#look-in-the-store)). It deletes the key when neither sets it.
-- A value that the listed version's pack does not read (the setting is
+- A value that the served version's pack does not read (the setting is
   gone, or the value is not valid for it) is not written to the store, and
   the zone tells its operator. `list_zone_packs` leaves it out, and
-  `configure_zone_pack` removes it from the target it writes. So when the
-  operator lists another version of a pack, its values carry over where the
-  new pack reads them.
+  `configure_zone_pack` removes it from the target it writes.
+
+The zone brings each arena's store into line with these rules whenever what
+they depend on changes: when it starts, after reading its configuration and
+before any player enters; when an arena comes into existence, before any
+player enters it; and in `configure_zone_pack`. So when the operator lists
+another version of a pack and restarts, its values carry over where the new
+pack reads them, and the zone tells its operator of each one it does not; a
+new arena gets the zone's values. Values are kept while their pack is off
+the list or their arena does not exist, and are used again if it comes
+back: they are not reported, and their keys are deleted from the stores in
+the meantime.
 
 #### `list_zone_packs`
 
@@ -1148,7 +1173,7 @@ the zone's own packs sorted by `pack_id`, each:
 |---|---|
 | `pack_id`, `version`, `sha256` | The pack the zone serves. |
 | `required` | `true` when the zone's own list has it as Required, `false` for Optional. |
-| `settings` | `{target: {key: text}}`: `"zone"` and arena names, each with the look values set there that the pack reads, sorted, as they were given. A target with none is left out. |
+| `settings` | `{target: {key: text}}`: `"zone"` and the names of arenas that exist, each with the look values set there that the pack reads, sorted, as they were given. A target with none is left out. |
 | `look` | Only when the pack declares one: its [look](#look-settings), `{"settings", "variants"}`, as pack-format's `load_look` gives them. |
 
 The packs the zone lists for installed features are not zone packs, and
@@ -1159,35 +1184,41 @@ neither are the packs owner arenas list: `list_features` and
 
 Arguments: `pack_id`, a pack id as in [pack-format](pack-format.md);
 `target`, `"zone"` or an arena name; `settings`, as for the [feature
-ops](#arguments); and `preview`. The pack MUST be on the zone's own pack
-list (`no_such_pack`). Without `preview` it **changes features**: it is
+ops](#arguments); and `preview`. The pack MUST be one of the zone's [own
+packs](#zone-packs), as above (`no_such_pack`): a pack an installed feature
+has is set through `configure_feature`. Without `preview` it **changes features**: it is
 refused with `busy` or `blocked` as they are, and goes in the [audit
 log](#audit-log) with `id` the pack id, `from` and `to` its version and
 `sha256` its archive's.
 
-The new values are the target's values with `settings` applied, a `null`
-removing the key, and without the values the pack does not read. They are
+The new values are the target's kept values, without those the pack does
+not read, with `settings` applied, a `null` removing the key. They are
 checked against the pack's look settings, the problems listed as
-[Settings](#settings) lists them, each with `arena` the target arena, or
-`null` for `"zone"`:
+[Settings](#settings) lists them:
 
-1. each key that does not start with `look.`, or names none of the pack's
-   look settings, in byte order (`unknown`);
+1. each key of `settings` that does not start with `look.`, or names none
+   of the pack's look settings, in byte order (`unknown`, `arena` `null`);
 2. each look setting in the order of the pack's `[[setting]]`, whose value
-   pack-format's `read_look_value` reads nothing from (`invalid`).
+   pack-format's `read_look_value` reads nothing from (`invalid`, `arena`
+   the target arena, or `null` for `"zone"`).
 
 Any problem is `bad_settings`, at stage `checking`. A pack without a look
 takes no values: every key is `unknown`.
 
 Result `{"changes": [...]}`, each `{"key", "old", "new"}` with text or
 `null`, for every key whose text would change, in byte order of the keys,
-a removed value the pack does not read included. With `preview`, nothing
+a removed value the pack does not read included. A value replaced under
+another spelling of its key is one change, listed with the new spelling. With `preview`, nothing
 changes and nothing is logged. Without it, the zone writes the values and
 the stores in one config transaction, with its [journal](#journal) and
 [rollback](#rollback); the store writes are made and sent as [Pack choices
 in the store](#pack-choices-in-the-store) says. A pack has no module, so
 nothing reloads, and the op sends no `progress`. The result then also has
-`"pack"`, the new entry as `list_zone_packs` shows it.
+`"pack"`, the new entry as `list_zone_packs` shows it. If the transaction
+fails, the zone restores the snapshot as [Rollback](#rollback) says (there
+is no module to reload or stop) and answers `internal` with `stage`
+`installing` and `rolled_back` `true`; if that rollback fails, it answers
+`rollback_failed` and the zone is blocked.
 
 ## Arena ownership
 
@@ -2994,8 +3025,8 @@ The vectors drive seven pure functions, so a harness needs no network.
   `zone_pack_files`, `"<pack_id> <version>"` → `{"archive_file"}`, the
   archive of each pack on `zone_packs` (a [zone pack op](#zone-packs) case
   gives one for every entry), and `zone_pack_settings`, `{pack_id: {target:
-  {key: text}}}`, the look values the zone keeps for its packs (default
-  `{}`). Before the op, the stores also hold the `look.` keys those values
+  {key: text}}}`, the look values the zone keeps for its packs, which may
+  name packs off the list and arenas that do not exist (default `{}`). Before the op, the stores also hold the `look.` keys those values
   give. A zone pack op case's `after` also has `zone_packs`, what
   `list_zone_packs` would answer afterwards, and `stores` whenever a zone
   pack has a `look.` key before or after the op.
