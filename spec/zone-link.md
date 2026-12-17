@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.20.1
+version: 0.21.0
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link]
 errors: [malformed, oversize, unknown_type]
@@ -41,6 +41,13 @@ before; a zone with it does nothing until an operator links it.
 
 The protocol version is the integer `1`. A breaking change raises it; adding a
 frame member, an op or a scope does not.
+
+Since 0.21.0 the arena [policy](#policy) limits players and not staff. A
+0.20 site ignores the new `per_player` member of
+[`list_my_arenas`](#list_my_arenas) and never sends the new staff ops
+([`create_arena`](#create_arena), [`set_arena_limit`](#set_arena_limit),
+[`list_arena_limits`](#list_arena_limits)); a 0.20 zone answers them
+`unknown_op`, so a site offers them only when `zone_info` lists them.
 
 ## Roles and words
 
@@ -383,8 +390,9 @@ applies:
 5. **`not_found`:** the arena the op names does not exist. For the [arena
    ops](#arena-ownership), the owner writes, the [owner feature
    ops](#owner-features) and `arena_content` included,
-   the arena the op names has no [record](#records); `request_arena` names a
-   new arena and skips this step. The [bot ops](#bots) and, since 0.20.0,
+   the arena the op names has no [record](#records); `request_arena` and,
+   since 0.21.0, [`create_arena`](#create_arena) name a new arena and skip
+   this step. The [bot ops](#bots) and, since 0.20.0,
    [`adopt_arena`](#adopt_arena) need the arena to exist, not a record.
 6. **`bad_request`:** for feature ops, `pack_required` with an arena that is
    [public](#arguments).
@@ -1124,6 +1132,24 @@ the zone tells its operator.
 `Templates` or `Reserved` that is not a requestable name is ignored, and the
 zone tells its operator.
 
+Since 0.21.0 the policy limits players, not staff. **Staff** here are the
+players with `zonelink_arenas` in their **global** group, as for the [staff
+ops](#who-may-use-the-arena-ops); the zone looks this up when a request
+arrives. A staff player's `request_arena` is not checked against `PerPlayer`
+or `PerDay`, and a `requested` event whose `by` is staff does not count
+towards `PerDay`. Staff may also give one player a **limit of their own**
+with [`set_arena_limit`](#set_arena_limit). A player's **limit** is:
+
+- none, when they are staff;
+- otherwise their own limit, when staff have set one;
+- otherwise `PerPlayer`.
+
+The zone keeps the players' own limits with its records, in stable storage,
+so they last across restarts. An own limit is kept while its player is
+staff, and applies again when they no longer are. Changing a limit or the
+policy never takes an arena away: a player who owns more records than their
+limit keeps them, and may not request another until they own fewer.
+
 ### Names
 
 A **requestable name** is an [arena name](#operations), in lower case, that
@@ -1178,6 +1204,7 @@ name replaces it.
 | `suspended`, `archived` | `revive_arena` | `active` | `revived` |
 | `active`, `suspended`, `archived` | `transfer_arena` | unchanged | `transferred` |
 | (none) | `adopt_arena` | `active` | `transferred` |
+| (none) | `create_arena` | `active` | `requested`, `approved`, `created` |
 
 - **`created`:** the zone copies the record's template to the new arena's
   configuration, so the arena exists from then on.
@@ -1274,8 +1301,9 @@ players who logged in to it, so a request always comes from an account the
 zone checked.
 
 `approve_arena`, `decline_arena`, `suspend_arena`, `archive_arena`,
-`transfer_arena` and since 0.20.0 `adopt_arena` need `zonelink_arenas` in
-the player's **global** group.
+`transfer_arena`, since 0.20.0 `adopt_arena`, and since 0.21.0
+`create_arena`, `set_arena_limit` and `list_arena_limits` need
+`zonelink_arenas` in the player's **global** group.
 The [co-moderator ops](#co-moderators) have their own rule, in their
 section.
 `revive_arena` needs the same, except that the owner of an `archived` record
@@ -1293,6 +1321,7 @@ owner, or staff in one arena, gives no right over other arenas' records.
 | `reason` | A string of 1–120 characters, none of them a control character: shown to players in the log. |
 | `to` | A player [name](#frames). |
 | `player` | A player [name](#frames). Since 0.10.0. |
+| `per_player` | A whole number from 0 to 65535, or `null`. Since 0.21.0, for [`set_arena_limit`](#set_arena_limit). |
 | `after` | A whole number from 0, default 0. |
 | `with_changes` | Boolean, default `false`. Since 0.4.0. |
 | `changes` | For `set_arena_settings`: as [that op](#set_arena_settings) says. Each change has exactly the three members. |
@@ -1320,12 +1349,15 @@ this order:
 
 1. `name` is a requestable name and not reserved (`name_refused`);
 2. it is not taken (`name_taken`);
-3. the player owns fewer than `PerPlayer` records that are not `declined`,
-   and fewer than `PerDay` `requested` events have `at` within the last 24
-   hours, that is greater than now minus 86 400 (`limit_reached`, with
-   `limit` `"per_player"` or `"per_day"`, the first that applies). A request
-   that was later declined still counts towards `PerDay`, though its record
-   no longer counts towards `PerPlayer`.
+3. unless the player is [staff](#policy), the player owns fewer records
+   that are not `declined` than their [limit](#policy), and fewer than
+   `PerDay` `requested` events have `at` within the last 24 hours, that is
+   greater than now minus 86 400, counting only events whose `by` is not
+   staff (`limit_reached`, with `limit` `"per_player"` or `"per_day"`, the
+   first that applies). A request that was later declined still counts
+   towards `PerDay`, though its record no longer counts towards the
+   player's limit. Before 0.21.0 staff were checked like anyone else, and
+   every `requested` event counted.
 
 Then it makes the record, owned by the binding's player, and goes on as the
 [states](#states) table says for its mode. Result `{"arena": <record>}`.
@@ -1339,7 +1371,11 @@ Arguments: `name`. Result `{"arena": <record>}`.
 No arguments. Result `{"arenas": [...]}`: every record the binding's player
 owns, `declined` ones included, sorted by name. Since 0.10.0 the result also
 has `helping` when the player is a [co-moderator](#co-moderators) of any
-record: those records, sorted by name; it is left out otherwise.
+record: those records, sorted by name; it is left out otherwise. Since
+0.21.0 it also has `per_player`: the player's [limit](#policy), a whole
+number, or `null` when they have none because they are staff. A site can
+then tell a player how many arenas they may own without guessing from the
+policy.
 
 ### `arena_log`
 
@@ -1378,12 +1414,16 @@ Arguments: `name`. The record MUST be `suspended` or `archived`
 Arguments: `name`, `to`. The zone checks, in this order: the record is
 `active`, `suspended` or `archived`, and `to` is not its owner
 (`wrong_state`); the zone knows a player called `to`, compared without
-regard to case, that is one who has logged in to it (`unknown_player`); and
-`to` owns fewer than `PerPlayer` records that are not `declined`
-(`limit_reached`, `limit` `"per_player"`). The record's `owner` becomes `to`
+regard to case, that is one who has logged in to it (`unknown_player`). The record's `owner` becomes `to`
 in lower case, and in an active arena the group moves with it. Since 0.10.0
 the record's co-moderators are removed, and their groups with them: the new
 owner names their own. Result `{"arena": <record>}`.
+
+Since 0.21.0 `to`'s [limit](#policy) is not checked: a limit is for what
+players ask for, and staff move an arena on purpose, as with
+[`adopt_arena`](#adopt_arena). Before, `to` had to own fewer than
+`PerPlayer` records that are not `declined` (`limit_reached`, `limit`
+`"per_player"`).
 
 ### `adopt_arena`
 
@@ -1419,6 +1459,52 @@ owner a configuration arena whose name isn't requestable (one that ends in
 a digit or `-`, or has `--`, such as `duel2v2`) first renames its folder to
 a requestable name, while nobody is in it, and then adopts it. Result
 `{"arena": <record>}`.
+
+### `create_arena`
+
+Since 0.21.0. Staff make a new arena, for themselves or for another player,
+without any limit. Arguments: `name`, and optionally `to` (default: the
+binding's player), `pitch` (default: `name` in lower case) and `template`
+(default: the default template). A template the zone does not have, and any
+request when the policy has no templates, is `bad_request`, at step 4 of
+[Authorizing a request](#authorizing-a-request). Then the zone checks, in
+this order:
+
+1. `name` is a requestable name and not reserved (`name_refused`);
+2. it is not taken (`name_taken`);
+3. the zone knows a player called `to`, compared without regard to case,
+   that is one who has logged in to it (`unknown_player`).
+
+No [limit](#policy) is checked, neither `to`'s nor `PerDay`, and `Mode` is
+not looked at: the record is made `active` at once. It is the record
+`request_arena` would make, owned by `to` in lower case, in place of a
+`declined` record of that name if there is one. Its events are those of a
+request in mode `auto`, `requested`, `approved` and `created`, so a site
+that knows only 0.3 reads it with no new event kind; `requested` and
+`approved` have `by` the staff player, and `created` has `by` `null`. The
+`requested` event does not count towards `PerDay`, since its `by` is
+staff. Result `{"arena": <record>}`.
+
+### `set_arena_limit`
+
+Since 0.21.0. Gives a player a [limit of their own](#policy), or takes it
+away. Arguments: `player` and `per_player`, both required. The zone checks
+that it knows a player called `player`, compared without regard to case,
+that is one who has logged in to it (`unknown_player`).
+
+With a number, the player's own limit becomes that number; with `null`, the
+player has no own limit any more, and `PerPlayer` applies to them again
+(which is not an error when they had none). The limit is kept by the
+player's name in lower case. It takes away no arena, and the arena log is
+not changed: a limit is not a change of a record. Result `{"player":
+<player in lower case>, "per_player": <the number, or null>}`.
+
+### `list_arena_limits`
+
+Since 0.21.0. No arguments. Result `{"limits": [...]}`: each player who has
+a limit of their own, as `{"player", "per_player"}`, the name in lower case,
+sorted by name in byte order. Staff with a limit of their own are listed
+too, though it does not apply while they are staff.
 
 ### Co-moderators
 
@@ -2743,10 +2829,12 @@ The vectors drive seven pure functions, so a harness needs no network.
   - `in_flight`: requests already in progress (0 when absent);
   - `request`: a `req` frame.
 
-  Result: the `res` frame. `ops` in `zone_info` is the forty ops of
+  Result: the `res` frame. `ops` in `zone_info` is the forty-three ops of
   this page other than the [bot ops](#bots), in the order of their
   headings (since 0.10.0 `add_arena_comod` and `remove_arena_comod` follow
-  `transfer_arena`, since 0.20.0 after `adopt_arena`, which follows `transfer_arena`; since 0.16.0 the [control ops](#arena-controls)
+  `transfer_arena`, since 0.20.0 after `adopt_arena`, which follows `transfer_arena`,
+  and since 0.21.0 after `create_arena`, `set_arena_limit` and
+  `list_arena_limits`, which follow `adopt_arena`; since 0.16.0 the [control ops](#arena-controls)
   follow `remove_arena_feature`, and since 0.19.0 `set_arena_npc_pack`
   follows `set_arena_pack`), followed by `list_bots` and `set_bots` when the input has
   `bots` (below). A `zone_info` case whose `scopes`
@@ -2811,7 +2899,9 @@ The vectors drive seven pure functions, so a harness needs no network.
   - `log`: the arena log's events, oldest first (default `[]`);
   - `known`: the player names the zone knows, in lower case (default `[]`;
     every name in `bindings` and `records` is known too);
-  - `now`: the time, in seconds since 1970-01-01 UTC.
+  - `now`: the time, in seconds since 1970-01-01 UTC;
+  - since 0.21.0, `limits`: the players' [own limits](#policy), as
+    [`list_arena_limits`](#list_arena_limits) gives them (default `[]`).
 
   `zone_info`'s `arenas` member then comes from `policy`, `owner_may` and
   `owner_list`, read as the zone reads `[Features] OwnerMay` and `OwnerList`
@@ -2823,7 +2913,8 @@ The vectors drive seven pure functions, so a harness needs no network.
   "events"}}`: the `res` frame and the `arena_event` frames the zone sends
   on that connection, in order; the zone's records afterwards, sorted by
   name; and the events the op appended, oldest first (`[]` for an op that
-  changed nothing or failed).
+  changed nothing or failed). For [`set_arena_limit`](#set_arena_limit),
+  `after` also has `limits`, as `list_arena_limits` would answer afterwards.
 
   For an [owner write](#owner-writes) and `arena_content`, the input may
   also have:
@@ -3052,6 +3143,23 @@ it can check for itself.
   configuration, or denies those keys too.
 
 ## Changes
+
+- **0.21.0** — The arena [policy](#policy) limits players, not staff
+  (`zonelink_arenas` in the global group). A staff `request_arena` skips
+  `PerPlayer` and `PerDay`, and staff requests no longer count towards
+  `PerDay`. [`create_arena`](#create_arena): staff make an `active` arena
+  for themselves or another player with no limit, logged as a request in
+  mode `auto`. [`set_arena_limit`](#set_arena_limit) gives one player a
+  limit of their own in place of `PerPlayer`, kept across restarts, and
+  [`list_arena_limits`](#list_arena_limits) lists them.
+  [`list_my_arenas`](#list_my_arenas) gains `per_player`, the player's
+  limit or `null` for staff. [`transfer_arena`](#transfer_arena) no longer
+  checks `to`'s limit. `zone_info`'s `ops` gains the three ops after
+  `adopt_arena`; the harness's `answer` takes `limits`. Vectors in
+  `limits.json`; `arenas.json`'s `transfer-limit` becomes
+  `transfer-past-limit`, the `list_my_arenas` cases gain `per_player`, and
+  the `zone_info` vectors list the new ops. A minor version: a 0.20 site
+  ignores the new member and ops.
 
 - **0.20.1** — An adopted record stays within the
   [`arena_event`](#arena_event-z2s) frame rules, which 0.20.0 broke: every
