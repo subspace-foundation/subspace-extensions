@@ -451,6 +451,8 @@ def c_goal(q, stage_i):
             F("count", c_int(1, 1000, ref=False), default=1), F("within", c_int(1, 86400, ref=False)),
             F("together", c_bool, default=False), F("hidden", c_bool, default=False),
             F("optional", c_bool, default=False)]
+        if on in ("near", "hold", "ball_carry"):
+            fields.append(F("sustain", c_int(1, 86400, ref=False)))
         out = table(fl, v, f, fields)
         trigger_rule(fl, v, out, f, on)
         return out

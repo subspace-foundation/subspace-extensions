@@ -1,4 +1,4 @@
-"""Quest and world event cases for the npc vectors (npc 0.3.0): check_npc_pack on quest files, and run_quest.
+"""Quest and world event cases for the npc vectors (npc 0.5.0): check_npc_pack on quest files, and run_quest.
 
 gen_npc_vectors.py calls build_quests(case, run_case_fn) after its other cases. Every name, number and line
 of text here is invented for the vectors.
@@ -355,6 +355,8 @@ def build_quests(case, run_case, dock_files):
          ["id_mismatch"], "quest-files"),
         ("quest-no-stage", "A quest needs at least one stage.", MINIQ.split("[[stage]]")[0] + "stage = []\n",
          ["too_few"], "quest-files"),
+        ("quest-sustain-kill", "A kill cannot be sustained.",
+         MINIQ.replace('on = "enter", region = "fence"', 'on = "kill", sustain = 1'), ["unknown_key"], "stages"),
         ("quest-bad-trigger", "on must be a trigger.", MINIQ.replace('on = "enter", region = "fence"',
                                                                       'on = "teleport"'), ["bad_value"], "triggers"),
         ("quest-event-talk-start", "An event starts on a schedule or a world flag, never from dialogue.",
@@ -649,6 +651,16 @@ def build_quests(case, run_case, dock_files):
 
     # the parts, one at a time
     P = "run-quest-parts"
+    sustained = quest_only(MINIQ.replace('on = "enter", region = "fence"',
+                                          'on = "near", at = "needle_start", radius = 100, sustain = 1'))
+    approach = [(0, 4700, 5000), (1, 4875, 5000)]
+    run_case(P, "sustain-near", "A full second in range meets the goal.", "running-quests",
+             {"files": sustained, "players": [track(1, approach)], "ticks": 110},
+             lambda o: evs(o, "complete", tick=100))
+    restart = approach + [(50, 4875, 5000), (51, 4700, 5000), (52, 4875, 5000)]
+    run_case(P, "sustain-restart", "One tick out of range resets the full second.", "running-quests",
+             {"files": sustained, "players": [track(1, restart)], "ticks": 160},
+             lambda o: evs(o, "complete", tick=151))
     parts = quest_only(PARTS)
     run_case(P, "parts", "Triggers and actions one by one: count, within, together, world flags with for, "
              "signals delivered on the next tick, a repeating timer, standing and items; taking more items than "
