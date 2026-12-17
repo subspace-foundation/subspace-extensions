@@ -64,6 +64,10 @@ class NpcVectorsTest(unittest.TestCase):
             with self.subTest(r=r), self.assertRaises(ValueError):
                 Places(pack, {"yard": r})
         # a pack place of the same name hides the region, which is not read
+        for regions in (["yard"], "yard", 5):
+            with self.subTest(regions=regions), self.assertRaises(ValueError):
+                Places(pack, regions)
+        self.assertEqual(Places(pack, None).geo, {})
         hidden = type("P", (), {"place_geo": {"yard": ("circle", {"x": 0, "y": 0, "r": 5})}})()
         self.assertEqual(Places(hidden, {"yard": None}).geo["yard"][0], "circle")
 

@@ -1621,10 +1621,15 @@ def build_run():
                {k: v for k, v in px.items() if k != "h"})
     bad_region("region-pixel-extra-member", "A pixel rectangle with another member is refused.", px | {"name": "yard"})
     bad_region("region-pixel-non-integer", "A pixel rectangle with a fractional width is refused.", px | {"w": 10.5})
+    bad_region("region-pixel-float-integer", "A pixel rectangle with a width written 16.0 is refused: a whole "
+               "number is written as an integer.", px | {"w": 16.0})
     bad_region("region-pixel-boolean", "A pixel rectangle with true for a coordinate is refused.", px | {"x": True})
     bad_region("region-not-an-object", "A region given as a list rather than an object is refused.",
                [1000, 1000, 1000, 1000])
     bad_region("region-null", "A region given as null is refused.", None)
+    bad_run_case(N, "regions-not-an-object", "regions given as a list of names, as check_npc_pack takes it, is "
+                 "refused by a run: a run needs each region's shape.", "errors",
+                 {"files": drift, "regions": ["yard"]})
     run_case(N, "region-hidden-by-place-not-read", "A region whose name a pack place takes is not read: a null value "
              "under that name runs, and the NPC wanders the place.", "operations", {
         "files": drift | {"server/places.toml": '[circle]\nyard = { x = 1500, y = 1500, r = 200 }\n'},

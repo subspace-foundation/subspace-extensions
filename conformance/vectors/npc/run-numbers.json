@@ -13283,6 +13283,31 @@
       ]
     },
     {
+      "id": "region-pixel-float-integer",
+      "description": "A pixel rectangle with a width written 16.0 is refused: a whole number is written as an integer.",
+      "section": "errors",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/drift.npc.toml": "format = 1\nid = \"drift\"\nname = \"Drift\"\nattitude = \"hostile\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"wander\", region = \"yard\", speed = 300, pause_ms = 500 } ]\n"
+        },
+        "regions": {
+          "yard": {
+            "x": 1000,
+            "y": 1000,
+            "w": 16.0,
+            "h": 1000
+          }
+        }
+      },
+      "expect": {
+        "error": "bad_input"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
       "id": "region-pixel-boolean",
       "description": "A pixel rectangle with true for a coordinate is refused.",
       "section": "errors",
@@ -13344,6 +13369,26 @@
         "regions": {
           "yard": null
         }
+      },
+      "expect": {
+        "error": "bad_input"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "regions-not-an-object",
+      "description": "regions given as a list of names, as check_npc_pack takes it, is refused by a run: a run needs each region's shape.",
+      "section": "errors",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/drift.npc.toml": "format = 1\nid = \"drift\"\nname = \"Drift\"\nattitude = \"hostile\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"wander\", region = \"yard\", speed = 300, pause_ms = 500 } ]\n"
+        },
+        "regions": [
+          "yard"
+        ]
       },
       "expect": {
         "error": "bad_input"

@@ -141,13 +141,14 @@ def pixel_region(r):
 
 TILE = 16
 MAP_TILES = 1024
-MAP_PX = TILE * MAP_TILES
 MAX_TILE_RECTS = 1024
 
 
 class Places:
     def __init__(self, pack, regions):
         self.geo = dict(pack.place_geo)
+        if regions is not None and not isinstance(regions, dict):
+            raise ValueError("regions must be an object, name to region")
         for name, r in (regions or {}).items():
             if name not in self.geo:
                 if not isinstance(r, dict):
