@@ -46,6 +46,27 @@ class NpcVectorsTest(unittest.TestCase):
         self.assertFalse(places.inside("r", 10, 40))
         self.assertEqual(places.point("r"), (32, 32))
 
+    def test_pixel_region_limits(self):
+        from npc_run import Places, pixel_region
+
+        whole = {"x": 0, "y": 0, "w": 16384, "h": 16384}
+        self.assertEqual(pixel_region(whole), whole)
+        self.assertEqual(pixel_region({"x": 16383, "y": 16383, "w": 1, "h": 1})["w"], 1)
+        px = {"x": 10, "y": 10, "w": 10, "h": 10}
+        bad = [px | {"w": 0}, px | {"h": 0}, px | {"w": -1}, px | {"x": -1}, px | {"y": -1},
+               px | {"x": 16375, "w": 10}, px | {"y": 16375, "h": 10}, px | {"w": 1.0}, px | {"x": True},
+               px | {"name": "yard"}, {"x": 10, "y": 10, "w": 10}, {}]
+        for r in bad:
+            with self.subTest(r=r), self.assertRaises(ValueError):
+                pixel_region(r)
+        pack = type("P", (), {"place_geo": {}})()
+        for r in ([10, 10, 10, 10], None, "yard", 5, True):
+            with self.subTest(r=r), self.assertRaises(ValueError):
+                Places(pack, {"yard": r})
+        # a pack place of the same name hides the region, which is not read
+        hidden = type("P", (), {"place_geo": {"yard": ("circle", {"x": 0, "y": 0, "r": 5})}})()
+        self.assertEqual(Places(hidden, {"yard": None}).geo["yard"][0], "circle")
+
     def test_runtime_condition_depth(self):
         from npc_check import CondError
         from npc_run import evaluate

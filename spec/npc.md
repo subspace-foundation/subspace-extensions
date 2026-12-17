@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.8.0
+version: 0.9.0
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: [bad_input]
@@ -1820,7 +1820,9 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     only `key` and `type` are read. Default `[]`.
   - `regions`: the names of the arena map's regions, or `null` (the
     default) when the check has no map. Since 0.7.0 it may also be the
-    object `run_npc` takes, whose keys are the names.
+    object `run_npc` takes, whose keys are the names; the check reads only
+    the names, never the regions' values, so a malformed value is for the
+    run to refuse.
   - `reserved_ships`: the arena's reserved ship types. Default `[]`, which
     turns `ship_not_reserved` off.
   - `npc_emit_budget`: default 60.
@@ -1863,10 +1865,14 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     - the **pixel form** `{ "x", "y", "w", "h" }`: one rectangle in pixels,
       inside when `x ≤ px < x + w` and `y ≤ py < y + h`, with the bounding
       box and centre of a rect. It is kept so that inputs written before
-      0.7.0 run as they did.
+      0.7.0 run as they did. Since 0.9.0 it has exactly those four members,
+      each a whole number, with `w`, `h` ≥ 1 and the rectangle on the map:
+      `x`, `y` ≥ 0, `x + w` ≤ 16384 and `y + h` ≤ 16384.
 
-    Any other value, such as a tile form with another member or a
-    rectangle outside those limits, is not valid input.
+    Any other value, such as a tile form with another member, a rectangle
+    of either form outside its limits, or a region that is not an object,
+    is not valid input (see [Errors](#errors)). A region whose name a pack
+    place takes is not read, so its value is not checked.
   - `world`: the world flags that are set.
   - `scripts`: function name → its answers, as in
     [Script hooks at run time](#script-hooks-at-run-time). Since 0.6.0, an
@@ -2001,14 +2007,15 @@ that says it is invalid, so it defines no error codes. `run_npc` and
 
 - a region in the tile form that breaks one of its rules (see
   [Place references](#place-references));
+- since 0.9.0, a region in the pixel form that breaks one of its rules, and
+  a region that is not an object (see the `run_npc` input's `regions`);
 - a `seed` outside its range;
 - a `pack_id` that is not a pack id;
 - a pack that does not check valid.
 
 The refusal is the error `bad_input`, reported as the result
-`{ "error": "bad_input" }`. This version gives the pixel form no limits, so
-what a run does with a malformed pixel-form region, or with other malformed
-input, is not defined here.
+`{ "error": "bad_input" }`. What a run does with other malformed input is
+not defined here.
 
 ## Security considerations
 
@@ -2025,6 +2032,16 @@ server's Lua sandbox, under its budgets.
 
 ## Changes
 
+- **0.9.0**: A pixel-form region `{ "x", "y", "w", "h" }` has limits: exactly
+  those members, each a whole number, at least 1 × 1, and on the map. A
+  pixel form that breaks them, and a region that is not an object, are
+  refused with `bad_input` in `run_npc` and `run_quest`, as a bad tile form
+  is since 0.8.0. Before, the pixel form had no limits, and a rectangle 0
+  pixels wide had no defined result. `check_npc_pack` reads only a
+  region's name. No earlier vector changes. New vectors: each pixel-form
+  refusal, a region that is not an object, and the whole map as one pixel
+  rectangle, and a null region hidden by a pack place, in `run-numbers`;
+  and `run_quest` refusals in `run-quests`.
 - **0.8.0**: [Errors](#errors): `run_npc` and `run_quest` refuse a tile-form
   region that breaks its rules, a `seed` out of range, a bad `pack_id` and a
   pack that does not check valid, with the error `bad_input`, reported as the

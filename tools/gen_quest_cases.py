@@ -1,6 +1,6 @@
 """Quest and world event cases for the npc vectors (npc 0.5.0): check_npc_pack on quest files, and run_quest.
 
-gen_npc_vectors.py calls build_quests(case, run_case_fn) after its other cases. Every name, number and line
+gen_npc_vectors.py calls build_quests(case, run_case_fn, bad_run_case_fn) after its other cases. Every name, number and line
 of text here is invented for the vectors.
 """
 
@@ -350,7 +350,7 @@ goals = [ { id = "back", on = "enter", region = "ell" } ]
 '''
 
 
-def build_quests(case, run_case, dock_files):
+def build_quests(case, run_case, dock_files, bad_run_case):
     """case(file, id, description, section, input, codes) and run_case(file, id, description, section, input,
     check) add one case each."""
     dock = dict(dock_files)
@@ -522,6 +522,14 @@ def build_quests(case, run_case, dock_files):
              "the missing quarter of its box is a leave, and on into its leg an enter again.", "triggers", corner,
              lambda o: [e["goal"] for e in evs(o, "goal")] == ["left", "back"]
              and not evs(run_quest(dict(corner, regions={"ell": {"x": 1024, "y": 1024, "w": 640, "h": 640}})), "goal"))
+    # 0.8.0 / 0.9.0: run_quest refuses a region outside its form's rules, as run_npc does
+    for cid, description, value in (
+            ("region-bad-tile-form", "A tile-form region with a pixel member as well is refused.",
+             {"tiles": [[64, 64, 40, 20]], "w": 16}),
+            ("region-bad-pixel-form", "A pixel-form region 0 pixels wide is refused.",
+             {"x": 1024, "y": 1024, "w": 0, "h": 640}),
+            ("region-not-an-object", "A region given as a string is refused.", "ell")):
+        bad_run_case(R, cid, description, "errors", dict(corner, regions={"ell": value}))
     dance = {"files": QUEST_FILES, "clock": 0}
     run_case(R, "dance-with-the-warden", "Vesper enters its Lantern phase: every pilot present is enrolled; one is "
              "hit and fails silently, the other reaches the Frenzy phase untouched and earns the title.",

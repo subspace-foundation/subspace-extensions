@@ -21,7 +21,7 @@ from gen_quest_cases import build_quests  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
 OUT = REPO / "conformance" / "vectors" / "npc"
-SPEC_VERSION = "0.8.0"
+SPEC_VERSION = "0.9.0"
 
 # ---------------------------------------------------------------- example packs
 
@@ -1173,6 +1173,15 @@ def quest_run_case(file, cid, description, section, inp, check=None):
                                        "op": "run_quest", "input": inp, "expect": {"ok": out}})
 
 
+def bad_quest_run_case(file, cid, description, section, inp):
+    """A run_quest input the run refuses: the result is the bad_input error, and the case is negative."""
+    out = run_quest(inp)
+    assert out == {"error": "bad_input"}, f"{cid}: wanted bad_input, got {json.dumps(out)[:500]}"
+    FILES.setdefault(file, []).append({"id": cid, "description": description, "section": section,
+                                       "op": "run_quest", "input": inp, "expect": {"error": "bad_input"},
+                                       "tags": ["negative"]})
+
+
 def evs(out, ev, **kw):
     return [e for e in out["events"] if e["ev"] == ev and all(e.get(k) == v for k, v in kw.items())]
 
@@ -1600,6 +1609,35 @@ def build_run():
         "spawns": [{"npc": "drift", "at": [8192, 8]}], "ticks": 120, "sample_every": 60},
         lambda o: len(evs(o, "spawn")) == 1 and o["npcs"][0]["alive"])
 
+    # 0.9.0: the pixel form has limits too, and a region must be an object
+    px = {"x": 1000, "y": 1000, "w": 1000, "h": 1000}
+    bad_region("region-pixel-zero-width", "A pixel rectangle 0 pixels wide is refused.", px | {"w": 0})
+    bad_region("region-pixel-zero-height", "A pixel rectangle 0 pixels high is refused.", px | {"h": 0})
+    bad_region("region-pixel-negative-size", "A pixel rectangle of negative width is refused.", px | {"w": -10})
+    bad_region("region-pixel-negative-x", "A pixel rectangle starting at x = -1 is refused.", px | {"x": -1})
+    bad_region("region-pixel-past-map-edge", "A pixel rectangle reaching past the map's last pixel, 16383, is "
+               "refused.", px | {"y": 16000, "h": 385})
+    bad_region("region-pixel-missing-member", "A pixel rectangle without h is refused.",
+               {k: v for k, v in px.items() if k != "h"})
+    bad_region("region-pixel-extra-member", "A pixel rectangle with another member is refused.", px | {"name": "yard"})
+    bad_region("region-pixel-non-integer", "A pixel rectangle with a fractional width is refused.", px | {"w": 10.5})
+    bad_region("region-pixel-boolean", "A pixel rectangle with true for a coordinate is refused.", px | {"x": True})
+    bad_region("region-not-an-object", "A region given as a list rather than an object is refused.",
+               [1000, 1000, 1000, 1000])
+    bad_region("region-null", "A region given as null is refused.", None)
+    run_case(N, "region-hidden-by-place-not-read", "A region whose name a pack place takes is not read: a null value "
+             "under that name runs, and the NPC wanders the place.", "operations", {
+        "files": drift | {"server/places.toml": '[circle]\nyard = { x = 1500, y = 1500, r = 200 }\n'},
+        "regions": {"yard": None}, "seed": 3, "spawns": [{"npc": "drift", "at": [1500, 1500]}], "ticks": 120,
+        "sample_every": 60},
+        lambda o: len(evs(o, "spawn")) == 1 and all((e["x"] - 1500) ** 2 + (e["y"] - 1500) ** 2 <= 200 ** 2
+                                                    for e in evs(o, "pos")))
+    run_case(N, "region-pixel-whole-map", "The largest pixel rectangle runs: the whole map, 0 to 16383 each way, "
+             "and the NPC wanders it.", "operations", {
+        "files": drift, "regions": {"yard": {"x": 0, "y": 0, "w": 16384, "h": 16384}}, "seed": 7,
+        "spawns": [{"npc": "drift", "at": [8192, 8192]}], "ticks": 120, "sample_every": 60},
+        lambda o: len(evs(o, "spawn")) == 1 and o["npcs"][0]["alive"])
+
     build_host()
 
 
@@ -1760,7 +1798,7 @@ def render():
     FILES.clear()
     build()
     build_run()
-    build_quests(case, quest_run_case, DOCK_FILES)
+    build_quests(case, quest_run_case, DOCK_FILES, bad_quest_run_case)
     out = {}
     for name, cases in FILES.items():
         doc = {"$schema": "../../schema/vectors.schema.json", "spec": "npc", "spec_version": SPEC_VERSION,

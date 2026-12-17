@@ -126,8 +126,22 @@ def tile_region(r):
     return {"rects": [tuple(t) for t in rects], "box": (x0, y0, x1, y1)}
 
 
+def pixel_region(r):
+    """A map region in the pixel form (since 0.9.0, with limits): one
+    rectangle { x, y, w, h } of whole pixels, at least 1 x 1, on the map."""
+    if set(r) != {"x", "y", "w", "h"}:
+        raise ValueError("a region in the pixel form has the members x, y, w and h and no others")
+    if not all(isinstance(r[k], int) and not isinstance(r[k], bool) for k in "xywh"):
+        raise ValueError("a region's x, y, w and h must be whole numbers")
+    if (r["x"] < 0 or r["y"] < 0 or r["w"] < 1 or r["h"] < 1
+            or r["x"] + r["w"] > MAP_PX or r["y"] + r["h"] > MAP_PX):
+        raise ValueError("a region's pixel rectangle must lie on the map and be at least one pixel")
+    return r
+
+
 TILE = 16
 MAP_TILES = 1024
+MAP_PX = TILE * MAP_TILES
 MAX_TILE_RECTS = 1024
 
 
@@ -136,10 +150,12 @@ class Places:
         self.geo = dict(pack.place_geo)
         for name, r in (regions or {}).items():
             if name not in self.geo:
-                if isinstance(r, dict) and "tiles" in r:
+                if not isinstance(r, dict):
+                    raise ValueError("a region must be an object, in the tile or the pixel form")
+                if "tiles" in r:
                     self.geo[name] = ("tiles", tile_region(r))
                 else:
-                    self.geo[name] = ("region", r)
+                    self.geo[name] = ("region", pixel_region(r))
 
     def point(self, name):
         kind, v = self.geo[name]
