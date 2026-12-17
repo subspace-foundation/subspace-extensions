@@ -1250,13 +1250,16 @@ appended and never changed or deleted through the link. Each event:
 | `by` | The player whose request caused it, in lower case, or `null` when the zone did it on its own (approving in mode `auto`, `created`, archiving after `ArchiveAfterDays`). |
 | `reason` | For `declined` and `suspended`, the public reason; otherwise `null`. |
 | `change` | Only with `kind` `changed`: what the op changed, as [each op](#owner-writes) says. Never a file's contents. |
+| `adopted` | Since 0.22.0, `true` for a `transferred` event from [`adopt_arena`](#adopt_arena). Omitted for [`transfer_arena`](#transfer_arena) and all other events. |
 
-To tell which op caused a `transferred` event, read the [arena log](#arena_log)
+For a `transferred` event logged before 0.22.0, read the [arena log](#arena_log)
 for that name in `seq` order from the start. If this is its first event or
 the previous event for that name was `declined`, it was an
 [`adopt_arena`](#adopt_arena). Otherwise it was a
 [`transfer_arena`](#transfer_arena), even if the previous event was itself
-`transferred`. A single event without its history cannot tell the two apart.
+`transferred`. A partial log cannot reliably tell the two apart. A
+catch-up with `arena_after` or a page past the first 200 events of
+`arena_log` can leave out the previous event for that name.
 
 The zone carries out arena ops that change records one at a time, in the
 order they arrive, so each sees the records and log the one before it left.
@@ -1452,9 +1455,10 @@ the zone checks, in this order:
 Then it makes an `active` record for the arena: `name` in lower case,
 `owner` `to` in lower case, `template` the arena's own name, `pitch`, and
 `reason` `null`, in place of a `declined` record of that name if there is
-one. Its one event is `transferred`, with `by` the staff player, so a site
-that knows only 0.3 reads it as an owner change. The owner gets the group
-`arenaowner` there as for any active record.
+one. Its one event is `transferred`, with `by` the staff player and,
+since 0.22.0, `adopted` set to `true`. A 0.3 site ignores `adopted` and
+reads the event as an owner change. The owner gets the group `arenaowner`
+there as for any active record.
 
 `PerPlayer` is not checked: it limits what players ask for, and staff give
 an arena on purpose. The public arenas and the reserved names are refused,
@@ -3151,9 +3155,9 @@ it can check for itself.
 
 ## Changes
 
-- **0.22.0** — [Log and events](#log-and-events) explains how to tell
-  `adopt_arena` from `transfer_arena` by the earlier events for that name.
-  The event stays the same for 0.3 sites. Vectors in `adopt` cover a
+- **0.22.0** — [`adopt_arena`](#adopt_arena) adds `adopted: true` to its
+  [`transferred` event](#log-and-events) to distinguish it from a transfer.
+  Older sites ignore the new member. Vectors in `adopt` cover a
   transfer after adoption and refusal of archived and suspended records.
 
 - **0.21.0** — The arena [policy](#policy) limits players, not staff

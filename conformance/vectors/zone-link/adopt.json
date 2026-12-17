@@ -316,7 +316,8 @@
                 "kind": "transferred",
                 "owner": "river wren",
                 "by": "zone mod",
-                "reason": null
+                "reason": null,
+                "adopted": true
               },
               "record": {
                 "name": "base",
@@ -387,7 +388,8 @@
                 "kind": "transferred",
                 "owner": "river wren",
                 "by": "zone mod",
-                "reason": null
+                "reason": null,
+                "adopted": true
               }
             ]
           }
@@ -680,7 +682,8 @@
             "kind": "transferred",
             "owner": "river wren",
             "by": "zone mod",
-            "reason": null
+            "reason": null,
+            "adopted": true
           }
         ],
         "known": [
@@ -1116,7 +1119,8 @@
                 "kind": "transferred",
                 "owner": "nova pilot",
                 "by": "zone mod",
-                "reason": null
+                "reason": null,
+                "adopted": true
               },
               "record": {
                 "name": "base",
@@ -1187,7 +1191,8 @@
                 "kind": "transferred",
                 "owner": "nova pilot",
                 "by": "zone mod",
-                "reason": null
+                "reason": null,
+                "adopted": true
               }
             ]
           }
@@ -2223,7 +2228,8 @@
                 "kind": "transferred",
                 "owner": "gale runner",
                 "by": "zone mod",
-                "reason": null
+                "reason": null,
+                "adopted": true
               },
               "record": {
                 "name": "mossden",
@@ -2286,7 +2292,8 @@
                 "kind": "transferred",
                 "owner": "gale runner",
                 "by": "zone mod",
-                "reason": null
+                "reason": null,
+                "adopted": true
               }
             ]
           }
