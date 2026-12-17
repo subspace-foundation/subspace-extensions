@@ -327,7 +327,7 @@ class World:
             i = s["npc"]
             if isinstance(i, int) and 0 <= i < len(self.npcs):
                 old = self.npcs[i]["hp"]
-                self.npcs[i]["hp"] = ppm(s["hp"])  # read exactly, as written (since 0.10.0)
+                self.npcs[i]["hp"] = ppm(s["hp"])  # to the nearest millionth, halves away from zero (since 0.10.0)
                 return [dict(s, on="npc_hp", old=old, new=self.npcs[i]["hp"])]
             return []
         elif do == "npc_move":
