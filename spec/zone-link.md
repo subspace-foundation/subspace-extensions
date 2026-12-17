@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.23.0
+version: 0.23.1
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link]
 errors: [malformed, oversize, unknown_type]
@@ -3051,7 +3051,9 @@ The vectors drive seven pure functions, so a harness needs no network.
   give, as [Zone packs](#zone-packs) says. A zone pack op case's `after` also has `zone_packs`, what
   `list_zone_packs` would answer afterwards; and the `after` of any feature
   op case, a zone pack op's included, has `stores` whenever a zone pack has
-  a `look.` key in a store before or after the op.
+  a `look.` key in a store before or after the op. A `configure_zone_pack`
+  case may set `write_fails` (default `false`) to make the first store write
+  fail. `rollback_fails` applies as for feature ops.
 
   For an [arena op](#arena-ownership), and for `zone_info` when `scopes`
   include `arenas`, the input also has:
@@ -3309,6 +3311,11 @@ it can check for itself.
 
 ## Changes
 
+- **0.23.1** — [Zone packs](#zone-packs): vectors for `configure_zone_pack`'s
+  failure paths: a failed store write rolled back (`internal`, stage
+  `installing`, `rolled_back` true) and a failed rollback (`rollback_failed`,
+  `arena` null, the zone blocked). The harness gains the `write_fails` input
+  for zone pack ops. No behaviour changes.
 - **0.23.0** — [Zone packs](#zone-packs): the look of the packs on the
   zone's own pack list, which are not features. `list_zone_packs` reports
   them, each with its `look` and the values set zone-wide and per arena;
