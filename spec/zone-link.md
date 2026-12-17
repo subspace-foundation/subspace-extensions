@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.23.2
+version: 0.23.3
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link]
 errors: [malformed, oversize, unknown_type]
@@ -3312,6 +3312,14 @@ it can check for itself.
 
 ## Changes
 
+- **0.23.3** — [Zone packs](#zone-packs): vectors for `update_feature` of a
+  feature whose pack is a zone pack: an update to a version with no pack
+  writes the zone pack's values in the arenas the feature ran in, in the
+  same transaction, and the zone's own list keeps the pack; an update from a
+  version with no pack to one whose pack is a zone pack puts the feature's
+  look in place of the zone pack's values in its arenas. New fixtures
+  `look-race-1.2.0.feature.zip` (no pack) and `look-race-1.3.0.feature.zip`
+  (`example.look-hud` 1.0.0). No behaviour changes.
 - **0.23.2** — [Zone packs](#zone-packs): the vector `zone-packs-preview-bad`
   no longer expects `stage` and `rolled_back` on a preview's error, which the
   spec gives only to ops that change features; the text of
