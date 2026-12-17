@@ -1284,18 +1284,19 @@ closes, and runs its `on_destroy` steps. A body at 0 dies (`kill`).
 Since 0.6.0, the host's numbers are bounded. A hit with negative damage is
 refused: nothing happens, with no `hit` event, no threat and no share in
 rewards. Arena damage above 1,000,000 is taken as 1,000,000. The host
-restores health only through **heal**, never by a negative hit: a heal of
-a living NPC restores up to the amount (taken as 0–1,000,000), never above full health, and logs a
-`heal` event with the amount gained, 0 when there was nothing to restore.
-A heal adds no threat and counts toward no player's rewards. A heal or hit
-of a dead NPC does nothing.
+restores health only through **heal**, never by a negative hit: a heal of a
+living NPC restores up to the amount (taken as 0–1,000,000), never above
+full health, and logs a `heal` event with the amount gained, 0 when there
+was nothing to restore. A heal adds no threat and counts toward no player's
+rewards. A heal or hit of a dead NPC does nothing.
 
 The host may also **reset** a living NPC. One with an `[encounter]` resets
-as on a wipe ([Encounters at run time](#encounters-at-run-time)). Any
-other goes back to its home at full health, in its `initial` state, with
-no threat, phase 0 and its parts restored, and logs `reset`. It keeps its
+as on a wipe ([Encounters at run time](#encounters-at-run-time)). Any other
+goes back to its home at full health, in its `initial` state, with no
+threat, phase 0 and its parts restored, and logs `reset`. It keeps its
 facing, and a `script` initial state is not called again, so it logs no
-`script` event; its moves count from the reset. A reset of a dead NPC does nothing.
+`script` event; its moves count from the reset. A reset of a dead NPC does
+nothing.
 
 The host's player positions are clamped to the map: each of `x` and `y` to
 0–16383.
