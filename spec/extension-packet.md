@@ -307,7 +307,9 @@ restart during a transfer loses one too.
   every transfer's slices means a pack queued behind another transfer is not
   failed while the server is still sending.
 - The quiet period MUST be at least **30 seconds**. The exact value is the
-  client's.
+  client's. A client MAY also give up on a `PACK_WANT` that is still
+  unanswered after a longer overall limit of its own, counted from the
+  request, so transfers of other things cannot hold one open for ever.
 - A client that gives up reports it as it reports `PACK_UNAVAILABLE`: the pack
   is left inactive, and the player is told which pack failed and that the
   server did not answer the request

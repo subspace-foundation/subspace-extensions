@@ -1087,7 +1087,9 @@ result that says it is invalid. So this page defines no error codes.
 - **0.12.0** — Brings Download and cache in line with
   [extension packet 0.14.0](extension-packet.md#a-pack_want-with-no-answer):
   a client sends one `PACK_WANT` per hash per session (MUST NOT ask again; it
-  was a SHOULD of one outstanding request), the server SHOULD answer every
+  was a SHOULD of one outstanding request). Sending a second `PACK_WANT` for
+  the same hash in one session, even after the first was answered or failed,
+  is now non-conformant; the server SHOULD answer every
   `PACK_WANT`, and a request the client gave up on is among the failures that
   leave a pack inactive. The wire format and the vectors are unchanged.
 
