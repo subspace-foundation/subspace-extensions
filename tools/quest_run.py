@@ -730,7 +730,7 @@ class World:
             elif not trig["total"]:
                 st["n"] = 0
             if trig.get("sustain"):
-                return [None] if here and st["n"] > trig["seconds"] * 100 else []
+                return [None] if here and st["n"] >= trig["seconds"] * 100 else []
             if st.get("n", 0) >= trig["seconds"] * 100:
                 st["fired"] = True
                 return [None]

@@ -667,10 +667,10 @@ def build_quests(case, run_case, dock_files):
     run_case(P, "sustain-restart", "One tick out of range resets the full second.", "running-quests",
              {"files": sustained, "players": [track(1, restart)], "ticks": 160},
              lambda o: evs(o, "complete", tick=151))
-    run_case(P, "sustain-hold", "Hold for ten seconds, then sustain for five more.", "running-quests",
+    run_case(P, "sustain-hold", "The hold threshold tick starts the five-second streak.", "running-quests",
              {"files": sustain_goal('on = "hold", region = "needle_start", seconds = 10, sustain = 5'),
-              "players": [track(1, approach)], "ticks": 1500},
-             lambda o: evs(o, "complete", tick=1500))
+              "players": [track(1, approach)], "ticks": 1499},
+             lambda o: evs(o, "complete", tick=1499))
     carry = MINIQ.replace('goals =', 'on_enter = [{ do = "spawn_ball", at = "needle_start", ref = "b" }]\ngoals =')
     carry = carry.replace('on = "enter", region = "fence"',
                           'on = "ball_carry", ball = "@b", to = "fence", sustain = 1')

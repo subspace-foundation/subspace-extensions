@@ -224,7 +224,7 @@
     },
     {
       "id": "sustain-hold",
-      "description": "Hold for ten seconds, then sustain for five more.",
+      "description": "The hold threshold tick starts the five-second streak.",
       "section": "running-quests",
       "op": "run_quest",
       "input": {
@@ -258,7 +258,7 @@
             ]
           }
         ],
-        "ticks": 1500
+        "ticks": 1499
       },
       "expect": {
         "ok": {
@@ -279,7 +279,7 @@
               "stage": "one"
             },
             {
-              "tick": 1500,
+              "tick": 1499,
               "ev": "goal",
               "inst": 0,
               "goal": "g",
@@ -288,7 +288,7 @@
               "met": true
             },
             {
-              "tick": 1500,
+              "tick": 1499,
               "ev": "complete",
               "inst": 0,
               "quest": "q",

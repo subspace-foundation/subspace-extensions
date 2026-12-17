@@ -1512,10 +1512,11 @@ Triggers with their own state count per attempt and stage:
 
 For a goal with `sustain`, count consecutive qualifying ticks. For
 `near` and `ball_carry`, track each participant separately while in range
-or carrying a matching ball inside `to`, respectively. For `hold`, first
-accumulate `seconds × 100` ticks as above. Starting on the next tick,
-count a streak for the attempt while any living participant is inside.
-Thus `seconds = 10` and `sustain = 5` take 1500 uninterrupted ticks.
+or carrying a matching ball inside `to`, respectively. For `hold`, count
+one streak for the attempt while any living participant is inside.
+The tick on which hold progress reaches `seconds × 100` is the first
+streak tick, so `seconds = 10` and `sustain = 5` take 1499 uninterrupted
+ticks.
 
 A tick that fails the trigger condition or the goal's `if` resets the
 streak, even with `total` (which preserves only the hold progress).
@@ -1936,8 +1937,8 @@ server's Lua sandbox, under its budgets.
 
 - **0.5.0**: [Stages](#stages) adds `sustain` to `near`, `hold` and
   `ball_carry` goals with `to`. [Running quests](#running-quests) defines
-  how streaks count and reset. For `hold`, the streak starts after
-  `seconds` of hold progress.
+  how streaks count and reset. For `hold`, the streak starts on the tick
+  when hold progress reaches `seconds × 100`.
 
 - **0.4.0**: [Conditions](#conditions): `not` and `(` may nest at most 64
   levels deep; anything deeper is `bad_condition`. The reference checkers
