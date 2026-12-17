@@ -1118,12 +1118,16 @@ zone packs.
 The zone's **own packs** here are the packs it serves from its own list
 after pack-format's [checks](pack-format.md#zone-declaration): an entry it
 leaves out (a `pack_id` listed twice, an archive it cannot read or that
-fails its checks) is not one. Nor is a pack whose `pack_id` is an installed
-feature's pack, which [One pack per id](#one-pack-per-id) lets the feature
-use at the same version: its look is that feature's [look
-settings](#look-settings), set through the feature ops, and the zone writes
-none of its zone pack values while an installed feature has that pack, so
-the two never write the same store keys.
+fails its checks) is not one.
+
+A zone pack may also be an installed feature's pack: [One pack per
+id](#one-pack-per-id) lets a feature use it at the same version. In each
+arena that feature runs in, the pack's look is the feature's [look
+settings](#look-settings), and the zone writes none of the zone pack's
+values there; in every other arena the zone pack's values apply. A feature
+is matched by its pack's `pack_id`, at any version. So the two never write
+the same store, and a feature an owner installs in their arena changes the
+look of no other arena.
 
 **Owners.** This version defines no way for an arena's owner to set a zone
 pack's look. The owner feature ops and the owner writes never set one: an [owner
@@ -1139,10 +1143,13 @@ written as a feature's look settings are:
 
 - A value is a setting's [text form](pack-format.md#look-values), named
   `look.<key>` (`look.credits`), and kept as it was given. Its key matches a
-  look setting without regard to case. A target holds at most one value per
-  key so matched: a new value replaces the one whose key matches it without
-  regard to case, and is kept with the new key's spelling.
-- For each arena that exists, and each look setting of the pack that the
+  look setting without regard to case, and so does its `look.` prefix. A
+  target holds at most one value per key so matched: a new value with other
+  text replaces the one whose key matches it without regard to case, and is
+  kept with the new key's spelling; the same text under another spelling
+  changes nothing, and the kept spelling stays.
+- For each arena that exists and that no installed feature with the
+  pack's `pack_id` runs in, and each look setting of the pack that the
   zone's value or the arena's own sets (the arena's on top), the zone writes
   the key `look.<key>`, the key as the pack spells it, in that arena's store
   for the pack's `pack_id`, in the form a writer writes ([Look in the
@@ -1155,7 +1162,11 @@ written as a feature's look settings are:
 The zone brings each arena's store into line with these rules whenever what
 they depend on changes: when it starts, after reading its configuration and
 before any player enters; when an arena comes into existence, before any
-player enters it; and in `configure_zone_pack`. So when the operator lists
+player enters it; in `configure_zone_pack`; and in each op that changes
+which arenas a feature with a zone pack's `pack_id` runs in
+(`install_feature`, `update_feature`, `remove_feature` and the [owner
+feature ops](#owner-features)), as part of that op's config transaction
+and its journal and rollback, for the arenas it changes. So when the operator lists
 another version of a pack and restarts, its values carry over where the new
 pack reads them, and the zone tells its operator of each one it does not; a
 new arena gets the zone's values. Values are kept while their pack is off
@@ -1173,7 +1184,7 @@ the zone's own packs sorted by `pack_id`, each:
 |---|---|
 | `pack_id`, `version`, `sha256` | The pack the zone serves. |
 | `required` | `true` when the zone's own list has it as Required, `false` for Optional. |
-| `settings` | `{target: {key: text}}`: `"zone"` and the names of arenas that exist, each with the look values set there that the pack reads, sorted, as they were given. A target with none is left out. |
+| `settings` | `{target: {key: text}}`: `"zone"` and the names of arenas that exist, each with the look values set there that the pack reads, as they were given, keys in byte order. A target with none is left out. Values for an arena an installed feature with the pack runs in are reported, though not written there. |
 | `look` | Only when the pack declares one: its [look](#look-settings), `{"settings", "variants"}`, as pack-format's `load_look` gives them. |
 
 The packs the zone lists for installed features are not zone packs, and
@@ -1185,8 +1196,7 @@ neither are the packs owner arenas list: `list_features` and
 Arguments: `pack_id`, a pack id as in [pack-format](pack-format.md);
 `target`, `"zone"` or an arena name; `settings`, as for the [feature
 ops](#arguments); and `preview`. The pack MUST be one of the zone's [own
-packs](#zone-packs), as above (`no_such_pack`): a pack an installed feature
-has is set through `configure_feature`. Without `preview` it **changes features**: it is
+packs](#zone-packs), as above (`no_such_pack`). Without `preview` it **changes features**: it is
 refused with `busy` or `blocked` as they are, and goes in the [audit
 log](#audit-log) with `id` the pack id, `from` and `to` its version and
 `sha256` its archive's.
@@ -1196,7 +1206,8 @@ not read, with `settings` applied, a `null` removing the key. They are
 checked against the pack's look settings, the problems listed as
 [Settings](#settings) lists them:
 
-1. each key of `settings` that does not start with `look.`, or names none
+1. each key of `settings` that does not start with `look.` (without regard
+   to case), or names none
    of the pack's look settings, in byte order (`unknown`, `arena` `null`);
 2. each look setting in the order of the pack's `[[setting]]`, whose value
    pack-format's `read_look_value` reads nothing from (`invalid`, `arena`
@@ -1208,7 +1219,8 @@ takes no values: every key is `unknown`.
 Result `{"changes": [...]}`, each `{"key", "old", "new"}` with text or
 `null`, for every key whose text would change, in byte order of the keys,
 a removed value the pack does not read included. A value replaced under
-another spelling of its key is one change, listed with the new spelling. With `preview`, nothing
+another spelling of its key is one change, listed with the new spelling;
+a removal is listed with the spelling that was kept. With `preview`, nothing
 changes and nothing is logged. Without it, the zone writes the values and
 the stores in one config transaction, with its [journal](#journal) and
 [rollback](#rollback); the store writes are made and sent as [Pack choices
@@ -1218,7 +1230,7 @@ nothing reloads, and the op sends no `progress`. The result then also has
 fails, the zone restores the snapshot as [Rollback](#rollback) says (there
 is no module to reload or stop) and answers `internal` with `stage`
 `installing` and `rolled_back` `true`; if that rollback fails, it answers
-`rollback_failed` and the zone is blocked.
+`rollback_failed` with `arena` `null` and the zone is blocked.
 
 ## Arena ownership
 
@@ -2867,7 +2879,7 @@ Errors in `res` and the handshake, carried in [error objects](#error-objects):
 | `unknown_code` | No such code. |
 | `expired_code` | The code was used or has expired. |
 | `not_installed` | No such feature is installed. Since 0.2.0. |
-| `no_such_pack` | The pack is not on the zone's own pack list. Since 0.23.0. |
+| `no_such_pack` | The pack is not one of the zone's own packs: not on its list, or left out after pack-format's checks. Since 0.23.0. |
 | `already_installed` | The feature is already installed; use `update_feature`. |
 | `not_newer` | The update's version is not newer than the installed one. |
 | `not_placed` | The feature does not run in that arena, or `"zone"` for a feature with scope `"arena"`. |
@@ -3028,8 +3040,9 @@ The vectors drive seven pure functions, so a harness needs no network.
   {key: text}}}`, the look values the zone keeps for its packs, which may
   name packs off the list and arenas that do not exist (default `{}`). Before the op, the stores also hold the `look.` keys those values
   give. A zone pack op case's `after` also has `zone_packs`, what
-  `list_zone_packs` would answer afterwards, and `stores` whenever a zone
-  pack has a `look.` key before or after the op.
+  `list_zone_packs` would answer afterwards; and the `after` of any feature
+  op case, a zone pack op's included, has `stores` whenever a zone pack has
+  a `look.` key in a store before or after the op.
 
   For an [arena op](#arena-ownership), and for `zone_info` when `scopes`
   include `arenas`, the input also has:
@@ -3294,8 +3307,12 @@ it can check for itself.
   for the zone or one arena, with `preview`, checked as a feature's look
   settings are (`bad_settings`: `unknown`, `invalid`) and written to each
   arena's store in the writer's form, in a config transaction with journal,
-  rollback and audit log. A value the listed version's pack does not read is
-  not written and is not reported. New error `no_such_pack`. Owner access to
+  rollback and audit log. A value the served version's pack does not read is
+  not written and is not reported. Where an installed feature with the same
+  `pack_id` runs, its look settings apply and the zone pack's values are not
+  written. The zone brings the stores into line at start, for a new arena,
+  and in the ops that change where such a feature runs. New error
+  `no_such_pack`. Owner access to
   a zone pack's look is not defined in this version. `zone_info`'s `ops`
   gains the two ops after `feature_log`; the harness takes
   `zone_pack_files` and `zone_pack_settings`, and `after` has `zone_packs`.
