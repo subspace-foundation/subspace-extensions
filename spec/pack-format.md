@@ -1,7 +1,7 @@
 ---
 id: pack-format
 title: Pack format, zone declaration, download and cache
-version: 0.8.0
+version: 0.9.0
 status: draft
 ops: [check_image, validate_manifest, validate_archive, content_hash, parse_packs_setting, personal_packs, load_layouts, load_look, read_look_value]
 errors: []
@@ -337,7 +337,7 @@ A pack has 1–32 look settings.
 |---|---|---|---|
 | `color` | `"#RRGGBB"` or `"#RRGGBBAA"`, hexadecimal in either case; read upper-case | `palette`: 1–32 distinct colours, the only ones allowed | required |
 | `text` | text of at most `max` bytes of UTF-8, no control character (U+0000–U+001F, U+007F–U+009F), and no `{` or `}` but in one of its tokens | `max`: 1–64, default 32; `tokens`: some of `team`, `player`, `score`, no repeats, default none | required |
-| `int` | a whole number from `min` to `max`, a whole number of `step`s above `min` | `min`, `max`: default −2147483648 and 2147483647; `step`: at least 1, default 1; `unit`: 1–16 bytes | required |
+| `int` | a whole number from `min` to `max`, a whole number of `step`s above `min` | `min`, `max`: whole numbers from −2147483648 to 2147483647, the defaults; `step`: at least 1, default 1; `unit`: 1–16 bytes | required |
 | `number` | a number from `min` to `max`, with at most 6 digits after the point | `min`, `max`: at most a billion either way, with at most 6 digits after the point, default ±1000000000; `step`: above 0, with at most 6 digits after the point, a hint for the control only; `unit`: 1–16 bytes | required |
 | `bool` | `true` or `false` | | `false` |
 | `choice` | the id of one of `choices` | `choices`, required: 1–16 tables `{ id, name }`, the id as a variant's, the name 1–64 characters, no id twice | the first choice |
@@ -914,6 +914,12 @@ result that says it is invalid. So this page defines no error codes.
   them.
 
 ## Changes
+
+- **0.9.0** — An `int` setting's `min` and `max` must lie in the 32-bit
+  range, −2147483648 to 2147483647 (`setting_range` otherwise), so every
+  value it reads fits the 11 bytes of room
+  [pack-settings](pack-settings.md#zone-keys) keeps for an `int`. Readers
+  that accepted wider bounds must refuse them.
 
 - **0.8.0** — Says what the usual refusal is: the protocol has no message
   for it, so the server sends the player to another running arena that admits
