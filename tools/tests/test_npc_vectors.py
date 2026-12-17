@@ -67,6 +67,14 @@ class NpcVectorsTest(unittest.TestCase):
             with self.subTest(regions=regions), self.assertRaises(ValueError):
                 Places(pack, regions)
         self.assertEqual(Places(pack, None).geo, {})
+        from npc_check import check_npc_pack
+        for regions in (5, True, 1.5, "yard"):
+            with self.subTest(check_regions=regions):
+                res = check_npc_pack({"files": {}, "regions": regions})
+                self.assertEqual([(p["code"], p["file"], p["where"]) for p in res["problems"]],
+                                 [("wrong_type", None, "regions")])
+        for regions in (None, ["yard"], {"yard": 5}):
+            self.assertTrue(check_npc_pack({"files": {}, "regions": regions})["valid"])
         # a pack place of the same name hides the region, which is not read
         hidden = type("P", (), {"place_geo": {"yard": ("circle", {"x": 0, "y": 0, "r": 5})}})()
         self.assertEqual(Places(hidden, {"yard": None}).geo["yard"][0], "circle")

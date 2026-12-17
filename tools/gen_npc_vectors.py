@@ -875,6 +875,13 @@ def build():
     neg(E, "bad-weapon", "The mines pattern lays mines only.", "emit-patterns",
         one(mini(extra='\n[[skill]]\nid = "m"\nsteps = [ { do = "emit", pattern = "mines", weapon = "bullet" } ]\n')),
         ["bad_weapon"])
+    for cid, what, value in (("regions-a-number", "a number", 5), ("regions-a-boolean", "true", True)):
+        neg(E, cid, f"regions given as {what} is reported (since 0.9.0), and the check goes on with no map, so "
+            "the wander state's region is not looked up in one.", "operations",
+            {"files": {"server/npcs/drift.npc.toml": npc("drift", '[behaviour]\ninitial = "w"\nstates = [ { '
+                                                     'id = "w", kind = "wander", region = "yard", speed = 300, '
+                                                     'pause_ms = 500 } ]\n')},
+             "regions": value}, ["wrong_type"])
     neg(E, "missing-param", "A spawner that leaves out the NPC's parameter.", "spawners",
         {"files": {"server/npcs/raider.npc.toml": RAIDER,
                    "server/spawners.toml": '[[spawner]]\nnpc = "raider"\nregion = "yard"\n'

@@ -1695,6 +1695,11 @@ def check_pack(inp: dict):
         if k in standard or k.startswith("prominence.") or k.startswith("enabled."):
             problems.append({"code": "setting_clash", "severity": "error", "file": None, "where": "settings",
                              "message": MESSAGES["setting_clash"].format(v=s["key"])})
+    if pack.regions is not None and not isinstance(pack.regions, (list, dict)):
+        # since 0.9.0: reported, and the check goes on as if it had no map
+        problems.append({"code": "wrong_type", "severity": "error", "file": None, "where": "regions",
+                         "message": MESSAGES["wrong_type"].format(f="regions", t="a list of names or an object")})
+        pack.regions = None
     files = pack.files
     if "server/places.toml" in files:
         problems += check_places(pack, "server/places.toml")
