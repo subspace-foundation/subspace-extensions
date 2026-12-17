@@ -1524,7 +1524,7 @@ def build_host():
         "script": [{"tick": 5, "do": "hit", "pid": 1, "npc": 0, "damage": -50},
                    {"tick": 10, "do": "hit", "pid": 1, "npc": 0, "damage": 2000000}], "ticks": 12},
         lambda o: [(e["tick"], e["amount"], e["kind"]) for e in evs(o, "hit")] == [(10, 1000000, "kill")]
-        and not evs(o, "aggro"))
+        and not evs(o, "aggro") and not evs(o, "heal"))
     run_case(H, "heal-capped", "A host heal restores health up to full and logs the amount gained: 0 at full, and "
              "for a negative amount; nothing for a dead NPC.", "damage", {
         "files": {"server/npcs/m.npc.toml": npc("m", idle, hp=1000)},
@@ -1537,6 +1537,13 @@ def build_host():
                    {"tick": 7, "do": "hit", "pid": 1, "npc": 0, "damage": 1000},
                    {"tick": 8, "do": "heal", "npc": 0, "amount": 100}], "ticks": 10},
         lambda o: [e["amount"] for e in evs(o, "heal")] == [100, 200, 0, 0] and not o["npcs"][0]["alive"])
+    run_case(H, "heal-amount-clamped", "A host heal of more than 1,000,000 restores 1,000,000.", "damage", {
+        "files": {"server/npcs/m.npc.toml": npc("m", idle, hp=3000000)},
+        "players": [pl(1, 1300, 1000)], "spawns": [{"npc": "m", "at": [1000, 1000]}],
+        "script": [{"tick": 2, "do": "hit", "pid": 1, "npc": 0, "damage": 1000000},
+                   {"tick": 3, "do": "hit", "pid": 1, "npc": 0, "damage": 1000000},
+                   {"tick": 4, "do": "heal", "npc": 0, "amount": 5000000}], "ticks": 5},
+        lambda o: [e["amount"] for e in evs(o, "heal")] == [1000000] and o["npcs"][0]["hp"] == 2000000)
     walker = ('[behaviour]\ninitial = "walk"\nstates = [ { id = "walk", kind = "patrol", path = [[1000, 1000], '
               '[1400, 1000]], speed = 400 }, { id = "rest", kind = "idle" } ]\n'
               'on = [ { from = "walk", when = "attacked", to = "rest" } ]\n')
@@ -1607,11 +1614,13 @@ def build_host():
         lambda o: evs(o, "script_error", npc=None, name="trusted", error="failed")
         and evs(o, "dialog")[0]["options"][0]["enabled"] is False)
     run_case(H, "track-clamped", "A player's positions are clamped to the map: a keyframe at x = -300 is at 0, "
-             "inside the aggro radius of an NPC at 100.", "time-and-numbers", {
+             "inside the aggro radius of an NPC at 100; one at y = 17000 is at 16383, inside that of an NPC at "
+             "16300.", "time-and-numbers", {
         "files": {"server/npcs/a.npc.toml": npc("a", '[behaviour]\ninitial = "f"\naggro_radius = 150\n'
                                                  'states = [ { id = "f", kind = "idle" } ]\n')},
-        "players": [pl(1, -300, 100)], "spawns": [{"npc": "a", "at": [100, 100]}], "ticks": 5},
-        lambda o: evs(o, "aggro", pid=1))
+        "players": [pl(1, -300, 100), pl(2, 8000, 17000)],
+        "spawns": [{"npc": "a", "at": [100, 100]}, {"npc": "a", "at": [8000, 16300]}], "ticks": 5},
+        lambda o: evs(o, "aggro", npc=0, pid=1) and evs(o, "aggro", npc=1, pid=2))
 
 
 RIFT_MAP = {"rift": {"x": 2000, "y": 2000, "w": 2000, "h": 2000},

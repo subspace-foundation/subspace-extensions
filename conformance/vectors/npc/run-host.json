@@ -545,6 +545,121 @@
       }
     },
     {
+      "id": "heal-amount-clamped",
+      "description": "A host heal of more than 1,000,000 restores 1,000,000.",
+      "section": "damage",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/m.npc.toml": "format = 1\nid = \"m\"\nname = \"M\"\nattitude = \"hostile\"\n\n[stats]\nhp = 3000000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"f\"\nstates = [ { id = \"f\", kind = \"idle\" } ]\n"
+        },
+        "players": [
+          {
+            "pid": 1,
+            "name": "Pilot1",
+            "track": [
+              {
+                "tick": 0,
+                "x": 1300,
+                "y": 1000
+              }
+            ]
+          }
+        ],
+        "spawns": [
+          {
+            "npc": "m",
+            "at": [
+              1000,
+              1000
+            ]
+          }
+        ],
+        "script": [
+          {
+            "tick": 2,
+            "do": "hit",
+            "pid": 1,
+            "npc": 0,
+            "damage": 1000000
+          },
+          {
+            "tick": 3,
+            "do": "hit",
+            "pid": 1,
+            "npc": 0,
+            "damage": 1000000
+          },
+          {
+            "tick": 4,
+            "do": "heal",
+            "npc": 0,
+            "amount": 5000000
+          }
+        ],
+        "ticks": 5
+      },
+      "expect": {
+        "ok": {
+          "events": [
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 0,
+              "id": "m",
+              "x": 1000,
+              "y": 1000,
+              "hp": 3000000
+            },
+            {
+              "tick": 2,
+              "ev": "hit",
+              "npc": 0,
+              "pid": 1,
+              "part": null,
+              "amount": 1000000,
+              "kind": "hit"
+            },
+            {
+              "tick": 2,
+              "ev": "aggro",
+              "npc": 0,
+              "pid": 1
+            },
+            {
+              "tick": 3,
+              "ev": "hit",
+              "npc": 0,
+              "pid": 1,
+              "part": null,
+              "amount": 1000000,
+              "kind": "hit"
+            },
+            {
+              "tick": 4,
+              "ev": "heal",
+              "npc": 0,
+              "amount": 1000000
+            }
+          ],
+          "npcs": [
+            {
+              "npc": 0,
+              "id": "m",
+              "alive": true,
+              "x": 1000,
+              "y": 1000,
+              "hp": 2000000,
+              "hp_max": 3000000,
+              "state": "f",
+              "phase": 0,
+              "target": 1
+            }
+          ]
+        }
+      }
+    },
+    {
       "id": "reset",
       "description": "A reset puts an NPC without an encounter back at its home, at full health, in its initial state, and logs reset; an encounter NPC resets as on a wipe; a dead NPC is not reset.",
       "section": "encounters-at-run-time",
@@ -1318,7 +1433,7 @@
     },
     {
       "id": "track-clamped",
-      "description": "A player's positions are clamped to the map: a keyframe at x = -300 is at 0, inside the aggro radius of an NPC at 100.",
+      "description": "A player's positions are clamped to the map: a keyframe at x = -300 is at 0, inside the aggro radius of an NPC at 100; one at y = 17000 is at 16383, inside that of an NPC at 16300.",
       "section": "time-and-numbers",
       "op": "run_npc",
       "input": {
@@ -1336,6 +1451,17 @@
                 "y": 100
               }
             ]
+          },
+          {
+            "pid": 2,
+            "name": "Pilot2",
+            "track": [
+              {
+                "tick": 0,
+                "x": 8000,
+                "y": 17000
+              }
+            ]
           }
         ],
         "spawns": [
@@ -1344,6 +1470,13 @@
             "at": [
               100,
               100
+            ]
+          },
+          {
+            "npc": "a",
+            "at": [
+              8000,
+              16300
             ]
           }
         ],
@@ -1363,9 +1496,24 @@
             },
             {
               "tick": 0,
+              "ev": "spawn",
+              "npc": 1,
+              "id": "a",
+              "x": 8000,
+              "y": 16300,
+              "hp": 1000
+            },
+            {
+              "tick": 0,
               "ev": "aggro",
               "npc": 0,
               "pid": 1
+            },
+            {
+              "tick": 0,
+              "ev": "aggro",
+              "npc": 1,
+              "pid": 2
             }
           ],
           "npcs": [
@@ -1380,6 +1528,18 @@
               "state": "f",
               "phase": 0,
               "target": 1
+            },
+            {
+              "npc": 1,
+              "id": "a",
+              "alive": true,
+              "x": 8000,
+              "y": 16300,
+              "hp": 1000,
+              "hp_max": 1000,
+              "state": "f",
+              "phase": 0,
+              "target": 2
             }
           ]
         }
