@@ -26,6 +26,26 @@ class NpcVectorsTest(unittest.TestCase):
                 self.assertIsNotNone(pattern.match(value))
                 self.assertIsNone(pattern.match(value + "\n"))
 
+    def test_tile_region_limits(self):
+        from npc_run import Places, tile_region
+
+        self.assertEqual(tile_region({"tiles": [[0, 0, 1, 1]]})["box"], (0, 0, 15, 15))
+        self.assertEqual(tile_region({"tiles": [[1023, 1023, 1, 1]] * 1024})["box"], (16368, 16368, 16383, 16383))
+        bad = ([], [[0, 0, 1, 1]] * 1025, [[0, 0, 0, 1]], [[0, 0, 1, 0]], [[-1, 0, 1, 1]], [[1000, 0, 25, 1]],
+               [[0, 1000, 1, 25]], [[0, 0, True, 1]], [[0, 0, 1.0, 1]], [[0, 0, 1]], [(0, 0, 1, 1)], "x")
+        for tiles in bad:
+            with self.subTest(tiles=str(tiles)[:40]), self.assertRaises(ValueError):
+                tile_region({"tiles": tiles})
+        with self.assertRaises(ValueError):
+            tile_region({"tiles": [[0, 0, 1, 1]], "x": 0, "y": 0, "w": 16, "h": 16})
+        # Overlapping rectangles: a tile in both is inside once; the box spans both.
+        places = Places(type("P", (), {"place_geo": {}})(), {"r": {"tiles": [[0, 0, 4, 2], [2, 0, 2, 4]]}})
+        self.assertEqual(places.bbox("r"), (0, 0, 63, 63))
+        self.assertTrue(places.inside("r", 40, 40))
+        self.assertTrue(places.inside("r", 10, 10))
+        self.assertFalse(places.inside("r", 10, 40))
+        self.assertEqual(places.point("r"), (32, 32))
+
     def test_runtime_condition_depth(self):
         from npc_check import CondError
         from npc_run import evaluate

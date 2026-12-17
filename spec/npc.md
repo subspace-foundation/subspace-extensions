@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.6.1
+version: 0.7.0
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: []
@@ -151,6 +151,12 @@ There are three kinds of place field:
 
 The centre of a rect is the middle of its box, of a polygon the mean of its
 corners, and of a map region the middle of the box around its tiles.
+
+A **map region** is a set of the map's 16-pixel tiles, as a map's regions
+are: it may be any shape, such as an L, a ring around a hole or several
+pieces. A point `(px, py)` is inside it when its tile, `(px ÷ 16, py ÷ 16)`
+rounded down, is one of the region's tiles. [Random
+numbers](#random-numbers) gives its bounding box and centre.
 
 A name that is a place or region of the wrong kind is an error
 (`place_kind`). A name that is neither is a warning (`unknown_place`) when
@@ -1137,18 +1143,24 @@ valid input). A stream's state starts at `seed XOR FNV-1a-64(name)` (the
 and `loot:<i>`, where `<i>` is the NPC's index and `<s>` the spawner's.
 
 An area's **bounding box** is inclusive, from `(x0, y0)` to `(x1, y1)`:
-for a circle `x ± r` and `y ± r`, so it is `2r + 1` wide; for a rect or map
-region `x` to `x + w − 1` and `y` to `y + h − 1`; for a polygon the least
-and greatest of its vertices' coordinates. Its width is `x1 − x0 + 1` and
-its height `y1 − y0 + 1`. An area's **centre** is a circle's `(x, y)`, a
-rect's or region's `(x + w ÷ 2, y + h ÷ 2)`, and a polygon's vertex sums
-divided by the vertex count, each rounded down.
+for a circle `x ± r` and `y ± r`, so it is `2r + 1` wide; for a rect `x` to
+`x + w − 1` and `y` to `y + h − 1`; for a map region the box around its
+tiles, `x0 = 16 × tx_min` and `x1 = 16 × (tx_max + 1) − 1`, where `tx_min`
+and `tx_max` are its least and greatest tile columns, and `y0` and `y1`
+likewise from its least and greatest tile rows;
+for a polygon the least and greatest of its vertices' coordinates. Its
+width `w` is `x1 − x0 + 1` and its height `h` is `y1 − y0 + 1`. An area's
+**centre** is a circle's `(x, y)`, a rect's `(x + w ÷ 2, y + h ÷ 2)`, a map
+region's `(x0 + w ÷ 2, y0 + h ÷ 2)`, and a polygon's vertex sums divided by
+the vertex count, each rounded down. A map region's centre need not be one
+of its tiles, as a polygon's need not be inside it.
 
 A **random point** in an area draws `x` then `y` below the width and height
 of its bounding box (added to `x0` and `y0`) until the point is inside, at
 most 64 times, and then uses the area's centre. A point is inside a
-circle when `dx² + dy² ≤ r²`, inside a rect or map region when
-`x ≤ px < x + w` and `y ≤ py < y + h`, and inside a polygon by the even-odd
+circle when `dx² + dy² ≤ r²`, inside a rect when `x ≤ px < x + w` and
+`y ≤ py < y + h`, inside a map region when its tile is one of the region's
+(see [Place references](#place-references)), and inside a polygon by the even-odd
 rule, comparing `(px − xi)(yj − yi)` with `(py − yi)(xj − xi)` for each
 edge that crosses the point's row.
 
@@ -1807,7 +1819,8 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     them, each `{ "key", "type", ... }` with the manifest's other members;
     only `key` and `type` are read. Default `[]`.
   - `regions`: the names of the arena map's regions, or `null` (the
-    default) when the check has no map.
+    default) when the check has no map. Since 0.7.0 it may also be the
+    object `run_npc` takes, whose keys are the names.
   - `reserved_ships`: the arena's reserved ship types. Default `[]`, which
     turns `ship_not_reserved` off.
   - `npc_emit_budget`: default 60.
@@ -1840,8 +1853,20 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
   - `values`: the arena's setting values, key → value, for the pack's
     settings and the standard block. A value outside its setting's range is
     not used.
-  - `regions`: the map's regions, name → `{ "x", "y", "w", "h" }`, in
-    pixels.
+  - `regions`: the map's regions, name → one of two forms:
+    - since 0.7.0, the **tile form** `{ "tiles": [[tx, ty, tw, th], ...] }`:
+      the region is every tile of the union of 1–1024 rectangles of tiles,
+      each from column `tx` and row `ty`, `tw` tiles wide and `th` tiles
+      high (`tx`, `ty` ≥ 0, `tw`, `th` ≥ 1, and within the map's 1024 × 1024
+      tiles). Rectangles may overlap. A host that reads a map's region sends
+      this form, for example one rectangle per run of tiles;
+    - the **pixel form** `{ "x", "y", "w", "h" }`: one rectangle in pixels,
+      inside when `x ≤ px < x + w` and `y ≤ py < y + h`, with the bounding
+      box and centre of a rect. It is kept so that inputs written before
+      0.7.0 run as they did.
+
+    Any other value, such as a tile form with another member or a
+    rectangle outside those limits, is not valid input.
   - `world`: the world flags that are set.
   - `scripts`: function name → its answers, as in
     [Script hooks at run time](#script-hooks-at-run-time). Since 0.6.0, an
@@ -1916,9 +1941,9 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
 - **`run_quest`** (since 0.3.0): input `{ "files", "settings"?,
   "values"?, "regions"?, "banner_packs"?, "scripts"?, "seed"?, "clock"?,
   "pack_id"?, "world"?, "players", "script", "ticks" }`.
-  - `files`, `settings`, `regions` and `banner_packs`: as for
-    `check_npc_pack`; the pack must check valid. `values` and `pack_id`:
-    as for `run_npc`.
+  - `files`, `settings` and `banner_packs`: as for `check_npc_pack`; the
+    pack must check valid. `values`, `regions` (since 0.7.0 either form)
+    and `pack_id`: as for `run_npc`.
   - `scripts`: function name → `true` or `false`, for `script:` atoms.
   - `seed`: as for `run_npc`. `clock`: the Unix time in seconds at tick 0,
     default 0.
@@ -1986,6 +2011,14 @@ server's Lua sandbox, under its budgets.
 
 ## Changes
 
+- **0.7.0**: A map region is a set of tiles, any shape: a point is inside it
+  when its tile is one of the region's, and its bounding box and centre are
+  those of the box around its tiles. The `run_npc` and `run_quest` inputs'
+  `regions` take a tile form, `{ "tiles": [[tx, ty, tw, th], ...] }`, beside
+  the pixel form, which keeps its meaning, so earlier vectors are
+  unchanged; `check_npc_pack` also takes that object for its region names.
+  New vectors: `region-l-shape-wander`, `region-hole-leash`,
+  `region-hole-spawner` and `region-l-shape-enter-leave`.
 - **0.6.1**: The `run_npc` input's `scripts` names the failing answer
   `{ "error": "failed" | "timeout" }` and where it may appear. No change in
   behaviour: [Script hooks at run time](#script-hooks-at-run-time) already
