@@ -16,6 +16,32 @@ import gen_npc_vectors  # noqa: E402
 
 
 class NpcVectorsTest(unittest.TestCase):
+    def test_token_trailing_newlines(self):
+        # Condition tokenization and size.strip() remove trailing whitespace in packs.
+        from npc_check import NUM_RE, STANDING_ARG_RE
+        from quest_check import SIZE_RE
+
+        for pattern, value in ((NUM_RE, "0.5"), (STANDING_ARG_RE, "dock"), (SIZE_RE, "party + 1")):
+            with self.subTest(value=value):
+                self.assertIsNotNone(pattern.match(value))
+                self.assertIsNone(pattern.match(value + "\n"))
+
+    def test_runtime_condition_depth(self):
+        from npc_check import CondError
+        from npc_run import evaluate
+        from quest_run import World
+        from unittest.mock import Mock
+
+        world = Mock()
+        world.boolean.return_value = True
+        for parse in (lambda text: evaluate(text, lambda name, arg: True),
+                      lambda text: World.cond(world, text, None, None)):
+            text = "not (" * 32 + "alive" + ")" * 32
+            self.assertTrue(parse(text))
+            for deeper in ("not " + text, "(" + text + ")"):
+                with self.assertRaisesRegex(CondError, "more than 64 deep"):
+                    parse(deeper)
+
     def test_vectors_are_up_to_date(self):
         for name, text in gen_npc_vectors.render().items():
             path = gen_npc_vectors.OUT / name

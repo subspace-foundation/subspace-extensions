@@ -758,6 +758,18 @@ def build():
         one(mini(replace={'name = "Test Drone"': 'name = "The Very Long Test Drone"'})), ["bad_name"])
     neg(E, "bad-path", "hooks must be a .lua file under scripts/.", "identity",
         one(mini(top='hooks = "drone.lua"')), ["bad_path"])
+    neg(E, "bad-path-component-trailing-newline", "A directory name ends in a newline.", "identity",
+        one(mini(top='hooks = "scripts/sub\\n/drone.lua"')), ["bad_path"])
+    neg(E, "bad-pack-id-trailing-newline", "A banner pack id ends in a newline.", "pack-rewards",
+        {"files": {"server/rewards.toml": 'uses_banners = ["example.dock\\n"]\n'}}, ["bad_pack_id"])
+    neg(E, "bad-param-key-trailing-newline", "A spawner parameter key ends in a newline.", "spawners",
+        {"files": {"server/npcs/drone.npc.toml": mini(),
+                   "server/spawners.toml": '[[spawner]]\nnpc = "drone"\nregion = "yard"\n'
+                                           'params = { "path\\n" = "lane" }\n'}}, ["bad_param"])
+    neg(E, "bad-fn-trailing-newline", "A script function name ends in a newline.", "script-extension-points",
+        hooked(mini(top='hooks = "scripts/drone.lua"',
+                    replace={'{ id = "idle", kind = "idle" }':
+                             '{ id = "idle", kind = "script", fn = "think\\n" }'})), ["bad_fn"])
     neg(E, "bad-pack-id", "A banner pack id with a space.", "pack-rewards",
         {"files": {"server/rewards.toml": 'uses_banners = ["Bad Pack"]\n'}}, ["bad_pack_id"])
     neg(E, "bad-param", "A parameter name with capitals.", "spawn-parameters",
