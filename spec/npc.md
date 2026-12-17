@@ -2160,23 +2160,24 @@ server's Lua sandbox, under its budgets.
   `params` (an object of text) or `group` of the wrong form, and (`run_npc`) a
   spawn of an NPC the pack does not have. An entry whose `do` or `ev` lists
   `npc`, naming an index the run has not made yet, does nothing, and a
-  `run_quest` `hp` is a fraction from 0 to 1, read to the nearest millionth. A
-  player's `present`, never part of the input, is not read: a player starts
-  present. `damage` and `amount` stay whole numbers of either sign, so a
-  negative one keeps its meaning. A whole number written `-0`, or out of the
-  64-bit range, is not defined here, and an implementation may refuse it.
-  [Security considerations](#security-considerations) now separate a pack's
-  bounds from a run input's, and let a harness set lower limits of its own.
-  0.9.0 also made `ticks` required for `run_npc`, which its entry did not say;
-  and a `null` `reserved_ships` or `npc_emit_budget` is `wrong_type`, as it
-  was. No earlier vector changes. New vectors: in `errors`, problems in every
-  input group at once, in order; in `run-numbers`, each new `run_npc` refusal,
-  a hit on an NPC not yet made, a death whose `npc` its `do` does not list,
-  and `values`, `zone` and `banner_packs` given as null; in `run-quests`, each
-  new `run_quest` refusal, a non-boolean `set`, a `kill` on an NPC not yet
-  made, which a quest that starts on any kill does not take, a `kill` naming
-  an id the pack does not have, which it does, and a `leave_arena` whose `npc`
-  its `ev` does not list.
+  `run_quest` `hp` is a fraction from 0 to 1, read to the nearest millionth:
+  an `npc_hp` entry whose `hp` is above 1 (a percentage, say), accepted
+  before, is now refused. A player's `present`, never part of the input, is
+  not read: a player starts present. `damage` and `amount` stay whole numbers
+  of either sign, so a negative one keeps its meaning. A whole number written
+  `-0`, or out of the 64-bit range, is not defined here, and an implementation
+  may refuse it. [Security considerations](#security-considerations) now
+  separate a pack's bounds from a run input's, and let a harness set lower
+  limits of its own. 0.9.0 also made `ticks` required for `run_npc`, which its
+  entry did not say; and a `null` `reserved_ships` or `npc_emit_budget` is
+  `wrong_type`, as it was. No earlier vector changes. New vectors: in
+  `errors`, problems in every input group at once, in order; in `run-numbers`,
+  each new `run_npc` refusal, a hit on an NPC not yet made, a death whose
+  `npc` its `do` does not list, and `values`, `zone` and `banner_packs` given
+  as null; in `run-quests`, each new `run_quest` refusal, a non-boolean `set`,
+  a `kill` on an NPC not yet made, which a quest that starts on any kill does
+  not take, a `kill` naming an id the pack does not have, which it does, and a
+  `leave_arena` whose `npc` its `ev` does not list.
 - **0.9.0**: A pixel-form region `{ "x", "y", "w", "h" }` has limits: exactly
   those members, each a whole number written as an integer, at least 1 × 1,
   and on the map. Before, it had no limits, and a rectangle 0 pixels wide had
