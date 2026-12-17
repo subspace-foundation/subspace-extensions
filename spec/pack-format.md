@@ -1,7 +1,7 @@
 ---
 id: pack-format
 title: Pack format, zone declaration, download and cache
-version: 0.9.0
+version: 0.10.0
 status: draft
 ops: [check_image, validate_manifest, validate_archive, content_hash, parse_packs_setting, personal_packs, load_layouts, load_look, read_look_value]
 errors: []
@@ -451,6 +451,19 @@ After every field is valid, two checks compare the pack with the client:
   is `protocol_unsupported`.
 
 A client MUST refuse such a pack and say why in its pack list or error overlay.
+
+**The server applies both gates too.** No message lets a client tell the zone
+that a pack failed, but the server has both numbers: the `api_version` and
+`ext_protocol` the client reports in
+[`CAPS`](extension-packet.md#caps-c2s-0x01), and each pack's manifest. A
+required pack whose `api_version` is greater than the client's `api_version`,
+or whose `min_ext_protocol` is greater than its `ext_protocol`, counts as a
+pack the client does not hold, whether or not it holds it or was sent it, so
+the server refuses that client the arena as [Compatibility](#compatibility)
+says. A server SHOULD NOT send such a pack: to a `PACK_WANT` for one it
+answers `PACK_UNAVAILABLE` with reason 2 (refused), so the client still gets
+an answer, as [Download and cache](#download-and-cache) step 3 requires, and
+stops waiting for it.
 
 ### Validation messages
 
@@ -914,6 +927,11 @@ result that says it is invalid. So this page defines no error codes.
   them.
 
 ## Changes
+
+- **0.10.0** — The server applies the compatibility gates itself, from the
+  client's `CAPS` versions: a required pack the client can't run refuses
+  entry whether or not it was sent, and a `PACK_WANT` for one is answered
+  `PACK_UNAVAILABLE` with reason 2 instead of the pack.
 
 - **0.9.0** — An `int` setting's `min` and `max` must lie in the 32-bit
   range, −2147483648 to 2147483647 (`setting_range` otherwise), so every
