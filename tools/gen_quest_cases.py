@@ -1,4 +1,4 @@
-"""Quest and world event cases for the npc vectors (npc 0.3.0): check_npc_pack on quest files, and run_quest.
+"""Quest and world event cases for the npc vectors (npc 0.5.0): check_npc_pack on quest files, and run_quest.
 
 gen_npc_vectors.py calls build_quests(case, run_case_fn) after its other cases. Every name, number and line
 of text here is invented for the vectors.
@@ -355,6 +355,11 @@ def build_quests(case, run_case, dock_files):
          ["id_mismatch"], "quest-files"),
         ("quest-no-stage", "A quest needs at least one stage.", MINIQ.split("[[stage]]")[0] + "stage = []\n",
          ["too_few"], "quest-files"),
+        ("quest-sustain-kill", "A kill cannot be sustained.",
+         MINIQ.replace('on = "enter", region = "fence"', 'on = "kill", sustain = 1'), ["unknown_key"], "stages"),
+        ("quest-sustain-carry", "A sustained ball carry needs a destination.",
+         MINIQ.replace('on = "enter", region = "fence"', 'on = "ball_carry", sustain = 1'),
+         ["missing_field"], "stages"),
         ("quest-bad-trigger", "on must be a trigger.", MINIQ.replace('on = "enter", region = "fence"',
                                                                       'on = "teleport"'), ["bad_value"], "triggers"),
         ("quest-event-talk-start", "An event starts on a schedule or a world flag, never from dialogue.",
@@ -649,6 +654,38 @@ def build_quests(case, run_case, dock_files):
 
     # the parts, one at a time
     P = "run-quest-parts"
+    def sustain_goal(fields):
+        return quest_only(MINIQ.replace('on = "enter", region = "fence"', fields))
+
+    near = 'on = "near", at = "needle_start", radius = 100, sustain = 1'
+    sustained = sustain_goal(near)
+    approach = [(0, 4700, 5000), (1, 4875, 5000)]
+    run_case(P, "sustain-near", "A full second in range meets the goal.", "running-quests",
+             {"files": sustained, "players": [track(1, approach)], "ticks": 110},
+             lambda o: evs(o, "complete", tick=100))
+    restart = approach + [(50, 4875, 5000), (51, 4700, 5000), (52, 4875, 5000)]
+    run_case(P, "sustain-restart", "One tick out of range resets the full second.", "running-quests",
+             {"files": sustained, "players": [track(1, restart)], "ticks": 160},
+             lambda o: evs(o, "complete", tick=151))
+    run_case(P, "sustain-hold", "The hold threshold tick starts the five-second streak.", "running-quests",
+             {"files": sustain_goal('on = "hold", region = "needle_start", seconds = 10, sustain = 5'),
+              "players": [track(1, approach)], "ticks": 1499},
+             lambda o: evs(o, "complete", tick=1499))
+    carry = MINIQ.replace('goals =', 'on_enter = [{ do = "spawn_ball", at = "needle_start", ref = "b" }]\ngoals =')
+    carry = carry.replace('on = "enter", region = "fence"',
+                          'on = "ball_carry", ball = "@b", to = "fence", sustain = 1')
+    run_case(P, "sustain-carry", "Only time carrying inside the destination counts.", "running-quests",
+             {"files": quest_only(carry), "players": [track(1, approach + [(9, 4875, 5000), (10, 2000, 600)])],
+              "script": [{"tick": 5, "ev": "ball_carry", "pid": 1, "ball": 0}], "ticks": 110},
+             lambda o: evs(o, "complete", tick=109))
+    run_case(P, "sustain-if", "One tick with a false if resets the streak in range.", "running-quests",
+             {"files": sustain_goal(near + ', if = "world:calm"'), "players": [track(1, approach)],
+              "world": ["calm"], "script": [{"tick": 51, "ev": "world", "flag": "calm", "set": False},
+                                             {"tick": 52, "ev": "world", "flag": "calm"}], "ticks": 160},
+             lambda o: evs(o, "complete", tick=151))
+    run_case(P, "sustain-count", "Each full second in range counts once.", "running-quests",
+             {"files": sustain_goal(near + ', count = 2'), "players": [track(1, approach)], "ticks": 210},
+             lambda o: [e["tick"] for e in evs(o, "goal")] == [100, 200] and evs(o, "complete", tick=200))
     parts = quest_only(PARTS)
     run_case(P, "parts", "Triggers and actions one by one: count, within, together, world flags with for, "
              "signals delivered on the next tick, a repeating timer, standing and items; taking more items than "

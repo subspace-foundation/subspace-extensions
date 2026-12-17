@@ -585,12 +585,24 @@ class World:
             gs = inst.goals[g["id"]]
             if gs["met"]:
                 continue
-            for pid in self.fires(inst, ("goal", g["id"]), g, e):
+            key = ("goal", g["id"])
+            sustain = g.get("sustain")
+            if sustain:
+                if e["on"] != "_tick":
+                    continue
+                previous = gs.get("ticks", {})
+                gs["ticks"] = {}
+            for pid in self.fires(inst, key, g, e):
                 if g["within"] is not None and self.t - inst.stage_tick > g["within"] * 100:
                     break
                 p = self.players.get(pid) if pid is not None else self.leader(inst)
                 if not self.cond(g["if"], inst, p):
                     continue
+                if sustain:
+                    ticks = previous.get(pid, 0) + 1
+                    if ticks < sustain * 100:
+                        gs["ticks"][pid] = ticks
+                        continue
                 if g["together"]:
                     for who in ([pid] if pid is not None else list(inst.members)):
                         gs["per"][who] = gs["per"].get(who, 0) + 1
@@ -717,6 +729,8 @@ class World:
                 st["n"] = st.get("n", 0) + 1
             elif not trig["total"]:
                 st["n"] = 0
+            if trig.get("sustain"):
+                return [None] if here and st["n"] >= trig["seconds"] * 100 else []
             if st.get("n", 0) >= trig["seconds"] * 100:
                 st["fired"] = True
                 return [None]
@@ -734,7 +748,7 @@ class World:
                 p = self.players[m]
                 px, py = p.pos(self.t)
                 now = c is not None and p.alive and (px - c[0]) ** 2 + (py - c[1]) ** 2 <= trig["radius"] ** 2
-                if now and not st.get(m):
+                if now and (trig.get("sustain") or not st.get(m)):
                     out.append(m)
                 st[m] = now
             return out
@@ -742,17 +756,21 @@ class World:
             if e["on"] == "_tick" and self.t - inst.stage_tick == trig["seconds"] * 100:
                 return [None]
             return []
-        if on == "ball_carry" and trig.get("to") is not None:
+        if on == "ball_carry" and trig.get("to"):
             if e["on"] != "_tick":
                 return []
             want = inst.balls.get(trig["ball"]) if trig.get("ball") else None
-            area = self.area_name(inst, trig["to"])
+            area = self.area_name(inst, trig.get("to"))
             out = []
             for bi, b in enumerate(self.balls):
                 if want is not None and bi != want:
                     continue
                 c = b["carrier"]
                 now = c in inst.members and self.inside(area, self.players[c])
+                if trig.get("sustain"):
+                    if now and c not in out:
+                        out.append(c)
+                    continue
                 if now and not st.get(bi):
                     out.append(c)
                 st[bi] = now

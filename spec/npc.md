@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.4.0
+version: 0.5.0
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: []
@@ -804,6 +804,11 @@ actions. A **goal** is a trigger with its filters and an optional `if`,
 plus `id` (required), `text` (0–64), and:
 
 - `count` (1–1000, default 1): it must fire that many times;
+- `sustain` (integer, 1–86400 whole seconds): the condition must hold
+  continuously that long. Only `near`, `hold` and `ball_carry` goals take
+  it. A sustained `ball_carry` requires `to` (`missing_field` if absent).
+  Other triggers, including one-shot events like `kill`, and all
+  rules reject it as `unknown_key`;
 - `within` (1–86400 seconds): it counts only that long after the stage starts;
 - `together` (default false): every participant must fire it;
 - `hidden` (default false): the tracker shows "???" until it is met;
@@ -1505,6 +1510,19 @@ Triggers with their own state count per attempt and stage:
 - `npc_hp`: `below = x` when the old fraction is at least x and the new is
   below it; `above` the reverse.
 
+For a goal with `sustain`, count consecutive qualifying ticks. For
+`near` and `ball_carry`, track each participant separately while in range
+or carrying a matching ball inside `to`, respectively. For `hold`, count
+one streak for the attempt while any living participant is inside.
+The tick on which hold progress reaches `seconds × 100` is the first
+streak tick, so `seconds = 10` and `sustain = 5` take 1499 uninterrupted
+ticks.
+
+A tick that fails the trigger condition or the goal's `if` resets the
+streak, even with `total` (which preserves only the hold progress).
+Each time the streak reaches `sustain × 100` ticks, add one toward
+`count` and restart the streak.
+
 **Starting** an attempt checks, in order: for an event, that none is
 running (`running`); for a quest, that the player takes part in no attempt
 of it (`active`), that fewer than 2 run (`limit`), `repeat` (`never`: not
@@ -1916,6 +1934,11 @@ goes through the zone's usual chat and name rules. Hooks run in the
 server's Lua sandbox, under its budgets.
 
 ## Changes
+
+- **0.5.0**: [Stages](#stages) adds `sustain` to `near`, `hold` and
+  `ball_carry` goals with `to`. [Running quests](#running-quests) defines
+  how streaks count and reset. For `hold`, the streak starts on the tick
+  when hold progress reaches `seconds × 100`.
 
 - **0.4.0**: [Conditions](#conditions): `not` and `(` may nest at most 64
   levels deep; anything deeper is `bad_condition`. The reference checkers
