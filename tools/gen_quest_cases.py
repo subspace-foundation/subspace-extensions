@@ -559,6 +559,12 @@ def build_quests(case, run_case, dock_files, bad_run_case):
         bad_run_case(R, cid, f"{what} is refused (since 0.9.0).", "errors", corner | change)
     for entry in ({"tick": 5, "ev": "death", "pid": 1}, {"tick": 5, "ev": "ship_change", "pid": 1, "ship": 2}):
         assert "error" not in run_quest(corner | {"script": [entry]}), entry
+    absent = run_quest(corner | {"world": ["calm"], "script": [{"tick": 5, "ev": "world", "flag": "dusk"}]})
+    assert "error" not in absent and evs(absent, "world", flag="dusk")
+    run_case(R, "input-world-set-null", "A world entry with set null sets the flag, as one without set "
+             "(since 0.9.0): an optional script member given as null is as if absent.", "running-quests",
+             corner | {"world": ["calm"], "script": [{"tick": 5, "ev": "world", "flag": "dusk", "set": None}]},
+             lambda o: o == absent)
     bad_run_case(R, "input-ticks-missing", "an input without ticks is refused (since 0.9.0).", "errors",
                  {k: v for k, v in corner.items() if k != "ticks"})
     dance = {"files": QUEST_FILES, "clock": 0}

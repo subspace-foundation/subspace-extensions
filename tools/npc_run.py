@@ -219,7 +219,7 @@ def check_run_input(inp, quest=False):
         if not quest and e.get("npc") is not None and not (whole(e["npc"]) and e["npc"] >= 0):
             bad("a run_npc script entry's npc is an index, a whole number, 0 or more")
         if quest and kind == "world" and (not isinstance(e["flag"], str)
-                                          or not isinstance(e.get("set", True), bool)):
+                                          or (e.get("set") is not None and not isinstance(e["set"], bool))):
             bad("a world entry's flag is text and its set, default true, true or false")
     ticks = inp.get("ticks")
     if not whole(ticks) or ticks < 0:
@@ -938,7 +938,7 @@ def script_entry(w, s):
         n = w.npcs[s["npc"]]
         # negative damage is refused; more than the most one hit may do is clamped
         if n.alive and s["damage"] >= 0:
-            hit(w, n, s["pid"], s.get("part"), s.get("weapon", "bullet"), min(s["damage"], MAX_HIT_DAMAGE))
+            hit(w, n, s["pid"], s.get("part"), "bullet" if s.get("weapon") is None else s["weapon"], min(s["damage"], MAX_HIT_DAMAGE))
     elif do == "heal":
         n = w.npcs[s["npc"]]
         if n.alive:

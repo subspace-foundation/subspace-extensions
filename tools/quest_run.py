@@ -344,7 +344,7 @@ class World:
             pass
         elif do == "world":
             f = s["flag"]
-            if s.get("set", True):
+            if s.get("set") is not False:  # set? default true; null is as if absent
                 self.set_world(f, None)
             else:
                 self.clear_world(f)

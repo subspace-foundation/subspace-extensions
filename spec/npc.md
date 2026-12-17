@@ -1949,8 +1949,9 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
   its own members allow:
   - `values` and `zone`: an object, or absent or `null`; `zone`'s four
     limits, when given, whole numbers, 0 or more.
-  - A member these lists mark optional (`?`, or with a default), given as
-    `null`, is as if absent; a member they do not mark is needed.
+  - In a script entry, a member its list marks optional (`?`, or with a
+    default), given as `null`, is as if absent; a member it does not mark
+    is needed. Elsewhere `null` is a value only where this page allows it.
   - `scripts`: an object; for `run_quest`, each answer `true` or `false`.
   - `world`: a list of text.
   - `players`: a list of objects, each with a whole-number `pid`; a
@@ -2113,23 +2114,23 @@ server's Lua sandbox, under its budgets.
 
 - **0.9.0**: A pixel-form region `{ "x", "y", "w", "h" }` has limits: exactly
   those members, each a whole number written as an integer, at least 1 × 1,
-  and on the map. Before, it had no limits, and a rectangle 0 pixels wide
-  had no defined result. Every input of the operations now has a defined
-  form, where before a wrong one could crash an implementation:
-  `check_npc_pack` reports a `regions`, `settings` (with each entry's
-  `key`, `type`, `min` and `max`), `files`, file, `reserved_ships`,
-  `npc_emit_budget` or `banner_packs` of the wrong form as `wrong_type` or
-  `missing_field`, and goes on without it; before, a number or a boolean
-  `regions` crashed it and text matched names by substring.
-  `check_npc_pack` reads only a region's name. `run_npc` and `run_quest`
-  refuse with `bad_input` a pixel form that breaks its limits, a region or
-  `regions` that is not an object, a pack input the check reports, and a
-  `values`, `scripts`, `world`, `zone`, `players`, `spawns`, `script`,
+  and on the map. Before, it had no limits, and a rectangle 0 pixels wide had
+  no defined result. The operations' inputs now have defined forms, apart from
+  the members the `run_npc` input leaves undefined, where before a wrong one
+  could crash an implementation: `check_npc_pack` reports a `regions`,
+  `settings` (with each entry's `key`, `type`, `min` and `max`), `files`,
+  file, `reserved_ships`, `npc_emit_budget` or `banner_packs` of the wrong
+  form as `wrong_type` or `missing_field`, and goes on without it; before, a
+  number or a boolean `regions` crashed it and text matched names by
+  substring. `check_npc_pack` reads only a region's name. `run_npc` and
+  `run_quest` refuse with `bad_input` a pixel form that breaks its limits, a
+  region or `regions` that is not an object, a pack input the check reports,
+  and a `values`, `scripts`, `world`, `zone`, `players`, `spawns`, `script`,
   `ticks`, `sample_every` or `clock` of the wrong form, including a script
-  entry without the members its `do` or `ev` lists. An optional member
-  given as `null` is as if absent. `run_quest` needs `ticks`, as its input
-  always said. No earlier vector changes. New vectors: in `errors`, each
-  `check_npc_pack` input of the wrong form; in `run-numbers`, each
+  entry without the members its `do` or `ev` lists. An optional member of a
+  script entry given as `null` is as if absent. `run_quest` needs `ticks`, as
+  its input always said. No earlier vector changes. New vectors: in `errors`,
+  each `check_npc_pack` input of the wrong form; in `run-numbers`, each
   pixel-form refusal, the whole map as one pixel rectangle, a null region
   hidden by a pack place, and one `run_npc` refusal per input; in
   `run-quests`, one `run_quest` refusal per input.

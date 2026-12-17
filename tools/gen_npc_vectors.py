@@ -1741,9 +1741,15 @@ def build_run():
             ("input-sample-every-not-a-whole-number", "sample_every given as 2.5", {"sample_every": 2.5})):
         inp = {k: v for k, v in (base | change).items() if v is not None}
         bad_run_case(N, cid, f"{what} is refused (since 0.9.0).", "errors", inp)
-    run_case(N, "input-optional-member-null", "An optional script member given as null is as if absent "
-             "(since 0.9.0): a signal entry with npc null runs.", "operations",
-             base | {"script": [{"tick": 5, "do": "signal", "name": "go", "npc": None}]}, lambda o: "events" in o)
+    for cid, what, entry, member in (
+            ("input-optional-member-null", "a signal entry with npc null runs as one without npc",
+             {"tick": 5, "do": "signal", "name": "go"}, "npc"),
+            ("input-hit-weapon-null", "a hit with weapon null is a bullet hit, as one without weapon",
+             {"tick": 5, "do": "hit", "pid": 1, "npc": 0, "damage": 40}, "weapon")):
+        absent = run_npc(base | {"script": [entry]})
+        assert "error" not in absent
+        run_case(N, cid, f"An optional script member given as null is as if absent (since 0.9.0): {what}.",
+                 "operations", base | {"script": [entry | {member: None}]}, lambda o, a=absent: o == a)
     bad_run_case(N, "settings-min-not-a-number", "A setting whose min is not a number, with an arena value for "
                  "it and a reference to it, is refused: the pack does not check valid (since 0.9.0).", "errors",
                  {"files": {MINI_PATH: mini(replace={"hp = 500": 'hp = { setting = "DroneHp", default = 500 }'})},
