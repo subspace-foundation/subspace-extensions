@@ -1078,8 +1078,11 @@ key is not of the same type, or, for a `path`, its value has fewer tiles
 than the new `min` or more than the new `max`; the line is
 `<key> "<value>" does not fit <pack_id> <version>; using the pack's own.`,
 with the key as the new version spells it.
-When the new version has no pack, every pack choice is removed and the
-line is `<key> "<value>": <feature_id> <version> has no pack; using the default.`
+
+When the new version has no pack, every pack choice is removed the same
+way, and the line, for each arena of the target the feature runs in, in name
+order, is `<key> "<value>": <feature_id> <version> has no pack; using the default.`,
+with the key as the target spelled it.
 
 ### `remove_feature`
 
