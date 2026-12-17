@@ -1,7 +1,7 @@
 ---
 id: pack-format
 title: Pack format, zone declaration, download and cache
-version: 0.11.1
+version: 0.11.2
 status: draft
 ops: [check_image, validate_manifest, validate_archive, content_hash, parse_packs_setting, personal_packs, load_layouts, load_look, read_look_value, stock_sheets]
 errors: []
@@ -859,8 +859,9 @@ mismatch as a miss. It SHOULD bound the cache, least recently used first, and
 SHOULD give it at least 256 MiB, in a browser as natively, so that the packs
 of the zones a player visits stay cached between visits.
 
-**Failures.** A hash mismatch, a failed archive check, `PACK_UNAVAILABLE`, or a
-refused compatibility gate leaves that pack **inactive**: it is not loaded,
+**Failures.** A hash mismatch, a failed archive check, `PACK_UNAVAILABLE`, a
+`PACK_WANT` the client gave up on ([no answer](extension-packet.md#a-pack_want-with-no-answer)),
+or a refused compatibility gate leaves that pack **inactive**: it is not loaded,
 and the player keeps flying. The client discards the bad archive, tells the
 player which pack failed and why (the message above, where there is one), and
 does not request the same hash again in that session. If the pack was required,
@@ -1079,6 +1080,10 @@ result that says it is invalid. So this page defines no error codes.
   sheet's frames land anywhere the game does not expect.
 
 ## Changes
+
+- **0.11.2** — Lists a `PACK_WANT` the client gave up on, under the rule in
+  [extension packet 0.14.0](extension-packet.md#a-pack_want-with-no-answer),
+  among the failures that leave a pack inactive. Prose only.
 
 - **0.11.1** — Says a client checks three rules of [Stock sheets](#stock-sheets)
   itself, because the `stock_sheets` operation's result does not show them:

@@ -1,7 +1,7 @@
 ---
 id: extension-packet
 title: Extension packet and capability handshake
-version: 0.13.0
+version: 0.14.0
 status: draft
 ops: [decode, encode, check_ack, transport_limits, assemble_pack_list, hud_policy]
 errors: [truncated, wrong_type, unknown_proto, unknown_msg, length_mismatch, oversize, bad_pack_idx, malformed, not_offered]
@@ -288,6 +288,30 @@ business; this page carries the bytes.
 |---|---|---|---|
 | 32 | bytes | `sha256` | The hash asked for. |
 | 1 | u8 | `reason` | 1 not found, 2 refused, 3 busy (try later). Other values are reported as is and treated as refused. |
+
+### A `PACK_WANT` with no answer
+
+A server SHOULD answer every `PACK_WANT` it receives, with `PACK_BLOB` or
+`PACK_UNAVAILABLE`. An answer can still fail to arrive: an older server
+dropped requests it would not serve, and a lost reliable stream or a server
+restart during a transfer loses one too.
+
+- A client MAY treat a `PACK_WANT` as failed when nothing arrives for that
+  hash for a quiet period: no `PACK_BLOB` frame of that pack and no
+  `PACK_UNAVAILABLE` for it. The period counts from the request, and again
+  from each `PACK_BLOB` frame of that pack that arrives, so a large pack that
+  is still arriving is never failed.
+- The quiet period MUST be at least **30 seconds**. The exact value is the
+  client's.
+- A client that gives up reports it as it reports `PACK_UNAVAILABLE`: the pack
+  is left inactive and the player is told which pack failed and why
+  ([pack format: failures](pack-format.md#download-and-cache)).
+- A client MUST NOT send a second `PACK_WANT` for the same hash in the same
+  session, after giving up or otherwise, so a slow server is not flooded. It
+  MAY ask again in a later session, for example after reconnecting.
+- A `PACK_BLOB` or `PACK_UNAVAILABLE` for a hash the client has given up on
+  arrives like any answer it did not wait for: the client MAY use a
+  `PACK_BLOB` that passes its checks, and otherwise ignores it.
 
 ### `COMPRESSED` (both, 0x06)
 
@@ -753,6 +777,15 @@ Vectors use these operations. Bytes are hex, as in
   exactly as without the grant.
 
 ## Changes
+
+- **0.14.0** — Says what a client does when a `PACK_WANT` gets no answer
+  ([A `PACK_WANT` with no answer](#a-pack_want-with-no-answer)): it MAY give
+  up after a quiet period of at least 30 seconds, counted from the request and
+  from each `PACK_BLOB` frame of that pack, reports it as `PACK_UNAVAILABLE`
+  is reported, and sends no second `PACK_WANT` for that hash in the session.
+  A server SHOULD answer every `PACK_WANT`. The wire format is unchanged; the
+  rule has no vectors because it is about time, which no operation takes, and
+  the exact period is the client's.
 
 - **0.13.0** — Assigns capability `0x0F` to `hud_layout`, which takes no value,
   and msg `0x1E` to `HUD_POLICY` (S2C): the zone's `pack_slots` and whether
