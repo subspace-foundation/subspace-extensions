@@ -1108,7 +1108,7 @@ request, whose return says the same, nor for panels. `why`, and the reason
 
 | `why` | The slot went to |
 |---|---|
-| `"player"` | the player, who placed or hid it. |
+| `"player"` | the player, who pinned it. |
 | `"player_off"` | nobody: the player turned "Let packs change my HUD" off. |
 | `"zone_pack"` | a pack the zone requires. |
 | `"style"` | the player's [HUD style](#hud-styles). |

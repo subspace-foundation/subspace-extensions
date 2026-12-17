@@ -133,8 +133,8 @@ class Panels(unittest.TestCase):
         self.assertEqual(rect(r["slots"]["example.b:p"]), (0, 34, 1280, 30))
 
     def test_stack_sides(self):
-        # 200 x 800 at tl covers the whole height: no place along y, none along x
-        # clear of the items column and chat, so it stacks at the top left.
+        # 200 x 800 at tl covers the whole height: no place along y, and along x the
+        # only gap (880-1062) is 182 wide, so it stacks at the top left.
         r = run(panels=[gen.panel("example.a", "p", 200, 800, gen.at("tl", 50, 0))])
         self.assertEqual(rect(r["slots"]["example.a:p"]), (0, 0, 200, 800))
         # At mr, 500 tall always meets the effects (64-144) or the radar (582-794):
