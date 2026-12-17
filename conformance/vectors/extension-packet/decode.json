@@ -2580,6 +2580,22 @@
       ]
     },
     {
+      "id": "decode-hud-policy-on-pack-idx",
+      "description": "HUD_POLICY is a control message: pack_idx 0 is refused.",
+      "section": "hud_policy-s2c-0x1e",
+      "op": "decode",
+      "input": {
+        "bytes_hex": "40011e000000040000bf0301",
+        "via": "datagram"
+      },
+      "expect": {
+        "error": "bad_pack_idx"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
       "id": "decode-caps-hud-layout",
       "description": "CAPS offering hud_layout.",
       "section": "capabilities",

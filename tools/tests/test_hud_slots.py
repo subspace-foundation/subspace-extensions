@@ -92,6 +92,26 @@ class Geometry(unittest.TestCase):
         self.assertEqual(rect(r["slots"]["effects"]), (588, 0, 104, 80))  # over the energy bar, as asked
 
 
+class Events(unittest.TestCase):
+    def test_sequence(self):
+        A, B, Z = "example.a", "example.b", "example.zone"
+        states = [
+            {"claims": [gen.take(A, "status"), gen.take(B, "status")]},
+            {"claims": [gen.take(A, "status"), gen.take(B, "status"), gen.take(Z, "status", "required")]},
+            {"pins": {"status": {}}, "claims": [gen.take(A, "status"), gen.take(B, "status"), gen.take(Z, "status", "required")]},
+            {"claims": [gen.take(B, "status")]},
+        ]
+        full = [{"pack_slots": None, "packs_on": True, "pins": {}, "claims": [], "panels": [], **st} for st in states]
+        res = resolve(copy.deepcopy({"screen": gen.SCREEN, "classic": gen.CLASSIC, "states": full}))["results"]
+        self.assertNotIn("events", res[0])
+        self.assertEqual(res[1]["events"], [{"pack": A, "name": "status", "kind": "lost", "why": "zone_pack"}])
+        # B stays lost (earlier, then zone_pack, then player): no event for it.
+        self.assertEqual(res[2]["events"], [{"pack": Z, "name": "status", "kind": "lost", "why": "player"}])
+        self.assertEqual(res[2]["claims"][1], {"pack": B, "name": "status", "got": False, "why": "player"})
+        # A and Z went away; B now gets it.
+        self.assertEqual(res[3]["events"], [{"pack": B, "name": "status", "kind": "got"}])
+
+
 class Panels(unittest.TestCase):
     def test_slide_tie_goes_left(self):
         # 200 wide at the top centre starts at 540, over the bar (400-880): 884 and 196
@@ -108,6 +128,39 @@ class Panels(unittest.TestCase):
         self.assertEqual(rect(r["slots"]["example.a:p"]), (0, 0, 1280, 30))
         self.assertEqual(rect(r["slots"]["example.b:p"]), (0, 34, 1280, 30))
 
+    def test_stack_sides(self):
+        # 200 x 800 at tl covers the whole height: no place along y, none along x
+        # clear of the items column and chat, so it stacks at the top left.
+        r = run(panels=[gen.panel("example.a", "p", 200, 800, gen.at("tl"))])
+        self.assertEqual(rect(r["slots"]["example.a:p"]), (0, 0, 200, 800))
+        # At mr, 500 tall always meets the effects (64-144) or the radar (582-794):
+        # it stacks top right, and the next 200-tall one 4 past it, at 504.
+        r = run(pins={"weapons": {"hidden": True}}, panels=[
+            gen.panel("example.a", "p", 120, 500, gen.at("mr")),
+            gen.panel("example.b", "p", 120, 200, gen.at("mr"))])
+        self.assertEqual(rect(r["slots"]["example.a:p"]), (1160, 0, 120, 500))
+        self.assertEqual(rect(r["slots"]["example.b:p"]), (1160, 504, 120, 200))
+
+    def test_corner_falls_back_to_x(self):
+        # 300 x 560 at bl always meets the items column (337-512) along y; along x
+        # it clears the chat (to 640) at 644, but that meets the centre note
+        # (548-732), so 736.
+        r = run(panels=[gen.panel("example.a", "p", 300, 560, gen.at("bl"))])
+        self.assertEqual(rect(r["slots"]["example.a:p"]), (736, 240, 300, 560))
+
+    def test_odd_centre(self):
+        r = run(pins={"energy_bar": {"hidden": True}}, panels=[gen.panel("example.a", "p", 201, 31, gen.at("tc"))])
+        self.assertEqual(rect(r["slots"]["example.a:p"]), (539, 0, 201, 31))
+        r = run(pins={"chat": {"size": {"width": 401, "lines": 5}}, "energy_bar": {"size": {"half": 101}}})
+        self.assertEqual(rect(r["slots"]["chat"]), (0, 740, 401, 60))
+        self.assertEqual(rect(r["slots"]["energy_bar"]), (539, 0, 202, 28))  # centre 640 - 101
+        self.assertEqual(r["refs"]["energy_below"], [640, 28])
+
+    def test_pin_without_place_is_not_moved(self):
+        r = run(pins={"example.a:p": {"size": {"w": 200, "h": 40}}},
+                panels=[gen.panel("example.a", "p", 120, 40, gen.at("tc"), hi=(240, 80))])
+        self.assertEqual(rect(r["slots"]["example.a:p"]), (540, 0, 200, 40))  # over the bar, as pinned
+
     def test_pin_is_never_moved(self):
         pin = {"place": gen.at("tc")}
         r = run(pins={"example.a:p": pin}, panels=[gen.panel("example.a", "p", 120, 40, gen.at("tl", 0, 140))])
@@ -116,7 +169,7 @@ class Panels(unittest.TestCase):
 
 
 # The cases whose panels find no free place and go to a corner stack.
-STACKED = ("panel-corner-stack", "panel-bottom-stack", "panel-bigger-than-screen")
+STACKED = ("panel-corner-stack", "panel-bottom-stack", "panel-bigger-than-screen", "panel-stack-left", "panel-stack-right")
 
 
 class Invariants(unittest.TestCase):

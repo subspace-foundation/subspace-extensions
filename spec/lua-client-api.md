@@ -289,6 +289,7 @@ world context `g` of `on_draw_world`, in world pixels with the game's camera.
 | `ui.image_size(asset)` | API 2: an image's width and height in pixels, or `nil` ([more options](#more-options)). |
 | `ui.window`, `ui.toggle`, `ui.slider`, `ui.input`, `ui.list` | API 2, HUD context only: [widgets](#widgets-api-2). |
 | `ui.ref(name)` | HUD context only: where a part of the game's own HUD is this frame ([the game's HUD places](#the-games-hud-places)). |
+| `ui.slot(name)` | API 2, HUD context only: where a [HUD slot](#reading-and-taking-a-slot) is, whether it is shown, and who has it. |
 
 The options, all optional:
 
@@ -1022,7 +1023,7 @@ With nothing pinned or taken, the HUD is classic.
 | `status` | 3 | The status lines at the top right: flags carried, team flags, the crown, recording. | `tr` | | |
 | `items` | 4 | The item column down the left. | `ml` | `specials_top`: top right; `specials_bottom`: bottom right | `row` |
 | `weapons` | 5 | The weapon column down the right. | `mr` | `weapons_top`: top left; `weapons_bottom`: bottom left | `row` |
-| `radar` | 6 | The radar. | `br` | `radar`: top left; `radar_text` | `side`: 64 to 1.5 × its classic side, rounded down |
+| `radar` | 6 | The radar. | `br` | `radar`: top left; `radar_text` | `side`: 64 to 1.5 × its classic side, rounded down; 64 when that is less |
 | `stat_box` | 7 | The player list. | `tl` | `stat_box`: bottom right | |
 | `chat` | 8 | The chat lines. | `bl` | `chat_top`: top left | `lines`: 1–16, each the client's line height; `width`: 160 to the HUD's width |
 | `centre_note` | 9 | The kill notice in the middle of the screen. | `mc` | | |
@@ -1032,15 +1033,20 @@ With nothing pinned or taken, the HUD is classic.
   client draws that part with nothing moved. Clients differ in it, and it
   changes with the screen's size, the stat box's view and the number of chat
   lines; that is why a pack reads slots rather than assume where parts are.
-- **Home.** The point of a slot's rect, named as a [look anchor](#where-slots-go)
-  is, that stays where it is when the slot is resized or turned without
-  being given a place: the energy bar stays centred, the radar stays in its
-  corner.
+- **Points of a rect.** A rect's point named like a [look anchor](#where-slots-go)
+  is at `x`, `x + w // 2` or `x + w` for a name ending in `l`, `c` or `r`,
+  and `y`, `y + h // 2` or `y + h` for one starting with `t`, `m` or `b`,
+  where `//` rounds down.
+- **Home.** The point of a slot's rect that stays where it is when the slot
+  is resized or turned without being given a place: the energy bar stays
+  centred, the radar stays in its corner.
 - **Refs.** The [`ui.ref`](#the-games-hud-places) points on a slot are on
   its rect, at the corner the table gives, so they follow a slot that was
   moved, resized or turned. `radar_text` keeps its classic offset from the
   radar's top right, since it moves with the width of the radar's text.
   `top_left`, `center` and `bottom_right` are the screen's and never move.
+  `energy_below`'s `half_width` is `w // 2` of the `energy_bar` slot, and 0
+  while the slot is not shown.
 - **Bit** is the slot's bit in the zone's [`HUD_POLICY`](extension-packet.md#hud_policy-s2c-0x1e).
   A later version may add slots after `centre_note`, with the next bits.
 
@@ -1074,8 +1080,8 @@ With nothing pinned or taken, the HUD is classic.
   It returns `true` if the pack has the slot now, or `false` and a reason:
   one of the [`why`s](#hud-slot-events) when another owner has it, or
   `"unknown_slot"` for a name that is not in the table, so a pack can ask
-  for a slot a later version adds. Another pack's panel is
-  `"unknown_slot"` too. A value of the wrong type, or outside its listed
+  for a slot a later version adds. A panel's name, the pack's own or
+  another's, is `"unknown_slot"` too: a panel is always its pack's. A value of the wrong type, or outside its listed
   values, is a runtime error. A second call for the same slot replaces the
   pack's request.
 
@@ -1092,7 +1098,8 @@ With nothing pinned or taken, the HUD is classic.
 ### HUD slot events
 
 `on_hud_slot(name, ev)` is called after a change in who owns a slot, for each
-of the pack's requests whose outcome changed: `ev` is `{ kind = "got" }` or
+of the pack's requests whose `got` changed (a request that stays lost for
+another reason is not told again): `ev` is `{ kind = "got" }` or
 `{ kind = "lost", why }`. It is never called for the call that made the
 request, whose return says the same, nor for panels. `why`, and the reason
 `oss.hud_take` returns, is:
@@ -1137,7 +1144,8 @@ rest of the HUD.
 
 - **`oss.hud_panel(name, spec)`** adds the panel, or changes it if the pack
   has one of that name. Its slot is named `<pack id>:<name>`, and `name` is 1
-  to 32 of `a`–`z`, `0`–`9` and `_`. `spec` is a table:
+  to 32 of `a`–`z`, `0`–`9` and `_`, and not a name in the slot table, so
+  that `oss.hud_release(name)` names one thing. `spec` is a table:
 
   | Field | Values |
   |---|---|
@@ -1150,7 +1158,8 @@ rest of the HUD.
   wrong type or a value outside its listed values is a runtime error.
 - **The pack draws its panel** in `on_draw_hud`, inside the rect
   `ui.slot(<pack id>:<name>)` gives, and draws nothing there while `shown`
-  is `false`. `by` is `"you"`, or `"player"` once the player has placed it.
+  is `false`. `by` is `"you"`, or `"player"` once the player has pinned it:
+  placed, resized or hidden it.
 - **A panel is always the pack's.** No other pack can take it, and neither
   "Let packs change my HUD" nor `HUD_POLICY` applies to it: a zone already
   decides whether the pack runs at all. The player can place it, resize it
@@ -1167,15 +1176,19 @@ rest of the HUD.
 - **On screen.** A rect wider or taller than the HUD is cut to it. Then `x`
   is kept within 0 and `W − w`, and `y` within 0 and `H − h`. Every slot,
   however it was placed, is all on screen.
-- **Without a place**, a slot keeps its classic home: the slot is resized
-  about the point its home names.
+- **Without a place**, a slot keeps its classic home: with `(hx, hy)` that
+  point of its classic rect, the new rect's `x` is `hx`, `hx − w // 2` or
+  `hx − w`, and its `y` is `hy`, `hy − h // 2` or `hy − h`, as the home's
+  name ends in `l`, `c` or `r` and starts with `t`, `m` or `b`.
 - **A place someone asked for is kept.** The player's pins and the places
   packs ask for with `oss.hud_take` are only kept on screen, never moved.
   If they overlap each other, that is the choice of whoever asked.
 - **A panel at its default place is kept clear.** Slots are placed in this
   order:
   1. every slot in the table;
-  2. the panels the player placed, where the player put them;
+  2. the panels the player pinned (placed, resized or hidden), at the place
+     the pin gives or, when it gives none, at the panel's default place,
+     only kept on screen and never moved;
   3. the other panels, in the order their packs load and then the order they
      were added. Each starts at its default place, and if that overlaps a
      shown slot already placed, it moves to the nearest free place along its
@@ -1192,10 +1205,11 @@ rest of the HUD.
     of two as near, the one with the lower coordinate.
   - **No free place.** The panel goes to a corner stack: the top corner for
     a `t` or `m` anchor and the bottom one for `b`, on the left for an `l`
-    anchor and the right otherwise. The first panel in a stack is at the
-    corner, against the left or right edge, and each next one is 4 units
-    further from the corner than the one before. A stacked panel may
-    overlap other slots: it is the one case where a default does.
+    anchor and the right otherwise. Panels in a stack sit against that left
+    or right edge, one under the other from a top corner (one above the
+    other from a bottom corner): the first at the corner, and each next one
+    4 units past the one before. A stacked panel may overlap other slots: it
+    is the one case where a default does.
 
   This runs again whenever what it depends on changes, so a panel can move
   when, for example, the chat gains lines.

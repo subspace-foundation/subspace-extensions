@@ -155,7 +155,7 @@ def cases() -> list[dict]:
             st(pack_slots=0x03DF, claims=[take(A, "weapons", draw="own")]),
             st(pack_slots=None, claims=[take(A, "weapons", draw="own")]),
         ]),
-        # ---- pack panels (#268)
+        # ---- pack panels
         case("panel-default-free", "A panel whose default place is free is placed there, with its box frame.", [st(panels=[panel(A, "flags", 120, 40, at("tl", 0, 140), "box")])], section=PANELS),
         case("panel-slides-off-classic", "A top-centre panel over the energy bar slides along the top edge to the nearest free place; of two as near, the one further left.", [st(panels=[panel(A, "score", 200, 40, at("tc"))])], section=PANELS),
         case("panel-corner-slides-down", "A top-right panel over the energy number slides down the right edge, clear of the status lines and effects.", [st(panels=[panel(A, "flags", 120, 40, at("tr"), "box")])], section=PANELS),
@@ -183,7 +183,13 @@ def cases() -> list[dict]:
         case("panel-not-gated", "Panels are the pack's own drawing: pack_slots 0 and \"Let packs change my HUD\" off leave them alone.", [st(pack_slots=0x0000, packs_on=False, panels=[panel(A, "flags", 120, 40, at("tl", 0, 140), "box")])], section=PANELS),
         case("panel-avoids-requested", "A requested place is honoured where it is, over the energy bar; a panel's default gives way to it.", [st(claims=[take(B, "effects", place=at("tc"))], panels=[panel(A, "score", 104, 40, at("tc", 0, 30))])], section=PANELS),
         case("panel-clamped-default", "A default place off screen is first kept on screen, then cleared of other slots.", [st(panels=[panel(A, "flags", 120, 40, at("br", 300, 300))])], section=PANELS),
-        case("panel-bigger-than-screen", "A panel larger than the screen is cut to the screen's size.", [st(panels=[panel(A, "map", 2000, 1000, at("mc"))])], section=PANELS),
+        case("panel-bigger-than-screen", "A panel taller than the screen is cut to its height, and with no free place it stacks at the top right.", [st(panels=[panel(A, "map", 1000, 1000, at("mc"))])], section=PANELS),
+        case("panel-stack-left", "A tall panel at the left that cannot slide either way stacks in the top-left corner, against the left edge.", [st(panels=[panel(A, "tall", 200, 800, at("tl"))])], section=PANELS),
+        case("panel-stack-right", "A tall panel at the middle right stacks in the top-right corner, against the right edge, and the next under it.", [st(pins={"weapons": {"hidden": True}}, panels=[panel(A, "tall", 120, 500, at("mr")), panel(B, "tall", 120, 200, at("mr"))])], section=PANELS),
+        case("panel-corner-falls-back-to-x", "A bottom-left panel with no free place up the left edge slides along the bottom edge instead.", [st(panels=[panel(A, "wide", 300, 560, at("bl"))])], section=PANELS),
+        case("panel-odd-centre", "An odd width at the top centre: x is (1280 - 201) // 2 = 539 before it slides off the energy bar.", [st(pins={"energy_bar": {"hidden": True}}, panels=[panel(A, "odd", 201, 31, at("tc"))]), st(panels=[panel(A, "odd", 201, 31, at("tc"))])], section=PANELS),
+        case("panel-pin-size-only", "A panel pinned with a size and no place stays at its default place, over another slot, and is not moved.", [st(pins={f"{A}:flags": {"size": {"w": 200, "h": 40}}}, panels=[panel(A, "flags", 120, 40, at("tc"), hi=(240, 80))])], section=PANELS),
+        case("resize-odd-chat", "Chat 401 across and 5 lines keeps its bottom-left home; an odd-width energy bar half keeps its centre.", [st(pins={"chat": {"size": {"lines": 5, "width": 401}}, "energy_bar": {"size": {"half": 101}}})], refs=True),
     ]
     return out
 

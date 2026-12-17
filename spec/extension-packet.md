@@ -465,13 +465,15 @@ reliable datagrams within the frame limit.
 The zone's rule for [HUD slots](lua-client-api.md#hud-slots-api-2) in the
 player's arena. A server sends it only after `hud_layout` was granted, on each
 arena entry once the arena's packs are known, as a reliable control message
-(`pack_idx` `0xFFFF`). A client keeps it until the player leaves the arena,
-so an arena whose entry brings none has no zone rule.
+(`pack_idx` `0xFFFF`). A client that was not granted `hud_layout` ignores
+it. A later `HUD_POLICY` replaces the one before. A client keeps it until
+the player leaves the arena, so an arena whose entry brings none has no
+zone rule.
 
 | Size | Type | Field | Meaning |
 |---|---|---|---|
 | 1 | u8 | `version` | 0. Any other value is `malformed`. |
-| 2 | u16 | `pack_slots` | One bit per slot, in the order of the [slot table](lua-client-api.md#the-slots): bit 0 `energy_bar` to bit 9 `centre_note`. Packs may take a slot whose bit is set. Bits 10–15 are reserved: senders MUST set them to 0 and receivers MUST ignore them. |
+| 2 | u16 | `pack_slots` | One bit per slot, in the order of the [slot table](lua-client-api.md#the-slots): bit 0 `energy_bar` to bit 9 `centre_note`. Packs may take a slot whose bit is set. Bits 10–15 are reserved: senders MUST set them to 0 and receivers MUST ignore them. An encoder writes bits 0–9 of the value it is given, so reserved bits it is given are sent as 0. |
 | 1 | u8 | `flags` | Bit 0: the player's personal HUD styles may run here. Bits 1–7 are reserved: senders MUST set them to 0 and receivers MUST ignore them. |
 
 The decoded body is `{ version, pack_slots, personal_styles }`, with
