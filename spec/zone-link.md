@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.23.3
+version: 0.23.4
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link]
 errors: [malformed, oversize, unknown_type]
@@ -842,7 +842,9 @@ is gone, or the value is not valid for it) is removed from that target as
 a pack choice is: listed in that target's `dropped`, and logged for each
 arena of the target the feature runs in, in name order, as the `warn` line
 `<key> "<value>" does not fit <pack_id> <version>; using the zone's or the default.`,
-`<key>` as the target spelled it.
+`<key>` as the target spelled it. When the new version has no pack, the line is
+`<key> "<value>": <feature_id> <version> has no pack; using the zone's or the default.`,
+with the feature's id and new version.
 
 ### Pack choices in the store
 
@@ -1076,6 +1078,11 @@ key is not of the same type, or, for a `path`, its value has fewer tiles
 than the new `min` or more than the new `max`; the line is
 `<key> "<value>" does not fit <pack_id> <version>; using the pack's own.`,
 with the key as the new version spells it.
+
+When the new version has no pack, every pack choice is removed the same
+way, and the line, for each arena of the target the feature runs in, in name
+order, is `<key> "<value>": <feature_id> <version> has no pack; using the default.`,
+with the key as the target spelled it.
 
 ### `remove_feature`
 
@@ -3312,6 +3319,10 @@ it can check for itself.
 
 ## Changes
 
+- **0.23.4** — [Look in the store](#look-in-the-store) and pack choices:
+  the `warn` line for a value `update_feature` drops because the new version
+  has no pack, which has no `<pack_id>` to name. Wording only; no behaviour
+  or vector changes.
 - **0.23.3** — [Zone packs](#zone-packs): vectors for `update_feature` of a
   feature whose pack is a zone pack: an update to a version with no pack
   writes the zone pack's values in the arenas the feature ran in, in the
