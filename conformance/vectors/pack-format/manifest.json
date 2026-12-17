@@ -980,7 +980,45 @@
             "files": null
           }
         }
-      }
+      },
+      "tags": [
+        "negative",
+        "security"
+      ]
+    },
+    {
+      "id": "stock-sheets-not-a-table-still-valid",
+      "description": "A stock_sheets that is not a table leaves the pack valid too; validate_manifest does not report it.",
+      "section": "stock-sheets",
+      "op": "validate_manifest",
+      "input": {
+        "manifest_toml": "pack_id = \"example.name-glow\"\nversion = \"1.0.0\"\napi_version = 2\nname = \"Name glow\"\ndescription = \"Makes names glow.\"\ncosmetic = true\n\nstock_sheets = \"assets/ships.png\"\n",
+        "api_version": 2
+      },
+      "expect": {
+        "ok": {
+          "valid": true,
+          "manifest": {
+            "pack_id": "example.name-glow",
+            "version": "1.0.0",
+            "api_version": 2,
+            "name": "Name glow",
+            "description": "Makes names glow.",
+            "authors": [],
+            "license": null,
+            "homepage": null,
+            "entry": null,
+            "min_ext_protocol": 1,
+            "requires": [],
+            "conflicts": [],
+            "cosmetic": true,
+            "files": null
+          }
+        }
+      },
+      "tags": [
+        "negative"
+      ]
     }
   ]
 }

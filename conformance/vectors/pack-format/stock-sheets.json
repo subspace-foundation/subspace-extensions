@@ -36,6 +36,14 @@
               "path": "assets/graphics/ship3.png"
             }
           },
+          "ship_art": {
+            "ship3": {
+              "sheet": "ship3",
+              "from": "personal",
+              "source": "my-ships.zip",
+              "path": "assets/graphics/ship3.png"
+            }
+          },
           "ignored": []
         }
       }
@@ -70,6 +78,7 @@
       "expect": {
         "ok": {
           "sheets": {},
+          "ship_art": {},
           "ignored": []
         }
       }
@@ -108,6 +117,59 @@
               "path": "assets/b.png"
             }
           },
+          "ship_art": {},
+          "ignored": []
+        }
+      }
+    },
+    {
+      "id": "personal-over-zone-pack",
+      "description": "A personal pack, a pack the zone offered and the zone's level files all replace bombs: the personal pack's is drawn.",
+      "section": "stock-sheets",
+      "op": "stock_sheets",
+      "input": {
+        "zone_files": [
+          "bombs"
+        ],
+        "zone_packs": [
+          {
+            "source": "zone.look",
+            "stock_sheets": {
+              "bombs": "assets/zone-bombs.png"
+            },
+            "images": {
+              "assets/zone-bombs.png": {
+                "width": 160,
+                "height": 208
+              }
+            }
+          }
+        ],
+        "personal": [
+          {
+            "source": "heavy.zip",
+            "stock_sheets": {
+              "bombs": "assets/b.png"
+            },
+            "images": {
+              "assets/b.png": {
+                "width": 160,
+                "height": 208
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "ok": {
+          "sheets": {
+            "bombs": {
+              "from": "personal",
+              "source": "heavy.zip",
+              "path": "assets/b.png"
+            }
+          },
+          "ship_art": {},
           "ignored": []
         }
       }
@@ -156,6 +218,7 @@
               "path": "assets/wall.bmp"
             }
           },
+          "ship_art": {},
           "ignored": []
         }
       }
@@ -187,13 +250,21 @@
               "path": null
             }
           },
+          "ship_art": {
+            "ship2": {
+              "sheet": "ship2",
+              "from": "zone_files",
+              "source": null,
+              "path": null
+            }
+          },
           "ignored": []
         }
       }
     },
     {
       "id": "no-grant-no-personal",
-      "description": "In a zone that does not grant personal_packs, personal_packs runs none, so personal is empty and only the zone's sources apply.",
+      "description": "Without the grant, personal_packs runs no personal pack, so personal is empty and only the zone's packs and level files apply.",
       "section": "stock-sheets",
       "op": "stock_sheets",
       "input": {
@@ -230,6 +301,7 @@
               "path": null
             }
           },
+          "ship_art": {},
           "ignored": []
         }
       }
@@ -278,6 +350,7 @@
               "path": "assets/m.png"
             }
           },
+          "ship_art": {},
           "ignored": []
         }
       }
@@ -326,6 +399,7 @@
               "path": "assets/f.png"
             }
           },
+          "ship_art": {},
           "ignored": []
         }
       }
@@ -372,6 +446,7 @@
               "path": "assets/two.png"
             }
           },
+          "ship_art": {},
           "ignored": []
         }
       }
@@ -421,6 +496,14 @@
               "path": "assets/s1.png"
             }
           },
+          "ship_art": {
+            "ship1": {
+              "sheet": "ship1",
+              "from": "zone_pack",
+              "source": "zone.ships",
+              "path": "assets/s1.png"
+            }
+          },
           "ignored": [
             {
               "source": "big",
@@ -458,6 +541,7 @@
       "expect": {
         "ok": {
           "sheets": {},
+          "ship_art": {},
           "ignored": [
             {
               "source": "broken",
@@ -510,6 +594,7 @@
               "path": "assets/t.png"
             }
           },
+          "ship_art": {},
           "ignored": [
             {
               "source": "odd",
@@ -563,6 +648,7 @@
       "expect": {
         "ok": {
           "sheets": {},
+          "ship_art": {},
           "ignored": [
             {
               "source": "paths",
@@ -617,6 +703,7 @@
       "expect": {
         "ok": {
           "sheets": {},
+          "ship_art": {},
           "ignored": [
             {
               "source": "gone",
@@ -657,6 +744,7 @@
       "expect": {
         "ok": {
           "sheets": {},
+          "ship_art": {},
           "ignored": [
             {
               "source": "zone.odd",
@@ -704,6 +792,7 @@
               "path": "assets/m.png"
             }
           },
+          "ship_art": {},
           "ignored": [
             {
               "source": "mixed",
@@ -755,6 +844,7 @@
       "expect": {
         "ok": {
           "sheets": {},
+          "ship_art": {},
           "ignored": [
             {
               "source": "a",
@@ -779,6 +869,286 @@
               "sheet": "shield",
               "code": "sheet_missing",
               "message": "stock_sheets.shield names assets/x.png, which is not in the pack."
+            }
+          ]
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "ships-from-the-earlier-source",
+      "description": "A personal pack replaces ships; a zone pack replaces ship3 and the level files ship5. Every ship is drawn from the personal ships sheet, the earlier source.",
+      "section": "stock-sheets",
+      "op": "stock_sheets",
+      "input": {
+        "zone_files": [
+          "ship5"
+        ],
+        "zone_packs": [
+          {
+            "source": "zone.hull",
+            "stock_sheets": {
+              "ship3": "assets/s3.png"
+            },
+            "images": {
+              "assets/s3.png": {
+                "width": 360,
+                "height": 144
+              }
+            }
+          }
+        ],
+        "personal": [
+          {
+            "source": "fleet.zip",
+            "stock_sheets": {
+              "ships": "assets/all.png"
+            },
+            "images": {
+              "assets/all.png": {
+                "width": 360,
+                "height": 1152
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "ok": {
+          "sheets": {
+            "ships": {
+              "from": "personal",
+              "source": "fleet.zip",
+              "path": "assets/all.png"
+            },
+            "ship3": {
+              "from": "zone_pack",
+              "source": "zone.hull",
+              "path": "assets/s3.png"
+            },
+            "ship5": {
+              "from": "zone_files",
+              "source": null,
+              "path": null
+            }
+          },
+          "ship_art": {
+            "ship1": {
+              "sheet": "ships",
+              "from": "personal",
+              "source": "fleet.zip",
+              "path": "assets/all.png"
+            },
+            "ship2": {
+              "sheet": "ships",
+              "from": "personal",
+              "source": "fleet.zip",
+              "path": "assets/all.png"
+            },
+            "ship3": {
+              "sheet": "ships",
+              "from": "personal",
+              "source": "fleet.zip",
+              "path": "assets/all.png"
+            },
+            "ship4": {
+              "sheet": "ships",
+              "from": "personal",
+              "source": "fleet.zip",
+              "path": "assets/all.png"
+            },
+            "ship5": {
+              "sheet": "ships",
+              "from": "personal",
+              "source": "fleet.zip",
+              "path": "assets/all.png"
+            },
+            "ship6": {
+              "sheet": "ships",
+              "from": "personal",
+              "source": "fleet.zip",
+              "path": "assets/all.png"
+            },
+            "ship7": {
+              "sheet": "ships",
+              "from": "personal",
+              "source": "fleet.zip",
+              "path": "assets/all.png"
+            },
+            "ship8": {
+              "sheet": "ships",
+              "from": "personal",
+              "source": "fleet.zip",
+              "path": "assets/all.png"
+            }
+          },
+          "ignored": []
+        }
+      }
+    },
+    {
+      "id": "ship-n-before-ships-in-one-source",
+      "description": "One zone pack replaces ships and ship2: ship2 is drawn from ship2 and the others from ships; a personal pack's ship6 comes first for ship 6, and the level files' ship4 comes after the zone pack.",
+      "section": "stock-sheets",
+      "op": "stock_sheets",
+      "input": {
+        "zone_files": [
+          "ship4"
+        ],
+        "zone_packs": [
+          {
+            "source": "zone.hull",
+            "stock_sheets": {
+              "ships": "assets/all.png",
+              "ship2": "assets/s2.png"
+            },
+            "images": {
+              "assets/all.png": {
+                "width": 360,
+                "height": 1152
+              },
+              "assets/s2.png": {
+                "width": 360,
+                "height": 144
+              }
+            }
+          }
+        ],
+        "personal": [
+          {
+            "source": "mine.zip",
+            "stock_sheets": {
+              "ship6": "assets/s6.bm2"
+            },
+            "images": {
+              "assets/s6.bm2": {
+                "width": 360,
+                "height": 144
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "ok": {
+          "sheets": {
+            "ship6": {
+              "from": "personal",
+              "source": "mine.zip",
+              "path": "assets/s6.bm2"
+            },
+            "ship2": {
+              "from": "zone_pack",
+              "source": "zone.hull",
+              "path": "assets/s2.png"
+            },
+            "ships": {
+              "from": "zone_pack",
+              "source": "zone.hull",
+              "path": "assets/all.png"
+            },
+            "ship4": {
+              "from": "zone_files",
+              "source": null,
+              "path": null
+            }
+          },
+          "ship_art": {
+            "ship1": {
+              "sheet": "ships",
+              "from": "zone_pack",
+              "source": "zone.hull",
+              "path": "assets/all.png"
+            },
+            "ship2": {
+              "sheet": "ship2",
+              "from": "zone_pack",
+              "source": "zone.hull",
+              "path": "assets/s2.png"
+            },
+            "ship3": {
+              "sheet": "ships",
+              "from": "zone_pack",
+              "source": "zone.hull",
+              "path": "assets/all.png"
+            },
+            "ship4": {
+              "sheet": "ships",
+              "from": "zone_pack",
+              "source": "zone.hull",
+              "path": "assets/all.png"
+            },
+            "ship5": {
+              "sheet": "ships",
+              "from": "zone_pack",
+              "source": "zone.hull",
+              "path": "assets/all.png"
+            },
+            "ship6": {
+              "sheet": "ship6",
+              "from": "personal",
+              "source": "mine.zip",
+              "path": "assets/s6.bm2"
+            },
+            "ship7": {
+              "sheet": "ships",
+              "from": "zone_pack",
+              "source": "zone.hull",
+              "path": "assets/all.png"
+            },
+            "ship8": {
+              "sheet": "ships",
+              "from": "zone_pack",
+              "source": "zone.hull",
+              "path": "assets/all.png"
+            }
+          },
+          "ignored": []
+        }
+      }
+    },
+    {
+      "id": "type-before-key",
+      "description": "A value that is not text is sheet_type even when its key is not a stock sheet: the type is checked first.",
+      "section": "stock-sheets",
+      "op": "stock_sheets",
+      "input": {
+        "zone_files": [],
+        "zone_packs": [],
+        "personal": [
+          {
+            "source": "odd.zip",
+            "stock_sheets": {
+              "ship9": 7,
+              "warp": "assets/w.png"
+            },
+            "images": {
+              "assets/w.png": {
+                "width": 288,
+                "height": 144
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "ok": {
+          "sheets": {
+            "warp": {
+              "from": "personal",
+              "source": "odd.zip",
+              "path": "assets/w.png"
+            }
+          },
+          "ship_art": {},
+          "ignored": [
+            {
+              "source": "odd.zip",
+              "sheet": "ship9",
+              "code": "sheet_type",
+              "message": "stock_sheets must be a table of text values."
             }
           ]
         }
