@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.9.0
+version: 0.10.0
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: [bad_input]
@@ -1861,7 +1861,8 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     keys, or absent or `null`; see [banner references](#banner-references).
 
   Since 0.9.0, a `reserved_ships` that is not a list, an entry of it that
-  is not a whole number, an `npc_emit_budget` that is not a whole number, a
+  is not a whole number, an `npc_emit_budget` that is not a whole number
+  (for both, `null` included: neither may be `null`), a
   `banner_packs` that is not an object, a pack's keys that are not a list
   and a key that is not text are each `wrong_type`, with `file` `null` and
   `where` the member's path (`banner_packs.<pack id>[i]` for a key). The
@@ -1954,27 +1955,50 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     is needed. Elsewhere `null` is a value only where this page allows it.
   - `scripts`: an object; for `run_quest`, each answer `true` or `false`.
   - `world`: a list of text.
-  - `players`: a list of objects, each with a whole-number `pid`; a
-    `track`, when given, a list of at least one `{ "tick", "x", "y" }`,
-    each a whole number.
-  - `spawns`: a list of objects, each with an `npc` id as text, `at` a
-    list of two whole numbers, and a `tick`, when given, a whole number.
+  - `players`: a list of objects, each with a whole-number `pid` that no other
+    player has (since 0.10.0); a `track`, when given, a list of at least one
+    `{ "tick", "x", "y" }`, each a whole number. Since 0.10.0, each other
+    member, when given: `name`, text; `level`, a whole number, 1 or more;
+    `ship`, a whole number from 1 to 8; `freq`, a whole number; `flags` and
+    `titles`, lists of text; `items` and `standing`, objects of whole numbers;
+    `quests`, an object of text; and for `run_quest`, `xp` and `credits`,
+    whole numbers, 0 or more, `looks` and `banners`, lists of text, and
+    `wearing`, text.
+  - `spawns`: a list of objects, each with an `npc` id as text, `at` a list of
+    two whole numbers, and a `tick`, when given, a whole number; since 0.10.0,
+    `params`, when given, an object, and `group` text.
   - `script`: a list of objects, each with a whole-number `tick`, its `do`
-    (`ev` for `run_quest`) as text, and the members its `do` or `ev`
-    lists; a `pid`, when given, a whole number; for `run_npc` an `npc`,
-    when given, a whole number, 0 or more; for a `run_quest` `world`
-    entry, `flag` text and `set` `true` or `false`.
-  - `ticks`: a whole number, 0 or more, which both runs need.
-    `sample_every`: a whole number, 0 or more. `run_quest`'s `clock`: a
-    whole number.
+    (`ev` for `run_quest`) as text, and the members its `do` or `ev` lists; a
+    `pid`, when given, a whole number; for `run_npc` an `npc`, when given, a
+    whole number, 0 or more; for a `run_quest` `world` entry, `flag` text and
+    `set` `true` or `false`. Since 0.10.0, every member a list names has a
+    form, when given and not `null`. For `run_npc`: `part`, `weapon` and
+    `name`, text; `damage` and `amount`, whole numbers (a negative one does
+    what the host call does with it); `node` and `option`, whole numbers, 0 or
+    more. For `run_quest`: an `npc`, a whole number, 0 or more, or text;
+    `node`, `quest`, `kind`, `at`, `phase`, `state` and `name`, text;
+    `option`, `ball` and a flag entry's `flag`, whole numbers, 0 or more;
+    `ship`, a whole number from 1 to 8; `hp`, a number; `x` and `y`, whole
+    numbers.
+  - `ticks`: a whole number from 0 to 8,640,000 (since 0.10.0; one day of
+    ticks), which both runs need. `sample_every`: a whole number, 0 or more.
+    `run_quest`'s `clock`: a whole number.
 
   The pack's own inputs (`files`, `settings`, `regions`'s names,
   `reserved_ships`, `npc_emit_budget`, `banner_packs`) are checked as
   `check_npc_pack` checks them: a problem there leaves the pack invalid.
-  The types of other members (such as a `hit`'s `damage` or a player's
-  `level`), and references to what the run does not have (a `pid` with
-  no player, an NPC index or id the run never made), are not defined
-  here.
+
+  References (since 0.10.0). A spawn's `npc` must name an NPC of the pack, and
+  a script entry's `pid` one of the run's players; either one that does not is
+  `bad_input`. An NPC's index is known only once the run makes that NPC, so an
+  entry naming an index the run never made does nothing (a `run_npc` `signal`
+  for one NPC reaches no NPC that does not exist when it arrives), as an entry
+  for an NPC that is dead does what its host call does for one. A `run_quest`
+  `npc` given as an id names the pack's NPC, made by the run or not.
+
+  A whole number on this page is a JSON number written without a fraction or
+  an exponent. One written `-0`, or one below −2⁶³ or above 2⁶⁴ − 1, is not
+  defined here: an implementation may refuse it as `bad_input`.
 
   Result `{ "events", "npcs" }`. `events` is in the order they happened,
   each with `tick` and `ev`:
@@ -2090,6 +2114,9 @@ that says it is invalid, so it defines no error codes. `run_npc` and
 - a `pack_id` that is not a pack id;
 - since 0.9.0, an input member of the wrong form (see the `run_npc`
   input), including the input not being an object;
+- since 0.10.0, a `ticks` above 8,640,000, two players with one `pid`, a
+  spawn of an NPC the pack does not have, and a script entry whose `pid`
+  names no player (see the `run_npc` input's references);
 - a pack that does not check valid, which since 0.9.0 includes a pack
   input of the wrong form (see the `check_npc_pack` input).
 
@@ -2100,10 +2127,18 @@ not defined here.
 ## Security considerations
 
 A pack is untrusted input to a zone and to a catalogue. Every list and
-number on this page has an upper bound, so a checked file describes a
+number in a pack file has an upper bound, so a checked file describes a
 bounded amount of work: at most 32 skills of 32 steps, 1000 volleys a step,
 and 40 projectiles a volley. The budget warning is advice for authors; a
 zone enforces its own emit limits at run time, whatever a file says.
+
+The inputs of `run_npc` and `run_quest` are a test harness's, not a pack's
+(since 0.10.0). Of their numbers only `ticks` multiplies the work a run
+does, so only it is bounded here, at 8,640,000; otherwise a run's work
+grows with the size of its input. A harness may set its own lower limits on
+`ticks` or on the size of an input's lists and objects, and refuse an input
+beyond them as `bad_input`; an implementation that does is still
+conformant.
 
 A condition is parsed by the grammar above and never evaluated as code.
 Text from a pack (names, titles, dialogue, barks) is shown to players and
@@ -2112,6 +2147,24 @@ server's Lua sandbox, under its budgets.
 
 ## Changes
 
+- **0.10.0**: The run inputs' remaining members have forms, and references are
+  defined. `run_npc` and `run_quest` refuse with `bad_input` a `ticks` above
+  8,640,000 (one day of ticks), two players with one `pid`, a script entry
+  whose `pid` names no player, a player member, script member or spawn
+  `params` or `group` of the wrong form, and (`run_npc`) a spawn of an NPC the
+  pack does not have. An entry naming an NPC index the run never made does
+  nothing. `damage` and `amount` stay whole numbers of either sign, so a
+  negative one keeps its meaning. A whole number written `-0`, or out of the
+  64-bit range, is not defined here, and an implementation may refuse it.
+  [Security considerations](#security-considerations) now separate a pack's
+  bounds from a run input's, and let a harness set lower limits of its own.
+  0.9.0 also made `ticks` required for `run_npc`, which its entry did not say;
+  and a `null` `reserved_ships` or `npc_emit_budget` is `wrong_type`, as it
+  was. No earlier vector changes. New vectors: in `errors`, problems in every
+  input group at once, in order; in `run-numbers`, each new `run_npc` refusal,
+  a hit on an NPC never made, and `values`, `zone` and `banner_packs` given as
+  null; in `run-quests`, each new `run_quest` refusal, a non-boolean `set`,
+  and an `npc_hp` for an NPC never made.
 - **0.9.0**: A pixel-form region `{ "x", "y", "w", "h" }` has limits: exactly
   those members, each a whole number written as an integer, at least 1 × 1,
   and on the map. Before, it had no limits, and a rectangle 0 pixels wide had
