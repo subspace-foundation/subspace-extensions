@@ -875,7 +875,8 @@ def build():
     neg(E, "bad-weapon", "The mines pattern lays mines only.", "emit-patterns",
         one(mini(extra='\n[[skill]]\nid = "m"\nsteps = [ { do = "emit", pattern = "mines", weapon = "bullet" } ]\n')),
         ["bad_weapon"])
-    for cid, what, value in (("regions-a-number", "a number", 5), ("regions-a-boolean", "true", True)):
+    for cid, what, value in (("regions-a-number", "a number", 5), ("regions-a-boolean", "true", True),
+                             ("regions-a-string", 'the text "yard" (once matched by substring)', "yard")):
         neg(E, cid, f"regions given as {what} is reported (since 0.9.0), and the check goes on with no map, so "
             "the wander state's region is not looked up in one.", "operations",
             {"files": {"server/npcs/drift.npc.toml": npc("drift", '[behaviour]\ninitial = "w"\nstates = [ { '

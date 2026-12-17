@@ -1757,8 +1757,10 @@ Placeholders:
   number or a setting reference` or `a number or a setting reference`; for
   a place field, `a place name or a setting reference` (an area), `a place
   name, a point [x, y] or a setting reference` (a point) or `a place name, a
-  list of points or a setting reference` (a path). For `setting_type`, the
-  setting's type.
+  list of points or a setting reference` (a path); in a quest file, `a place
+  name`, `a place name or a point [x, y]` and `a whole number or a size such
+  as "party + 1"`; for the input's `regions` (since 0.9.0), `a list of names
+  or an object`. For `setting_type`, the setting's type.
 - `{list}`: the allowed words in the order the page gives them, joined by
   `, `. For an emit's `pattern` the list ends with `script:<function>`.
 - `{k}`: for `unknown_ref`, `state`, `skill`, `part`, `emitter`, `node`,
@@ -2047,11 +2049,12 @@ server's Lua sandbox, under its budgets.
   form since 0.8.0. Before, the pixel form had no limits, and a rectangle 0
   pixels wide had no defined result. `check_npc_pack` reads only a region's
   name, and reports a `regions` that is neither a list nor an object as
-  `wrong_type`, where before it crashed. No earlier vector changes. New
+  `wrong_type`, where before a number or a boolean crashed it and text
+  matched names by substring. No earlier vector changes. New
   vectors in `run-numbers`: each pixel-form refusal, a region and a
   `regions` that are not objects, the whole map as one pixel rectangle, and
   a null region hidden by a pack place; in `run-quests`, `run_quest`
-  refusals; in `errors`, `regions` as a number and as a boolean for
+  refusals; in `errors`, `regions` as a number, a boolean and text for
   `check_npc_pack`.
 - **0.8.0**: [Errors](#errors): `run_npc` and `run_quest` refuse a tile-form
   region that breaks its rules, a `seed` out of range, a bad `pack_id` and a
