@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.21.0
+version: 0.22.0
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link]
 errors: [malformed, oversize, unknown_type]
@@ -1250,6 +1250,13 @@ appended and never changed or deleted through the link. Each event:
 | `by` | The player whose request caused it, in lower case, or `null` when the zone did it on its own (approving in mode `auto`, `created`, archiving after `ArchiveAfterDays`). |
 | `reason` | For `declined` and `suspended`, the public reason; otherwise `null`. |
 | `change` | Only with `kind` `changed`: what the op changed, as [each op](#owner-writes) says. Never a file's contents. |
+
+To tell which op caused a `transferred` event, read the [arena log](#arena_log)
+for that name in `seq` order from the start. If this is its first event or
+the previous event for that name was `declined`, it was an
+[`adopt_arena`](#adopt_arena). Otherwise it was a
+[`transfer_arena`](#transfer_arena), even if the previous event was itself
+`transferred`. A single event without its history cannot tell the two apart.
 
 The zone carries out arena ops that change records one at a time, in the
 order they arrive, so each sees the records and log the one before it left.
@@ -2831,13 +2838,13 @@ The vectors drive seven pure functions, so a harness needs no network.
 
   Result: the `res` frame. `ops` in `zone_info` is the forty-three ops of
   this page other than the [bot ops](#bots), in the order of their
-  headings (since 0.10.0 `add_arena_comod` and `remove_arena_comod` follow
-  `transfer_arena`, since 0.20.0 after `adopt_arena`, which follows `transfer_arena`,
-  and since 0.21.0 after `create_arena`, `set_arena_limit` and
-  `list_arena_limits`, which follow `adopt_arena`; since 0.16.0 the [control ops](#arena-controls)
-  follow `remove_arena_feature`, and since 0.19.0 `set_arena_npc_pack`
-  follows `set_arena_pack`), followed by `list_bots` and `set_bots` when the input has
-  `bots` (below). A `zone_info` case whose `scopes`
+  headings, followed by `list_bots` and `set_bots` when the input has
+  `bots` (below). After `transfer_arena` come `adopt_arena` (since 0.20.0),
+  `create_arena`, `set_arena_limit` and `list_arena_limits` (since 0.21.0),
+  then `add_arena_comod` and `remove_arena_comod` (since 0.10.0).
+  Since 0.16.0 the [control ops](#arena-controls) follow
+  `remove_arena_feature`, and since 0.19.0 `set_arena_npc_pack` follows
+  `set_arena_pack`. A `zone_info` case whose `scopes`
   include `features` also has the feature op inputs `server`, `installed`
   and `modules` below, from which the zone reports `server_api`,
   `capabilities` and `modules` (each installed feature's module, and the
@@ -3143,6 +3150,11 @@ it can check for itself.
   configuration, or denies those keys too.
 
 ## Changes
+
+- **0.22.0** — [Log and events](#log-and-events) explains how to tell
+  `adopt_arena` from `transfer_arena` by the earlier events for that name.
+  The event stays the same for 0.3 sites. Vectors in `adopt` cover a
+  transfer after adoption and refusal of archived and suspended records.
 
 - **0.21.0** — The arena [policy](#policy) limits players, not staff
   (`zonelink_arenas` in the global group). A staff `request_arena` skips
