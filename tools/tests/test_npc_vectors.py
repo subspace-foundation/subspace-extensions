@@ -77,6 +77,10 @@ class NpcVectorsTest(unittest.TestCase):
                                ([5], [("wrong_type", "settings[0]")]),
                                ([{}], [("missing_field", "settings[0].key"), ("missing_field", "settings[0].type")]),
                                ([{"key": "A", "type": 1}], [("wrong_type", "settings[0].type")]),
+                               ([{"key": "A", "type": "int", "min": "1", "max": None}],
+                                [("wrong_type", "settings[0].min"), ("wrong_type", "settings[0].max")]),
+                               ([{"key": "A", "type": "int", "min": True}], [("wrong_type", "settings[0].min")]),
+                               ([{"key": "A", "type": "number", "min": 0, "max": 2.5}], []),
                                ([{"key": "A", "type": "int"}], [])):
             with self.subTest(settings=settings):
                 res = check_npc_pack({"files": {}, "settings": settings})

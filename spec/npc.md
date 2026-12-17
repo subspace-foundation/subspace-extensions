@@ -1764,8 +1764,9 @@ Placeholders:
   list of points or a setting reference` (a path); in a quest file, `a place
   name`, `a place name or a point [x, y]` and `a whole number or a size such
   as "party + 1"`; for the input's `regions` (since 0.9.0), `a list of names
-  or an object`, and for its `settings`, `a list` and, for an entry, `an
-  object`. For `setting_type`, the setting's type.
+  or an object`; for its `settings`, `a list`, and for an entry `an
+  object`, for its `key` and `type` `text`, and for its `min` and `max` `a
+  number`. For `setting_type`, the setting's type.
 - `{list}`: the allowed words in the order the page gives them, joined by
   `, `. For an emit's `pattern` the list ends with `script:<function>`.
 - `{k}`: for `unknown_ref`, `state`, `skill`, `part`, `emitter`, `node`,
@@ -1832,9 +1833,9 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     that is not an object (`wrong_type`, `settings[i]`); an entry without
     `key` or `type` (`missing_field`) or with one that is not text
     (`wrong_type`), at `settings[i].key` or `settings[i].type`; and a
-    `min` or `max` that is given and is not a number (`wrong_type`, at
-    `settings[i].min` or `settings[i].max`). Such an entry declares no
-    setting.
+    `min` or `max` that is given (`null` included) and is not a number
+    (`wrong_type`, at `settings[i].min` or `settings[i].max`). Such an
+    entry declares no setting.
   - `regions`: the names of the arena map's regions, or `null` (the
     default) when the check has no map. Since 0.7.0 it may also be the
     object `run_npc` takes, whose keys are the names; the check reads only

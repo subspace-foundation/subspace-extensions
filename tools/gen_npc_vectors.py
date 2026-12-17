@@ -887,6 +887,10 @@ def build():
              "in the first entry is reported after the second entry's wrong_type (since 0.9.0).",
              [{"key": "Difficulty", "type": "int"}, 5], ["wrong_type", "setting_clash"])):
         neg(E, cid, description, "operations", {"files": {MINI_PATH: MINI}, "settings": settings}, codes)
+    neg(E, "settings-bad-min-not-declared", "A settings entry whose min is not a number is reported and "
+        "declares nothing (since 0.9.0): a reference to its key is to an unknown setting.", "operations",
+        one(mini(replace={"hp = 500": 'hp = { setting = "DroneHp", default = 500 }'}),
+            settings=[{"key": "DroneHp", "type": "int", "min": "1"}]), ["wrong_type", "unknown_setting"])
     neg(E, "settings-bad-entry-not-declared", "A settings entry without a type is reported and declares "
         "nothing (since 0.9.0): a reference to its key is to an unknown setting.", "operations",
         one(mini(replace={"hp = 500": 'hp = { setting = "DroneHp", default = 500 }'}),
@@ -1663,6 +1667,10 @@ def build_run():
                  "in it.", "errors", {"files": drift, "regions": 5})
     bad_run_case(N, "regions-a-boolean", "regions given as true is refused.", "errors",
                  {"files": drift, "regions": True})
+    bad_run_case(N, "settings-min-not-a-number", "A setting whose min is not a number, with an arena value for "
+                 "it and a reference to it, is refused: the pack does not check valid (since 0.9.0).", "errors",
+                 {"files": {MINI_PATH: mini(replace={"hp = 500": 'hp = { setting = "DroneHp", default = 500 }'})},
+                  "settings": [{"key": "DroneHp", "type": "int", "min": "x"}], "values": {"DroneHp": 300}})
     run_case(N, "region-hidden-by-place-not-read", "A region whose name a pack place takes is not read: a null value "
              "under that name runs, and the NPC wanders the place.", "operations", {
         "files": drift | {"server/places.toml": '[circle]\nyard = { x = 1500, y = 1500, r = 200 }\n'},
