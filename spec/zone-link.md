@@ -1222,8 +1222,9 @@ checked against the pack's look settings, the problems listed as
    pack-format's `read_look_value` reads nothing from (`invalid`, `arena`
    the target arena, or `null` for `"zone"`).
 
-Any problem is `bad_settings`, at stage `checking`. A pack without a look
-takes no values: every key is `unknown`.
+Any problem is `bad_settings`, at stage `checking`; with `preview`, which
+changes no features, the error has neither `stage` nor `rolled_back`. A
+pack without a look takes no values: every key is `unknown`.
 
 Result `{"changes": [...]}`, each `{"key", "old", "new"}` with text or
 `null`, for every key whose text would change, in byte order of the keys,
@@ -3313,7 +3314,8 @@ it can check for itself.
 
 - **0.23.2** — [Zone packs](#zone-packs): the vector `zone-packs-preview-bad`
   no longer expects `stage` and `rolled_back` on a preview's error, which the
-  spec gives only to ops that change features. No behaviour changes.
+  spec gives only to ops that change features; the text of
+  `configure_zone_pack` now says so for `preview`. No behaviour changes.
 - **0.23.1** — [Zone packs](#zone-packs): vectors for `configure_zone_pack`'s
   failure paths: a failed store write rolled back (`internal`, stage
   `installing`, `rolled_back` true) and a failed rollback (`rollback_failed`,
