@@ -1,7 +1,7 @@
 {
   "$schema": "../../schema/vectors.schema.json",
   "spec": "zone-link",
-  "spec_version": "0.23.2",
+  "spec_version": "0.23.3",
   "description": "The zone's own packs (not features): list_zone_packs reports them with their look and values; configure_zone_pack sets look. values for the zone or one arena, checked as a feature's look settings, written to every arena's store in the writer's form. A pack an installed feature has is the feature's. Owners get no route in this version.",
   "cases": [
     {
@@ -7239,6 +7239,829 @@
                   "look.banner": "neon",
                   "look.panel_scale": "1.25",
                   "look.team_colors": "#F5D04A;#4AA8F5"
+                }
+              },
+              "pub": {
+                "example.zone-hud": {
+                  "look.credits": "top_right"
+                },
+                "example.look-hud": {
+                  "look.banner": "classic"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "zone-packs-feature-update-drops-pack",
+      "description": "update_feature of example.look-race from 1.0.0, whose pack example.look-hud is a zone pack, to 1.2.0, which has no pack: look.banner is dropped from duel, the arena it runs in, and in the same transaction duel's store gets the zone pack's look.banner in place of the feature's. The zone's own list keeps example.look-hud, so arenas 0 and pub keep the zone pack's values.",
+      "section": "zone-packs",
+      "op": "answer",
+      "input": {
+        "zone": {
+          "name": "Example Zone",
+          "software": {
+            "name": "example-server",
+            "version": "1.3.0"
+          },
+          "players": 4,
+          "arenas": [
+            {
+              "name": "0",
+              "live": true,
+              "players": 3,
+              "public": true,
+              "regions": [
+                "goal_a"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "duel",
+              "live": true,
+              "players": 1,
+              "regions": [
+                "goal_a",
+                "goal_b"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "pub",
+              "live": false,
+              "players": 0,
+              "regions": [
+                "goal_a"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            }
+          ]
+        },
+        "scopes": [
+          "read",
+          "features"
+        ],
+        "bindings": {
+          "b_sys": "Zone Sysop",
+          "b_admin": "Zone Admin",
+          "b_owner": "Duel Owner",
+          "b_none": "Some Player"
+        },
+        "groups": {
+          "zone sysop": {
+            "global": [
+              "zonelink_zone",
+              "zonelink_features"
+            ],
+            "arenas": {}
+          },
+          "zone admin": {
+            "global": [
+              "zonelink_zone"
+            ],
+            "arenas": {}
+          },
+          "duel owner": {
+            "global": [],
+            "arenas": {
+              "duel": [
+                "zonelink_arena",
+                "zonelink_features"
+              ]
+            }
+          }
+        },
+        "server": {
+          "server_api": "0.4.2",
+          "capabilities": {
+            "ledger": 1,
+            "voice": 1
+          }
+        },
+        "fetch": {
+          "https://subspacefoundation.com/features/look-race-1.2.0.feature.zip": {
+            "archive_file": "zone-link/look-race-1.2.0.feature.zip"
+          }
+        },
+        "keys": [
+          "b35975e6bf4132db218df12e1f400b0fc4a522f281876a26b0ace680051da6be"
+        ],
+        "installed": [
+          {
+            "bundle_file": "zone-link/look-race-1.0.0.feature.zip",
+            "scope": "arena",
+            "arenas": [
+              "duel"
+            ],
+            "pack_required": false,
+            "settings": {
+              "duel": {
+                "look.banner": "neon"
+              }
+            }
+          }
+        ],
+        "request": {
+          "type": "req",
+          "id": "r1",
+          "op": "update_feature",
+          "binding": "b_sys",
+          "args": {
+            "id": "example.look-race",
+            "version": "1.2.0",
+            "url": "https://subspacefoundation.com/features/look-race-1.2.0.feature.zip",
+            "sha256": "0581c6d19152b7543ecde0d99c2024b6b852e9d37590837cfdbb04aad537fb71",
+            "signature": "feature-bundle-signature 1\nkey b35975e6bf4132db218df12e1f400b0fc4a522f281876a26b0ace680051da6be\nsig 2effd0381a3eff06c6eb5700706019a328fe972428ec7952901925f158cee00f3ee81f23d82b4c88708dba34b661561ac22a1a110409ef70bc7ce502862c0e07\n"
+          }
+        },
+        "zone_packs": {
+          "required": [
+            "example.zone-hud 1.0.0"
+          ],
+          "optional": [
+            "example.look-hud 1.0.0"
+          ]
+        },
+        "zone_pack_files": {
+          "example.zone-hud 1.0.0": {
+            "archive_file": "zone-link/example.zone-hud-1.0.0.zip"
+          },
+          "example.look-hud 1.0.0": {
+            "archive_file": "zone-link/example.look-hud-1.0.0.zip"
+          }
+        },
+        "zone_pack_settings": {
+          "example.zone-hud": {
+            "zone": {
+              "look.credits": "top_right",
+              "look.banner": "neon"
+            },
+            "duel": {
+              "look.notices": "0"
+            }
+          },
+          "example.look-hud": {
+            "zone": {
+              "look.banner": "classic"
+            }
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "frames": [
+            {
+              "type": "progress",
+              "id": "r1",
+              "stage": "fetching"
+            },
+            {
+              "type": "progress",
+              "id": "r1",
+              "stage": "checking"
+            },
+            {
+              "type": "progress",
+              "id": "r1",
+              "stage": "installing"
+            },
+            {
+              "type": "progress",
+              "id": "r1",
+              "stage": "starting"
+            },
+            {
+              "type": "res",
+              "id": "r1",
+              "ok": {
+                "feature": {
+                  "id": "example.look-race",
+                  "version": "1.2.0",
+                  "sha256": "0581c6d19152b7543ecde0d99c2024b6b852e9d37590837cfdbb04aad537fb71",
+                  "name": "Look race",
+                  "module": null,
+                  "pack": null,
+                  "scope": "arena",
+                  "arenas": [
+                    "duel"
+                  ],
+                  "uses": {
+                    "ledger": null,
+                    "store": "none",
+                    "scope": [
+                      "zone",
+                      "arena"
+                    ]
+                  },
+                  "settings": {
+                    "duel": {}
+                  },
+                  "status": [
+                    {
+                      "arena": "duel",
+                      "state": "running",
+                      "error": null
+                    }
+                  ]
+                },
+                "migrated": {
+                  "duel": {
+                    "renamed": [],
+                    "dropped": [
+                      "look.banner"
+                    ],
+                    "conflicts": []
+                  }
+                }
+              }
+            }
+          ],
+          "after": {
+            "features": [
+              {
+                "id": "example.look-race",
+                "version": "1.2.0",
+                "sha256": "0581c6d19152b7543ecde0d99c2024b6b852e9d37590837cfdbb04aad537fb71",
+                "name": "Look race",
+                "module": null,
+                "pack": null,
+                "scope": "arena",
+                "arenas": [
+                  "duel"
+                ],
+                "uses": {
+                  "ledger": null,
+                  "store": "none",
+                  "scope": [
+                    "zone",
+                    "arena"
+                  ]
+                },
+                "settings": {
+                  "duel": {}
+                },
+                "status": [
+                  {
+                    "arena": "duel",
+                    "state": "running",
+                    "error": null
+                  }
+                ]
+              }
+            ],
+            "blocked": false,
+            "audit": [
+              {
+                "binding": "b_sys",
+                "name": "zone sysop",
+                "op": "update_feature",
+                "id": "example.look-race",
+                "from": "1.0.0",
+                "to": "1.2.0",
+                "sha256": "0581c6d19152b7543ecde0d99c2024b6b852e9d37590837cfdbb04aad537fb71",
+                "result": "done"
+              }
+            ],
+            "stores": {
+              "0": {
+                "example.zone-hud": {
+                  "look.credits": "top_right"
+                },
+                "example.look-hud": {
+                  "look.banner": "classic"
+                }
+              },
+              "duel": {
+                "example.zone-hud": {
+                  "look.credits": "top_right",
+                  "look.notices": "0"
+                },
+                "example.look-hud": {
+                  "look.banner": "classic"
+                }
+              },
+              "pub": {
+                "example.zone-hud": {
+                  "look.credits": "top_right"
+                },
+                "example.look-hud": {
+                  "look.banner": "classic"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "zone-packs-feature-update-gains-pack",
+      "description": "update_feature of example.look-race from 1.2.0, which has no pack, to 1.3.0, whose pack example.look-hud is a zone pack at that version, with look.banner neon: in the same transaction duel's store for it gets the feature's look in place of the zone pack's, and arenas 0 and pub keep the zone pack's look.banner.",
+      "section": "zone-packs",
+      "op": "answer",
+      "input": {
+        "zone": {
+          "name": "Example Zone",
+          "software": {
+            "name": "example-server",
+            "version": "1.3.0"
+          },
+          "players": 4,
+          "arenas": [
+            {
+              "name": "0",
+              "live": true,
+              "players": 3,
+              "public": true,
+              "regions": [
+                "goal_a"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "duel",
+              "live": true,
+              "players": 1,
+              "regions": [
+                "goal_a",
+                "goal_b"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "pub",
+              "live": false,
+              "players": 0,
+              "regions": [
+                "goal_a"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            }
+          ]
+        },
+        "scopes": [
+          "read",
+          "features"
+        ],
+        "bindings": {
+          "b_sys": "Zone Sysop",
+          "b_admin": "Zone Admin",
+          "b_owner": "Duel Owner",
+          "b_none": "Some Player"
+        },
+        "groups": {
+          "zone sysop": {
+            "global": [
+              "zonelink_zone",
+              "zonelink_features"
+            ],
+            "arenas": {}
+          },
+          "zone admin": {
+            "global": [
+              "zonelink_zone"
+            ],
+            "arenas": {}
+          },
+          "duel owner": {
+            "global": [],
+            "arenas": {
+              "duel": [
+                "zonelink_arena",
+                "zonelink_features"
+              ]
+            }
+          }
+        },
+        "server": {
+          "server_api": "0.4.2",
+          "capabilities": {
+            "ledger": 1,
+            "voice": 1
+          }
+        },
+        "fetch": {
+          "https://subspacefoundation.com/features/look-race-1.3.0.feature.zip": {
+            "archive_file": "zone-link/look-race-1.3.0.feature.zip"
+          }
+        },
+        "keys": [
+          "b35975e6bf4132db218df12e1f400b0fc4a522f281876a26b0ace680051da6be"
+        ],
+        "installed": [
+          {
+            "bundle_file": "zone-link/look-race-1.2.0.feature.zip",
+            "scope": "arena",
+            "arenas": [
+              "duel"
+            ],
+            "pack_required": false,
+            "settings": {
+              "duel": {}
+            }
+          }
+        ],
+        "request": {
+          "type": "req",
+          "id": "r1",
+          "op": "update_feature",
+          "binding": "b_sys",
+          "args": {
+            "id": "example.look-race",
+            "version": "1.3.0",
+            "url": "https://subspacefoundation.com/features/look-race-1.3.0.feature.zip",
+            "sha256": "7a43835d5b202483908071c9890925ab0354c10b6d703e06da764ba9be0f8c67",
+            "signature": "feature-bundle-signature 1\nkey b35975e6bf4132db218df12e1f400b0fc4a522f281876a26b0ace680051da6be\nsig 60970d9ce31a05b4c3408697d1b12393678d1c6b41304a5926476bcca4f894981c2e73f73d00bd100346fdcbf1b96a73fc606b681fe91fc9402819692ec5e403\n",
+            "settings": {
+              "look.banner": "neon"
+            }
+          }
+        },
+        "zone_packs": {
+          "required": [
+            "example.zone-hud 1.0.0"
+          ],
+          "optional": [
+            "example.look-hud 1.0.0"
+          ]
+        },
+        "zone_pack_files": {
+          "example.zone-hud 1.0.0": {
+            "archive_file": "zone-link/example.zone-hud-1.0.0.zip"
+          },
+          "example.look-hud 1.0.0": {
+            "archive_file": "zone-link/example.look-hud-1.0.0.zip"
+          }
+        },
+        "zone_pack_settings": {
+          "example.zone-hud": {
+            "zone": {
+              "look.credits": "top_right",
+              "look.banner": "neon"
+            },
+            "duel": {
+              "look.notices": "0"
+            }
+          },
+          "example.look-hud": {
+            "zone": {
+              "look.banner": "classic"
+            }
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "frames": [
+            {
+              "type": "progress",
+              "id": "r1",
+              "stage": "fetching"
+            },
+            {
+              "type": "progress",
+              "id": "r1",
+              "stage": "checking"
+            },
+            {
+              "type": "progress",
+              "id": "r1",
+              "stage": "installing"
+            },
+            {
+              "type": "progress",
+              "id": "r1",
+              "stage": "starting"
+            },
+            {
+              "type": "res",
+              "id": "r1",
+              "ok": {
+                "feature": {
+                  "id": "example.look-race",
+                  "version": "1.3.0",
+                  "sha256": "7a43835d5b202483908071c9890925ab0354c10b6d703e06da764ba9be0f8c67",
+                  "name": "Look race",
+                  "module": null,
+                  "pack": {
+                    "id": "example.look-hud",
+                    "version": "1.0.0",
+                    "sha256": "80e283480f33a570ff10baf4c6ea977ba374cb425ba5f658bd88fd91078bbf1a",
+                    "required": false
+                  },
+                  "scope": "arena",
+                  "arenas": [
+                    "duel"
+                  ],
+                  "uses": {
+                    "ledger": null,
+                    "store": "none",
+                    "scope": [
+                      "zone",
+                      "arena"
+                    ]
+                  },
+                  "settings": {
+                    "duel": {
+                      "look.banner": "neon"
+                    }
+                  },
+                  "status": [
+                    {
+                      "arena": "duel",
+                      "state": "running",
+                      "error": null
+                    }
+                  ],
+                  "look": {
+                    "settings": [
+                      {
+                        "key": "team_colors",
+                        "type": "color",
+                        "name": "Team colours",
+                        "group": null,
+                        "help": null,
+                        "player": true,
+                        "per_team": 2,
+                        "palette": null,
+                        "default": [
+                          "#F5D04A",
+                          "#4AA8F5"
+                        ],
+                        "show_if": null
+                      },
+                      {
+                        "key": "banner",
+                        "type": "variant",
+                        "name": "Banner style",
+                        "group": null,
+                        "help": null,
+                        "player": false,
+                        "per_team": null,
+                        "from": "banner",
+                        "default": "classic",
+                        "show_if": null
+                      },
+                      {
+                        "key": "capture_text",
+                        "type": "text",
+                        "name": "Capture text",
+                        "group": null,
+                        "help": null,
+                        "player": false,
+                        "per_team": null,
+                        "max": 32,
+                        "tokens": [
+                          "team"
+                        ],
+                        "default": "{team} CAPTURES!",
+                        "show_if": null
+                      },
+                      {
+                        "key": "mode",
+                        "type": "choice",
+                        "name": "Score display",
+                        "group": null,
+                        "help": null,
+                        "player": false,
+                        "per_team": null,
+                        "choices": [
+                          {
+                            "id": "bar",
+                            "name": "Bar"
+                          },
+                          {
+                            "id": "digits",
+                            "name": "Digits"
+                          }
+                        ],
+                        "default": "bar",
+                        "show_if": null
+                      },
+                      {
+                        "key": "panel_scale",
+                        "type": "scale",
+                        "name": "Panel size",
+                        "group": null,
+                        "help": null,
+                        "player": false,
+                        "per_team": null,
+                        "min": 0.5,
+                        "max": 1.5,
+                        "default": 1.0,
+                        "show_if": null
+                      }
+                    ],
+                    "variants": [
+                      {
+                        "set": "banner",
+                        "id": "classic",
+                        "name": "Classic",
+                        "description": null,
+                        "dir": "assets/banners/classic",
+                        "preview": null
+                      },
+                      {
+                        "set": "banner",
+                        "id": "neon",
+                        "name": "Neon",
+                        "description": null,
+                        "dir": "assets/banners/neon",
+                        "preview": null
+                      }
+                    ]
+                  }
+                },
+                "migrated": {
+                  "duel": {
+                    "renamed": [],
+                    "dropped": [],
+                    "conflicts": []
+                  }
+                }
+              }
+            }
+          ],
+          "after": {
+            "features": [
+              {
+                "id": "example.look-race",
+                "version": "1.3.0",
+                "sha256": "7a43835d5b202483908071c9890925ab0354c10b6d703e06da764ba9be0f8c67",
+                "name": "Look race",
+                "module": null,
+                "pack": {
+                  "id": "example.look-hud",
+                  "version": "1.0.0",
+                  "sha256": "80e283480f33a570ff10baf4c6ea977ba374cb425ba5f658bd88fd91078bbf1a",
+                  "required": false
+                },
+                "scope": "arena",
+                "arenas": [
+                  "duel"
+                ],
+                "uses": {
+                  "ledger": null,
+                  "store": "none",
+                  "scope": [
+                    "zone",
+                    "arena"
+                  ]
+                },
+                "settings": {
+                  "duel": {
+                    "look.banner": "neon"
+                  }
+                },
+                "status": [
+                  {
+                    "arena": "duel",
+                    "state": "running",
+                    "error": null
+                  }
+                ],
+                "look": {
+                  "settings": [
+                    {
+                      "key": "team_colors",
+                      "type": "color",
+                      "name": "Team colours",
+                      "group": null,
+                      "help": null,
+                      "player": true,
+                      "per_team": 2,
+                      "palette": null,
+                      "default": [
+                        "#F5D04A",
+                        "#4AA8F5"
+                      ],
+                      "show_if": null
+                    },
+                    {
+                      "key": "banner",
+                      "type": "variant",
+                      "name": "Banner style",
+                      "group": null,
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "from": "banner",
+                      "default": "classic",
+                      "show_if": null
+                    },
+                    {
+                      "key": "capture_text",
+                      "type": "text",
+                      "name": "Capture text",
+                      "group": null,
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "max": 32,
+                      "tokens": [
+                        "team"
+                      ],
+                      "default": "{team} CAPTURES!",
+                      "show_if": null
+                    },
+                    {
+                      "key": "mode",
+                      "type": "choice",
+                      "name": "Score display",
+                      "group": null,
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "choices": [
+                        {
+                          "id": "bar",
+                          "name": "Bar"
+                        },
+                        {
+                          "id": "digits",
+                          "name": "Digits"
+                        }
+                      ],
+                      "default": "bar",
+                      "show_if": null
+                    },
+                    {
+                      "key": "panel_scale",
+                      "type": "scale",
+                      "name": "Panel size",
+                      "group": null,
+                      "help": null,
+                      "player": false,
+                      "per_team": null,
+                      "min": 0.5,
+                      "max": 1.5,
+                      "default": 1.0,
+                      "show_if": null
+                    }
+                  ],
+                  "variants": [
+                    {
+                      "set": "banner",
+                      "id": "classic",
+                      "name": "Classic",
+                      "description": null,
+                      "dir": "assets/banners/classic",
+                      "preview": null
+                    },
+                    {
+                      "set": "banner",
+                      "id": "neon",
+                      "name": "Neon",
+                      "description": null,
+                      "dir": "assets/banners/neon",
+                      "preview": null
+                    }
+                  ]
+                }
+              }
+            ],
+            "blocked": false,
+            "audit": [
+              {
+                "binding": "b_sys",
+                "name": "zone sysop",
+                "op": "update_feature",
+                "id": "example.look-race",
+                "from": "1.2.0",
+                "to": "1.3.0",
+                "sha256": "7a43835d5b202483908071c9890925ab0354c10b6d703e06da764ba9be0f8c67",
+                "result": "done"
+              }
+            ],
+            "stores": {
+              "0": {
+                "example.zone-hud": {
+                  "look.credits": "top_right"
+                },
+                "example.look-hud": {
+                  "look.banner": "classic"
+                }
+              },
+              "duel": {
+                "example.zone-hud": {
+                  "look.credits": "top_right",
+                  "look.notices": "0"
+                },
+                "example.look-hud": {
+                  "look.banner": "neon"
                 }
               },
               "pub": {
