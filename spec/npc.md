@@ -806,7 +806,8 @@ plus `id` (required), `text` (0–64), and:
 - `count` (1–1000, default 1): it must fire that many times;
 - `sustain` (integer, 1–86400 whole seconds): the condition must hold
   continuously that long. Only `near`, `hold` and `ball_carry` goals take
-  it. Other triggers, including one-shot events like `kill`, and all
+  it. A sustained `ball_carry` requires `to` (`missing_field` if absent).
+  Other triggers, including one-shot events like `kill`, and all
   rules reject it as `unknown_key`;
 - `within` (1–86400 seconds): it counts only that long after the stage starts;
 - `together` (default false): every participant must fire it;
@@ -1478,7 +1479,7 @@ as the NPC engine. It does not run NPCs: the script says what they do.
    players who have come near; carrying time, hits and deaths are counted;
    timers that are due fire; then this tick's events, and one last check
    for the triggers that need no event (`hold`, `near`, `elapsed`, a
-   `ball_carry` with `to` or `sustain`), go through the stage's rules, in order, and
+   `ball_carry` with `to`), go through the stage's rules, in order, and
    then its goals. A stage change carried over from the last tick (below)
    comes first, and then the attempt sees nothing else that tick. After a
    stage changes, the attempt sees nothing more
@@ -1509,15 +1510,17 @@ Triggers with their own state count per attempt and stage:
 - `npc_hp`: `below = x` when the old fraction is at least x and the new is
   below it; `above` the reverse.
 
-For a goal with `sustain`, check every tick instead of waiting for an
-entry or pickup. Track each participant separately while in range
-(`near`) or carrying a matching ball, inside `to` if given (`ball_carry`).
-For `hold`, track the attempt while any living participant is inside.
-Its `seconds` and `sustain` run in parallel. A tick that fails the
-condition or the goal's `if` resets consecutive ticks to zero, even
-with `total`. Once both the trigger's own threshold and `sustain × 100`
-consecutive ticks are reached, add one toward `count` and start counting
-consecutive ticks again.
+For a goal with `sustain`, count consecutive qualifying ticks. For
+`near` and `ball_carry`, track each participant separately while in range
+or carrying a matching ball inside `to`, respectively. For `hold`, first
+accumulate `seconds × 100` ticks as above. Starting on the next tick,
+count a streak for the attempt while any living participant is inside.
+Thus `seconds = 10` and `sustain = 5` take 1500 uninterrupted ticks.
+
+A tick that fails the trigger condition or the goal's `if` resets the
+streak, even with `total` (which preserves only the hold progress).
+Each time the streak reaches `sustain × 100` ticks, add one toward
+`count` and restart the streak.
 
 **Starting** an attempt checks, in order: for an event, that none is
 running (`running`); for a quest, that the player takes part in no attempt
@@ -1932,8 +1935,9 @@ server's Lua sandbox, under its budgets.
 ## Changes
 
 - **0.5.0**: [Stages](#stages) adds `sustain` to `near`, `hold` and
-  `ball_carry` goals. [Running quests](#running-quests) defines how
-  consecutive ticks count and when they reset.
+  `ball_carry` goals with `to`. [Running quests](#running-quests) defines
+  how streaks count and reset. For `hold`, the streak starts after
+  `seconds` of hold progress.
 
 - **0.4.0**: [Conditions](#conditions): `not` and `(` may nest at most 64
   levels deep; anything deeper is `bad_condition`. The reference checkers

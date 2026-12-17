@@ -600,8 +600,7 @@ class World:
                     continue
                 if sustain:
                     ticks = previous.get(pid, 0) + 1
-                    waiting = g["on"] == "hold" and inst.trig[key]["n"] < g["seconds"] * 100
-                    if waiting or ticks < sustain * 100:
+                    if ticks < sustain * 100:
                         gs["ticks"][pid] = ticks
                         continue
                 if g["together"]:
@@ -731,7 +730,7 @@ class World:
             elif not trig["total"]:
                 st["n"] = 0
             if trig.get("sustain"):
-                return [None] if here else []
+                return [None] if here and st["n"] > trig["seconds"] * 100 else []
             if st.get("n", 0) >= trig["seconds"] * 100:
                 st["fired"] = True
                 return [None]
@@ -757,7 +756,7 @@ class World:
             if e["on"] == "_tick" and self.t - inst.stage_tick == trig["seconds"] * 100:
                 return [None]
             return []
-        if on == "ball_carry" and (trig.get("to") or trig.get("sustain")):
+        if on == "ball_carry" and trig.get("to"):
             if e["on"] != "_tick":
                 return []
             want = inst.balls.get(trig["ball"]) if trig.get("ball") else None
@@ -767,7 +766,7 @@ class World:
                 if want is not None and bi != want:
                     continue
                 c = b["carrier"]
-                now = c in inst.members and (not trig.get("to") or self.inside(area, self.players[c]))
+                now = c in inst.members and self.inside(area, self.players[c])
                 if trig.get("sustain"):
                     if now and c not in out:
                         out.append(c)

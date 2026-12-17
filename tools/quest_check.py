@@ -455,6 +455,8 @@ def c_goal(q, stage_i):
             fields.append(F("sustain", c_int(1, 86400, ref=False)))
         out = table(fl, v, f, fields)
         trigger_rule(fl, v, out, f, on)
+        if on == "ball_carry" and "sustain" in v and "to" not in v:
+            fl.err("missing_field", f=join(f, "to"))
         return out
     return check
 
