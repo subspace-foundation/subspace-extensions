@@ -1,7 +1,7 @@
 {
   "$schema": "../../schema/vectors.schema.json",
   "spec": "zone-link",
-  "spec_version": "0.23.1",
+  "spec_version": "0.23.2",
   "description": "The zone's own packs (not features): list_zone_packs reports them with their look and values; configure_zone_pack sets look. values for the zone or one arena, checked as a feature's look settings, written to every arena's store in the writer's form. A pack an installed feature has is the feature's. Owners get no route in this version.",
   "cases": [
     {
@@ -3105,7 +3105,7 @@
     },
     {
       "id": "zone-packs-preview-bad",
-      "description": "A preview checks as a write does: an invalid value is bad_settings at checking, and nothing is logged.",
+      "description": "A preview checks as a write does: an invalid value is bad_settings, and nothing is logged.",
       "section": "configure_zone_pack",
       "op": "answer",
       "input": {
@@ -3251,8 +3251,6 @@
               "error": {
                 "code": "bad_settings",
                 "message": "",
-                "stage": "checking",
-                "rolled_back": false,
                 "settings": [
                   {
                     "arena": "duel",
