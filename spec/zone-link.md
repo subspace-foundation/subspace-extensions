@@ -825,7 +825,9 @@ same transactions, journal, rollback and sending: for each arena the
 feature runs in, and each look setting of its pack that the zone's value
 or the arena's own sets, it writes the key `look.<key>`, the key as the
 pack spells it, in that arena's store for the pack's `pack_id`, and deletes
-the key when neither sets it. It writes the value as pack-format's [look
+the key when neither sets it. Where the pack is also a [zone
+pack](#zone-packs), an arena the feature leaves gets the zone pack's values
+in place of deleted keys, in the same transaction. It writes the value as pack-format's [look
 values](pack-format.md#look-values) say a writer does, whatever form it was
 given in: colours upper-case, an anchor alone when both offsets are 0, a
 number with no trailing zeros after the point. `look.team_colors` given as
@@ -887,7 +889,8 @@ without restarting.
   Optional otherwise. An update lists the new version's pack in place of the
   installed version's, in the same lists and as Required or Optional as
   before, and takes the installed pack off them when the new version has
-  none. When the installed version has no pack, the new one is listed as
+  none. Neither touches an entry on the zone's [own pack
+  list](#one-pack-per-id). When the installed version has no pack, the new one is listed as
   `pack_required` was given at install.
 - The module is named for every arena it runs in (in ASSS-style servers, in
   `[Lua] Modules`), and its settings are written to the arena's
@@ -979,7 +982,7 @@ these members besides `code` and `message`:
 |---|---|---|
 | `stage` | ops that change features, and `check_feature` | The [stage](#stages) that failed, or `null` for an error before the stages. |
 | `rolled_back` | ops that change features | `true` when the zone [rolled back](#rollback) changes it had made, `false` when it had made none. |
-| `arena` | `start_failed`, `load_failed`, `rollback_failed` | The arena it failed in. |
+| `arena` | `start_failed`, `load_failed`, `rollback_failed` | The arena it failed in, or `null` when the op is not tied to one (`configure_zone_pack`). |
 | `check` | `invalid_bundle`, `signature_rejected` | The bundle problem: `{"code", "where", "message"}` from [Checking a bundle](feature-bundle.md#checking-a-bundle) or [Verifying](feature-bundle.md#verifying). |
 | `unmet` | `unmet` | The unmet conditions, as [`resolve`](feature-bundle.md#operations) lists them. |
 | `settings` | `bad_settings` | The [setting problems](#settings). |
@@ -1082,7 +1085,8 @@ Arguments: `id`, `delete_data`, `confirm`. The feature MUST be installed
 `id` is `bad_request`, so deleting data is never a single slip.
 
 The zone removes, in one config transaction, the module from every arena,
-its settings, the pack from every list, and the feature's record, then
+its settings, the pack from every list it added it to (an entry on the
+zone's [own pack list](#one-pack-per-id) stays), and the feature's record, then
 reloads the modules. The folder is deleted and the pack archive kept until
 restart. With `delete_data`, the module's [saved
 data](lua-server-api.md#saved-data) is then deleted too; without it, the
@@ -1130,10 +1134,15 @@ the same store, and a feature an owner installs in their arena changes the
 look of no other arena.
 
 **Owners.** This version defines no way for an arena's owner to set a zone
-pack's look. The owner feature ops and the owner writes never set one: an [owner
+pack's values. The owner writes never set one: an [owner
 setting](#owner-settings) in section `Packs` is ignored, and players cannot
-write `look.` keys ([zone keys](pack-settings.md#zone-keys)). Whether owners may,
-and how a zone would say which packs and settings, is not defined yet.
+write `look.` keys ([zone keys](pack-settings.md#zone-keys)). A feature an
+owner installs from `OwnerList` keeps its own [look
+settings](#look-settings), as since 0.18.0: when its pack is a zone pack,
+they apply in the owner's arena as the rule above says for any feature,
+and the operator chooses which features `OwnerList` offers. Whether owners
+may set the zone pack's own values, and how a zone would say which packs
+and settings, is not defined yet.
 
 A zone pack's **look values** are kept with the zone's configuration, for
 the zone and for each arena, apart from any feature's settings (in
@@ -1187,8 +1196,8 @@ the zone's own packs sorted by `pack_id`, each:
 | `settings` | `{target: {key: text}}`: `"zone"` and the names of arenas that exist, each with the look values set there that the pack reads, as they were given, keys in byte order. A target with none is left out. Values for an arena an installed feature with the pack runs in are reported, though not written there. |
 | `look` | Only when the pack declares one: its [look](#look-settings), `{"settings", "variants"}`, as pack-format's `load_look` gives them. |
 
-The packs the zone lists for installed features are not zone packs, and
-neither are the packs owner arenas list: `list_features` and
+The entries the zone adds for installed features' packs are not zone
+packs, and neither are the packs owner arenas list: `list_features` and
 [`arena_content`](#arena_content) report those.
 
 #### `configure_zone_pack`
@@ -3039,7 +3048,7 @@ The vectors drive seven pure functions, so a harness needs no network.
   gives one for every entry), and `zone_pack_settings`, `{pack_id: {target:
   {key: text}}}`, the look values the zone keeps for its packs, which may
   name packs off the list and arenas that do not exist (default `{}`). Before the op, the stores also hold the `look.` keys those values
-  give. A zone pack op case's `after` also has `zone_packs`, what
+  give, as [Zone packs](#zone-packs) says. A zone pack op case's `after` also has `zone_packs`, what
   `list_zone_packs` would answer afterwards; and the `after` of any feature
   op case, a zone pack op's included, has `stores` whenever a zone pack has
   a `look.` key in a store before or after the op.
@@ -3315,7 +3324,11 @@ it can check for itself.
   `no_such_pack`. Owner access to
   a zone pack's look is not defined in this version. `zone_info`'s `ops`
   gains the two ops after `feature_log`; the harness takes
-  `zone_pack_files` and `zone_pack_settings`, and `after` has `zone_packs`.
+  `zone_pack_files` and `zone_pack_settings`, a zone pack op case's `after`
+  has `zone_packs`, and a feature op case's `after` has `stores` when a zone
+  pack has `look.` keys. A feature's look applies where it runs; an owner's
+  feature keeps its own look settings. Removing or updating a feature never
+  takes an entry off the zone's own pack list.
   Vectors in `zone-packs.json`.
 
 - **0.22.0** — [`adopt_arena`](#adopt_arena) adds `adopted: true` to its
