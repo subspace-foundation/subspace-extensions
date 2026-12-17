@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.16.1
+version: 0.23.4
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link]
 errors: [malformed, oversize, unknown_type]
@@ -42,6 +42,13 @@ before; a zone with it does nothing until an operator links it.
 The protocol version is the integer `1`. A breaking change raises it; adding a
 frame member, an op or a scope does not.
 
+Since 0.21.0 the arena [policy](#policy) limits players and not staff. A
+0.20 site ignores the new `per_player` member of
+[`list_my_arenas`](#list_my_arenas) and never sends the new staff ops
+([`create_arena`](#create_arena), [`set_arena_limit`](#set_arena_limit),
+[`list_arena_limits`](#list_arena_limits)); a 0.20 zone answers them
+`unknown_op`, so a site offers them only when `zone_info` lists them.
+
 ## Roles and words
 
 - **Zone:** the game server, with its own files, arenas and staff groups.
@@ -57,8 +64,9 @@ frame member, an op or a scope does not.
   and `arenas`.
 - **Feature:** a [feature bundle](feature-bundle.md) installed in the zone.
 - **Owned arena:** an arena a player asked for through the zone's [arena
-  ownership](#arena-ownership) rules. Its **owner** is that player, as the
-  zone's record of it names them.
+  ownership](#arena-ownership) rules, or since 0.20.0 one the zone's staff
+  [gave them](#adopt_arena). Its **owner** is that player, as the zone's
+  record of it names them.
 
 ## Transport
 
@@ -382,9 +390,10 @@ applies:
 5. **`not_found`:** the arena the op names does not exist. For the [arena
    ops](#arena-ownership), the owner writes, the [owner feature
    ops](#owner-features) and `arena_content` included,
-   the arena the op names has no [record](#records); `request_arena` names a
-   new arena and skips this step. The [bot ops](#bots) need the arena to
-   exist, not a record.
+   the arena the op names has no [record](#records); `request_arena` and,
+   since 0.21.0, [`create_arena`](#create_arena) name a new arena and skip
+   this step. The [bot ops](#bots) and, since 0.20.0,
+   [`adopt_arena`](#adopt_arena) need the arena to exist, not a record.
 6. **`bad_request`:** for feature ops, `pack_required` with an arena that is
    [public](#arguments).
 7. **`forbidden`:** the binding's player may not do this (below).
@@ -395,7 +404,7 @@ applies:
 9. For feature ops: `blocked`, when the op changes features and the zone
    is [blocked](#rollback) after a failed rollback; then the state the op
    needs: `not_installed`, `already_installed`, `not_newer`, `not_placed`,
-   `in_use` (each op says which). For arena ops: the state the op needs:
+   `in_use`, since 0.23.0 `no_such_pack` (each op says which). For arena ops: the state the op needs:
    `name_refused`, `name_taken`, `limit_reached`, `wrong_state`,
    `unknown_player`, `occupied` (each op says which, in its order). For owner
    writes: as [Carrying out a write](#carrying-out-a-write) says; for owner
@@ -431,7 +440,7 @@ read, features`).
 The player of a binding may use a feature op when their **global** group has
 `zonelink_features`. A zone SHOULD give it only to sysops, and MUST NOT give
 it to any group by default except the sysop group. The read-only feature ops,
-`list_features` and `feature_log`, are also allowed when the player's
+`list_features`, `feature_log` and since 0.23.0 `list_zone_packs`, are also allowed when the player's
 **global** group has `zonelink_zone`. A group's capabilities in one arena
 (`zonelink_arena`, and `zonelink_zone` or `zonelink_features` given in an
 arena, included) never allow a feature op: a feature puts code on the zone's
@@ -449,6 +458,12 @@ values:
   an owner installs, configures and removes them only through the [owner
   feature ops](#owner-features), and only those whose bundle has an
   [`[owner]`](feature-bundle.md#owner) table.
+
+Since 0.18.0, `[Features] OwnerLookText`, `on` by default, says whether
+owners may set a pack's `text` [look settings](#look-settings) that a
+bundle's `[owner]` names: with `off`, the zone treats such a key as one
+`[owner]` does not name (`not_owner`). Any other value is `on`, and the zone
+tells its operator. Staff are not affected.
 
 `any` is reserved for a later version, and a zone implementing this version
 treats it as `none`. A zone that finds any other value also treats it as
@@ -545,7 +560,7 @@ zone's [arena policy](#policy) as a site shows it to players:
 | `templates` | The template names, the default first. |
 | `owner_may` | `"none"` or `"listed"`: what [`OwnerMay`](#who-may-change-features) is in effect. |
 | `owner_list` | With `"listed"`, the ids on `OwnerList` in byte order; otherwise `[]`. |
-| `owner_writes` | Since 0.4.0. The kinds of [owner write](#owner-policy) the zone allows, each once, in the order `settings`, `map`, `files`, `pack`, `bots`. |
+| `owner_writes` | Since 0.4.0. The kinds of [owner write](#owner-policy) the zone allows, each once, in the order `settings`, `map`, `files`, `pack`, `bots`, `npcs`. |
 | `owner_settings` | Since 0.4.0. The owner settings, in `OwnerSettings` order, each `{"section", "key", "type"}` as [`arena_content`](#arena_content) gives them, with `label`, `help` and `group` since 0.14.0 when the operator [sets them](#owner-setting-text). |
 | `writes_per_minute`, `map_max_bytes`, `files_max`, `file_max_bytes` | Since 0.4.0. As in the owner policy. |
 | `features_max` | Since 0.5.0. As in the owner policy. |
@@ -608,7 +623,10 @@ missing.
 
 Since 0.2.0. Seven operations work on features. `install_feature`,
 `update_feature`, `configure_feature` (without `preview`) and
-`remove_feature` **change features**; the others change nothing.
+`remove_feature` **change features**; the others change nothing. Since
+0.23.0 two more, in the same scope, work on the [zone's own
+packs](#zone-packs), and `configure_zone_pack` (without `preview`) changes
+features too.
 
 The zone does every step itself: the site names a bundle and its hash, and
 the zone fetches it, checks it and applies it. The site never writes a file
@@ -716,7 +734,9 @@ two and stops. Each problem stops the op at once.
    2. its `id` and `version` equal the request's: `bundle_mismatch`;
    3. since 0.8.0, its pack, if it has one, has a `pack_id` that does not
       start with `owner.`, which [owner packs](#owner-pack-ids) keep for
-      themselves: `pack_conflict`;
+      themselves; and since 0.17.0, the zone's own pack list does not list
+      that `pack_id` at another version ([One pack per id](#one-pack-per-id)):
+      `pack_conflict`;
    4. it [resolves](feature-bundle.md#resolving-against-a-zone) against the
       zone, for the scope asked: `unmet`;
    5. the settings, as [Settings](#settings) says: `bad_settings`;
@@ -771,6 +791,61 @@ tiles. It names no region, so the arena's map does not change whether it
 is valid. Unset, the pack uses its default, or its own place. The zone passes each arena's value to the pack as
 [Pack choices in the store](#pack-choices-in-the-store) says.
 
+### Look settings
+
+Since 0.18.0. When a bundle's pack declares a [look](pack-format.md#look),
+each of its look settings is a setting of the feature too, in a bundle with
+or without a module, named `look.` and its key (`look.team_colors`): a key
+that starts with `look.`, without regard to case, and names one of the
+pack's look settings is declared, and one that names none is `unknown`. Each
+is checked after the pack choices in step 2, in the order of the pack's
+`[[setting]]`, and listed, set and removed as the module's settings are.
+
+A value is the setting's [text form](pack-format.md#look-values): a
+`per_team` value is its teams' values separated by `;`, a `bool` is `1` or
+`0`, an anchor `br` or `br,-16,8`. It is `invalid` when pack-format's
+`read_look_value` reads no value from it: it is not in the text form, or
+breaks the setting's rules (outside its range, not in its palette, not one
+of its choices, not a variant of its set, too long a text). A look setting
+is never `unbound`: unset, it takes the zone's value, then the setting's
+`default`. The zone keeps the value as it was given, and writes it to the
+pack in the form a writer writes ([Look in the store](#look-in-the-store)).
+
+[`list_features`](#list_features) and the [owner feature
+entries](#owner-feature-entries) carry the pack's look, so a site can draw
+its controls without the pack: `look` is `{"settings", "variants"}` as
+pack-format's `load_look` gives them. It is there only when the feature's
+pack declares a look, so an entry is unchanged for every other feature.
+
+### Look in the store
+
+Since 0.18.0. The zone tells a feature's pack its look through the [pack
+settings](pack-settings.md) store, as it tells it its pack choices, with the
+same transactions, journal, rollback and sending: for each arena the
+feature runs in, and each look setting of its pack that the zone's value
+or the arena's own sets, it writes the key `look.<key>`, the key as the
+pack spells it, in that arena's store for the pack's `pack_id`, and deletes
+the key when neither sets it. Where the pack is also a [zone
+pack](#zone-packs), an arena the feature leaves gets the zone pack's values
+in place of deleted keys, in the same transaction. It writes the value as pack-format's [look
+values](pack-format.md#look-values) say a writer does, whatever form it was
+given in: colours upper-case, an anchor alone when both offsets are 0, a
+number with no trailing zeros after the point. `look.team_colors` given as
+`#f5d04a; #4aa8f5`, with a space, is `invalid`; given as `#f5d04a;#4aa8f5`
+it is written `#F5D04A;#4AA8F5`. Players cannot write `look.` keys
+([zone keys](pack-settings.md#zone-keys)), and the store keeps room for
+them.
+
+On `update_feature`, after migrating and before checking, a look setting
+whose value in a target the new version's pack does not read (the setting
+is gone, or the value is not valid for it) is removed from that target as
+a pack choice is: listed in that target's `dropped`, and logged for each
+arena of the target the feature runs in, in name order, as the `warn` line
+`<key> "<value>" does not fit <pack_id> <version>; using the zone's or the default.`,
+`<key>` as the target spelled it. When the new version has no pack, the line is
+`<key> "<value>": <feature_id> <version> has no pack; using the zone's or the default.`,
+with the feature's id and new version.
+
 ### Pack choices in the store
 
 Since 0.9.0. The zone tells a feature's pack its choices through the
@@ -816,7 +891,8 @@ without restarting.
   Optional otherwise. An update lists the new version's pack in place of the
   installed version's, in the same lists and as Required or Optional as
   before, and takes the installed pack off them when the new version has
-  none. When the installed version has no pack, the new one is listed as
+  none. Neither touches an entry on the zone's [own pack
+  list](#one-pack-per-id). When the installed version has no pack, the new one is listed as
   `pack_required` was given at install.
 - The module is named for every arena it runs in (in ASSS-style servers, in
   `[Lua] Modules`), and its settings are written to the arena's
@@ -908,7 +984,7 @@ these members besides `code` and `message`:
 |---|---|---|
 | `stage` | ops that change features, and `check_feature` | The [stage](#stages) that failed, or `null` for an error before the stages. |
 | `rolled_back` | ops that change features | `true` when the zone [rolled back](#rollback) changes it had made, `false` when it had made none. |
-| `arena` | `start_failed`, `load_failed`, `rollback_failed` | The arena it failed in. |
+| `arena` | `start_failed`, `load_failed`, `rollback_failed` | The arena it failed in, or `null` when the op is not tied to one (`configure_zone_pack`). |
 | `check` | `invalid_bundle`, `signature_rejected` | The bundle problem: `{"code", "where", "message"}` from [Checking a bundle](feature-bundle.md#checking-a-bundle) or [Verifying](feature-bundle.md#verifying). |
 | `unmet` | `unmet` | The unmet conditions, as [`resolve`](feature-bundle.md#operations) lists them. |
 | `settings` | `bad_settings` | The [setting problems](#settings). |
@@ -932,6 +1008,7 @@ the zone is [blocked](#rollback), and the features sorted by id, each:
 | `scope`, `arenas` | Where it runs; `arenas` is `[]` for scope `"zone"`. |
 | `uses` | Its `[uses]`, as [`parse_feature`](feature-bundle.md#operations) gives it: what the zone lets it do. |
 | `settings` | `{target: {key: text}}`: `"zone"` and arena names, each with the keys set there, sorted, [pack choices](#settings) included. |
+| `look` | Since 0.18.0, only when the pack declares one: the pack's [look](#look-settings), `{"settings", "variants"}`. |
 | `status` | For each arena it runs in, in name order, `{"arena", "state", "error"}`: `state` is `running`, `stopped` (the arena is not running) or `failed` (it is running and the module is not), and `error` the module status's last error or `null`. A feature without a module is `running` in each arena that is running and `stopped` in the others, with `error` `null`. |
 
 ### `check_feature`
@@ -1002,6 +1079,11 @@ than the new `min` or more than the new `max`; the line is
 `<key> "<value>" does not fit <pack_id> <version>; using the pack's own.`,
 with the key as the new version spells it.
 
+When the new version has no pack, every pack choice is removed the same
+way, and the line, for each arena of the target the feature runs in, in name
+order, is `<key> "<value>": <feature_id> <version> has no pack; using the default.`,
+with the key as the target spelled it.
+
 ### `remove_feature`
 
 Arguments: `id`, `delete_data`, `confirm`. The feature MUST be installed
@@ -1010,7 +1092,8 @@ Arguments: `id`, `delete_data`, `confirm`. The feature MUST be installed
 `id` is `bad_request`, so deleting data is never a single slip.
 
 The zone removes, in one config transaction, the module from every arena,
-its settings, the pack from every list, and the feature's record, then
+its settings, the pack from every list it added it to (an entry on the
+zone's [own pack list](#one-pack-per-id) stays), and the feature's record, then
 reloads the modules. The folder is deleted and the pack archive kept until
 restart. With `delete_data`, the module's [saved
 data](lua-server-api.md#saved-data) is then deleted too; without it, the
@@ -1028,6 +1111,143 @@ zone's log and its load errors, oldest first, each `{"arena", "level",
 Since 0.9.0 they include the lines the zone writes for the feature itself,
 such as the [update fallback](#update_feature) of a pack choice. A feature
 without a module has only those.
+
+### Zone packs
+
+Since 0.23.0. The packs on the zone's [own pack list](#one-pack-per-id),
+the ones its configuration offers to every player (in `oss-server`, global
+`[Packs]`), are not features, so the feature ops never set their
+[look](pack-format.md#look). Two ops in scope `features` do:
+`list_zone_packs` reports those packs and their look, and
+`configure_zone_pack` sets their look values for the zone or one arena.
+They are feature ops for [Authorizing a request](#authorizing-a-request)
+and [Who may change features](#who-may-change-features), with one
+difference: a player whose global group does not allow them is
+`forbidden`, never `owner_route_removed`, because no owner route exists for
+zone packs.
+
+The zone's **own packs** here are the packs it serves from its own list
+after pack-format's [checks](pack-format.md#zone-declaration): an entry it
+leaves out (a `pack_id` listed twice, an archive it cannot read or that
+fails its checks) is not one.
+
+A zone pack may also be an installed feature's pack: [One pack per
+id](#one-pack-per-id) lets a feature use it at the same version. In each
+arena that feature runs in, the pack's look is the feature's [look
+settings](#look-settings), and the zone writes none of the zone pack's
+values there; in every other arena the zone pack's values apply. A feature
+is matched by its pack's `pack_id`, at any version. So the two never write
+the same store, and a feature an owner installs in their arena changes the
+look of no other arena.
+
+**Owners.** This version defines no way for an arena's owner to set a zone
+pack's values. The owner writes never set one: an [owner
+setting](#owner-settings) cannot name a `Look:` section or a `look.` key,
+and players cannot write `look.` keys ([zone keys](pack-settings.md#zone-keys)). A feature an
+owner installs from `OwnerList` keeps its own [look
+settings](#look-settings), as since 0.18.0: when its pack is a zone pack,
+they apply in the owner's arena as the rule above says for any feature,
+and the operator chooses which features `OwnerList` offers. Whether owners
+may set the zone pack's own values, and how a zone would say which packs
+and settings, is not defined yet.
+
+A zone pack's **look values** are kept with the zone's configuration, for
+the zone and for each arena, apart from any feature's settings (in
+ASSS-style servers, the section `[Look:<pack_id>]` of the zone's defaults
+and of the arena's configuration, a line `look.<key>` = value each), and
+written as a feature's look settings are:
+
+- A value is a setting's [text form](pack-format.md#look-values), named
+  `look.<key>` (`look.credits`), and kept as it was given. Its key matches a
+  look setting without regard to case, and so does its `look.` prefix. A
+  target holds at most one value per key so matched: a new value with other
+  text replaces the one whose key matches it without regard to case, and is
+  kept with the new key's spelling; the same text under another spelling
+  changes nothing, and the kept spelling stays.
+- For each arena that exists and that no installed feature with the
+  pack's `pack_id` runs in, and each look setting of the pack that the
+  zone's value or the arena's own sets (the arena's on top), the zone writes
+  the key `look.<key>`, the key as the pack spells it, in that arena's store
+  for the pack's `pack_id`, in the form a writer writes ([Look in the
+  store](#look-in-the-store)). It deletes the key when neither sets it.
+- A value that the served version's pack does not read (the setting is
+  gone, or the value is not valid for it) is not written to the store, and
+  the zone tells its operator. `list_zone_packs` leaves it out, and
+  `configure_zone_pack` removes it from the target it writes.
+
+The zone brings each arena's store into line with these rules whenever what
+they depend on changes: when it starts, after reading its configuration and
+before any player enters; when an arena comes into existence, before any
+player enters it; in `configure_zone_pack`; and in each op that changes
+which arenas a feature with a zone pack's `pack_id` runs in
+(`install_feature`, `update_feature`, `remove_feature` and the [owner
+feature ops](#owner-features)), as part of that op's config transaction
+and its journal and rollback, for the arenas it changes. So when the operator lists
+another version of a pack and restarts, its values carry over where the new
+pack reads them, and the zone tells its operator of each one it does not; a
+new arena gets the zone's values. Values are kept while their pack is off
+the list or their arena does not exist, and are used again if it comes
+back: they are not reported, and their keys are deleted from the stores in
+the meantime.
+
+#### `list_zone_packs`
+
+No arguments. Read-only, and also allowed when the player's **global**
+group has `zonelink_zone`, as `list_features` is. Result `{"packs": [...]}`,
+the zone's own packs sorted by `pack_id`, each:
+
+| Member | Meaning |
+|---|---|
+| `pack_id`, `version`, `sha256` | The pack the zone serves. |
+| `required` | `true` when the zone's own list has it as Required, `false` for Optional. |
+| `settings` | `{target: {key: text}}`: `"zone"` and the names of arenas that exist, each with the look values set there that the pack reads, as they were given, keys in byte order. A target with none is left out. Values for an arena an installed feature with the pack runs in are reported, though not written there. |
+| `look` | Only when the pack declares one: its [look](#look-settings), `{"settings", "variants"}`, as pack-format's `load_look` gives them. |
+
+The entries the zone adds for installed features' packs are not zone
+packs, and neither are the packs owner arenas list: `list_features` and
+[`arena_content`](#arena_content) report those.
+
+#### `configure_zone_pack`
+
+Arguments: `pack_id`, a pack id as in [pack-format](pack-format.md);
+`target`, `"zone"` or an arena name; `settings`, as for the [feature
+ops](#arguments); and `preview`. The pack MUST be one of the zone's [own
+packs](#zone-packs), as above (`no_such_pack`). Without `preview` it **changes features**: it is
+refused with `busy` or `blocked` as they are, and goes in the [audit
+log](#audit-log) with `id` the pack id, `from` and `to` its version and
+`sha256` its archive's.
+
+The new values are the target's kept values, without those the pack does
+not read, with `settings` applied, a `null` removing the key. They are
+checked against the pack's look settings, the problems listed as
+[Settings](#settings) lists them:
+
+1. each key of `settings` that does not start with `look.` (without regard
+   to case), or names none
+   of the pack's look settings, in byte order (`unknown`, `arena` `null`);
+2. each look setting in the order of the pack's `[[setting]]`, whose value
+   pack-format's `read_look_value` reads nothing from (`invalid`, `arena`
+   the target arena, or `null` for `"zone"`).
+
+Any problem is `bad_settings`, at stage `checking`; with `preview`, which
+changes no features, the error has neither `stage` nor `rolled_back`. A
+pack without a look takes no values: every key is `unknown`.
+
+Result `{"changes": [...]}`, each `{"key", "old", "new"}` with text or
+`null`, for every key whose text would change, in byte order of the keys,
+a removed value the pack does not read included. A value replaced under
+another spelling of its key is one change, listed with the new spelling;
+a removal is listed with the spelling that was kept. With `preview`, nothing
+changes and nothing is logged. Without it, the zone writes the values and
+the stores in one config transaction, with its [journal](#journal) and
+[rollback](#rollback); the store writes are made and sent as [Pack choices
+in the store](#pack-choices-in-the-store) says. A pack has no module, so
+nothing reloads, and the op sends no `progress`. The result then also has
+`"pack"`, the new entry as `list_zone_packs` shows it. If the transaction
+fails, the zone restores the snapshot as [Rollback](#rollback) says (there
+is no module to reload or stop) and answers `internal` with `stage`
+`installing` and `rolled_back` `true`; if that rollback fails, it answers
+`rollback_failed` with `arena` `null` and the zone is blocked.
 
 ## Arena ownership
 
@@ -1063,6 +1283,24 @@ the zone tells its operator.
 `Templates` or `Reserved` that is not a requestable name is ignored, and the
 zone tells its operator.
 
+Since 0.21.0 the policy limits players, not staff. **Staff** here are the
+players with `zonelink_arenas` in their **global** group, as for the [staff
+ops](#who-may-use-the-arena-ops); the zone looks this up when a request
+arrives. A staff player's `request_arena` is not checked against `PerPlayer`
+or `PerDay`, and a `requested` event whose `by` is staff does not count
+towards `PerDay`. Staff may also give one player a **limit of their own**
+with [`set_arena_limit`](#set_arena_limit). A player's **limit** is:
+
+- none, when they are staff;
+- otherwise their own limit, when staff have set one;
+- otherwise `PerPlayer`.
+
+The zone keeps the players' own limits with its records, in stable storage,
+so they last across restarts. An own limit is kept while its player is
+staff, and applies again when they no longer are. Changing a limit or the
+policy never takes an arena away: a player who owns more records than their
+limit keeps them, and may not request another until they own fewer.
+
 ### Names
 
 A **requestable name** is an [arena name](#operations), in lower case, that
@@ -1096,7 +1334,7 @@ storage:
 | `name` | The arena's name, a requestable name. |
 | `owner` | The owner's player name, in lower case. |
 | `state` | `requested`, `active`, `declined`, `suspended` or `archived`. |
-| `template` | The template it was made from. |
+| `template` | The template it was made from; for a record made by [`adopt_arena`](#adopt_arena), which was not made from one, the arena's own name. |
 | `pitch` | The owner's one-line description, 1–120 characters. |
 | `reason` | The public reason of the last `decline_arena` or `suspend_arena` while it is `declined` or `suspended`, otherwise `null`. |
 | `comods` | Since 0.10.0. The arena's [co-moderators](#co-moderators): player names in lower case, in the order they were added. Left out when there are none. |
@@ -1116,9 +1354,14 @@ name replaces it.
 | `active` | `archive_arena`, or no one entered it for `ArchiveAfterDays` | `archived` | `archived` |
 | `suspended`, `archived` | `revive_arena` | `active` | `revived` |
 | `active`, `suspended`, `archived` | `transfer_arena` | unchanged | `transferred` |
+| (none) | `adopt_arena` | `active` | `transferred` |
+| (none) | `create_arena` | `active` | `requested`, `approved`, `created` |
 
 - **`created`:** the zone copies the record's template to the new arena's
   configuration, so the arena exists from then on.
+- **`adopt_arena`:** since 0.20.0. The arena exists already, so nothing is
+  copied and there is no `created` event; its configuration and files stay
+  as they are.
 - **`active`:** players may enter the arena, and the zone gives its owner
   the group **`arenaowner`** in that arena only, unless the zone's staff
   list already gives them a group there (what that group may do is then the
@@ -1130,6 +1373,13 @@ name replaces it.
   there, chosen by the operator, and never with `zonelink_features` or
   `zonelink_arenas`. In every other state the owner and co-moderators have
   no group from the record.
+  Since 0.20.0 a zone SHOULD NOT let its staff give a player `arenaowner` or
+  `arenacomod` by hand (in ASSS-style servers, with `?setgroup`): those
+  groups come from records, and a hand-given one makes a player look like
+  staff of an arena that has no record. A zone may instead offer staff a
+  command that gives an arena an owner, which is `adopt_arena` for an arena
+  without a record and `transfer_arena` for one with a record (in
+  oss-server, `?arenaowner <arena> <player>`).
 - **`suspended`** and **`archived`:** the arena does not run and no one may
   enter it; players in it when it is suspended are sent to the zone's
   default arena. Its files and configuration are kept.
@@ -1151,6 +1401,16 @@ appended and never changed or deleted through the link. Each event:
 | `by` | The player whose request caused it, in lower case, or `null` when the zone did it on its own (approving in mode `auto`, `created`, archiving after `ArchiveAfterDays`). |
 | `reason` | For `declined` and `suspended`, the public reason; otherwise `null`. |
 | `change` | Only with `kind` `changed`: what the op changed, as [each op](#owner-writes) says. Never a file's contents. |
+| `adopted` | Since 0.22.0, `true` for a `transferred` event from [`adopt_arena`](#adopt_arena). Omitted for [`transfer_arena`](#transfer_arena) and all other events. |
+
+For a `transferred` event logged before 0.22.0, read the [arena log](#arena_log)
+for that name in `seq` order from the start. If this is its first event or
+the previous event for that name was `declined`, it was an
+[`adopt_arena`](#adopt_arena). Otherwise it was a
+[`transfer_arena`](#transfer_arena), even if the previous event was itself
+`transferred`. A partial log cannot reliably tell the two apart. A
+catch-up with `arena_after` or a page past the first 200 events of
+`arena_log` can leave out the previous event for that name.
 
 The zone carries out arena ops that change records one at a time, in the
 order they arrive, so each sees the records and log the one before it left.
@@ -1201,8 +1461,10 @@ a binding: any player bound in the zone may ask. The zone binds only
 players who logged in to it, so a request always comes from an account the
 zone checked.
 
-`approve_arena`, `decline_arena`, `suspend_arena`, `archive_arena` and
-`transfer_arena` need `zonelink_arenas` in the player's **global** group.
+`approve_arena`, `decline_arena`, `suspend_arena`, `archive_arena`,
+`transfer_arena`, since 0.20.0 `adopt_arena`, and since 0.21.0
+`create_arena`, `set_arena_limit` and `list_arena_limits` need
+`zonelink_arenas` in the player's **global** group.
 The [co-moderator ops](#co-moderators) have their own rule, in their
 section.
 `revive_arena` needs the same, except that the owner of an `archived` record
@@ -1220,6 +1482,7 @@ owner, or staff in one arena, gives no right over other arenas' records.
 | `reason` | A string of 1–120 characters, none of them a control character: shown to players in the log. |
 | `to` | A player [name](#frames). |
 | `player` | A player [name](#frames). Since 0.10.0. |
+| `per_player` | A whole number from 0 to 65535, or `null`. Since 0.21.0, for [`set_arena_limit`](#set_arena_limit). |
 | `after` | A whole number from 0, default 0. |
 | `with_changes` | Boolean, default `false`. Since 0.4.0. |
 | `changes` | For `set_arena_settings`: as [that op](#set_arena_settings) says. Each change has exactly the three members. |
@@ -1230,7 +1493,7 @@ owner, or staff in one arena, gives no right over other arenas' records.
 | `greeting` | A string of 1–200 characters, none of them a control character, or `null`. |
 | `timed` | A list of 0–16 objects, each with exactly `text`, a string as `greeting` is (not `null`), and `every`, a whole number from 1 to 86400. |
 | `file` | A [file name](#files). |
-| `url` | A string of at most 2048 characters, or `null` where [`set_arena_pack`](#set_arena_pack) allows it. |
+| `url` | A string of at most 2048 characters, or `null` where [`set_arena_pack`](#set_arena_pack) or, since 0.19.0, [`set_arena_npc_pack`](#set_arena_npc_pack) allows it. |
 | `sha256` | 64 lower-case hex digits. |
 | `size` | A whole number from 1 to 9007199254740991 (2^53 − 1). |
 
@@ -1247,12 +1510,15 @@ this order:
 
 1. `name` is a requestable name and not reserved (`name_refused`);
 2. it is not taken (`name_taken`);
-3. the player owns fewer than `PerPlayer` records that are not `declined`,
-   and fewer than `PerDay` `requested` events have `at` within the last 24
-   hours, that is greater than now minus 86 400 (`limit_reached`, with
-   `limit` `"per_player"` or `"per_day"`, the first that applies). A request
-   that was later declined still counts towards `PerDay`, though its record
-   no longer counts towards `PerPlayer`.
+3. unless the player is [staff](#policy), the player owns fewer records
+   that are not `declined` than their [limit](#policy), and fewer than
+   `PerDay` `requested` events have `at` within the last 24 hours, that is
+   greater than now minus 86 400, counting only events whose `by` is not
+   staff (`limit_reached`, with `limit` `"per_player"` or `"per_day"`, the
+   first that applies). A request that was later declined still counts
+   towards `PerDay`, though its record no longer counts towards the
+   player's limit. Before 0.21.0 staff were checked like anyone else, and
+   every `requested` event counted.
 
 Then it makes the record, owned by the binding's player, and goes on as the
 [states](#states) table says for its mode. Result `{"arena": <record>}`.
@@ -1266,7 +1532,11 @@ Arguments: `name`. Result `{"arena": <record>}`.
 No arguments. Result `{"arenas": [...]}`: every record the binding's player
 owns, `declined` ones included, sorted by name. Since 0.10.0 the result also
 has `helping` when the player is a [co-moderator](#co-moderators) of any
-record: those records, sorted by name; it is left out otherwise.
+record: those records, sorted by name; it is left out otherwise. Since
+0.21.0 it also has `per_player`: the player's [limit](#policy), a whole
+number, or `null` when they have none because they are staff. A site can
+then tell a player how many arenas they may own without guessing from the
+policy.
 
 ### `arena_log`
 
@@ -1305,12 +1575,98 @@ Arguments: `name`. The record MUST be `suspended` or `archived`
 Arguments: `name`, `to`. The zone checks, in this order: the record is
 `active`, `suspended` or `archived`, and `to` is not its owner
 (`wrong_state`); the zone knows a player called `to`, compared without
-regard to case, that is one who has logged in to it (`unknown_player`); and
-`to` owns fewer than `PerPlayer` records that are not `declined`
-(`limit_reached`, `limit` `"per_player"`). The record's `owner` becomes `to`
+regard to case, that is one who has logged in to it (`unknown_player`). The record's `owner` becomes `to`
 in lower case, and in an active arena the group moves with it. Since 0.10.0
 the record's co-moderators are removed, and their groups with them: the new
 owner names their own. Result `{"arena": <record>}`.
+
+Since 0.21.0 `to`'s [limit](#policy) is not checked: a limit is for what
+players ask for, and staff move an arena on purpose, as with
+[`adopt_arena`](#adopt_arena). Before, `to` had to own fewer than
+`PerPlayer` records that are not `declined` (`limit_reached`, `limit`
+`"per_player"`).
+
+### `adopt_arena`
+
+Since 0.20.0. Gives an arena that exists, and has no record, an owner: an
+arena from the zone's own configuration, which nobody asked for. Arguments:
+`name`, `to`, and optionally `pitch` (default: the arena's name). An arena
+called `name` MUST [exist](#operations) (`not_found`, at step 5 of
+[Authorizing a request](#authorizing-a-request), before `forbidden`). Then
+the zone checks, in this order:
+
+1. `name` is a [requestable name](#names) and not reserved
+   (`name_refused`), so a public arena, whose name is only digits, is
+   refused too;
+2. no record that is not `declined` has the name (`wrong_state`: an arena
+   with a record changes owner with `transfer_arena`);
+3. the zone knows a player called `to`, compared without regard to case,
+   that is one who has logged in to it (`unknown_player`).
+
+Then it makes an `active` record for the arena: `name` in lower case,
+`owner` `to` in lower case, `template` the arena's own name, `pitch`, and
+`reason` `null`, in place of a `declined` record of that name if there is
+one. Its one event is `transferred`, with `by` the staff player and,
+since 0.22.0, `adopted` set to `true`. A 0.3 site ignores `adopted` and
+reads the event as an owner change. The owner gets the group `arenaowner`
+there as for any active record.
+
+`PerPlayer` is not checked: it limits what players ask for, and staff give
+an arena on purpose. The public arenas and the reserved names are refused,
+so the zone's main arenas never become a player's. The name MUST be
+requestable because records and the [`arena_event`](#arena_event-z2s)
+frame carry only requestable names: a site that knows any version would
+refuse a frame naming anything else. An operator who wants to give an
+owner a configuration arena whose name isn't requestable (one that ends in
+a digit or `-`, or has `--`, such as `duel2v2`) first renames its folder to
+a requestable name, while nobody is in it, and then adopts it. Result
+`{"arena": <record>}`.
+
+### `create_arena`
+
+Since 0.21.0. Staff make a new arena, for themselves or for another player,
+without any limit. Arguments: `name`, and optionally `to` (default: the
+binding's player), `pitch` (default: `name` in lower case) and `template`
+(default: the default template). A template the zone does not have, and any
+request when the policy has no templates, is `bad_request`, at step 4 of
+[Authorizing a request](#authorizing-a-request). Then the zone checks, in
+this order:
+
+1. `name` is a requestable name and not reserved (`name_refused`);
+2. it is not taken (`name_taken`);
+3. the zone knows a player called `to`, compared without regard to case,
+   that is one who has logged in to it (`unknown_player`).
+
+No [limit](#policy) is checked, neither `to`'s nor `PerDay`, and `Mode` is
+not looked at: the record is made `active` at once. It is the record
+`request_arena` would make, owned by `to` in lower case, in place of a
+`declined` record of that name if there is one. Its events are those of a
+request in mode `auto`, `requested`, `approved` and `created`, so a site
+that knows only 0.3 reads it with no new event kind; `requested` and
+`approved` have `by` the staff player, and `created` has `by` `null`. The
+`requested` event does not count towards `PerDay`, since its `by` is
+staff. Result `{"arena": <record>}`.
+
+### `set_arena_limit`
+
+Since 0.21.0. Gives a player a [limit of their own](#policy), or takes it
+away. Arguments: `player` and `per_player`, both required. The zone checks
+that it knows a player called `player`, compared without regard to case,
+that is one who has logged in to it (`unknown_player`).
+
+With a number, the player's own limit becomes that number; with `null`, the
+player has no own limit any more, and `PerPlayer` applies to them again
+(which is not an error when they had none). The limit is kept by the
+player's name in lower case. It takes away no arena, and the arena log is
+not changed: a limit is not a change of a record. Result `{"player":
+<player in lower case>, "per_player": <the number, or null>}`.
+
+### `list_arena_limits`
+
+Since 0.21.0. No arguments. Result `{"limits": [...]}`: each player who has
+a limit of their own, as `{"player", "per_player"}`, the name in lower case,
+sorted by name in byte order. Staff with a limit of their own are listed
+too, though it does not apply while they are staff.
 
 ### Co-moderators
 
@@ -1322,7 +1678,7 @@ nothing about the arena itself:
 
 | A co-mod of an `active` record may | A co-mod may not |
 |---|---|
-| [`set_arena_settings`](#set_arena_settings) | [`set_arena_map`](#set_arena_map), [`add_arena_file`](#add_arena_file), [`remove_arena_file`](#remove_arena_file), [`set_arena_pack`](#set_arena_pack) |
+| [`set_arena_settings`](#set_arena_settings) | [`set_arena_map`](#set_arena_map), [`add_arena_file`](#add_arena_file), [`remove_arena_file`](#remove_arena_file), [`set_arena_pack`](#set_arena_pack), [`set_arena_npc_pack`](#set_arena_npc_pack) |
 | [`set_arena_feature_settings`](#set_arena_feature_settings) | [`install_arena_feature`](#install_arena_feature), [`remove_arena_feature`](#remove_arena_feature) |
 | [`list_bots`](#list_bots), [`set_bots`](#set_bots) | [`revive_arena`](#revive_arena), or any other arena op on the record |
 | Since 0.16.0, [`arena_controls`](#arena_controls), [`restart_arena`](#restart_arena), [`cancel_restart`](#cancel_restart) and [`set_arena_messages`](#set_arena_messages) | [`set_arena_privacy`](#set_arena_privacy) |
@@ -1390,15 +1746,16 @@ always step down.
 ### Owner writes
 
 Since 0.4.0. An arena's owner may change their own arena from the site:
-some of its settings, its map, its level files (LVZ) and a cosmetic pack of
-art and sounds with no scripts.
+some of its settings, its map, its level files (LVZ), a cosmetic pack of
+art and sounds with no scripts and, since 0.19.0, a data-only NPC pack.
 These ops are in scope `arenas`. What an owner may put in their arena this
 way is cosmetic content and the settings the zone's operator lists; an owner
 adds game rules only through the [owner feature ops](#owner-features), with
 signed features the zone lists for owners.
 
-`set_arena_settings`, `set_arena_map`, `add_arena_file`, `remove_arena_file`
-and `set_arena_pack` are the **owner writes**; `arena_content` reads what
+`set_arena_settings`, `set_arena_map`, `add_arena_file`, `remove_arena_file`,
+`set_arena_pack` and, since 0.19.0, `set_arena_npc_pack` are the **owner
+writes**; `arena_content` reads what
 they wrote.
 
 #### Owner policy
@@ -1408,7 +1765,7 @@ the [policy](#policy):
 
 | Key | Default | Meaning |
 |---|---|---|
-| `OwnerWrites` | empty | Comma-separated, any of `settings`, `map`, `files`, `pack` and, since 0.6.0, `bots`: the kinds of owner write the zone allows. `files` allows both `add_arena_file` and `remove_arena_file`; `bots` allows owners [`set_bots`](#set_bots). Empty: none. |
+| `OwnerWrites` | empty | Comma-separated, any of `settings`, `map`, `files`, `pack`, since 0.6.0 `bots` and, since 0.19.0, `npcs`: the kinds of owner write the zone allows. `files` allows both `add_arena_file` and `remove_arena_file`; `bots` allows owners [`set_bots`](#set_bots); `npcs` allows [`set_arena_npc_pack`](#set_arena_npc_pack). Empty: none. |
 | `OwnerSettings` | empty | Comma-separated [owner settings](#owner-settings): the only settings `set_arena_settings` may change. |
 | `WritesPerMinute` | `20` | The most owner writes and, since 0.5.0, [owner feature ops](#owner-features) and, since 0.6.0, [`set_bots`](#set_bots) and, since 0.10.0, [`add_arena_comod`](#add_arena_comod) the zone begins for one arena in any 60 seconds, together, whether they succeed or fail. `0`: none. |
 | `MapMaxBytes` | `2097152` | The largest map file an owner may set, in bytes. |
@@ -1421,7 +1778,7 @@ the [policy](#policy):
 `FeaturesMax` from 0 to 64,
 `MapMaxBytes` from 0 to 2097152 (the [`get_map`](#get_map) limit), and
 `FileMaxBytes` from 0 to 8388608. A value that is not is the default, and an
-entry of `OwnerWrites` that is not one of the five words is ignored; either
+entry of `OwnerWrites` that is not one of the six words is ignored; either
 way the zone tells its operator. Entries are compared without regard to case.
 
 #### Owner settings
@@ -1754,13 +2111,70 @@ and no pack that a module's configuration names. A zone refuses with
   `install_feature`, `update_feature`, `check_feature` and
   `install_arena_feature`;
 - an owner pack whose `pack_id` does not start with its own arena's prefix,
-  at step 5 of `set_arena_pack`.
+  at step 5 of `set_arena_pack`;
+- since 0.19.0, a feature whose own `id` has the prefix, at the same stages
+  as a feature's pack: the prefix is also kept for owner NPC packs' ids;
+- since 0.19.0, an owner NPC pack whose `id` does not start with its own
+  arena's prefix, at step 6 of `set_arena_npc_pack`.
 
 A zone serves and finds packs by id, and modules and other packs look them
 up by id too. With the prefix kept apart, an owner pack can never take the
 id of a feature's pack, whether that feature is installed yet or not, and
 holders of an owner's pack are never taken for holders of a feature's; and
 one owner's pack can never take another arena's.
+
+#### `set_arena_npc_pack`
+
+Since 0.19.0. Arguments: `name`, and either `url` and `sha256`, or `url`
+`null` (and no `sha256`) to remove the arena's owner NPC pack.
+
+An owner NPC pack is a [data-only NPC pack](feature-bundle.md#npc-packs):
+a feature bundle of kind `"npcs"` with no module, whose NPC files the
+zone's NPC engine reads. Nothing in it runs code, on the zone or in
+clients, so it needs no signature: the operator's leave, `npcs` on
+`OwnerWrites`, is what allows it. An NPC pack with hooks has a module, and
+reaches an arena only as a signed feature, through the feature ops or the
+[owner feature ops](#owner-features).
+
+An arena has at most one owner NPC pack. With `url` `null`, the zone takes
+it out of the arena, if it has one. Otherwise, in order:
+
+1. the fetch, with 8 MiB (8 388 608 bytes) as its limit, the bundle limit;
+2. the bundle passes [Checking a bundle](feature-bundle.md#checking-a-bundle)
+   (`invalid_npc_pack`, with member `check`, `{"code", "where", "message"}`
+   as the check reports it, the same shape as a feature error's `check`);
+3. its `kind` is `"npcs"` and it has no module (`not_data_only`);
+4. it has no pack (`has_pack`): its NPCs' looks are ship sheets that the
+   zone's packs or the arena's [owner pack](#set_arena_pack) already serve;
+5. it resolves against the zone in scope `"arena"`, as feature-bundle's
+   [`resolve`](feature-bundle.md#operations) decides (`unmet`, with member
+   `unmet` as for the feature ops): the zone has the `npc` capability, and
+   every feature the bundle requires is installed;
+6. its `id` starts with `owner.<name>.`, `<name>` the arena's name, and has
+   more after it ([Owner pack ids](#owner-pack-ids)) (`pack_conflict`).
+
+The zone then puts it in place of any earlier owner NPC pack, in one step:
+the earlier pack's NPCs despawn and its spawners stop, and the new pack's
+spawners start. It does so at once, with players in the arena or not,
+where a new map waits until the arena is empty: NPCs enter and leave as
+players do, and nothing a player has loaded changes. The pack runs in that
+arena only, with no settings but the NPC page's standard block (it has no
+module), and its NPCs count against `[Npc] MaxPerArena` and `MaxPerZone`
+as any NPCs do ([NPC limits](npc.md#limits)). It is not a feature: it is
+not in `list_features`, and the [audit log](#audit-log), which records the
+feature ops, does not record it; the arena log does, as for every owner
+write. Result `{"arena": <name>, "npc_pack": {"id", "version", "sha256"}
+or null}`. The event's `change` is `{"what": "npc_pack", "npc_pack": <the
+same>}`.
+
+Since 0.19.1. Since an owner NPC pack reaches the arena without staff
+review, a zone SHOULD show its operator, wherever it shows what owners
+have put in their arenas (an in-game status command, an admin page, its
+logs), each arena's owner NPC pack: its `id`, `version` and `sha256`, who
+set it and when. An operator who finds one unwelcome can take it out with
+`set_arena_npc_pack` and `url` `null` while `OwnerWrites` names `npcs`, or
+in the zone's own configuration; taking `npcs` off `OwnerWrites` stops new
+ones, for staff too, and leaves those already set in place.
 
 #### `arena_content`
 
@@ -1774,10 +2188,11 @@ Arguments: `name`. Result:
 | `pending_map` | The same for a pending map, or `null`. |
 | `files` | The owner files, as `add_arena_file` gives them. |
 | `pack` | The owner pack, `{"id", "version", "sha256"}`, or `null`. |
+| `npc_pack` | Since 0.19.0. The owner NPC pack, `{"id", "version", "sha256"}`, or `null`. |
 | `features` | Since 0.5.0. The arena's [owner features](#owner-features), in the order they were first installed in it, each an [owner feature entry](#owner-feature-entries). |
 
 A record whose arena does not exist yet (one that is `requested`) has no
-values, map, files, pack or features. `arena_content` works in every state of the
+values, map, files, packs or features. `arena_content` works in every state of the
 record, changes nothing and is not counted by `WritesPerMinute`.
 
 ### Owner features
@@ -1845,6 +2260,39 @@ session's list until it ends, as for any pack the zone stops listing; the
 zone stops naming it when the player leaves, and adds nothing more for
 them. A pack that the zone's defaults or a staff arena list is offered as
 any pack is.
+
+Since 0.17.0 the zone never offers an arena-only pack whose `pack_id` its
+own pack list offers, at any version ([One pack per id](#one-pack-per-id)):
+players in that arena keep the zone-wide one. The rule applies whenever the
+zone would offer the pack, so once its own list stops offering that id, the
+arena's pack is offered again.
+
+#### One pack per id
+
+Since 0.17.0. A session's [pack list](extension-packet.md#pack_list-s2c-0x17)
+holds the zone's own packs from login and can never lose an entry, and a
+client runs every pack on its list. So a second pack with the same
+`pack_id` would run beside the first: an arena cannot take the zone's pack
+away for its players, only keep a second one from being offered. The
+**zone's own pack list** is the list of packs its configuration offers to
+every player (in `oss-server`, global `[Packs]`), without the entries the
+zone adds for installed features' packs.
+
+- `checking` refuses a feature whose pack has a `pack_id` that the zone's
+  own pack list has at another version, with `pack_conflict`: for
+  `install_feature`, `update_feature`, `check_feature`, and
+  `install_arena_feature` of a feature that is not installed yet. The
+  message says both versions. The operator takes the entry off the zone's
+  list, or installs the version of the feature whose pack matches.
+- The same `pack_id` at the same version is no conflict: the zone already
+  serves that archive, and the feature uses it.
+- The entry a zone added for an installed feature's pack is not on its own
+  list, so an update that brings that pack at a new version is not
+  refused because of it.
+- An [arena-only pack](#arena-only-packs) whose `pack_id` the zone's own
+  list offers is never offered, as above. A zone whose configuration
+  already lists both, because it was written by hand or before 0.17.0,
+  gives its players one copy: the zone's own.
 
 #### Who may use the owner feature ops
 
@@ -1918,11 +2366,18 @@ that differ only in case are `bad_request`. They are checked as
 2. each other key of `settings` that `[owner] settings` does not name
    (`not_owner`), in byte order;
 
-and then a value an owner gives is `invalid` when it is outside the limits
+Since 0.18.0 a [look setting](#look-settings) is named by `[owner]` as
+`look.<key>`, and is `not_owner` when `[owner]` does not name it, or it is
+a `text` setting and the zone's `OwnerLookText` is `off`.
+
+And then a value an owner gives is `invalid` when it is outside the limits
 `[owner]` gives it, as well as when the schema refuses it: for a pack
 choice, a value that is not one of `[owner]`'s `choices`, as well as one
 that is not a layout of the pack; since 0.15.0, for a `path` pack choice,
-one with fewer tiles than `[owner]`'s `min` or more than its `max`. Any problem is
+one with fewer tiles than `[owner]`'s `min` or more than its `max`; since
+0.18.0, for a look setting, a `choice` or `variant` not one of `[owner]`'s
+`choices`, and an `int`, `number` or `scale` below its `min` or above its
+`max`, for any team of a `per_team` value. Any problem is
 `bad_settings`, listed as Settings lists them.
 
 A `region` setting that `[owner]` names takes, besides the name of a region
@@ -1965,6 +2420,7 @@ owner features:
 | `module` | Its module's id, or `null`. |
 | `pack` | `{"id", "version", "sha256", "required"}`, or `null`; `required` is how the arena lists it, always `false`. |
 | `settings` | `{key: text}`: the arena's own settings for the feature, sorted, whoever set them, pack choices included. |
+| `look` | Since 0.18.0, only when the pack declares one: the pack's [look](#look-settings). |
 | `state`, `error` | As in the feature's `status` for this arena in [`list_features`](#list_features). |
 
 #### `install_arena_feature`
@@ -2440,6 +2896,7 @@ Errors in `res` and the handshake, carried in [error objects](#error-objects):
 | `unknown_code` | No such code. |
 | `expired_code` | The code was used or has expired. |
 | `not_installed` | No such feature is installed. Since 0.2.0. |
+| `no_such_pack` | The pack is not one of the zone's own packs: not on its list, or left out after pack-format's checks. Since 0.23.0. |
 | `already_installed` | The feature is already installed; use `update_feature`. |
 | `not_newer` | The update's version is not newer than the installed one. |
 | `not_placed` | The feature does not run in that arena, or `"zone"` for a feature with scope `"arena"`. |
@@ -2466,8 +2923,11 @@ Errors in `res` and the handshake, carried in [error objects](#error-objects):
 | `invalid_file` | A fetched map or level file fails its check. |
 | `invalid_pack` | A fetched pack fails its archive checks; `check` says how. |
 | `has_scripts` | The pack has scripts; an owner pack may not. |
+| `invalid_npc_pack` | Since 0.19.0. A fetched NPC pack fails its bundle checks; `check` says how. |
+| `not_data_only` | Since 0.19.0. The bundle is not a data-only NPC pack: it is not of kind `"npcs"`, or it has a module. |
+| `has_pack` | Since 0.19.0. The NPC pack has a pack; an owner NPC pack may not. |
 | `not_cosmetic` | The pack's manifest does not say `cosmetic = true`. |
-| `pack_conflict` | The arena lists another pack with that id, or the zone serves a different archive under that name. Since 0.8.0 also a pack id that breaks the [owner pack id](#owner-pack-ids) rule: a feature's pack that starts with `owner.`, or an owner pack that does not start with its own arena's `owner.<arena>.`. |
+| `pack_conflict` | The arena lists another pack with that id, or the zone serves a different archive under that name. Since 0.8.0 also a pack id that breaks the [owner pack id](#owner-pack-ids) rule: a feature's pack that starts with `owner.`, or an owner pack that does not start with its own arena's `owner.<arena>.`. Since 0.17.0 also a feature's pack whose id the zone's own pack list has at another version ([One pack per id](#one-pack-per-id)). |
 | `no_such_file` | The arena has no owner file of that name. |
 | `owner_route_removed` | An owner sent a feature op; since 0.5.0 owners use the [owner feature ops](#owner-features). |
 | `not_for_owners` | The bundle has no `[owner]` table, so its publisher does not allow owners to install it. |
@@ -2532,12 +2992,16 @@ The vectors drive seven pure functions, so a harness needs no network.
   - `in_flight`: requests already in progress (0 when absent);
   - `request`: a `req` frame.
 
-  Result: the `res` frame. `ops` in `zone_info` is the thirty-eight ops of
+  Result: the `res` frame. `ops` in `zone_info` is the forty-five ops of
   this page other than the [bot ops](#bots), in the order of their
-  headings (since 0.10.0 `add_arena_comod` and `remove_arena_comod` follow
-  `transfer_arena`, and since 0.16.0 the [control ops](#arena-controls)
-  follow `remove_arena_feature`), followed by `list_bots` and `set_bots` when the input has
-  `bots` (below). A `zone_info` case whose `scopes`
+  headings (since 0.23.0 `list_zone_packs` and `configure_zone_pack` after
+  `feature_log`), followed by `list_bots` and `set_bots` when the input has
+  `bots` (below). After `transfer_arena` come `adopt_arena` (since 0.20.0),
+  `create_arena`, `set_arena_limit` and `list_arena_limits` (since 0.21.0),
+  then `add_arena_comod` and `remove_arena_comod` (since 0.10.0).
+  Since 0.16.0 the [control ops](#arena-controls) follow
+  `remove_arena_feature`, and since 0.19.0 `set_arena_npc_pack` follows
+  `set_arena_pack`. A `zone_info` case whose `scopes`
   include `features` also has the feature op inputs `server`, `installed`
   and `modules` below, from which the zone reports `server_api`,
   `capabilities` and `modules` (each installed feature's module, and the
@@ -2574,14 +3038,30 @@ The vectors drive seven pure functions, so a harness needs no network.
   log](#audit-log) entries the op wrote, each `{"binding", "name", "op",
   "id", "from", "to", "sha256", "result"}` (`from` and `to` versions or
   `null`; `name` in lower case). `stores` is `{arena: {pack_id: {key:
-  value}}}`: the `feature.` keys in every arena's
+  value}}}`: the `feature.` keys and, since 0.18.0, `look.` keys in every arena's
   [stores](#pack-choices-in-the-store) after the op, listing only the arenas
   and packs that have one. Before the op, the stores hold the keys that the
   `installed` features' settings give.
 
   A feature op case may also have `owner_may` (`"none"` when absent) and
   `owner_list` (`[]` when absent), the zone's [`OwnerMay` and
-  `OwnerList`](#who-may-change-features), and `records`, below.
+  `OwnerList`](#who-may-change-features), since 0.18.0 `owner_look_text`
+  (`"on"` when absent), the zone's `OwnerLookText`, and `records`, below. Since
+  0.17.0 it may also have `zone_packs`, the zone's [own pack
+  list](#one-pack-per-id): `{"required": [...], "optional": [...]}`, each
+  entry `"<pack_id> <version>"` (both `[]` when absent). The zone serves
+  those packs; they are not features. Since 0.23.0 it may also have
+  `zone_pack_files`, `"<pack_id> <version>"` → `{"archive_file"}`, the
+  archive of each pack on `zone_packs` (a [zone pack op](#zone-packs) case
+  gives one for every entry), and `zone_pack_settings`, `{pack_id: {target:
+  {key: text}}}`, the look values the zone keeps for its packs, which may
+  name packs off the list and arenas that do not exist (default `{}`). Before the op, the stores also hold the `look.` keys those values
+  give, as [Zone packs](#zone-packs) says. A zone pack op case's `after` also has `zone_packs`, what
+  `list_zone_packs` would answer afterwards; and the `after` of any feature
+  op case, a zone pack op's included, has `stores` whenever a zone pack has
+  a `look.` key in a store before or after the op. A `configure_zone_pack`
+  case may set `write_fails` (default `false`) to make the first store write
+  fail. `rollback_fails` applies as for feature ops.
 
   For an [arena op](#arena-ownership), and for `zone_info` when `scopes`
   include `arenas`, the input also has:
@@ -2594,7 +3074,9 @@ The vectors drive seven pure functions, so a harness needs no network.
   - `log`: the arena log's events, oldest first (default `[]`);
   - `known`: the player names the zone knows, in lower case (default `[]`;
     every name in `bindings` and `records` is known too);
-  - `now`: the time, in seconds since 1970-01-01 UTC.
+  - `now`: the time, in seconds since 1970-01-01 UTC;
+  - since 0.21.0, `limits`: the players' [own limits](#policy), as
+    [`list_arena_limits`](#list_arena_limits) gives them (default `[]`).
 
   `zone_info`'s `arenas` member then comes from `policy`, `owner_may` and
   `owner_list`, read as the zone reads `[Features] OwnerMay` and `OwnerList`
@@ -2606,7 +3088,8 @@ The vectors drive seven pure functions, so a harness needs no network.
   "events"}}`: the `res` frame and the `arena_event` frames the zone sends
   on that connection, in order; the zone's records afterwards, sorted by
   name; and the events the op appended, oldest first (`[]` for an op that
-  changed nothing or failed).
+  changed nothing or failed). For [`set_arena_limit`](#set_arena_limit),
+  `after` also has `limits`, as `list_arena_limits` would answer afterwards.
 
   For an [owner write](#owner-writes) and `arena_content`, the input may
   also have:
@@ -2619,13 +3102,18 @@ The vectors drive seven pure functions, so a harness needs no network.
   - on each arena, `owner_files`, a list of `{"name", "data_hex"}` (default
     `[]`); `pending_map`, `{"name", "data_hex"}` or `null` (default); `packs`,
     the ids of the other packs the arena lists (default `[]`); and
-    `owner_pack`, `{"id", "version", "sha256"}` or `null` (default). An
+    `owner_pack`, `{"id", "version", "sha256"}` or `null` (default), and
+    since 0.19.0 `npc_pack`, the same (default `null`). An
     arena's `settings` are its own configuration, and its `level_files` are
     those it had before its owner files;
   - `served_packs`: archive name (`<pack_id>-<version>.zip`) → SHA-256 of the
     packs the zone serves (default `{}`);
   - `fetch` as for the feature ops, where a url may also give
-    `{"data_hex"}`, the response's bytes;
+    `{"data_hex"}`, the response's bytes, and since 0.19.1 an
+    `{"archive_file"}` entry may also have `append_zeros`, a number of zero
+    bytes the response has after the file's, as feature-bundle's
+    `check_feature` takes it, so a vector can describe a response over a
+    limit without the repository holding one;
   - `arena_changes`: whether this connection's `ready` had it `true`
     (default `false`);
   - `begun`: arena name → the times, in seconds since 1970-01-01 UTC, of
@@ -2639,7 +3127,11 @@ The vectors drive seven pure functions, so a harness needs no network.
   `content` is what `arena_content` would answer for the arena afterwards,
   and `null` when the answer is an error from steps 1 to 5 of [Authorizing a
   request](#authorizing-a-request). `catch_up` and
-  `arena_log` cases may have `changed` events in `log`.
+  `arena_log` cases may have `changed` events in `log`. Since 0.19.0 a
+  `set_arena_npc_pack` case also has `server` and may have `installed`, as
+  for the feature ops, for its step 5; and when comparing with results
+  written before 0.19.0, a `content` without `npc_pack` compares as one
+  with `npc_pack` `null`.
 
   An [owner feature op](#owner-features) case has the inputs of both the
   feature ops and the owner writes. `policy` may also have `features_max`;
@@ -2826,6 +3318,144 @@ it can check for itself.
   configuration, or denies those keys too.
 
 ## Changes
+
+- **0.23.4** — [Look in the store](#look-in-the-store) and pack choices:
+  the `warn` line for a value `update_feature` drops because the new version
+  has no pack, which has no `<pack_id>` to name. Wording only; no behaviour
+  or vector changes.
+- **0.23.3** — [Zone packs](#zone-packs): vectors for `update_feature` of a
+  feature whose pack is a zone pack: an update to a version with no pack
+  writes the zone pack's values in the arenas the feature ran in, in the
+  same transaction, and the zone's own list keeps the pack; an update from a
+  version with no pack to one whose pack is a zone pack puts the feature's
+  look in place of the zone pack's values in its arenas. New fixtures
+  `look-race-1.2.0.feature.zip` (no pack) and `look-race-1.3.0.feature.zip`
+  (`example.look-hud` 1.0.0). No behaviour changes.
+- **0.23.2** — [Zone packs](#zone-packs): the vector `zone-packs-preview-bad`
+  no longer expects `stage` and `rolled_back` on a preview's error, which the
+  spec gives only to ops that change features; the text of
+  `configure_zone_pack` now says so for `preview`. No behaviour changes.
+- **0.23.1** — [Zone packs](#zone-packs): vectors for `configure_zone_pack`'s
+  failure paths: a failed store write rolled back (`internal`, stage
+  `installing`, `rolled_back` true) and a failed rollback (`rollback_failed`,
+  `arena` null, the zone blocked). The harness gains the `write_fails` input
+  for zone pack ops. No behaviour changes.
+- **0.23.0** — [Zone packs](#zone-packs): the look of the packs on the
+  zone's own pack list, which are not features. `list_zone_packs` reports
+  them, each with its `look` and the values set zone-wide and per arena;
+  `configure_zone_pack` lets staff with `zonelink_features` set those values
+  for the zone or one arena, with `preview`, checked as a feature's look
+  settings are (`bad_settings`: `unknown`, `invalid`) and written to each
+  arena's store in the writer's form, in a config transaction with journal,
+  rollback and audit log. A value the served version's pack does not read is
+  not written and is not reported. Where an installed feature with the same
+  `pack_id` runs, its look settings apply and the zone pack's values are not
+  written. The zone brings the stores into line at start, for a new arena,
+  and in the ops that change where such a feature runs. New error
+  `no_such_pack`. Owner access to
+  a zone pack's own values is not defined in this version. `zone_info`'s `ops`
+  gains the two ops after `feature_log`; the harness takes
+  `zone_pack_files` and `zone_pack_settings`, a zone pack op case's `after`
+  has `zone_packs`, and a feature op case's `after` has `stores` when a zone
+  pack has `look.` keys. A feature's look applies where it runs; an owner's
+  feature keeps its own look settings. Removing or updating a feature never
+  takes an entry off the zone's own pack list.
+  Vectors in `zone-packs.json`.
+
+- **0.22.0** — [`adopt_arena`](#adopt_arena) adds `adopted: true` to its
+  [`transferred` event](#log-and-events) to distinguish it from a transfer.
+  Older sites ignore the new member. Vectors in `adopt` cover a
+  transfer after adoption and refusal of archived and suspended records.
+
+- **0.21.0** — The arena [policy](#policy) limits players, not staff
+  (`zonelink_arenas` in the global group). A staff `request_arena` skips
+  `PerPlayer` and `PerDay`, and staff requests no longer count towards
+  `PerDay`. [`create_arena`](#create_arena): staff make an `active` arena
+  for themselves or another player with no limit, logged as a request in
+  mode `auto`. [`set_arena_limit`](#set_arena_limit) gives one player a
+  limit of their own in place of `PerPlayer`, kept across restarts, and
+  [`list_arena_limits`](#list_arena_limits) lists them.
+  [`list_my_arenas`](#list_my_arenas) gains `per_player`, the player's
+  limit or `null` for staff. [`transfer_arena`](#transfer_arena) no longer
+  checks `to`'s limit. `zone_info`'s `ops` gains the three ops after
+  `adopt_arena`; the harness's `answer` takes `limits`. Vectors in
+  `limits.json`; `arenas.json`'s `transfer-limit` becomes
+  `transfer-past-limit`, the `list_my_arenas` cases gain `per_player`, and
+  the `zone_info` vectors list the new ops. A minor version: a 0.20 site
+  ignores the new member and ops.
+
+- **0.20.1** — An adopted record stays within the
+  [`arena_event`](#arena_event-z2s) frame rules, which 0.20.0 broke: every
+  site, whatever its version, would have refused a frame for an adopted
+  arena as `malformed`. `adopt_arena` now refuses a name that isn't
+  requestable (`name_refused`), an adopted record's `template` is the
+  arena's own name rather than the empty string, and records' `name` is
+  always a requestable name again. The page says how an operator renames
+  a configuration arena so it can be adopted. `adopt.json`'s cases follow.
+  No zone implemented 0.20.0's forms.
+
+- **0.20.0** — [`adopt_arena`](#adopt_arena): staff with `zonelink_arenas`
+  give an arena that exists and has no record (one from the zone's own
+  configuration) an owner. It makes an `active` record and logs one
+  `transferred` event, so a 0.3 site needs no new event kind. Before this,
+  such an arena could have no owner at all: `list_my_arenas` never listed
+  it and every owner write on it was `not_found`. (As first published it
+  gave an adopted record an empty `template` and allowed a name that isn't
+  requestable, which the frame rules refuse; 0.20.1 corrects both.) A zone
+  SHOULD NOT let staff give `arenaowner` or
+  `arenacomod` by hand, since those groups come from records. `zone_info`'s
+  `ops` gains the op after `transfer_arena`. Vectors in `arenas.json`; the
+  `zone_info` vectors list the new op. A minor version: a 0.19 site ignores
+  the new op, and a 0.19 zone has none.
+
+- **0.19.1** — A zone SHOULD show its operator each arena's owner NPC pack
+  ([`set_arena_npc_pack`](#set_arena_npc_pack)); no change on the wire.
+  The harness's `fetch` takes `append_zeros`. New vectors in
+  `npc-packs.json`: `install_feature` refusing a feature whose id starts
+  with `owner.` (`snp-feature-owner-id`), which 0.19.0 made a
+  `pack_conflict` where earlier versions accepted it; and
+  `set_arena_npc_pack`'s fetch refusals (over the bundle limit,
+  `hash_mismatch`, `fetch_failed`, `source_denied`) and `not_data_only` for
+  a bundle that is not an NPC pack.
+
+- **0.19.0** — [`set_arena_npc_pack`](#set_arena_npc_pack), an owner write
+  that puts a [data-only NPC pack](feature-bundle.md#npc-packs)
+  (feature-bundle 0.9.0) in an owner's arena, unsigned, when `OwnerWrites`
+  names the new kind `npcs`. It is checked at install: fetched within the
+  bundle limit, checked as a bundle, data-only, without a pack, resolved
+  in scope `"arena"`, and with an id under the arena's `owner.` prefix,
+  which feature ids may now not use either. It applies at once, players or
+  not. Adds the codes `invalid_npc_pack`, `not_data_only` and `has_pack`,
+  `npc_pack` in `arena_content`, and the `npc_pack` change; `zone_info`'s
+  `ops` gains the op after `set_arena_pack`. A co-mod may not use it. NPC
+  packs with hooks still reach an arena only as signed features.
+
+- **0.18.0** — A feature's pack's [look](#look-settings) (pack-format
+  0.5.0): each look setting is a setting of the feature named
+  `look.<key>`, its value the setting's text form, checked as pack-format's
+  `read_look_value` reads it (`invalid`), never `unbound`. The zone writes
+  each arena's value to the pack's store as `look.<key>` in the writer's
+  form ([look in the store](#look-in-the-store), pack-settings 0.4.0), and
+  an update drops one the new pack does not read, as it drops a layout. An
+  owner sets one that `[owner]` names (feature-bundle 0.8.0) within its
+  `choices`, `min` and `max`, and a `text` one only while `[Features]
+  OwnerLookText` is `on`, the default. `list_features` and owner feature
+  entries carry `look`. The harness takes `owner_look_text`, and `stores`
+  lists `look.` keys. Frames and ops are unchanged. Vectors `look.json`,
+  their bundles signed with a published test key
+  (`conformance/test-keys/`).
+
+- **0.17.0** — [One pack per id](#one-pack-per-id). `checking` refuses a
+  feature whose pack the zone's own pack list has at another version
+  (`pack_conflict`, step 3), and a zone never offers an
+  [arena-only pack](#arena-only-packs) whose id its own list offers. Before
+  this, a player entering such an arena got both packs, and clients ran
+  both. The same version is no conflict, and neither is the entry the
+  zone added for an installed feature's earlier version. A 0.16 zone
+  installs such a feature and offers both. Feature op cases may have
+  `zone_packs`. New vectors in `one-pack.json`. The offer rule has no
+  vectors, as arena-only packs have had none since 0.5.0: no vector op
+  models what a session is offered.
 
 - **0.16.1** — A vector fixed, no change in behaviour: in `pack-choices`,
   `map-configure-path`'s value has its spaces inside it, not at either end,

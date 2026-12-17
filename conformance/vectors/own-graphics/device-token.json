@@ -1,0 +1,170 @@
+{
+  "$schema": "../../schema/vectors.schema.json",
+  "spec": "own-graphics",
+  "spec_version": "0.1.0",
+  "description": "Reading the hub's answers to a device sign-in.",
+  "cases": [
+    {
+      "id": "token-approved",
+      "description": "The pilot approved: a read-only token.",
+      "section": "signing-in",
+      "op": "device_token",
+      "input": {
+        "answer": {
+          "token": "tok-invented-0001",
+          "scope": "armory:read",
+          "expires_at": 1800000000
+        },
+        "interval": 5
+      },
+      "expect": {
+        "ok": {
+          "token": "tok-invented-0001",
+          "expires_at": 1800000000,
+          "interval": 5
+        }
+      }
+    },
+    {
+      "id": "token-pending",
+      "description": "Not approved yet.",
+      "section": "signing-in",
+      "op": "device_token",
+      "input": {
+        "answer": {
+          "error": {
+            "code": "authorization_pending",
+            "message": "Invented message."
+          }
+        },
+        "interval": 5
+      },
+      "expect": {
+        "error": "authorization_pending"
+      }
+    },
+    {
+      "id": "token-slow-down",
+      "description": "Polled too soon.",
+      "section": "signing-in",
+      "op": "device_token",
+      "input": {
+        "answer": {
+          "error": {
+            "code": "slow_down",
+            "message": "Invented message."
+          }
+        },
+        "interval": 5
+      },
+      "expect": {
+        "error": "slow_down"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "token-expired",
+      "description": "The code expired.",
+      "section": "signing-in",
+      "op": "device_token",
+      "input": {
+        "answer": {
+          "error": {
+            "code": "expired_token",
+            "message": "Invented message."
+          }
+        },
+        "interval": 5
+      },
+      "expect": {
+        "error": "expired_token"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "token-denied",
+      "description": "The pilot refused.",
+      "section": "signing-in",
+      "op": "device_token",
+      "input": {
+        "answer": {
+          "error": {
+            "code": "access_denied",
+            "message": "Invented message."
+          }
+        },
+        "interval": 5
+      },
+      "expect": {
+        "error": "access_denied"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "token-wrong-scope",
+      "description": "A token with more than armory:read is refused.",
+      "section": "signing-in",
+      "op": "device_token",
+      "input": {
+        "answer": {
+          "token": "tok-invented-0002",
+          "scope": "account:write",
+          "expires_at": 1800000000
+        },
+        "interval": 5
+      },
+      "expect": {
+        "error": "malformed"
+      },
+      "tags": [
+        "negative",
+        "security"
+      ]
+    },
+    {
+      "id": "token-unknown-error",
+      "description": "An error code the page does not define.",
+      "section": "signing-in",
+      "op": "device_token",
+      "input": {
+        "answer": {
+          "error": {
+            "code": "teapot",
+            "message": "Invented message."
+          }
+        },
+        "interval": 5
+      },
+      "expect": {
+        "error": "malformed"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "token-no-token",
+      "description": "An answer with neither a token nor an error.",
+      "section": "signing-in",
+      "op": "device_token",
+      "input": {
+        "answer": {
+          "scope": "armory:read"
+        },
+        "interval": 5
+      },
+      "expect": {
+        "error": "malformed"
+      },
+      "tags": [
+        "negative"
+      ]
+    }
+  ]
+}

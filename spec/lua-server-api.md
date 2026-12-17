@@ -1,7 +1,7 @@
 ---
 id: lua-server-api
 title: Lua server module API
-version: 0.9.0
+version: 0.11.1
 status: draft
 ops: [run, parse_settings]
 errors: [bad_manifest, unbound]
@@ -63,6 +63,10 @@ see nothing.
 | `ledger` | 0.7.0: `transact` ([Transactions](#transactions)) |
 | `pstore` | 0.5.0: `get`, `set` ([Per-player data](#per-player-data)) |
 | `mm` | 0.8.0: `play`, `score`, `lives`, `finish` ([Matchmaking](#matchmaking)); `nil` unless the module asks for it and the zone gives it ([Access](#access)) |
+| `npc` | 0.10.0: `spawn`, `spawn_group`, `spawner`, `find`, `on`, `on_group_cleared`, `roll_loot` ([NPCs, RPG and quests](#npcs-rpg-and-quests)); `nil` without [NPC access](#npc-access) |
+| `rpg` | 0.10.0: `xp`, `level`, `grant`, `flag`, `set_flag`, `on` ([RPG](#rpg)); as `npc` |
+| `quest` | 0.10.0: `start`, `state`, `fire`, `world_flag`, `standing`, `on` ([Quests](#quests)); as `npc` |
+| `grants` | 0.11.0: `give`, `take`, `has` ([Grants](#grants)) |
 
 Server scripts have no `oss` global. A module is tied to one pack id, set by
 the zone's configuration; its `DATA` traffic is that pack's.
@@ -400,9 +404,25 @@ settings there and reads them, checked and typed, from
 ### HUD
 
 `hud` sends [game HUD](game-hud.md) messages to every player in the arena
-who holds the arena's HUD pack, which the server's configuration names.
-The host builds the bytes; a module never needs to. Each call returns `true`,
-or `false` over the [action quota](#action-quota).
+who holds the module's HUD pack. The host builds the bytes; a module never
+needs to. Each call returns `true`, or `false` over the
+[action quota](#action-quota).
+
+The zone's configuration says which pack is a module's HUD pack in an
+arena. A server takes the first of these that names a valid pack id:
+
+1. the HUD pack the zone's configuration names for the arena;
+2. the `hud` of the module's [manifest](#module-manifest);
+3. the pack of the [feature bundle](feature-bundle.md) the zone installed
+   to run the module in that arena, one installed in the arena before one
+   installed zone-wide;
+4. the server's default HUD pack.
+
+Step 3 is what lets a mode whose bundle ships its own HUD draw in it with
+no line of configuration and no `hud` in its manifest. A bundle whose pack
+draws no HUD gets messages it ignores; its module names the pack it means
+in `hud`. Each module's messages go to its own HUD pack, so two modules in
+one arena naming different packs each reach only the holders of theirs.
 
 - `hud.state(t)` replaces the arena's HUD state, which the server then sends
   as the game HUD page says (on change, at most 10 a second, a refresh every
@@ -471,10 +491,13 @@ pack, as it drops its HUD state.
 
 `player.*`, `server.prize_arena`, `score.add`, `flags.place`, `flags.give`,
 `flags.remove`, `balls.place`, `hud.*` (`hud.marker` and `hud.track`
-included) and, since 0.8.0, `mm.score`, `mm.lives` and `mm.finish` share a quota of **100 calls per
-second** of host time, counted as for sends: in whole seconds (0–999 ms,
-1000–1999 ms, …). A call over it returns `false`
-and does nothing. `server.send` keeps its own quota.
+included) and, since 0.8.0, `mm.score`, `mm.lives` and `mm.finish` share a
+quota of **100 calls per second** of host time, which since 0.10.0 the
+changing NPC calls share too, at their [costs](#costs), and since 0.11.0
+`grants.give` and `grants.take` ([Grants](#grants)), counted as for
+sends: in whole seconds (0–999 ms, 1000–1999 ms, …). A call over it returns
+`false` (an NPC call or a grants call, `nil, "quota"`) and does nothing. `server.send` keeps
+its own quota.
 
 ## Saved data
 
@@ -837,6 +860,307 @@ that isn't in it, returns `false` and does nothing.
 Scores and lives are what the zone shows in `MATCH_STATE` and its own
 commands; the zone counts no kills or deaths for a module's matches itself.
 
+## NPCs, RPG and quests
+
+Since 0.10.0. A zone that runs the [NPC engine](npc.md) lets modules work
+with it through three globals: `npc` (spawning NPCs, their hooks and the
+script callbacks), `rpg` (XP, levels and flags) and `quest` (quests, world
+flags and standing). The engine does the flying, fighting, dialogue and
+quests natively, from the packs' files; a module decides when and where,
+and reacts.
+
+A server with the NPC engine reports the native capability `npc`, version
+1, for [feature bundles](feature-bundle.md#capability-requirements).
+
+### NPC access
+
+`npc`, `rpg` and `quest` are tables only for a module that
+
+- has a manifest with `npc = true` or a non-empty `npcs`
+  ([Module manifest](#module-manifest)),
+- runs in a zone with the NPC engine, and
+- is admitted by the zone's `[Lua] NpcModules`.
+
+For any other module all three are `nil`, and the engine calls none of its
+hooks or callbacks: a script hook then answers as one with no answer does
+([script hooks at run time](npc.md#script-hooks-at-run-time)).
+
+`[Lua] NpcModules` is a list of words separated by spaces: module ids, and
+`bundles` for every module installed from a feature bundle. The default is
+`bundles`; an empty value admits none.
+
+**Packs.** A module with `npc = true` is the server half of an NPC pack:
+its **own pack**, whose id is the id of the feature bundle it was installed
+from, or the module's `id` otherwise. Its main chunk and `scripts/` hold
+the pack's hooks and callbacks. A module may also name other NPC packs in
+`npcs`. It can spawn, find and hook the NPCs of its own pack and of those,
+and no others. An NPC is named by its id for the own pack, or as
+`<pack_id>/<id>` for any pack it may use; quests, loot tables, places,
+flags and factions are named the same way.
+
+**What it may do.** `npc_access` lists what the module may change:
+
+| Name | Allows |
+|---|---|
+| `spawn` | `npc.spawn`, `npc.spawn_group`, `npc.spawner` and the handle actions |
+| `rewards` | `npc.roll_loot`, `rpg.grant`, `rpg.set_flag`, and changing standing with `quest.standing`: everything that pays a player |
+| `quests` | `quest.start`, `quest.fire`, and setting world flags with `quest.world_flag` |
+
+The default is `["spawn"]`. Reading needs no access: `npc.find`, a
+handle's reads, `rpg.xp`, `rpg.level`, `rpg.flag`, `quest.state`, and
+`quest.world_flag` and `quest.standing` with no value to set. Neither do
+`npc.on`, `npc.on_group_cleared`, `rpg.on` and `quest.on`. A call the
+module has no access for, or that names a pack it may not use, answers
+`nil, "not_allowed"` and does nothing.
+
+### Calls and answers
+
+A call that is refused answers `nil` and a code, and changes nothing:
+
+| Code | Meaning |
+|---|---|
+| `not_allowed` | No access for it, or a pack the module may not use. |
+| `unknown` | No such NPC, group, loot table, quest, state, skill or place. |
+| `missing_param` | A spawn leaves out one of the NPC's [spawn parameters](npc.md#spawn-parameters). |
+| `full` | The arena or zone is at its [NPC limit](npc.md#limits). |
+| `dead` | The handle's NPC has died or despawned. |
+| `bot` | The player is a bot. |
+| `quota` | Over the [action quota](#action-quota). |
+
+`quest.start` answers instead with the refusal's reason from
+[running quests](npc.md#running-quests): `running`, `active`, `limit`,
+`repeat`, `cooldown` or `requires`. An argument of the wrong type, or out
+of the range given, is a `runtime` error, as everywhere on this page. A
+call is checked in this order: its access, its arguments, the
+[cost](#costs), then the rest.
+
+Places are a place name of the pack's `places.toml`, a map region's name,
+or `{ x, y }` in pixels, each 0–16383.
+
+### Spawning
+
+- `npc.spawn(id, opts)` spawns one NPC and returns its **handle**. `opts`
+  is a table: `at` (a place, required: a point, or an area's centre),
+  `params` (name → value, the NPC's spawn parameters without `$`) and
+  `queue` (default `false`). At the limit it answers `nil, "full"`, or with
+  `queue = true` a handle whose NPC is **pending**: it spawns as soon as
+  there is room, first come first served, and fires `spawned`.
+- `npc.spawn_group(id, opts)` spawns `opts.count` NPCs (1–16) as one group,
+  for social aggro and `on_group_cleared`, with the same `at` and `params`.
+  It returns a list of handles and the group's number, or spawns none: a
+  group never spawns in part.
+- `npc.spawner(id, opts)` starts a [spawner](npc.md#spawners) of the module
+  with `region` (an area), `max_alive` (1–64), `respawn_s` (0–86400), the
+  ranges of a spawner in a pack, and `params`. It returns a spawner handle whose `stop()` ends it; its NPCs
+  stay until they die.
+- `npc.find(filter)` returns the handles of the module's NPCs that match
+  `filter`, a table with any of `id`, `group` and `alive`, in the order
+  they spawned. Others' NPCs are not found.
+- `npc.roll_loot(table, opts)` rolls a loot table for `opts.pid`, as the
+  engine rolls an NPC's for a contributor with the whole share, and grants
+  what is won through the ledger as the engine does. It returns the rows,
+  each `{ kind, amount, item, won, roll, need }` as `run_npc`'s `loot`
+  event has them. It needs `rewards`, as it pays the player. A bot is
+  `nil, "bot"`.
+
+A handle has reads, which work while its NPC lives and answer `nil` after:
+
+| Read | Answer |
+|---|---|
+| `h:id()` | The NPC id, `<pack_id>/<id>` (also after death) |
+| `h:pid()` | Its player id: NPCs fly as players whose table has `bot = true` |
+| `h:alive()`, `h:pending()` | Whether it lives; whether it waits for room (both also after) |
+| `h:hp()`, `h:hp_max()` | Health, whole numbers |
+| `h:pos()` | `x`, `y` in pixels |
+| `h:state()`, `h:phase()` | Its behaviour state's id; its phase, from 1, or 0 with none |
+| `h:group()` | Its group's number, or `nil` |
+
+and actions, which need `spawn` and answer `true`, or `nil, "dead"`:
+`h:set_state(state)`, `h:signal(name)`, `h:use_skill(skill, pid)` (`pid`
+optional: the target), `h:move_to(x, y)` (it flies there and holds),
+`h:say(text)` (a bark, 1–200 bytes), `h:damage(amount, pid)` (`pid`
+optional, the credit), `h:heal(amount)`, `h:despawn()` and
+`h:set_encounter_open(open)`. An unknown state or skill is `nil,
+"unknown"`.
+
+Since 0.10.0, every player table has **`npc`**: for an NPC, its id as
+`<pack_id>/<id>`; for anyone else `nil`. NPCs have `bot = true`
+([Bots](#bots)), so modules that leave bots out of kills, streaks and
+counts leave NPCs out too, and the ledger refuses them.
+
+### Hooks
+
+`npc.on(id, event, fn)` calls `fn` when `event` happens to an NPC with
+that id, spawned by anyone. It returns `true`; registering again for the
+same id and event replaces `fn`.
+
+| Event | `fn` gets | Notes |
+|---|---|---|
+| `spawn` | `h` | |
+| `spawned` | `h` | A pending NPC has spawned. |
+| `aggro` | `h`, `pid` | |
+| `phase` | `h`, `phase` | |
+| `damaged` | `h`, `pid`, `amount`, `part` | Summed per NPC and player and called at most 10 times a second per NPC. `part` is `nil` for the body. |
+| `death` | `h`, `contributors` | `contributors` is a list of `{ pid, share }`, `share` in millionths, in pid order. |
+| `despawn` | `h` | |
+| `talk` | `h`, `pid`, `node` | May return another node's id to send it instead; anything else keeps `node`. |
+| `dialogue_action` | `h`, `pid`, `action`, `arg` | |
+
+`npc.on_group_cleared(fn)` calls `fn(group)` when every NPC of a group the
+module spawned has died or despawned.
+
+### Script callbacks
+
+The functions an NPC or quest file names for its
+[script extension points](npc.md#script-extension-points) are global
+functions of its pack's module, looked up when called. A missing function,
+or one that fails, answers as no answer does, and a failure records a
+handler error.
+
+| Point | Called as | Answer |
+|---|---|---|
+| condition `script:<fn>` in an NPC | `fn(h)` | truthy or not |
+| condition in a dialogue option | `fn(h, pid)` | truthy or not |
+| condition in a quest | `fn(q, pid)`, `pid` `nil` with no player | truthy or not |
+| behaviour `kind = "script"` | `fn(h)` | a list of moves `{ tick, x, y, speed }`, `speed` optional: the NPC page's move `{ tick, to, speed }` with `to` the point `x`, `y` |
+| pattern `script:<fn>` | `fn(h, pid, emitter)`, `pid` the target or `nil`, `emitter` its name or `nil` | a list of shots `{ rot, dx, dy }`, `dx` and `dy` optional |
+| step or dialogue option `do = "script"` | `fn(h, pid, arg)`, `pid` `nil` in a step | ignored |
+| quest action `script` | `fn(q)` | ignored |
+
+`q` is a table `{ quest, inst, stage, pids }`. Answers are read as
+[script hooks at run time](npc.md#script-hooks-at-run-time) says: a move
+list in ascending `tick` (whole numbers from 0, `x` and `y` 0–16383,
+`speed` 1–10000), at most 64 moves, and a shot list of at most 32 shots
+(`rot` 0–39, `dx` and `dy` −1024 to 1024); an answer of another form, or
+past those lengths, is no answer. The engine reads a move `{ tick, x, y,
+speed }` as the NPC page's `{ "tick", "to": [x, y], "speed" }`, with
+`speed` left out when absent, so a script behaviour runs as one described
+there.
+
+**Quotas.** A callback runs under the sandbox's limits for one handler.
+Conditions, behaviours and patterns only read: in them, every action of
+this page (any call that would change something) is a `runtime` error. The
+engine makes at most **400 callback calls a second** in an arena, counted
+in whole seconds of host time; a call past it is not made and answers as
+no answer. A condition is called at most once every 100 ms for one NPC and
+function; between calls its last answer stands.
+
+### RPG
+
+- `rpg.xp(pid)` and `rpg.level(pid)` return the player's zone-wide XP
+  total and level ([lasting results](npc.md#lasting-results)). The level
+  is the zone's, from its own curve.
+- `rpg.grant(pid, xp, reason)` adds `xp` (1–1000000) to the total and
+  returns the new total; `reason` is 1–64 bytes for the zone's log. A bot
+  is `nil, "bot"`. XP is not the ledger's `experience`, which modules earn
+  and spend; a grant never touches it.
+- `rpg.flag(pid, name)` reads a player flag, `rpg.set_flag(pid, name, on)`
+  sets or clears one of the own pack and returns `true`. Flags are kept
+  per pack; a name may be `<pack_id>/<name>` to read a flag of a pack the
+  module may use, but only the own pack's are set.
+- `rpg.on("level_up", fn)` calls `fn(pid, level)` when a player's level
+  rises. Any other event name is a `runtime` error.
+
+### Quests
+
+- `quest.start(id, pid)` starts a quest of a pack the module may use for
+  `pid`, as a `start_quest` would, and returns `true` or the refusal.
+- `quest.state(id, pid)` returns `none`, `active`, `done` or `failed`.
+- `quest.fire(name)` raises a [signal](npc.md#triggers), seen on the next
+  tick, and returns `true`.
+- `quest.world_flag(name)` returns whether a world flag of the arena is
+  set; `quest.world_flag(name, on, secs)` sets or clears it, for `secs`
+  (1–86400) or with none for good, and returns `true`.
+- `quest.standing(pid, faction)` returns the player's standing with a
+  faction, named by its id for the own pack or `<pack_id>/<faction>` for
+  any pack the module may use; `quest.standing(pid, faction, amount)` adds
+  `amount` (−1000 to 1000) to a faction of the own pack, clamped to −1000
+  to 1000, and returns the new value. Changing another pack's faction is
+  `nil, "not_allowed"`: each pack's standing is changed only by that pack,
+  as each pack's flags are.
+- `quest.on(event, fn)` calls `fn` for the own pack's quests: `start`
+  (`quest`, `inst`, `pids`), `stage` (`quest`, `inst`, `stage`), `goal`
+  (`quest`, `inst`, `goal`, `pid`), `complete` and `fail` (`quest`,
+  `inst`, `pids`). Any other event name is a `runtime` error.
+
+### Costs
+
+The changing calls share the [action quota](#action-quota) of 100 a second,
+at these costs; a call that would go over answers `nil, "quota"` and does
+nothing. Reads, hooks and callbacks' answers cost nothing.
+
+| Call | Cost |
+|---|---|
+| `npc.spawn` | 5 |
+| `npc.spawn_group` | 5, plus 1 per NPC |
+| `npc.spawner` | 10 |
+| `npc.roll_loot` | 2 |
+| a handle action | 1 |
+| `rpg.grant`, `rpg.set_flag` | 1 |
+| `quest.start` | 2 |
+| `quest.fire`, setting a world flag, changing standing | 1 |
+
+## Grants
+
+Since 0.11.0. A zone keeps a **grant store**: what each player holds of the
+things a zone hands out by name, such as the `banner`, `skin` and `title`
+grants of the [NPC page](npc.md#pack-rewards) and the
+[banner page](banners.md#grants-and-choosing). Staff, quests and shops grant
+them; with `grants` a module can too. A shop script, for example, can sell a
+banner and give it.
+
+`grants` is a table for every module, with three calls:
+
+- `grants.give(pid, kind, item[, reason])` gives the player `item` of grant
+  kind `kind`. It answers `true`, or `false` when they held it already and
+  nothing changed.
+- `grants.take(pid, kind, item[, reason])` takes it back. It answers `true`,
+  or `false` when they did not hold it.
+- `grants.has(pid, kind, item)` answers whether they hold it.
+
+`kind` is a grant kind's name. `item` is the item's id in that kind: for
+`banner`, its ref `<pack_id>/<key>`, or the bare `<key>` where only one of
+the zone's banner packs has that key. `reason`, 0–64 bytes, goes to the
+zone's log with the change.
+
+**What a module may touch.** The zone lists the kinds modules may use in
+`[Grants] ScriptKinds`, words separated by spaces, for example `banner skin`.
+It is empty by default, so a zone that lists nothing lets no module grant
+anything. A call for a kind it does not list answers `nil, "not_allowed"`,
+`has` included.
+
+**Answers.** A call that is refused answers `nil` and a code, and changes
+nothing:
+
+| Code | Meaning |
+|---|---|
+| `not_allowed` | `[Grants] ScriptKinds` does not list the kind. |
+| `unknown` | No such player in the arena, or no such item of the kind (a bare key two banner packs have included). |
+| `bot` | `give` to a bot. `has` answers `false` for a bot, and `take` takes as for anyone. |
+| `quota` | Over the [action quota](#action-quota). |
+
+A pid that is not an integer, a `kind` or `item` that is not a string, or a
+`reason` that is not a string of 0–64 bytes is a `runtime` error. A call is
+checked in this order: its arguments, the kind against `ScriptKinds`, the
+quota, then the rest.
+
+`give` and `take` cost 1 against the [action quota](#action-quota), whatever
+they answer once past it: one refused as `unknown` or `bot`, or answering
+`false`, costs its unit too. One refused as `not_allowed` is stopped before
+the quota and costs nothing, so it answers `not_allowed` even with the quota
+used up. `has` is a read and costs nothing.
+
+A grant made with `give` is kept in the zone's grant store under the
+player's name, like every grant there and like the banner choice
+[banners](banners.md#grants-and-choosing) keeps per player name. It lasts
+past the session and the arena: `has` sees it in any later session until
+something takes it.
+
+What follows a change is the zone's, as for a grant made any other way: a
+player granted a banner while wearing only a still banner wears it at once,
+and taking the banner a player wears puts them back on their own sequence
+([banners](banners.md#grants-and-choosing)).
+
 ## Module manifest
 
 Since 0.4.0. A module MAY have a manifest, `module.toml`, beside its
@@ -883,8 +1207,11 @@ group = "Map"
 | `api` | The version of this page the module is written for, `MAJOR.MINOR.PATCH`. | yes |
 | `summary` | One line on what it does, at most 200 bytes. | no |
 | `pack` | The pack id its `DATA` traffic uses when the zone's configuration names none. | no |
-| `hud` | The id of the [HUD pack](game-hud.md) it is drawn for, when the zone's configuration names none. | no |
+| `hud` | The id of the [HUD pack](game-hud.md) it is drawn for, when the zone's configuration names none for the arena ([HUD](#hud) has the order). | no |
 | `setting` | The settings, an array of tables, at most 64. | no |
+| `npc` | 0.10.0: `true` for the server half of an NPC pack ([NPC access](#npc-access)). Default `false`. | no |
+| `npcs` | 0.10.0: the NPC packs, other than its own, whose NPCs the module uses: an array of at most 16 pack ids without repeats. Default `[]`. | no |
+| `npc_access` | 0.10.0: what it may change: an array without repeats of `"spawn"`, `"rewards"` and `"quests"`. Default `["spawn"]`. Another name, a repeat, or a value that isn't an array of strings is refused, as for `uses`. | no |
 | `uses` | 0.8.0: what the module asks the zone for, an array of names without repeats. This version defines one, `"matchmaking"` ([Matchmaking](#matchmaking)). A name it doesn't define, a repeat, or a value that isn't an array of strings breaks this rule: unlike an unknown key, an unknown use is refused, because the module would run without something it needs. | no |
 
 `pack` and `hud` are pack ids as the [pack format](pack-format.md#manifest-fields)
@@ -1230,6 +1557,100 @@ disabled during a step whose outcome is an error and has no effects (a
 `call` step, say), its matches end all the same but nothing records it; later
 steps for them run nothing.
 
+### Operations since 0.10.0
+
+`host` may also have **`npc`**, the test zone's NPC engine. Without it the
+zone has none, and `npc`, `rpg` and `quest` are `nil`.
+
+| Member | Meaning | Default |
+|---|---|---|
+| `packs` | Pack id → what the pack has: `npcs` (id → `{ "params", "hp", "initial", "states", "skills" }`, the spawn parameters without `$`, health, first state, and the state and skill ids), `loot` (table → its drops, each `{ "kind", "amount", "item", "chance" }`, `chance` a whole percentage), `quests` (id → the reason `quest.start` is refused, or `null` to start it) and `places` (name → `[x, y]`). | `{}` |
+| `own` | The own pack's id. | the manifest's `id` |
+| `admitted` | `[Lua] NpcModules` admits the module. | `true` |
+| `limit` | NPCs that may be alive. | `24` |
+| `rolls` | The loot draws, each 1–100, taken in order. | `[]` |
+| `players` | pid (as a string) → `{ "xp", "level", "flags", "quests", "standing" }`: XP and level (0 and 1), flags as `<pack_id>/<name>`, quest id → state, faction as `<pack_id>/<faction>` → value. | `{}` |
+| `world` | The world flags set. | `[]` |
+| `callback_limit` | Callback calls an arena makes in one second; a vector may lower it to show the limit with few steps. | `400` |
+
+The test host keeps what the calls change (XP, flags, standing, world
+flags, quest states it starts as `active`) so that later reads see it, but
+runs no NPC: a spawned NPC stays at its place, with full health, in its
+first state, until a step says otherwise. Handles are numbered 1, 2, 3 … in
+the order the calls made them; a refused call makes none. An NPC's player
+has the pid 99 plus its handle's number, and while it lives it is in
+`server.players()` and `server.player`, with the NPC's `name`, ship 0,
+frequency 9999, its place, `bot = true` and `npc`. The test host keeps the
+callback limits of [Quotas](#script-callbacks) on `npc_script` steps, by
+host time: a condition step less than 100 ms after the last call for the
+same handle and function answers the last answer without calling, and a
+step past `callback_limit` calls in one whole second makes no call and
+answers no answer (`false` for a condition, `null` for a behaviour or
+pattern, empty values for the others). Calls record effects:
+
+- `{ "npc_spawn": { "handle", "id", "pid", "x", "y", "params", "group" } }`,
+  `id` as `<pack_id>/<id>`, `params` as given (`{}` for none), `group`
+  `null` outside a group; `{ "npc_pending": { "handle", "id" } }`
+- `{ "npc_action": { "handle", "do", ... } }`, `do` the method's name
+  without `h:` and its arguments by the names above (`state`, `name`,
+  `skill`, `pid`, `x`, `y`, `text`, `amount`, `open`), `null` for one left
+  out
+- `{ "spawner": { "number", "id", "region", "max_alive", "respawn_s",
+  "params" } }`, `{ "spawner_stop": number }`
+- `{ "loot": { "pid", "table", "kind", "amount", "item", "roll", "need",
+  "won" } }` for each drop, `table` as `<pack_id>/<table>`; `need` is the
+  drop's `chance`, and the draw is won when `roll ≤ need`
+- `{ "rpg_grant": { "pid", "xp", "reason", "total" } }`,
+  `{ "rpg_flag": { "pid", "name", "on" } }`
+- `{ "quest_start": { "quest", "pid" } }`, `{ "quest_signal": name }`,
+  `{ "world_flag": { "name", "on", "secs" } }`,
+  `{ "standing": { "pid", "faction", "amount", "value" } }`
+
+Names in effects are written in full, `<pack_id>/<name>`. A refused call
+records nothing.
+
+`game` steps play the engine's side:
+
+- `{ "game": "npc", "data": { "event", "handle", ... } }` calls the module's
+  `npc.on` function for that event and the handle's NPC id, with the
+  members of the [Hooks](#hooks) table (`contributors` as a list of `{
+  "pid", "share" }`). `death` and `despawn` end the NPC first, and then
+  call `on_group_cleared` when it was its group's last. `spawned` makes a
+  pending NPC spawn first, recording its `npc_spawn`. For `talk` the
+  outcome's values are `[node]`, the node that will be sent; for the others,
+  empty.
+- `{ "game": "npc_script", "data": { "point", "fn", ... } }` calls a script
+  callback: `point` is `condition`, `dialogue_condition`,
+  `quest_condition`, `behaviour`, `pattern`, `step`, `dialogue_action` or
+  `quest_action`, with the arguments of [Script callbacks](#script-callbacks)
+  as `handle`, `pid`, `emitter`, `arg` and `q`. The values are `[answer]`:
+  `true` or `false` for a condition, and the move or shot list as read,
+  with every member (`speed` `null` when absent, `dx` and `dy` 0), or
+  `null` for no answer; for the others, empty.
+- `{ "game": "level_up", "data": { "pid", "level" } }` and
+  `{ "game": "quest", "data": { "event", ... } }` call the `rpg.on` and
+  `quest.on` functions, with the members of their tables.
+
+### Operations since 0.11.0
+
+`host` may also have **`grants`**, the test zone's grant store. Without it
+the store holds nothing and no kind is listed, so every grants call is
+`not_allowed`.
+
+| Member | Meaning | Default |
+|---|---|---|
+| `items` | Kind → the ids of the items the zone has of it, in full (`<pack_id>/<key>` for a banner). A bare key is matched against the `banner` ids. | `{}` |
+| `script_kinds` | The kinds `[Grants] ScriptKinds` lists. | `[]` |
+| `held` | pid (as a string) → what the player holds, each `<kind>:<item>`. | `{}` |
+
+The test host keeps what `give` and `take` change, so later calls see it.
+They record effects, with `item` in full and `reason` `null` when left out:
+
+- `{ "grant_give": { "pid", "kind", "item", "reason" } }`
+- `{ "grant_take": { "pid", "kind", "item", "reason" } }`
+
+A call that answers `false` or is refused records nothing.
+
 ### parse_settings
 
 **`parse_settings`** reads a module's settings by its manifest, as
@@ -1317,12 +1738,45 @@ implement, by the rule in [Module manifest](#module-manifest), is
   its own running matches. The zone, not the module, runs queues,
   readiness, substitutes and ratings, and `mm` is present only for modules
   that ask for it in their manifest and that the zone allows.
+- `grants` reaches only the grant kinds the zone lists in `[Grants]
+  ScriptKinds`, which is empty by default, and only players in the module's
+  arena. A zone that lists a kind trusts every module it runs with it.
+  `give` and `take` share the action quota, and bots are never granted.
 - `server.player` gives a module positions of every player in its arena.
   That is the server's own knowledge; a module sends a client only what its
   author chooses, and a zone owner installs modules knowingly.
 
 ## Changes
 
+- **0.11.1**: [Grants](#grants) says that a grant is kept in the grant
+  store under the player's name, and that a call refused as `unknown` or
+  `bot` (or answering `false`) still costs its quota unit while
+  `not_allowed` costs none. New vectors for both, and for the check order
+  with the quota used up.
+
+- **0.11.0**: [Grants](#grants): `grants.give`, `grants.take` and
+  `grants.has`, limited to the kinds in the zone's `[Grants] ScriptKinds`,
+  with `give` and `take` on the action quota. The test host's `grants`
+  member and the `grant_give` and `grant_take` effects.
+
+- **0.10.0**: [NPCs, RPG and quests](#npcs-rpg-and-quests): `npc.spawn`,
+  `spawn_group`, `spawner`, `find`, `on`, `on_group_cleared` and
+  `roll_loot`; handles with their reads and actions; the hooks; the script
+  callbacks for the NPC page's extension points, with what they are called
+  with, how answers are read, and their limits; `rpg.xp`, `level`, `grant`,
+  `flag`, `set_flag` and `on("level_up")`; `quest.start`, `state`, `fire`,
+  `world_flag`, `standing` and `on`; the costs against the action quota.
+  The manifest's `npc`, `npcs` and `npc_access`, the zone's `[Lua]
+  NpcModules`, the native capability `npc`, and `npc` in player tables.
+  The test host's `npc` member, the `npc`, `npc_script`, `level_up` and
+  `quest` game steps, and their effects.
+
+- **0.9.1**: [HUD](#hud) states the order a server picks a module's HUD
+  pack in: the arena's configured pack, the manifest's `hud`, the pack of
+  the feature bundle installed to run the module, the server's default.
+  The third step is new in writing: an installed bundle is part of the
+  zone's configuration, which the page always left the choice to. No call,
+  event or manifest rule changes, so a module's `api` is unaffected.
 - **0.9.0**: [Map regions](#map-regions) a zone gives a module from an
   owner's rectangle, named `<module id>:<key>`. Additive: a module reads
   them as any region, and a zone without owner features gives none.

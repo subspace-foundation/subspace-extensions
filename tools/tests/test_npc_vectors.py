@@ -1,0 +1,90 @@
+"""The npc vectors are generated: check they match the reference checker.
+
+    python -m unittest discover -s tools/tests -v
+"""
+
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "tools"))
+
+import gen_npc_vectors  # noqa: E402
+
+
+class NpcVectorsTest(unittest.TestCase):
+    def test_token_trailing_newlines(self):
+        # Condition tokenization and size.strip() remove trailing whitespace in packs.
+        from npc_check import NUM_RE, STANDING_ARG_RE
+        from quest_check import SIZE_RE
+
+        for pattern, value in ((NUM_RE, "0.5"), (STANDING_ARG_RE, "dock"), (SIZE_RE, "party + 1")):
+            with self.subTest(value=value):
+                self.assertIsNotNone(pattern.match(value))
+                self.assertIsNone(pattern.match(value + "\n"))
+
+    def test_runtime_condition_depth(self):
+        from npc_check import CondError
+        from npc_run import evaluate
+        from quest_run import World
+        from unittest.mock import Mock
+
+        world = Mock()
+        world.boolean.return_value = True
+        for parse in (lambda text: evaluate(text, lambda name, arg: True),
+                      lambda text: World.cond(world, text, None, None)):
+            text = "not (" * 32 + "alive" + ")" * 32
+            self.assertTrue(parse(text))
+            for deeper in ("not " + text, "(" + text + ")"):
+                with self.assertRaisesRegex(CondError, "more than 64 deep"):
+                    parse(deeper)
+
+    def test_vectors_are_up_to_date(self):
+        for name, text in gen_npc_vectors.render().items():
+            path = gen_npc_vectors.OUT / name
+            self.assertTrue(path.exists(), f"{name} is missing: run python3 tools/gen_npc_vectors.py")
+            self.assertEqual(path.read_text(), text, f"{name} is out of date: run python3 tools/gen_npc_vectors.py")
+
+    def test_examples_are_clean(self):
+        gen_npc_vectors.render()
+        cases = gen_npc_vectors.FILES["examples"]
+        for case in cases:
+            self.assertEqual(case["expect"]["ok"]["problems"], [], case["id"])
+
+    def test_vectors_replay(self):
+        """Every case's expectation is what its op gives on the stored input (the JSON round trip included)."""
+        import json
+        from npc_check import check_npc_pack
+        from npc_run import run_npc
+        from quest_run import run_quest
+        ops = {"check_npc_pack": check_npc_pack, "run_npc": run_npc, "run_quest": run_quest}
+        for path in sorted(gen_npc_vectors.OUT.glob("*.json")):
+            for case in json.loads(path.read_text())["cases"]:
+                got = ops[case["op"]](case["input"])
+                self.assertEqual(json.loads(json.dumps(got)), case["expect"]["ok"], f"{path.name}: {case['id']}")
+
+    def test_quest_codes_covered(self):
+        """Each problem code 0.3.0 adds is produced by some case."""
+        gen_npc_vectors.render()
+        seen = {p["code"] for cases in gen_npc_vectors.FILES.values() for c in cases
+                if c["op"] == "check_npc_pack" for p in c["expect"]["ok"]["problems"]}
+        for code in ("bad_size", "bad_banner", "unknown_banner", "ambiguous_banner", "banner_pack_not_used",
+                     "unknown_banner_pack", "unknown_banner_key", "stage_loop"):
+            self.assertIn(code, seen)
+
+    def test_quest_triggers_and_actions_covered(self):
+        """The every-form case uses every trigger and action the checker knows."""
+        import quest_check
+        from gen_quest_cases import CONTRABAND, EVERY, LANTERN_RUN, RIFT_SURGE, THE_NEEDLE
+        text = EVERY + LANTERN_RUN + RIFT_SURGE + CONTRABAND + THE_NEEDLE
+        for t in quest_check.TRIGGERS:
+            self.assertIn(f'on = "{t}"', text, t)
+        for a in quest_check.ACTIONS:
+            self.assertIn(f'do = "{a}"', text, a)
+
+
+if __name__ == "__main__":
+    unittest.main()

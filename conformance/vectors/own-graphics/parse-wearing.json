@@ -1,0 +1,950 @@
+{
+  "$schema": "../../schema/vectors.schema.json",
+  "spec": "own-graphics",
+  "spec_version": "0.1.0",
+  "description": "Reading what a pilot wears from the hub.",
+  "cases": [
+    {
+      "id": "parse-worked-example",
+      "description": "The page's example answer.",
+      "section": "what-the-pilot-wears",
+      "op": "parse_wearing",
+      "input": {
+        "answer": {
+          "slots": [
+            {
+              "slot": "bombs",
+              "ship": 0,
+              "item": "Ab3dEfGh1jKlMn0p"
+            },
+            {
+              "slot": "bombs",
+              "ship": 2,
+              "item": "Zz9yXw8vUt7sRq6p"
+            },
+            {
+              "slot": "ship",
+              "ship": 5,
+              "item": "Qw3rTy-u1oPa_sDf"
+            },
+            {
+              "slot": "icons",
+              "ship": 0,
+              "item": "Ic0nSheetItem001"
+            }
+          ],
+          "patches": [
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                12,
+                13
+              ]
+            }
+          ],
+          "cells": {
+            "OneIconItem00001": [
+              12,
+              13
+            ]
+          },
+          "rules": {
+            "per_ship": [
+              "bullets",
+              "bombs",
+              "mines",
+              "shrapnel"
+            ],
+            "ships": 8
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "slots": [
+            {
+              "slot": "bombs",
+              "ship": 0,
+              "item": "Ab3dEfGh1jKlMn0p"
+            },
+            {
+              "slot": "bombs",
+              "ship": 2,
+              "item": "Zz9yXw8vUt7sRq6p"
+            },
+            {
+              "slot": "ship",
+              "ship": 5,
+              "item": "Qw3rTy-u1oPa_sDf"
+            },
+            {
+              "slot": "icons",
+              "ship": 0,
+              "item": "Ic0nSheetItem001"
+            }
+          ],
+          "patches": [
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                12,
+                13
+              ]
+            }
+          ],
+          "dropped": []
+        }
+      }
+    },
+    {
+      "id": "parse-empty",
+      "description": "Nothing worn.",
+      "section": "what-the-pilot-wears",
+      "op": "parse_wearing",
+      "input": {
+        "answer": {
+          "slots": [],
+          "patches": []
+        }
+      },
+      "expect": {
+        "ok": {
+          "slots": [],
+          "patches": [],
+          "dropped": []
+        }
+      }
+    },
+    {
+      "id": "parse-drops-unknown-and-banner",
+      "description": "A slot from a later version and the banner are dropped, once each, and the rest kept.",
+      "section": "what-the-pilot-wears",
+      "op": "parse_wearing",
+      "input": {
+        "answer": {
+          "slots": [
+            {
+              "slot": "bullets",
+              "ship": 0,
+              "item": "Ab3dEfGh1jKlMn0p"
+            },
+            {
+              "slot": "hologram",
+              "ship": 0,
+              "item": "Zz9yXw8vUt7sRq6p"
+            },
+            {
+              "slot": "banner",
+              "ship": 0,
+              "item": "Qw3rTy-u1oPa_sDf"
+            },
+            {
+              "slot": "hologram",
+              "ship": 0,
+              "item": "Ic0nSheetItem001"
+            }
+          ],
+          "patches": []
+        }
+      },
+      "expect": {
+        "ok": {
+          "slots": [
+            {
+              "slot": "bullets",
+              "ship": 0,
+              "item": "Ab3dEfGh1jKlMn0p"
+            }
+          ],
+          "patches": [],
+          "dropped": [
+            "hologram",
+            "banner"
+          ]
+        }
+      }
+    },
+    {
+      "id": "parse-ignores-unknown-members",
+      "description": "Unknown members of the answer and of an entry are ignored.",
+      "section": "what-the-pilot-wears",
+      "op": "parse_wearing",
+      "input": {
+        "answer": {
+          "slots": [
+            {
+              "slot": "super",
+              "ship": 0,
+              "item": "Ab3dEfGh1jKlMn0p",
+              "since": 1800000000
+            }
+          ],
+          "patches": [],
+          "extra": true
+        }
+      },
+      "expect": {
+        "ok": {
+          "slots": [
+            {
+              "slot": "super",
+              "ship": 0,
+              "item": "Ab3dEfGh1jKlMn0p"
+            }
+          ],
+          "patches": [],
+          "dropped": []
+        }
+      }
+    },
+    {
+      "id": "parse-every-ship-shot",
+      "description": "Mines for every ship and for ship 8.",
+      "section": "what-the-pilot-wears",
+      "op": "parse_wearing",
+      "input": {
+        "answer": {
+          "slots": [
+            {
+              "slot": "mines",
+              "ship": 0,
+              "item": "Ab3dEfGh1jKlMn0p"
+            },
+            {
+              "slot": "mines",
+              "ship": 8,
+              "item": "Zz9yXw8vUt7sRq6p"
+            }
+          ],
+          "patches": []
+        }
+      },
+      "expect": {
+        "ok": {
+          "slots": [
+            {
+              "slot": "mines",
+              "ship": 0,
+              "item": "Ab3dEfGh1jKlMn0p"
+            },
+            {
+              "slot": "mines",
+              "ship": 8,
+              "item": "Zz9yXw8vUt7sRq6p"
+            }
+          ],
+          "patches": [],
+          "dropped": []
+        }
+      }
+    },
+    {
+      "id": "parse-not-object",
+      "description": "An answer that is not an object.",
+      "section": "what-the-pilot-wears",
+      "op": "parse_wearing",
+      "input": {
+        "answer": []
+      },
+      "expect": {
+        "error": "malformed"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "parse-no-patches",
+      "description": "patches is missing.",
+      "section": "what-the-pilot-wears",
+      "op": "parse_wearing",
+      "input": {
+        "answer": {
+          "slots": []
+        }
+      },
+      "expect": {
+        "error": "malformed"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "parse-slots-not-array",
+      "description": "slots is not an array.",
+      "section": "what-the-pilot-wears",
+      "op": "parse_wearing",
+      "input": {
+        "answer": {
+          "slots": {},
+          "patches": []
+        }
+      },
+      "expect": {
+        "error": "malformed"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "parse-ship-zero-for-ship",
+      "description": "A ship slot needs a ship from 1 to 8.",
+      "section": "what-the-pilot-wears",
+      "op": "parse_wearing",
+      "input": {
+        "answer": {
+          "slots": [
+            {
+              "slot": "ship",
+              "ship": 0,
+              "item": "Ab3dEfGh1jKlMn0p"
+            }
+          ],
+          "patches": []
+        }
+      },
+      "expect": {
+        "error": "malformed"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "parse-ship-nine",
+      "description": "No ship 9.",
+      "section": "what-the-pilot-wears",
+      "op": "parse_wearing",
+      "input": {
+        "answer": {
+          "slots": [
+            {
+              "slot": "bombs",
+              "ship": 9,
+              "item": "Ab3dEfGh1jKlMn0p"
+            }
+          ],
+          "patches": []
+        }
+      },
+      "expect": {
+        "error": "malformed"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "parse-ship-on-non-shot",
+      "description": "A sheet that is not a shot takes ship 0 only.",
+      "section": "what-the-pilot-wears",
+      "op": "parse_wearing",
+      "input": {
+        "answer": {
+          "slots": [
+            {
+              "slot": "prizes",
+              "ship": 3,
+              "item": "Ab3dEfGh1jKlMn0p"
+            }
+          ],
+          "patches": []
+        }
+      },
+      "expect": {
+        "error": "malformed"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "parse-ship-not-integer",
+      "description": "ship must be an integer.",
+      "section": "what-the-pilot-wears",
+      "op": "parse_wearing",
+      "input": {
+        "answer": {
+          "slots": [
+            {
+              "slot": "bombs",
+              "ship": "2",
+              "item": "Ab3dEfGh1jKlMn0p"
+            }
+          ],
+          "patches": []
+        }
+      },
+      "expect": {
+        "error": "malformed"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "parse-duplicate-slot",
+      "description": "The same slot and ship twice.",
+      "section": "what-the-pilot-wears",
+      "op": "parse_wearing",
+      "input": {
+        "answer": {
+          "slots": [
+            {
+              "slot": "bombs",
+              "ship": 2,
+              "item": "Ab3dEfGh1jKlMn0p"
+            },
+            {
+              "slot": "bombs",
+              "ship": 2,
+              "item": "Zz9yXw8vUt7sRq6p"
+            }
+          ],
+          "patches": []
+        }
+      },
+      "expect": {
+        "error": "malformed"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "parse-bad-item-id",
+      "description": "An item id of 15 characters.",
+      "section": "what-the-pilot-wears",
+      "op": "parse_wearing",
+      "input": {
+        "answer": {
+          "slots": [
+            {
+              "slot": "bombs",
+              "ship": 0,
+              "item": "Ab3dEfGh1jKlMn0"
+            }
+          ],
+          "patches": []
+        }
+      },
+      "expect": {
+        "error": "malformed"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "parse-item-id-path",
+      "description": "An item id with a slash, which would change the request path.",
+      "section": "what-the-pilot-wears",
+      "op": "parse_wearing",
+      "input": {
+        "answer": {
+          "slots": [
+            {
+              "slot": "bombs",
+              "ship": 0,
+              "item": "../../api/me/xyz"
+            }
+          ],
+          "patches": []
+        }
+      },
+      "expect": {
+        "error": "malformed"
+      },
+      "tags": [
+        "negative",
+        "security"
+      ]
+    },
+    {
+      "id": "parse-patch-empty-cells",
+      "description": "A patch with no cells.",
+      "section": "what-the-pilot-wears",
+      "op": "parse_wearing",
+      "input": {
+        "answer": {
+          "slots": [],
+          "patches": [
+            {
+              "item": "OneIconItem00001",
+              "cells": []
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": "malformed"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "parse-patch-cell-54",
+      "description": "Cells run 0 to 53.",
+      "section": "what-the-pilot-wears",
+      "op": "parse_wearing",
+      "input": {
+        "answer": {
+          "slots": [],
+          "patches": [
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                54
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": "malformed"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "parse-patch-cell-twice",
+      "description": "The same cell twice in one patch.",
+      "section": "what-the-pilot-wears",
+      "op": "parse_wearing",
+      "input": {
+        "answer": {
+          "slots": [],
+          "patches": [
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                3,
+                3
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": "malformed"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "parse-too-many-patches",
+      "description": "65 patches.",
+      "section": "what-the-pilot-wears",
+      "op": "parse_wearing",
+      "input": {
+        "answer": {
+          "slots": [],
+          "patches": [
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                0
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                1
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                2
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                3
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                4
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                5
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                6
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                7
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                8
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                9
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                10
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                11
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                12
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                13
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                14
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                15
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                16
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                17
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                18
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                19
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                20
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                21
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                22
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                23
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                24
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                25
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                26
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                27
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                28
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                29
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                30
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                31
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                32
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                33
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                34
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                35
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                36
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                37
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                38
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                39
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                40
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                41
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                42
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                43
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                44
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                45
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                46
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                47
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                48
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                49
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                50
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                51
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                52
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                53
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                0
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                1
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                2
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                3
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                4
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                5
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                6
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                7
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                8
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                9
+              ]
+            },
+            {
+              "item": "OneIconItem00001",
+              "cells": [
+                10
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": "malformed"
+      },
+      "tags": [
+        "negative",
+        "security"
+      ]
+    }
+  ]
+}

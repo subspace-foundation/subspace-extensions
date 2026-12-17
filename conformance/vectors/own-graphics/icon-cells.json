@@ -1,0 +1,80 @@
+{
+  "$schema": "../../schema/vectors.schema.json",
+  "spec": "own-graphics",
+  "spec_version": "0.1.0",
+  "description": "Laying single icons over the item icons sheet.",
+  "cases": [
+    {
+      "id": "icons-one-patch",
+      "description": "The page's example patch changes cells 12 and 13.",
+      "section": "choosing-what-draws",
+      "op": "icon_cells",
+      "input": {
+        "patches": [
+          {
+            "item": "OneIconItem00001",
+            "cells": [
+              12,
+              13
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "ok": {
+          "cells": {
+            "12": "OneIconItem00001",
+            "13": "OneIconItem00001"
+          }
+        }
+      }
+    },
+    {
+      "id": "icons-later-on-top",
+      "description": "Two patches holding cell 13: the later one draws it.",
+      "section": "choosing-what-draws",
+      "op": "icon_cells",
+      "input": {
+        "patches": [
+          {
+            "item": "OneIconItem00001",
+            "cells": [
+              12,
+              13
+            ]
+          },
+          {
+            "item": "OtherIconItem002",
+            "cells": [
+              13,
+              40
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "ok": {
+          "cells": {
+            "12": "OneIconItem00001",
+            "13": "OtherIconItem002",
+            "40": "OtherIconItem002"
+          }
+        }
+      }
+    },
+    {
+      "id": "icons-none",
+      "description": "No patches change no cells.",
+      "section": "choosing-what-draws",
+      "op": "icon_cells",
+      "input": {
+        "patches": []
+      },
+      "expect": {
+        "ok": {
+          "cells": {}
+        }
+      }
+    }
+  ]
+}

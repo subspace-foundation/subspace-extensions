@@ -1,0 +1,1684 @@
+"""Generates conformance/vectors/npc/*.json from the reference checker in npc_check.py.
+
+    python3 tools/gen_npc_vectors.py            # writes the files
+    python3 tools/gen_npc_vectors.py --check    # exits 1 if they are out of date
+
+Every name, place and number here is invented for the tests.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from npc_check import check_npc_pack  # noqa: E402
+from npc_run import run_npc  # noqa: E402
+from quest_run import run_quest  # noqa: E402
+from gen_quest_cases import build_quests  # noqa: E402
+
+REPO = Path(__file__).resolve().parents[1]
+OUT = REPO / "conformance" / "vectors" / "npc"
+SPEC_VERSION = "0.6.1"
+
+# ---------------------------------------------------------------- example packs
+
+VESPER = '''format = 1
+id = "vesper"
+name = "Vesper"
+title = "The Rift Warden"
+level = 20
+attitude = "hostile"
+faction = "rift"
+prominence = 4
+classic_hp_bounty = true
+hooks = "scripts/vesper.lua"
+look = { sheet = "sheets/vesper.png", sprite = "vesper", radius = 40 }
+
+[stats]
+hp = { setting = "WardenHp", default = 12000 }
+ship = 8
+freq = 9999
+radius = 40
+clip = false
+position_hz = 20
+armor = { bullet = 1.0, bomb = 0.6, shrapnel = 0.5, burst = 0.8, thor = 0.25 }
+
+[scale]
+hp_per_player = 0.6
+rate_per_player = 0.08
+max_players = 12
+min_players = 1
+
+[behaviour]
+initial = "dormant"
+aggro_radius = 0
+leash = { region = "rift" }
+states = [
+  { id = "dormant", kind = "hold", at = "rift_centre", face = "spin", spin_dps = 6 },
+  { id = "fight",   kind = "hold", at = "rift_centre" },
+  { id = "home",    kind = "return", speed = 300, heal = true },
+]
+on = [
+  { from = "dormant", when = "aggro", to = "fight" },
+  { from = "*",       when = "leash", to = "home" },
+  { from = "home",    when = "home_reached", to = "dormant" },
+]
+
+[encounter]
+trigger = "rift"
+lock = ["rift_gate"]
+exit_spawn = "rift_exit"
+reset_after = 10
+respawn = 600
+home = "rift_centre"
+announce = { engage = "The Rift Warden wakes!", reset = "The Warden returns to its watch.", defeat = "Vesper has fallen." }
+
+[enrage]
+soft_at = 360
+soft_rate = 1.5
+hard_at = 480
+hard_skill = "annihilate"
+
+[music]
+engage = "vesper-1"
+phase = ["vesper-1", "vesper-2", "vesper-3"]
+enrage = "vesper-enrage"
+victory = "vesper-win"
+
+[dialogue]
+barks = [
+  { when = "aggro",    lines = ["You wake the Warden."] },
+  { when = "phase 2",  lines = ["The shell cracks open."] },
+  { when = "phase 3",  lines = ["Vesper burns!"] },
+  { when = "hp < 0.1", lines = ["The Rift remembers."] },
+]
+
+[rewards]
+xp = 620
+loot = "vesper"
+
+[[part]]
+id = "vent"
+offset = [0, 30]
+radius = 14
+mult = 3.0
+active = false
+
+[[part]]
+id = "wing-l"
+offset = [-60, 0]
+radius = 18
+hp = 1500
+emitter = true
+ship = 7
+on_destroy = [ { do = "say", text = "A wing goes dark." } ]
+
+[[part]]
+id = "wing-r"
+offset = [60, 0]
+radius = 18
+hp = 1500
+emitter = true
+ship = 7
+on_destroy = [ { do = "say", text = "A wing goes dark." } ]
+
+[[emitter]]
+id = "north"
+ship = 7
+at = "rift_north_wall"
+
+[[phase]]
+id = "sentry"
+banner = "Phase I: Sentry"
+until_hp = 0.66
+move = { kind = "orbit", center = "rift_centre", radius = 320, speed = 90, dir = "cw" }
+skills = ["triple", "fan", "ring"]
+order = "cycle"
+gap_ms = 700
+background = ["wing-shots"]
+on_exit = [
+  { do = "shield", ms = 3000 },
+  { do = "move", kind = "to", to = "rift_centre", speed = 240 },
+]
+
+[[phase]]
+id = "lantern"
+banner = "Phase II: Lantern"
+until_hp = 0.33
+move = { kind = "hold", at = "rift_centre", face = "spin", spin_dps = 20 }
+skills = ["spiral-vent", "rain"]
+order = "cycle"
+gap_ms = 600
+background = ["wing-shots"]
+on_exit = [
+  { do = "shield", ms = 3000 },
+  { do = "restore", parts = ["wing-l", "wing-r"] },
+  { do = "summon", npc = "scrap-drone", count = 3, at = "rift_exit" },
+]
+
+[[phase]]
+id = "frenzy"
+banner = "Phase III: Frenzy"
+until_hp = 0.0
+move = { kind = "hold", at = "rift_centre", face = "target" }
+skills = ["dash", "shrapnel", "cross"]
+order = "random"
+gap_ms = 500
+on_enter = [ { do = "open", part = "vent" } ]
+
+[[skill]]
+id = "wing-shots"
+emitters = ["wing-l", "wing-r"]
+cooldown_ms = 2000
+steps = [
+  { at_ms = 0,   do = "telegraph", shape = "line", target = "random", size = 600, ms = 300, tell = "face" },
+  { at_ms = 300, do = "emit", pattern = "aimed", target = "random", weapon = "bullet" },
+]
+
+[[skill]]
+id = "triple"
+repeat = 3
+repeat_gap_ms = 400
+steps = [
+  { at_ms = 0,   do = "telegraph", shape = "line", target = "top_threat", size = 900, size2 = 24, ms = 500, tell = "face" },
+  { at_ms = 500, do = "emit", pattern = "aimed", target = "top_threat", lead = true, level = 2, shots = 3, every_ms = 150 },
+]
+
+[[skill]]
+id = "fan"
+steps = [
+  { at_ms = 0,   do = "telegraph", shape = "cone", target = "nearest", size = 700, size2 = 60, ms = 600, tell = "face" },
+  { at_ms = 600, do = "emit", pattern = "spread", target = "nearest", count = 7, arc_deg = 60, level = 2 },
+]
+
+[[skill]]
+id = "ring"
+steps = [
+  { at_ms = 0,   do = "telegraph", shape = "ring", size = 260, ms = 700 },
+  { at_ms = 700, do = "emit", pattern = "ring", weapon = "burst" },
+]
+
+[[skill]]
+id = "spiral-vent"
+steps = [
+  { at_ms = 0,    do = "telegraph", shape = "circle", size = 120, ms = 500 },
+  { at_ms = 500,  do = "emit", pattern = "spiral", arms = 2, start_deg = 0, step_deg = 18, every_ms = 80, shots = 62 },
+  { at_ms = 5500, do = "open", part = "vent" },
+  { at_ms = 5500, do = "telegraph", shape = "lane", angle_deg = 180, size = 400, size2 = 120, ms = 2000, safe = true },
+  { at_ms = 7500, do = "close", part = "vent" },
+]
+
+[[skill]]
+id = "rain"
+emitters = ["north"]
+steps = [
+  { at_ms = 0,   do = "telegraph", shape = "lane", at = "rift_north_wall", angle_deg = 180, size = 900, size2 = 600, ms = 800 },
+  { at_ms = 800, do = "emit", pattern = "rain", at = "rift_north_wall", columns = 12, gaps = 2, angle_deg = 180, every_ms = 250, shots = 8 },
+]
+
+[[skill]]
+id = "dash"
+steps = [
+  { at_ms = 0,    do = "telegraph", shape = "lane", target = "top_threat", size = 1100, size2 = 90, ms = 800, tell = "face" },
+  { at_ms = 800,  do = "move", kind = "dash", to = "telegraph", speed = 900, overshoot = 80 },
+  { at_ms = 800,  do = "emit", pattern = "mines", layout = "trail", count = 6, spacing = 160 },
+  { at_ms = 2400, do = "move", kind = "to", to = "rift_centre", speed = 300 },
+]
+
+[[skill]]
+id = "shrapnel"
+steps = [
+  { at_ms = 0,   do = "telegraph", shape = "circle", target = "random", size = 140, ms = 700, count = 3 },
+  { at_ms = 700, do = "emit", pattern = "bomb", target = "random", shots = 3, every_ms = 200, level = 3 },
+]
+
+[[skill]]
+id = "cross"
+steps = [
+  { at_ms = 0,   do = "telegraph", shape = "cone", angle_deg = 0, size = 800, size2 = 20, ms = 600, arms = 4 },
+  { at_ms = 600, do = "emit", pattern = "spiral", arms = 4, start_deg = 0, step_deg = 9, every_ms = 100, shots = 40, level = 2 },
+]
+
+[[skill]]
+id = "annihilate"
+unfair_ok = true
+steps = [
+  { at_ms = 0, do = "say", text = "The Rift collapses!", to = "banner" },
+  { at_ms = 0, do = "emit", pattern = "sweep", from_deg = 0, to_deg = 360, step_deg = 9, every_ms = 50, weapon = "thor" },
+  { at_ms = 0, do = "emit", pattern = "ring", weapon = "burst", every_ms = 1000, shots = 30 },
+]
+'''
+
+SCRAP_DRONE = '''format = 1
+id = "scrap-drone"
+name = "Scrap Drone"
+level = 4
+attitude = "hostile"
+faction = "rift"
+prominence = 0
+look = { sheet = "sheets/drone.png", sprite = "drone", radius = 12 }
+
+[stats]
+hp = 600
+ship = 7
+radius = 12
+speed = 220
+armor = { bullet = 1.0, bomb = 1.0 }
+
+[behaviour]
+initial = "wander"
+aggro_radius = 300
+social = { group = "drones", radius = 400 }
+leash = { radius = 1200 }
+states = [
+  { id = "wander", kind = "wander", region = "drone_field", speed = 120, pause_ms = 1500 },
+  { id = "fight",  kind = "chase",  keep = [160, 380], speed = 220 },
+  { id = "run",    kind = "flee",   to = "group", speed = 260 },
+  { id = "home",   kind = "return", speed = 300, heal = true },
+]
+on = [
+  { from = "wander", when = "aggro",        to = "fight" },
+  { from = "fight",  when = "hp < 0.2",     to = "run" },
+  { from = "run",    when = "hp >= 0.5",    to = "fight" },
+  { from = "fight",  when = "no_target",    to = "home" },
+  { from = "*",      when = "leash",        to = "home" },
+  { from = "home",   when = "home_reached", to = "wander" },
+]
+
+[[skill]]
+id = "burst"
+range = [0, 500]
+cooldown_ms = 2500
+weight = 3
+steps = [
+  { at_ms = 0,   do = "telegraph", shape = "line", target = "top_threat", size = 500, ms = 400, tell = "face" },
+  { at_ms = 400, do = "emit", pattern = "aimed", target = "top_threat", lead = true, shots = 3, every_ms = 120 },
+]
+
+[[skill]]
+id = "mine"
+range = [0, 250]
+cooldown_ms = 8000
+steps = [ { at_ms = 0, do = "emit", pattern = "mines", layout = "around", count = 1 } ]
+
+[rewards]
+xp = 35
+drops = [
+  { item = "drone-core", chance = 0.6 },
+  { credits = 5 },
+]
+'''
+
+RIFT_SENTINEL = '''format = 1
+id = "rift-sentinel"
+name = "Rift Sentinel"
+level = 9
+attitude = "hostile"
+elite = true
+prominence = 2
+look = { sheet = "sheets/sentinel.png", sprite = "sentinel", radius = 24 }
+
+[stats]
+hp = 4000
+ship = 7
+radius = 24
+speed = 160
+armor = { bullet = 0.8, bomb = 0.6 }
+
+[behaviour]
+initial = "guard"
+aggro_radius = 450
+leash = { radius = 900 }
+states = [
+  { id = "guard", kind = "guard", at = "rift_gate", radius = 120 },
+  { id = "fight", kind = "chase", keep = [220, 420], speed = 160 },
+  { id = "home",  kind = "return", speed = 260, heal = true },
+]
+on = [
+  { from = "guard", when = "aggro",        to = "fight" },
+  { from = "fight", when = "no_target",    to = "home" },
+  { from = "*",     when = "leash",        to = "home" },
+  { from = "home",  when = "home_reached", to = "guard" },
+]
+
+[[phase]]
+id = "steady"
+until_hp = 0.4
+skills = ["fan", "bomb"]
+
+[[phase]]
+id = "desperate"
+until_hp = 0.0
+skills = ["fan", "bomb", "ring"]
+on_enter = [ { do = "say", text = "Hold the gate!" } ]
+
+[[skill]]
+id = "fan"
+range = [0, 600]
+cooldown_ms = 3000
+steps = [
+  { at_ms = 0,   do = "telegraph", shape = "cone", target = "top_threat", size = 600, size2 = 40, ms = 500, tell = "face" },
+  { at_ms = 500, do = "emit", pattern = "spread", target = "top_threat", count = 5, arc_deg = 40, level = 2 },
+]
+
+[[skill]]
+id = "bomb"
+range = [200, 800]
+cooldown_ms = 5000
+steps = [
+  { at_ms = 0,   do = "telegraph", shape = "circle", target = "farthest", size = 120, ms = 700 },
+  { at_ms = 700, do = "emit", pattern = "bomb", target = "farthest", level = 2 },
+]
+
+[[skill]]
+id = "ring"
+cooldown_ms = 6000
+steps = [
+  { at_ms = 0,   do = "telegraph", shape = "ring", size = 200, ms = 600 },
+  { at_ms = 600, do = "emit", pattern = "ring", weapon = "burst" },
+]
+
+[dialogue]
+barks = [ { when = "player_near 600", lines = ["Turn back, little ship."], every_s = 30 } ]
+
+[rewards]
+xp = 140
+drops = [
+  { credits = 40, min_share = 0.1 },
+  { item = "rift-shard", chance = 0.1, min_share = 0.1 },
+]
+'''
+
+VESPER_LOOT = '''drops = [
+  { points = 500, split = "share" },
+  { credits = 150, min_share = 0.05 },
+  { item = "rift-shard",   chance = 0.35, min_share = 0.05 },
+  { item = "wardens-lens", chance = 0.05, min_share = 0.10 },
+]
+variants.generous = { chance_scale = 2.0, credits_scale = 1.5 }
+'''
+
+RIFT_SPAWNERS = '''[[spawner]]
+npc = "scrap-drone"
+region = "drone_field"
+group_size = 3
+max_alive = 9
+respawn_s = { setting = "DroneRespawn", default = 45 }
+'''
+
+RIFT_SETTINGS = [
+    {"key": "WardenHp", "type": "int", "default": 12000, "min": 2000, "max": 200000},
+    {"key": "DroneRespawn", "type": "int", "default": 45, "min": 5, "max": 600},
+]
+RIFT_REGIONS = ["drone_field", "rift", "rift_centre", "rift_exit", "rift_gate", "rift_north_wall"]
+
+RIFT_FILES = {
+    "server/npcs/vesper.npc.toml": VESPER,
+    "server/npcs/scrap-drone.npc.toml": SCRAP_DRONE,
+    "server/npcs/rift-sentinel.npc.toml": RIFT_SENTINEL,
+    "server/loot/vesper.toml": VESPER_LOOT,
+    "server/scripts/vesper.lua": "-- hooks\n",
+    "server/spawners.toml": RIFT_SPAWNERS,
+}
+
+ILSE = '''format = 1
+id = "ilse"
+name = "Quartermaster Ilse"
+level = 15
+attitude = "friendly"
+faction = "dock"
+prominence = 1
+marker = "offer"
+look = { sheet = "sheets/ilse.png", sprite = "ilse", radius = 18 }
+
+[stats]
+hp = 20000
+ship = 3
+invulnerable = true
+
+[behaviour]
+initial = "idle"
+states = [ { id = "idle", kind = "guard", at = "dock_office", radius = 40 } ]
+
+[dialogue]
+talk_range = 180
+greeting = "Pilot. The Rift is stirring again and my lantern barge won't sail alone."
+start = "root"
+barks = [ { when = "player_near 400", lines = ["Need supplies? Come talk."], every_s = 60 } ]
+
+[[dialogue.node]]
+id = "root"
+text = "$greeting"
+options = [
+  { text = "What's in the Rift?",   go = "rift" },
+  { text = "I'll run the lantern.", go = "offer", if = "level >= 5 and not quest:lantern-run = active", else_text = "[Lv 5+]" },
+  { text = "Show me your wares.",   do = "shop" },
+  { text = "Goodbye.",              do = "end" },
+]
+
+[[dialogue.node]]
+id = "rift"
+text = "A warden called Vesper. Old, angry, and it doesn't like visitors. Bring friends."
+options = [ { text = "Back.", go = "root" } ]
+
+[[dialogue.node]]
+id = "offer"
+text = "My lantern barge needs an escort to the Rift beacon. Raiders love it. Bring friends, $player."
+options = [
+  { text = "Cast off.", do = "start_quest", arg = "lantern-run", go = "thanks" },
+  { text = "Not now.", do = "end" },
+]
+
+[[dialogue.node]]
+id = "thanks"
+text = "She leaves the south slip now. Keep the raiders off her hull."
+options = [ { text = "On it.", do = "give_item", arg = "harbour-pass" } ]
+'''
+
+LANTERN_BARGE = '''format = 1
+id = "lantern-barge"
+name = "Lantern Barge"
+level = 10
+attitude = "friendly"
+faction = "dock"
+prominence = 2
+look = { sheet = "sheets/barge.png", sprite = "barge", radius = 28 }
+
+[stats]
+hp = 6000
+ship = 5
+speed = 70
+
+[behaviour]
+initial = "sail"
+states = [
+  { id = "sail", kind = "patrol", path = "$follow_path", speed = 70, loop = "once" },
+  { id = "hold", kind = "hold" },
+]
+on = [ { from = "sail", when = "signal barge_stop", to = "hold" } ]
+
+[dialogue]
+barks = [ { when = "hp < 0.5", lines = ["Hull breach! Keep them off me!"], every_s = 20 } ]
+'''
+
+RAIDER = '''format = 1
+id = "raider"
+name = "Raider"
+level = 6
+attitude = "hostile"
+prominence = 1
+
+[stats]
+hp = 900
+ship = 7
+speed = 200
+
+[behaviour]
+initial = "advance"
+aggro_radius = 250
+states = [
+  { id = "advance", kind = "escort", path = "$path", who = "$target", mode = "assault", defend_radius = 0 },
+  { id = "fight",   kind = "chase",  keep = [140, 320], speed = 220 },
+]
+on = [
+  { from = "advance", when = "aggro",     to = "fight" },
+  { from = "fight",   when = "no_target", to = "advance" },
+]
+
+[[skill]]
+id = "shots"
+range = [0, 450]
+cooldown_ms = 1500
+steps = [
+  { at_ms = 0,   do = "telegraph", shape = "line", target = "nearest", size = 450, ms = 300, tell = "face" },
+  { at_ms = 300, do = "emit", pattern = "aimed", target = "nearest", shots = 2, every_ms = 150 },
+]
+
+[rewards]
+xp = 50
+'''
+
+DOCK_PLACES = '''[circle]
+dock_office = { x = 8192, y = 8600, r = 160 }
+dock_slip = { x = 7900, y = 8900, r = 120 }
+halfway = { x = 6400, y = 7200, r = 260 }
+rift_beacon = { x = 4800, y = 5600, r = 200 }
+
+[rect]
+south_docks = { x = 7600, y = 8800, w = 900, h = 400 }
+
+[polygon]
+reef = [[6000, 7000], [6300, 7050], [6200, 7300]]
+
+[path]
+lantern_route = [[7900, 8900], [7400, 8400], [6900, 7800], [6400, 7200]]
+lantern_route_2 = [[6400, 7200], [5900, 6600], [5300, 6100], [4800, 5600]]
+
+[point]
+wp1 = [7400, 8400]
+wp3 = [5900, 6600]
+
+[gates]
+harbour_run = ["dock_slip", "halfway", "rift_beacon"]
+'''
+
+DOCK_REWARDS = '''titles = [
+  { id = "lanternkeeper", text = "Lanternkeeper" },
+]
+looks = [
+  { id = "dockside-livery", name = "Dockside Livery", sheet = "sheets/livery.png", ships = [1, 4] },
+]
+items = [
+  { id = "harbour-pass", name = "Harbour Pass", text = "Lets the dock patrol wave you through.", stack = 1 },
+]
+uses_banners = ["example.banners-dock"]
+'''
+
+DOCK_SPAWNERS = '''[[spawner]]
+npc = "raider"
+region = "south_docks"
+group_size = 2
+max_alive = 4
+respawn_s = 60
+params = { path = "lantern_route", target = "lantern-barge" }
+
+[[spawner]]
+npc = "lantern-barge"
+region = "dock_slip"
+max_alive = 1
+respawn_s = 0
+params = { follow_path = "lantern_route" }
+'''
+
+DOCK_FILES = {
+    "server/npcs/ilse.npc.toml": ILSE,
+    "server/npcs/lantern-barge.npc.toml": LANTERN_BARGE,
+    "server/npcs/raider.npc.toml": RAIDER,
+    "server/places.toml": DOCK_PLACES,
+    "server/rewards.toml": DOCK_REWARDS,
+    "server/spawners.toml": DOCK_SPAWNERS,
+}
+
+BEACON = '''format = 1
+id = "beacon"
+name = "Beacon"
+level = 10
+attitude = "friendly"
+prominence = 3
+look = { sheet = "sheets/beacon.png", sprite = "beacon", radius = 48 }
+
+[stats]
+hp = { setting = "BeaconHp", default = 5000 }
+ship = 8
+radius = 48
+speed = 0
+
+[behaviour]
+initial = "idle"
+states = [ { id = "idle", kind = "idle" } ]
+'''
+
+# ---------------------------------------------------------------- a small NPC to break
+
+MINI = '''format = 1
+id = "drone"
+name = "Test Drone"
+
+[stats]
+hp = 500
+ship = 3
+
+[behaviour]
+initial = "idle"
+states = [ { id = "idle", kind = "idle" } ]
+'''
+
+MINI_PATH = "server/npcs/drone.npc.toml"
+
+
+def mini(extra="", replace=None, top=""):
+    """MINI with lines replaced, top-level keys added before [stats], and tables added at the end."""
+    text = MINI
+    for a, b in (replace or {}).items():
+        assert a in text, a
+        text = text.replace(a, b)
+    if top:
+        text = text.replace("\n[stats]", "\n" + top + "\n[stats]")
+    return text + extra
+
+
+def hooked(text, **extra):
+    """The NPC with its hooks file in the pack."""
+    inp = one(text, **extra)
+    inp["files"]["server/scripts/drone.lua"] = "-- hooks\n"
+    return inp
+
+
+def one(text, **extra):
+    inp = {"files": {MINI_PATH: text}}
+    inp.update(extra)
+    return inp
+
+
+SKILL_FAIR = '''
+[[skill]]
+id = "zap"
+steps = [
+  { at_ms = 0,   do = "telegraph", shape = "line", target = "nearest", size = 400, ms = 400 },
+  { at_ms = 400, do = "emit", pattern = "aimed", target = "nearest" },
+]
+'''
+
+# ---------------------------------------------------------------- cases
+
+FILES = {}
+
+
+def case(file, cid, description, section, inp, codes=None, tags=None):
+    """codes: the problem codes the case is written to produce, in order (checked here)."""
+    res = check_npc_pack(inp)
+    got = [p["code"] for p in res["problems"]]
+    want = codes or []
+    assert got == want, f"{cid}: wanted {want}, got {got}: {res['problems']}"
+    c = {"id": cid, "description": description, "section": section, "op": "check_npc_pack",
+         "input": inp, "expect": {"ok": res}}
+    if tags:
+        c["tags"] = tags
+    FILES.setdefault(file, []).append(c)
+
+
+def neg(file, cid, description, section, inp, codes):
+    case(file, cid, description, section, inp, codes, ["negative"])
+
+
+def build():
+    # ---- the example packs
+    case("examples", "rift-pack-clean", "A boss with parts, emitters, phases, enrage and an encounter, an elite "
+         "guard with phases, and a swarm mob with a spawner: no problems.", "checking-a-pack",
+         {"files": RIFT_FILES, "settings": RIFT_SETTINGS, "regions": RIFT_REGIONS, "reserved_ships": [7, 8]})
+    case("examples", "dock-pack-clean", "A quest-giver with a dialogue tree, an escort target and a raider "
+         "filled in by spawner parameters, with places and rewards: no problems.", "checking-a-pack",
+         {"files": DOCK_FILES, "settings": []})
+    case("examples", "beacon-pack-clean", "An NPC whose health is a pack setting: no problems, and the standard "
+         "block gains its Prominence and Enabled keys.", "standard-settings",
+         {"files": {"server/npcs/beacon.npc.toml": BEACON},
+          "settings": [{"key": "BeaconHp", "type": "int", "default": 5000, "min": 500, "max": 50000}]})
+    case("examples", "empty-pack", "A pack with no NPC files is valid and gives the standard block alone.",
+         "standard-settings", {"files": {}, "settings": []})
+    case("examples", "other-files-ignored", "Files outside the paths the page defines are not checked.",
+         "pack-layout", {"files": {MINI_PATH: MINI, "server/npcs/notes.txt": "not toml [", "server/main.lua": "x"}})
+    case("examples", "rift-pack-no-map", "Without the map's regions, names that are not places are not checked.",
+         "place-references", {"files": RIFT_FILES, "settings": RIFT_SETTINGS})
+
+    # ---- each error code
+    E = "errors"
+    neg(E, "toml-syntax", "A file that is not TOML.", "problems",
+        one('format = 1\nid = "drone\n'), ["toml_syntax"])
+    neg(E, "missing-field", "stats.hp is required.", "stats",
+        one(mini(replace={"hp = 500\n": ""})), ["missing_field"])
+    neg(E, "missing-field-stats", "The [stats] table is required.", "the-npc-file",
+        one('format = 1\nid = "drone"\nname = "Test Drone"\n[behaviour]\ninitial = "idle"\n'
+            'states = [ { id = "idle", kind = "idle" } ]\n'), ["missing_field"])
+    neg(E, "wrong-type", "level must be a whole number.", "identity",
+        one(mini(top='level = "5"')), ["wrong_type"])
+    neg(E, "wrong-type-float-for-int", "A float is not a whole number.", "values",
+        one(mini(replace={"hp = 500": "hp = 500.0"})), ["wrong_type"])
+    neg(E, "out-of-range", "level above 99.", "identity",
+        one(mini(top="level = 120")), ["out_of_range"])
+    neg(E, "out-of-range-fraction", "A number range is written as the page gives it.", "scale",
+        one(mini(extra="\n[scale]\nrate_per_player = 1.5\n")), ["out_of_range"])
+    neg(E, "bad-length", "title longer than 32 bytes.", "identity",
+        one(mini(top='title = "The Warden of the Long Forgotten Rift"')), ["bad_length"])
+    neg(E, "too-many", "Seven dialogue options.", "dialogue",
+        one(mini(top='attitude = "friendly"', extra='\n[dialogue]\nstart = "a"\n[[dialogue.node]]\nid = "a"\n'
+                 'text = "Hello."\noptions = [' + ", ".join('{ text = "o", do = "end" }' for _ in range(7)) + "]\n")),
+        ["too_many"])
+    neg(E, "too-few", "A behaviour with no states.", "behaviour",
+        one(mini(replace={'states = [ { id = "idle", kind = "idle" } ]': "states = []"})), ["too_few"])
+    neg(E, "bad-id", "An id with capitals.", "values",
+        one(mini(replace={'id = "drone"': 'id = "Drone"'})), ["bad_id"])
+    neg(E, "bad-id-trailing-newline", "An id whose text ends in a newline is not an id.", "values",
+        one(mini(replace={'id = "drone"': 'id = "drone\\n"'})), ["bad_id"])
+    neg(E, "bad-value", "attitude must be one of its words.", "identity",
+        one(mini(top='attitude = "angry"')), ["bad_value"])
+    neg(E, "duplicate-id", "Two states with one id.", "behaviour",
+        one(mini(replace={'states = [ { id = "idle", kind = "idle" } ]':
+                          'states = [ { id = "idle", kind = "idle" }, { id = "idle", kind = "hold" } ]'})),
+        ["duplicate_id"])
+    neg(E, "unsupported-format", "format 2 is refused before anything else is read.", "the-npc-file",
+        one(mini(replace={"format = 1": "format = 2", 'name = "Test Drone"': "name = 7"})), ["unsupported_format"])
+    neg(E, "id-mismatch", "The id must match the file name.", "identity",
+        one(mini(replace={'id = "drone"': 'id = "other"'})), ["id_mismatch"])
+    neg(E, "bad-name", "A name with a space at the start.", "identity",
+        one(mini(replace={'name = "Test Drone"': 'name = " Test Drone"'})), ["bad_name"])
+    neg(E, "bad-name-too-long", "A name longer than the classic 20 characters.", "identity",
+        one(mini(replace={'name = "Test Drone"': 'name = "The Very Long Test Drone"'})), ["bad_name"])
+    neg(E, "bad-path", "hooks must be a .lua file under scripts/.", "identity",
+        one(mini(top='hooks = "drone.lua"')), ["bad_path"])
+    neg(E, "bad-path-component-trailing-newline", "A directory name ends in a newline.", "identity",
+        one(mini(top='hooks = "scripts/sub\\n/drone.lua"')), ["bad_path"])
+    neg(E, "bad-pack-id-trailing-newline", "A banner pack id ends in a newline.", "pack-rewards",
+        {"files": {"server/rewards.toml": 'uses_banners = ["example.dock\\n"]\n'}}, ["bad_pack_id"])
+    neg(E, "bad-param-key-trailing-newline", "A spawner parameter key ends in a newline.", "spawners",
+        {"files": {"server/npcs/drone.npc.toml": mini(),
+                   "server/spawners.toml": '[[spawner]]\nnpc = "drone"\nregion = "yard"\n'
+                                           'params = { "path\\n" = "lane" }\n'}}, ["bad_param"])
+    neg(E, "bad-fn-trailing-newline", "A script function name ends in a newline.", "script-extension-points",
+        hooked(mini(top='hooks = "scripts/drone.lua"',
+                    replace={'{ id = "idle", kind = "idle" }':
+                             '{ id = "idle", kind = "script", fn = "think\\n" }'})), ["bad_fn"])
+    neg(E, "bad-pack-id", "A banner pack id with a space.", "pack-rewards",
+        {"files": {"server/rewards.toml": 'uses_banners = ["Bad Pack"]\n'}}, ["bad_pack_id"])
+    neg(E, "bad-param", "A parameter name with capitals.", "spawn-parameters",
+        one(mini(replace={'{ id = "idle", kind = "idle" }': '{ id = "idle", kind = "patrol", path = "$Route" }'})),
+        ["bad_param"])
+    neg(E, "bad-param-trailing-newline", "A parameter whose name ends in a newline is not a parameter.",
+        "spawn-parameters",
+        one(mini(replace={'{ id = "idle", kind = "idle" }':
+                          '{ id = "idle", kind = "patrol", path = "$route\\n" }'})),
+        ["bad_param"])
+    neg(E, "bad-fn", "A script function name that starts with a digit.", "script-extension-points",
+        hooked(mini(top='hooks = "scripts/drone.lua"',
+                    replace={'{ id = "idle", kind = "idle" }': '{ id = "idle", kind = "script", fn = "1think" }'})),
+        ["bad_fn"])
+    neg(E, "conflict", "rewards may name a loot table or list drops, not both.", "rewards",
+        {"files": {MINI_PATH: mini(extra='\n[rewards]\nloot = "drone"\ndrops = [ { credits = 5 } ]\n'),
+                   "server/loot/drone.toml": "drops = [ { credits = 5 } ]\n"}}, ["conflict"])
+    neg(E, "conflict-drop-kinds", "A drop gives one kind of thing.", "loot-tables",
+        {"files": {"server/loot/drone.toml": 'drops = [ { credits = 5, item = "scrap" } ]\n'}}, ["conflict"])
+    neg(E, "needs-one", "A leash needs a region or a radius.", "behaviour",
+        one(mini(replace={'initial = "idle"': 'initial = "idle"\nleash = {}'})), ["needs_one"])
+    neg(E, "needs-one-drop", "A drop with nothing to give.", "loot-tables",
+        {"files": {"server/loot/drone.toml": "drops = [ { chance = 0.5 } ]\n"}}, ["needs_one"])
+    neg(E, "min-over-max", "chase keep with its low value above its high value.", "behaviours",
+        one(mini(replace={'{ id = "idle", kind = "idle" }': '{ id = "idle", kind = "chase", keep = [400, 100] }'})),
+        ["min_over_max"])
+    neg(E, "min-over-max-scale", "min_players above max_players.", "scale",
+        one(mini(extra="\n[scale]\nmin_players = 8\nmax_players = 4\n")), ["min_over_max"])
+    neg(E, "not-below-enrage", "enrage.soft_at must come before hard_at.", "enrage",
+        one(mini(extra="\n[enrage]\nsoft_at = 300\nhard_at = 300\n")), ["not_below"])
+    neg(E, "not-below-phase", "Each phase's until_hp is below the one before it.", "phases",
+        one(mini(extra='\n[[phase]]\nid = "a"\nuntil_hp = 0.5\n[[phase]]\nid = "b"\nuntil_hp = 0.6\n')),
+        ["not_below"])
+    neg(E, "unknown-ref", "initial names a state that does not exist.", "behaviour",
+        one(mini(replace={'initial = "idle"': 'initial = "sleep"'})), ["unknown_ref"])
+    neg(E, "unknown-ref-npc", "A summon names an NPC the pack lacks.", "steps",
+        one(mini(extra='\n[[phase]]\nid = "a"\non_enter = [ { do = "summon", npc = "ghost" } ]\n')), ["unknown_ref"])
+    neg(E, "unknown-ref-loot", "rewards.loot names a table the pack lacks.", "rewards",
+        one(mini(extra='\n[rewards]\nloot = "missing"\n')), ["unknown_ref"])
+    neg(E, "not-emitter", "A skill's emitters names a part that is not an emitter.", "parts-and-emitters",
+        one(mini(extra='\n[[part]]\nid = "nose"\nradius = 8\n\n[[skill]]\nid = "s"\nemitters = ["nose"]\n'
+                 'steps = [ { do = "emit", pattern = "ring" } ]\n')), ["not_emitter"])
+    neg(E, "too-many-emitters", "More than 7 emitters, counting emitting parts.", "parts-and-emitters",
+        one(mini(extra="".join(f'\n[[part]]\nid = "p{i}"\nradius = 8\nemitter = true\n' for i in range(4))
+                 + "".join(f'\n[[emitter]]\nid = "e{i}"\nship = 2\nat = [100, 100]\n' for i in range(4)))),
+        ["too_many"])
+    neg(E, "missing-file", "hooks names a file the pack lacks.", "identity",
+        one(mini(top='hooks = "scripts/drone.lua"')), ["missing_file"])
+    neg(E, "bad-condition", "A skill condition that does not parse.", "conditions",
+        one(mini(extra=SKILL_FAIR.replace('id = "zap"', 'id = "zap"\nwhen = "hp >> 0.2"'))), ["bad_condition"])
+    neg(E, "bad-condition-context", "A dialogue condition may not test the NPC's health.", "conditions",
+        one(mini(top='attitude = "friendly"', extra='\n[dialogue]\nstart = "a"\n[[dialogue.node]]\nid = "a"\n'
+                 'text = "Hello."\noptions = [ { text = "Bye.", do = "end", if = "hp < 0.5" } ]\n')),
+        ["bad_condition"])
+    neg(E, "bad-condition-quest-state", "A quest state must be none, active, done or failed.", "conditions",
+        one(mini(top='attitude = "friendly"', extra='\n[dialogue]\nstart = "a"\n[[dialogue.node]]\nid = "a"\n'
+                 'text = "Hello."\noptions = [ { text = "Bye.", do = "end", if = "quest:run = started" } ]\n')),
+        ["bad_condition"])
+    neg(E, "bad-condition-too-deep", "A skill condition nested more than 64 levels deep in ( and not.",
+        "conditions",
+        one(mini(extra=SKILL_FAIR.replace('id = "zap"', 'id = "zap"\nwhen = "' + "("*65 + "shielded" + ")"*65 +
+                                    '"'))),
+        ["bad_condition"])
+    neg(E, "bad-condition-too-many-not", "Sixty-five nots is deeper than 64 levels.", "conditions",
+        one(mini(extra=SKILL_FAIR.replace('id = "zap"', 'id = "zap"\nwhen = "' + "not "*65 + "shielded" + '"'))),
+        ["bad_condition"])
+    neg(E, "bad-event", "hp in an event is a fraction from 0 to 1.", "events",
+        one(mini(replace={'states = [ { id = "idle", kind = "idle" } ]':
+                          'states = [ { id = "idle", kind = "idle" } ]\non = [ { from = "idle", when = "hp < 2", '
+                          'to = "idle" } ]'})), ["bad_event"])
+    neg(E, "bad-event-phase", "phase n is 1 to 8.", "events",
+        one(mini(extra='\n[dialogue]\nbarks = [ { when = "phase 9", lines = ["Nine."] } ]\n')), ["bad_event"])
+    neg(E, "place-kind", "wander's region names a path place.", "place-references",
+        {"files": {MINI_PATH: mini(replace={'{ id = "idle", kind = "idle" }':
+                                            '{ id = "idle", kind = "wander", region = "route" }'}),
+                   "server/places.toml": "[path]\nroute = [[100, 100], [200, 200]]\n"}}, ["place_kind"])
+    neg(E, "place-kind-region-as-path", "A map region is not a path.", "place-references",
+        one(mini(replace={'{ id = "idle", kind = "idle" }': '{ id = "idle", kind = "patrol", path = "yard" }'}),
+            regions=["yard"]), ["place_kind"])
+    neg(E, "setting-type", "A number may refer only to an int or number setting.", "setting-references",
+        one(mini(replace={"hp = 500": 'hp = { setting = "Mode", default = 500 }'}),
+            settings=[{"key": "Mode", "type": "choice", "default": "a", "choices": ["a", "b"]}]), ["setting_type"])
+    neg(E, "setting-type-number-for-int", "A whole-number field may not refer to a number setting.",
+        "setting-references",
+        one(mini(replace={"hp = 500": 'hp = { setting = "Hp", default = 500 }'}),
+            settings=[{"key": "Hp", "type": "number", "default": 500}]), ["setting_type"])
+    neg(E, "setting-type-place", "An area may refer only to a region setting.", "setting-references",
+        one(mini(replace={'{ id = "idle", kind = "idle" }':
+                          '{ id = "idle", kind = "wander", region = { setting = "Route" } }'}),
+            settings=[{"key": "Route", "type": "path"}]), ["setting_type"])
+    neg(E, "setting-reference-default-range", "A reference's default must fit the field.", "setting-references",
+        one(mini(replace={"hp = 500": 'hp = { setting = "Hp", default = 0 }'}),
+            settings=[{"key": "Hp", "type": "int", "default": 500}]), ["out_of_range"])
+    neg(E, "setting-reference-no-default", "A number's reference needs a default.", "setting-references",
+        one(mini(replace={"hp = 500": 'hp = { setting = "Hp" }'}),
+            settings=[{"key": "Hp", "type": "int", "default": 500}]), ["missing_field"])
+    neg(E, "setting-clash", "A pack setting may not take a standard setting's name, in any case.",
+        "standard-settings",
+        {"files": {MINI_PATH: MINI}, "settings": [{"key": "difficulty", "type": "int", "default": 1}]},
+        ["setting_clash"])
+    neg(E, "needs-hooks", "A script condition in an NPC without hooks.", "script-extension-points",
+        one(mini(extra=SKILL_FAIR.replace('id = "zap"', 'id = "zap"\nwhen = "script:ready"'))), ["needs_hooks"])
+    neg(E, "bad-weapon", "The mines pattern lays mines only.", "emit-patterns",
+        one(mini(extra='\n[[skill]]\nid = "m"\nsteps = [ { do = "emit", pattern = "mines", weapon = "bullet" } ]\n')),
+        ["bad_weapon"])
+    neg(E, "missing-param", "A spawner that leaves out the NPC's parameter.", "spawners",
+        {"files": {"server/npcs/raider.npc.toml": RAIDER,
+                   "server/spawners.toml": '[[spawner]]\nnpc = "raider"\nregion = "yard"\n'
+                                           'params = { path = "lane" }\n'}}, ["missing_param"])
+    neg(E, "phase-no-end", "Only the last phase may lack an end.", "phases",
+        one(mini(extra='\n[[phase]]\nid = "a"\n[[phase]]\nid = "b"\n')), ["phase_no_end"])
+    neg(E, "telegraph-cone-needs-size2", "A cone's size2 is its arc and is required.", "steps",
+        one(mini(extra='\n[[skill]]\nid = "c"\nsteps = [ { do = "telegraph", shape = "cone", size = 300, ms = 400 } ]\n')),
+        ["missing_field"])
+    neg(E, "rain-gaps", "rain needs fewer gaps than columns.", "emit-patterns",
+        one(mini(extra='\n[[skill]]\nid = "r"\nsteps = [ { do = "emit", pattern = "rain", at = [800, 800], '
+                 'columns = 4, gaps = 4 } ]\n'.replace("[800, 800]", '"yard"')), regions=["yard"]),
+        ["out_of_range"])
+    neg(E, "places-duplicate", "A name used in two kinds of place.", "places",
+        {"files": {"server/places.toml": "[circle]\nyard = { x = 10, y = 10, r = 5 }\n[point]\nyard = [1, 1]\n"}},
+        ["duplicate_id"])
+    neg(E, "places-gate-point", "A gate list names areas, not points.", "places",
+        {"files": {"server/places.toml": '[point]\np = [1, 1]\n[circle]\nc = { x = 10, y = 10, r = 5 }\n'
+                                         '[gates]\nrun = ["c", "p"]\n'}}, ["place_kind"])
+    neg(E, "error-stops-file", "A file reports its first error only, and its warnings are dropped; other "
+        "files are still checked.", "order",
+        {"files": {MINI_PATH: mini(top='colour = "red"\nlevel = 0'),
+                   "server/npcs/other.npc.toml": mini(replace={'id = "drone"': 'id = "other"'}, top='colour = "red"')}},
+        ["out_of_range", "unknown_key"])
+
+    # ---- warnings
+    W = "warnings"
+    case(W, "unknown-key", "A key the format does not define is a warning, so later formats can add keys.",
+         "warnings", one(mini(top='colour = "red"')), ["unknown_key"])
+    case(W, "unknown-setting", "A reference to a setting the pack does not declare uses its default.",
+         "setting-references", one(mini(replace={"hp = 500": 'hp = { setting = "DroneHp", default = 500 }'})),
+         ["unknown_setting"])
+    case(W, "unknown-place", "With the map's regions given, a name that is neither a place nor a region.",
+         "place-references", one(mini(replace={'{ id = "idle", kind = "idle" }':
+                                               '{ id = "idle", kind = "guard", at = "nowhere" }'}), regions=["yard"]),
+         ["unknown_place"])
+    case(W, "unknown-item", "A drop of an item that rewards.toml does not list.", "loot-tables",
+         {"files": {"server/rewards.toml": 'items = [ { id = "scrap", name = "Scrap" } ]\n',
+                    "server/loot/drone.toml": 'drops = [ { item = "gear" } ]\n'}}, ["unknown_item"])
+    case(W, "unknown-token", "A text token that is not one of the four.", "text-tokens",
+         one(mini(top='attitude = "friendly"', extra='\n[dialogue]\ngreeting = "Hello, $pilot."\n')),
+         ["unknown_token"])
+    case(W, "unfair-skill", "An aimed emit at 0 ms with no telegraph.", "warnings",
+         one(mini(extra='\n[[skill]]\nid = "s"\nsteps = [ { do = "emit", pattern = "aimed", target = "nearest" } ]\n')),
+         ["unfair_skill"])
+    case(W, "unfair-ok", "unfair_ok turns the fairness warning off.", "warnings",
+         one(mini(extra='\n[[skill]]\nid = "s"\nunfair_ok = true\n'
+                  'steps = [ { do = "emit", pattern = "aimed", target = "nearest" } ]\n')))
+    case(W, "late-aimed-emit-is-fair", "An aimed emit 300 ms or more into the skill needs no telegraph.",
+         "warnings",
+         one(mini(extra='\n[[skill]]\nid = "s"\nsteps = [ { at_ms = 300, do = "emit", pattern = "aimed", '
+                  'target = "nearest" } ]\n')))
+    case(W, "emit-budget", "A skill that can fire 80 projectiles in one second.", "warnings",
+         one(mini(extra='\n[[skill]]\nid = "s"\nsteps = [ { do = "emit", pattern = "spread", count = 40, '
+                  'arc_deg = 360, shots = 2, every_ms = 100 } ]\n')), ["emit_budget"])
+    case(W, "emit-budget-sweep", "A sweep's shots come from its angles: 0 to 720 by 1 every 10 ms.", "warnings",
+         one(mini(extra='\n[[skill]]\nid = "s"\nsteps = [ { do = "emit", pattern = "sweep", from_deg = 0, '
+                  'to_deg = 720, step_deg = 1, every_ms = 10 } ]\n')), ["emit_budget"])
+    case(W, "emit-budget-repeat", "Repeats count: 2 × 31 projectiles 100 ms apart.", "warnings",
+         one(mini(extra='\n[[skill]]\nid = "s"\nrepeat = 2\nrepeat_gap_ms = 100\n'
+                  'steps = [ { do = "emit", pattern = "spread", count = 31, arc_deg = 90 } ]\n')), ["emit_budget"])
+    case(W, "emit-budget-input", "The NPC budget is an input.", "warnings",
+         one(mini(extra='\n[[skill]]\nid = "s"\nsteps = [ { do = "emit", pattern = "spread", count = 31, '
+                  'arc_deg = 90 } ]\n'), npc_emit_budget=30), ["emit_budget"])
+    case(W, "ship-not-reserved", "An NPC flying a ship type the arena does not reserve.", "warnings",
+         one(MINI, reserved_ships=[7, 8]), ["ship_not_reserved"])
+    case(W, "hostile-talk", "A hostile NPC with dialogue nodes.", "dialogue",
+         one(mini(extra='\n[dialogue]\nstart = "a"\n[[dialogue.node]]\nid = "a"\ntext = "Hello."\n')),
+         ["hostile_talk"])
+    case(W, "stat-item", "An item that is not cosmetic.", "pack-rewards",
+         {"files": {"server/rewards.toml": 'items = [ { id = "booster", name = "Booster", cosmetic = false } ]\n'}},
+         ["stat_item"])
+    case(W, "warnings-in-order", "Warnings come in the order the checks find them: the walk, then references, "
+         "then the file's own checks.", "order",
+         one(mini(top='colour = "red"', replace={"hp = 500": 'hp = { setting = "DroneHp", default = 500 }'},
+                  extra='\n[[skill]]\nid = "s"\nsteps = [ { do = "emit", pattern = "aimed", target = "nearest" } ]\n'),
+             reserved_ships=[7]),
+         ["unknown_key", "unknown_setting", "ship_not_reserved", "unfair_skill"])
+
+    # ---- values that check clean
+    V = "values"
+    case(V, "conditions-player", "A dialogue condition with parentheses, not, items, standing, flags and titles.",
+         "conditions",
+         one(mini(top='attitude = "friendly"', extra='\n[dialogue]\nstart = "a"\n[[dialogue.node]]\nid = "a"\n'
+                  'text = "Hello, $name."\noptions = [ { text = "Bye.", do = "end", if = "(level >= 10 or '
+                  'items:scrap >= 3) and not flag:met and standing:dock > -5 and title:pilot != 0 or world:storm" } ]\n'
+                  .replace(" and title:pilot != 0", " and title:pilot"))))
+    case(V, "conditions-npc", "A skill condition on health, phase, players and a part.", "conditions",
+         one(mini(extra='\n[[part]]\nid = "core"\nradius = 10\n' +
+                  SKILL_FAIR.replace('id = "zap"', 'id = "zap"\nwhen = "hp <= 0.5 and phase = 2 and players > 3 and '
+                                     'part:core and not shielded"'))))
+    case(V, "condition-depth-64", "A skill condition nested exactly 64 levels deep is allowed.", "conditions",
+         one(mini(extra=SKILL_FAIR.replace('id = "zap"', 'id = "zap"\nwhen = "' + "("*64 + "shielded" + ")"*64 +
+                                     '"'))))
+    case(V, "events-all", "Every event form.", "events",
+         one(mini(replace={'states = [ { id = "idle", kind = "idle" } ]':
+                           'states = [ { id = "idle", kind = "idle" } ]\non = [' + ", ".join(
+                               f'{{ from = "*", when = "{w}", to = "idle" }}' for w in [
+                                   "aggro", "attacked", "no_target", "leash", "home_reached", "ally_attacked",
+                                   "hp < 0.5", "hp >= 0.5", "player_near 300", "player_far 900", "timer 5000",
+                                   "phase 2", "signal wake_up"]) + "]"})))
+    case(V, "setting-reference-int", "A whole number refers to an int setting; the summary lists it.",
+         "setting-references",
+         one(mini(replace={"hp = 500": 'hp = { setting = "DroneHp", default = 500 }'}),
+             settings=[{"key": "DroneHp", "type": "int", "default": 800, "min": 100, "max": 5000}]))
+    case(V, "setting-reference-case", "A reference matches the setting's key without regard to case.",
+         "setting-references",
+         one(mini(replace={"hp = 500": 'hp = { setting = "dronehp", default = 500 }'}),
+             settings=[{"key": "DroneHp", "type": "int", "default": 800}]))
+    case(V, "setting-reference-places", "Areas, points and paths refer to region, point and path settings.",
+         "setting-references",
+         one(mini(replace={'states = [ { id = "idle", kind = "idle" } ]':
+                           'states = [ { id = "idle", kind = "wander", region = { setting = "Field" } },\n'
+                           '  { id = "post", kind = "guard", at = { setting = "Post" } },\n'
+                           '  { id = "walk", kind = "patrol", path = { setting = "Route" } } ]'}),
+             settings=[{"key": "Field", "type": "region"}, {"key": "Post", "type": "point"},
+                       {"key": "Route", "type": "path"}]))
+    case(V, "spawn-parameters", "Parameters in several fields are listed once each, in order.", "spawn-parameters",
+         one(mini(replace={'states = [ { id = "idle", kind = "idle" } ]':
+                           'states = [ { id = "idle", kind = "escort", who = "$charge", path = "$route" },\n'
+                           '  { id = "go", kind = "patrol", path = "$route" } ]'})))
+    case(V, "places-all-kinds", "Every kind of place, used by fields that accept it.", "places",
+         {"files": {"server/places.toml": DOCK_PLACES,
+                    MINI_PATH: mini(replace={'states = [ { id = "idle", kind = "idle" } ]':
+                                             'states = [ { id = "idle", kind = "wander", region = "reef" },\n'
+                                             '  { id = "a", kind = "guard", at = "wp1" },\n'
+                                             '  { id = "b", kind = "guard", at = "south_docks" },\n'
+                                             '  { id = "c", kind = "patrol", path = "lantern_route_2" },\n'
+                                             '  { id = "d", kind = "orbit", center = [4000, 4000], radius = 100 } ]'})}})
+    case(V, "inline-path", "A path written as points.", "place-references",
+         one(mini(replace={'{ id = "idle", kind = "idle" }':
+                           '{ id = "idle", kind = "patrol", path = [[100, 100], [400, 100], [400, 400]], '
+                           'loop = "pingpong", wait_ms = 500 }'})))
+    case(V, "loot-file", "A loot table with every kind of drop and a generous variant.", "loot-tables",
+         {"files": {"server/loot/drone.toml": VESPER_LOOT + '\n',
+                    MINI_PATH: mini(extra='\n[rewards]\nxp = 40\nloot = "drone"\n')}})
+    case(V, "pack-rewards", "Titles, looks, items and banner packs.", "pack-rewards",
+         {"files": {"server/rewards.toml": DOCK_REWARDS}})
+    case(V, "steps-all", "Every step kind.", "steps",
+         hooked(mini(top='hooks = "scripts/drone.lua"', extra='''
+[[part]]
+id = "shell"
+radius = 20
+hp = 300
+
+[[skill]]
+id = "all"
+steps = [
+  { at_ms = 0,    do = "telegraph", shape = "ring", size = 300, size2 = 100, ms = 500, hold_ms = 200 },
+  { at_ms = 500,  do = "emit", pattern = "ring", count = 12 },
+  { at_ms = 600,  do = "move", kind = "warp", to = "home" },
+  { at_ms = 700,  do = "close", part = "shell" },
+  { at_ms = 800,  do = "open", part = "shell" },
+  { at_ms = 900,  do = "shield", ms = 1000 },
+  { at_ms = 1900, do = "unshield" },
+  { at_ms = 2000, do = "bricks", at = [[100, 100], [300, 100]], ms = 5000 },
+  { at_ms = 2100, do = "summon", npc = "drone", count = 2, at = [500, 500] },
+  { at_ms = 2200, do = "say", text = "Again!", to = "arena" },
+  { at_ms = 2300, do = "signal", name = "wave_two" },
+  { at_ms = 2400, do = "heal", fraction = 0.1 },
+  { at_ms = 2500, do = "restore", parts = ["shell"] },
+  { at_ms = 2600, do = "script", fn = "on_tick" },
+  { at_ms = 2700, do = "emit", pattern = "script:fan_out" },
+]
+''')))
+    case(V, "patterns-all", "Every built-in pattern with its fields.", "emit-patterns",
+         one(mini(extra='''
+[[skill]]
+id = "all"
+unfair_ok = true
+steps = [
+  { do = "emit", pattern = "aimed", target = "top_threat", lead = true, bounce = 2 },
+  { do = "emit", pattern = "spread", angle_deg = 90, count = 5, arc_deg = 45, weapon = "bomb", level = 2 },
+  { do = "emit", pattern = "ring", count = 16, inherit_velocity = true },
+  { do = "emit", pattern = "spiral", arms = 3, start_deg = 10, step_deg = -12, shots = 5, every_ms = 50 },
+  { do = "emit", pattern = "sweep", from_deg = 90, to_deg = -90, step_deg = 30, every_ms = 40 },
+  { do = "emit", pattern = "rain", at = [2000, 2000], columns = 6, gaps = 1 },
+  { do = "emit", pattern = "mines", count = 4, layout = "at", spacing = 64 },
+  { do = "emit", pattern = "bomb", target = "farthest", shrapnel = 8 },
+  { do = "emit", pattern = "thor", angle_deg = 270 },
+  { do = "emit", pattern = "repel" },
+]
+'''.replace('at = [2000, 2000]', 'at = "yard"')), regions=["yard"]))
+    case(V, "moves-all", "Every move kind, in skill steps and phase moves.", "moves",
+         one(mini(extra='''
+[[skill]]
+id = "m"
+steps = [
+  { do = "move", kind = "to", to = [300, 300], speed = 400 },
+  { do = "move", kind = "dash", to = "target", speed = 900, overshoot = 40 },
+  { do = "move", kind = "warp", to = [900, 900] },
+  { do = "move", kind = "orbit", center = [600, 600], radius = 200, dir = "ccw" },
+  { do = "move", kind = "hold", face = "spin", spin_dps = 90 },
+  { do = "move", kind = "path", path = [[0, 0], [100, 100]] },
+]
+
+[[phase]]
+id = "p1"
+until_ms = 30000
+move = { kind = "orbit", center = [500, 500], radius = 150 }
+skills = ["m"]
+
+[[phase]]
+id = "p2"
+''')))
+    case(V, "behaviours-all", "Every behaviour kind.", "behaviours",
+         hooked(mini(top='hooks = "scripts/drone.lua"', replace={'states = [ { id = "idle", kind = "idle" } ]': '''states = [
+  { id = "idle", kind = "idle", face = "target" },
+  { id = "s1", kind = "patrol", path = [[0, 0], [50, 50]] },
+  { id = "s2", kind = "wander", region = "yard" },
+  { id = "s3", kind = "guard", at = [10, 10] },
+  { id = "s4", kind = "chase", target = "nearest" },
+  { id = "s5", kind = "flee", from = "nearest", to = [20, 20] },
+  { id = "s6", kind = "follow", who = "leader", offset = [-40, 0] },
+  { id = "s7", kind = "escort", who = "drone", defend_radius = 200 },
+  { id = "s8", kind = "hold", at = "yard" },
+  { id = "s9", kind = "orbit", center = "yard", radius = 80 },
+  { id = "s10", kind = "dash", to = "target", overshoot = 30 },
+  { id = "s11", kind = "warp", to = [5, 5] },
+  { id = "s12", kind = "return", heal = true },
+  { id = "s13", kind = "script", fn = "think" },
+]'''}), regions=["yard"]))
+
+# ---------------------------------------------------------------- run_npc
+
+def npc(nid, body, name=None, hostile=True, hp=1000, ship=3, speed=200, top=""):
+    """A small NPC file: identity, stats, and the rest as given."""
+    return (f'format = 1\nid = "{nid}"\nname = "{name or nid.title()}"\n'
+            f'attitude = "{"hostile" if hostile else "friendly"}"\n{top}\n'
+            f'[stats]\nhp = {hp}\nship = {ship}\nspeed = {speed}\n{body}')
+
+
+def pl(pid, x, y, **kw):
+    d = {"pid": pid, "name": f"Pilot{pid}", "track": [{"tick": 0, "x": x, "y": y}]}
+    d.update(kw)
+    return d
+
+
+YARD = {"yard": {"x": 1000, "y": 1000, "w": 1000, "h": 1000}, "post": {"x": 1400, "y": 1400, "w": 200, "h": 200}}
+
+
+def run_case(file, cid, description, section, inp, check=None):
+    out = run_npc(inp)
+    if check:
+        assert check(out), f"{cid}: check failed: {json.dumps(out)[:3000]}"
+    FILES.setdefault(file, []).append({"id": cid, "description": description, "section": section,
+                                       "op": "run_npc", "input": inp, "expect": {"ok": out}})
+
+
+def quest_run_case(file, cid, description, section, inp, check=None):
+    out = run_quest(inp)
+    if check:
+        assert check(out), f"{cid}: check failed: {json.dumps(out)[:4000]}"
+    FILES.setdefault(file, []).append({"id": cid, "description": description, "section": section,
+                                       "op": "run_quest", "input": inp, "expect": {"ok": out}})
+
+
+def evs(out, ev, **kw):
+    return [e for e in out["events"] if e["ev"] == ev and all(e.get(k) == v for k, v in kw.items())]
+
+
+def build_run():
+    B = "run-behaviours"
+    run_case(B, "patrol-loops", "A patrol along a path of points, waiting 500 ms at each, looping.", "behaviour-kinds", {
+        "files": {"server/npcs/walker.npc.toml": npc("walker", '[behaviour]\ninitial = "walk"\nstates = [ { id = "walk", '
+                  'kind = "patrol", path = [[1000, 1000], [1100, 1000]], speed = 100, wait_ms = 500 } ]\n')},
+        "spawns": [{"npc": "walker", "at": [1000, 1000]}], "ticks": 400, "sample_every": 50},
+        lambda o: o["npcs"][0]["x"] in range(1000, 1101))
+    run_case(B, "patrol-pingpong-once", "pingpong turns back at the ends; once stops at the last point.",
+             "behaviour-kinds", {
+        "files": {"server/npcs/a.npc.toml": npc("a", '[behaviour]\ninitial = "w"\nstates = [ { id = "w", kind = "patrol", '
+                  'path = [[0, 0], [200, 0], [400, 0]], speed = 200, loop = "pingpong" } ]\n'),
+                  "server/npcs/b.npc.toml": npc("b", '[behaviour]\ninitial = "w"\nstates = [ { id = "w", kind = "patrol", '
+                  'path = [[0, 100], [300, 100]], speed = 200, loop = "once" } ]\n')},
+        "spawns": [{"npc": "a", "at": [0, 0]}, {"npc": "b", "at": [0, 100]}], "ticks": 400, "sample_every": 100},
+        lambda o: o["npcs"][1]["x"] == 300)
+    run_case(B, "wander-in-region", "wander picks seeded points in its region and pauses between them.",
+             "behaviour-kinds", {
+        "files": {"server/npcs/drift.npc.toml": npc("drift", '[behaviour]\ninitial = "w"\nstates = [ { id = "w", '
+                  'kind = "wander", region = "yard", speed = 300, pause_ms = 1000 } ]\n')},
+        "regions": YARD, "seed": 11, "spawns": [{"npc": "drift", "at": [1500, 1500]}], "ticks": 600, "sample_every": 100})
+    run_case(B, "guard-and-chase", "A guard aggroes on a player inside its radius, chases to its band, and stops "
+             "chasing when the player dies: aggro, then no_target.", "transitions", {
+        "files": {"server/npcs/g.npc.toml": npc("g", '[behaviour]\ninitial = "guard"\naggro_radius = 400\nstates = [\n'
+                  '  { id = "guard", kind = "guard", at = "post", radius = 50 },\n'
+                  '  { id = "fight", kind = "chase", keep = [100, 200], speed = 300 },\n]\non = [\n'
+                  '  { from = "guard", when = "aggro", to = "fight" },\n  { from = "fight", when = "no_target", to = "guard" },\n]\n')},
+        "regions": YARD, "players": [pl(1, 1500, 1800)],
+        "script": [{"tick": 300, "do": "death", "pid": 1}],
+        "spawns": [{"npc": "g", "at": [1500, 1500]}], "ticks": 500, "sample_every": 100},
+        lambda o: [e["why"] for e in evs(o, "state")] == ["aggro", "no_target"])
+    run_case(B, "flee-on-low-hp", "hp < 0.25 sends it fleeing from the player who hurt it.", "transitions", {
+        "files": {"server/npcs/f.npc.toml": npc("f", '[behaviour]\ninitial = "fight"\nstates = [\n'
+                  '  { id = "fight", kind = "idle" },\n  { id = "run", kind = "flee", from = "top_threat", speed = 250 },\n]\n'
+                  'on = [ { from = "fight", when = "hp < 0.25", to = "run" } ]\n')},
+        "players": [pl(1, 1100, 1000)], "spawns": [{"npc": "f", "at": [1000, 1000]}],
+        "script": [{"tick": 10, "do": "hit", "pid": 1, "npc": 0, "damage": 500},
+                   {"tick": 20, "do": "hit", "pid": 1, "npc": 0, "damage": 300}],
+        "ticks": 200, "sample_every": 100},
+        lambda o: [e["why"] for e in evs(o, "state")] == ["hp < 0.25"] and o["npcs"][0]["x"] < 1000)
+    run_case(B, "follow-and-escort", "A follower keeps an offset from its leader; an escort flies its path, then "
+             "goes to its charge.", "behaviour-kinds", {
+        "files": {"server/npcs/lead.npc.toml": npc("lead", '[behaviour]\ninitial = "w"\nstates = [ { id = "w", '
+                  'kind = "patrol", path = [[0, 0], [600, 0]], speed = 200, loop = "once" } ]\n'),
+                  "server/npcs/wing.npc.toml": npc("wing", '[behaviour]\ninitial = "f"\nstates = [ { id = "f", '
+                  'kind = "follow", who = "leader", offset = [0, 50], speed = 300 } ]\n'),
+                  "server/npcs/guard.npc.toml": npc("guard", '[behaviour]\ninitial = "e"\nstates = [ { id = "e", '
+                  'kind = "escort", who = "$charge", path = [[0, 300], [100, 300]], speed = 200 } ]\n')},
+        "spawns": [{"npc": "lead", "at": [0, 0], "group": "g1"}, {"npc": "wing", "at": [0, 100], "group": "g1"},
+                   {"npc": "guard", "at": [0, 300], "params": {"charge": "lead"}}],
+        "ticks": 400, "sample_every": 100},
+        lambda o: o["npcs"][1]["x"] == 600 and o["npcs"][1]["y"] == 50)
+    run_case(B, "hold-orbit-dash-warp", "The movement behaviours: hold at a point, orbit, dash with overshoot, warp.",
+             "behaviour-kinds", {
+        "files": {"server/npcs/h.npc.toml": npc("h", '[behaviour]\ninitial = "s"\nstates = [ { id = "s", kind = "hold", '
+                  'at = [500, 500] } ]\n'),
+                  "server/npcs/o.npc.toml": npc("o", '[behaviour]\ninitial = "s"\nstates = [ { id = "s", kind = "orbit", '
+                  'center = [2000, 2000], radius = 200, speed = 300, dir = "ccw" } ]\n'),
+                  "server/npcs/d.npc.toml": npc("d", '[behaviour]\ninitial = "s"\nstates = [ { id = "s", kind = "dash", '
+                  'to = [3000, 3000], speed = 900, overshoot = 100 } ]\n'),
+                  "server/npcs/w.npc.toml": npc("w", '[behaviour]\ninitial = "s"\nstates = [ { id = "s", kind = "warp", '
+                  'to = [4000, 100] } ]\n')},
+        "spawns": [{"npc": "h", "at": [400, 500]}, {"npc": "o", "at": [2000, 1800]}, {"npc": "d", "at": [2900, 3000]},
+                   {"npc": "w", "at": [100, 100]}], "ticks": 300, "sample_every": 100},
+        lambda o: o["npcs"][0]["x"] == 500 and o["npcs"][2]["x"] == 3100 and o["npcs"][3]["x"] == 4000)
+    run_case(B, "leash-and-return", "Chased past its leash radius, it returns home ignoring players, heals to full, "
+             "and home_reached sends it back to its post.", "aggro-threat-and-leash", {
+        "files": {"server/npcs/l.npc.toml": npc("l", '[behaviour]\ninitial = "post"\naggro_radius = 300\n'
+                  'leash = { radius = 400 }\nstates = [\n  { id = "post", kind = "idle" },\n'
+                  '  { id = "fight", kind = "chase", keep = [0, 50], speed = 400 },\n'
+                  '  { id = "home", kind = "return", speed = 600, heal = true },\n]\non = [\n'
+                  '  { from = "post", when = "aggro", to = "fight" },\n  { from = "*", when = "leash", to = "home" },\n'
+                  '  { from = "home", when = "home_reached", to = "post" },\n]\n')},
+        "players": [{"pid": 1, "name": "Pilot1", "track": [{"tick": 0, "x": 1200, "y": 1000},
+                                                          {"tick": 300, "x": 2000, "y": 1000}]}],
+        "spawns": [{"npc": "l", "at": [1000, 1000]}],
+        "script": [{"tick": 50, "do": "hit", "pid": 1, "npc": 0, "damage": 300}], "ticks": 400, "sample_every": 100},
+        lambda o: [e["why"] for e in evs(o, "state")][:3] == ["aggro", "leash", "home_reached"])
+    run_case(B, "events-timer-signal-near", "timer, signal, player_near and player_far transitions.", "transitions", {
+        "files": {"server/npcs/t.npc.toml": npc("t", '[behaviour]\ninitial = "a"\nstates = [\n'
+                  '  { id = "a", kind = "idle" }, { id = "b", kind = "idle" }, { id = "c", kind = "idle" },\n'
+                  '  { id = "d", kind = "idle" }, { id = "e", kind = "idle" },\n]\non = [\n'
+                  '  { from = "a", when = "timer 500", to = "b" },\n  { from = "b", when = "signal go", to = "c" },\n'
+                  '  { from = "c", when = "player_near 300", to = "d" },\n  { from = "d", when = "player_far 300", to = "e" },\n]\n',
+                  hostile=False)},
+        "players": [{"pid": 1, "name": "Pilot1", "track": [{"tick": 0, "x": 2000, "y": 1000}, {"tick": 200, "x": 2000, "y": 1000},
+                                                          {"tick": 300, "x": 1100, "y": 1000}, {"tick": 400, "x": 1100, "y": 1000},
+                                                          {"tick": 500, "x": 2000, "y": 1000}]}],
+        "spawns": [{"npc": "t", "at": [1000, 1000]}], "script": [{"tick": 100, "do": "signal", "name": "go"}],
+        "ticks": 600},
+        lambda o: [e["why"] for e in evs(o, "state")] == ["timer 500", "signal go", "player_near 300", "player_far 300"])
+
+    C = "run-combat"
+    drone = ('[behaviour]\ninitial = "w"\naggro_radius = 300\nsocial = { group = "pack", radius = 500 }\n'
+             'states = [ { id = "w", kind = "idle" }, { id = "f", kind = "chase", keep = [0, 1000] } ]\n'
+             'on = [ { from = "w", when = "aggro", to = "f" } ]\n')
+    run_case(C, "threat-and-social", "Damage builds threat; the top target changes only after a 1 s hold; an attacked "
+             "drone pulls in its group (ally_attacked).", "aggro-threat-and-leash", {
+        "files": {"server/npcs/d1.npc.toml": npc("d1", drone), "server/npcs/d2.npc.toml": npc("d2", drone)},
+        "players": [pl(1, 1000, 1500), pl(2, 1100, 1500)],
+        "spawns": [{"npc": "d1", "at": [1000, 1000]}, {"npc": "d2", "at": [1300, 1000]}],
+        "script": [{"tick": 10, "do": "hit", "pid": 1, "npc": 0, "damage": 50},
+                   {"tick": 20, "do": "hit", "pid": 2, "npc": 0, "damage": 200},
+                   {"tick": 150, "do": "hit", "pid": 2, "npc": 0, "damage": 10}], "ticks": 200},
+        lambda o: evs(o, "target", npc=0) and evs(o, "aggro", npc=1))
+    skills2 = ('[behaviour]\ninitial = "f"\naggro_radius = 2000\nstates = [ { id = "f", kind = "idle" } ]\n'
+               '[[skill]]\nid = "big"\nweight = 3\ncooldown_ms = 3000\nunfair_ok = true\n'
+               'steps = [ { do = "emit", pattern = "aimed", target = "top_threat" } ]\n'
+               '[[skill]]\nid = "small"\nweight = 1\ncooldown_ms = 1000\nunfair_ok = true\n'
+               'steps = [ { do = "emit", pattern = "spread", target = "top_threat", count = 3, arc_deg = 30 } ]\n')
+    run_case(C, "skill-choice-cooldowns", "Ready skills are chosen by weight with the seed; a skill on cooldown is "
+             "not ready.", "skill-choice", {
+        "files": {"server/npcs/s.npc.toml": npc("s", skills2)}, "players": [pl(1, 1000, 1400)],
+        "spawns": [{"npc": "s", "at": [1000, 1000]}], "seed": 5, "ticks": 800},
+        lambda o: len(evs(o, "skill")) >= 8)
+    run_case(C, "skill-choice-other-seed", "The same fight with another seed chooses differently.", "skill-choice", {
+        "files": {"server/npcs/s.npc.toml": npc("s", skills2)}, "players": [pl(1, 1000, 1400)],
+        "spawns": [{"npc": "s", "at": [1000, 1000]}], "seed": 6, "ticks": 800})
+    pats = ('[behaviour]\ninitial = "f"\naggro_radius = 2000\nstates = [ { id = "f", kind = "idle" } ]\n'
+            '[[phase]]\nid = "all"\nskills = ["p"]\norder = "cycle"\n'
+            '[[skill]]\nid = "p"\nunfair_ok = true\ncooldown_ms = 60000\nsteps = [\n'
+            '  { at_ms = 0, do = "telegraph", shape = "cone", target = "top_threat", size = 500, size2 = 60, ms = 300, tell = "face" },\n'
+            '  { at_ms = 0, do = "telegraph", shape = "ring", size = 200, ms = 300, arms = 2 },\n'
+            '  { at_ms = 300, do = "emit", pattern = "aimed", target = "top_threat", lead = true },\n'
+            '  { at_ms = 300, do = "emit", pattern = "spread", target = "top_threat", count = 5, arc_deg = 40 },\n'
+            '  { at_ms = 300, do = "emit", pattern = "ring", count = 8 },\n'
+            '  { at_ms = 300, do = "emit", pattern = "ring", weapon = "burst" },\n'
+            '  { at_ms = 300, do = "emit", pattern = "spiral", arms = 2, step_deg = 18, shots = 3, every_ms = 100 },\n'
+            '  { at_ms = 300, do = "emit", pattern = "sweep", from_deg = 0, to_deg = 90, step_deg = 45, every_ms = 50 },\n'
+            '  { at_ms = 300, do = "emit", pattern = "rain", at = "yard", columns = 5, gaps = 2 },\n'
+            '  { at_ms = 300, do = "emit", pattern = "mines", count = 4, spacing = 100 },\n'
+            '  { at_ms = 300, do = "emit", pattern = "bomb", target = "farthest", shrapnel = 4 },\n'
+            '  { at_ms = 300, do = "emit", pattern = "thor", angle_deg = 90 },\n'
+            '  { at_ms = 300, do = "emit", pattern = "repel" },\n]\n')
+    run_case(C, "every-pattern", "Each pattern's directions, rounded to the 40 rotations, and positions.",
+             "emits-and-telegraphs", {
+        "files": {"server/npcs/p.npc.toml": npc("p", pats)}, "regions": YARD, "seed": 2,
+        "players": [pl(1, 1500, 1200), pl(2, 1000, 1900)], "spawns": [{"npc": "p", "at": [1500, 1500]}], "ticks": 60},
+        lambda o: len(evs(o, "emit")) == 15)
+    shield = ('[behaviour]\ninitial = "f"\nstates = [ { id = "f", kind = "idle" } ]\naggro_radius = 2000\n'
+              '[[part]]\nid = "core"\nradius = 10\nmult = 2.0\nactive = false\n'
+              '[[phase]]\nid = "one"\nuntil_hp = 0.5\non_exit = [ { do = "shield", ms = 1000 }, { at_ms = 0, do = "open", part = "core" } ]\n'
+              '[[phase]]\nid = "two"\ndamage_mult = 0.5\n')
+    run_case(C, "phase-under-shield", "At half health the phase ends: a shield blocks hits for 1 s, then the second "
+             "phase takes half damage and the opened weak point double.", "phases-and-enrage", {
+        "files": {"server/npcs/b.npc.toml": npc("b", shield, hp=1000)}, "players": [pl(1, 1000, 1200)],
+        "spawns": [{"npc": "b", "at": [1000, 1000]}],
+        "script": [{"tick": 10, "do": "hit", "pid": 1, "npc": 0, "part": "core", "damage": 100},
+                   {"tick": 20, "do": "hit", "pid": 1, "npc": 0, "damage": 500},
+                   {"tick": 40, "do": "hit", "pid": 1, "npc": 0, "damage": 100},
+                   {"tick": 150, "do": "hit", "pid": 1, "npc": 0, "damage": 100},
+                   {"tick": 160, "do": "hit", "pid": 1, "npc": 0, "part": "core", "damage": 100}], "ticks": 200},
+        lambda o: [e["amount"] for e in evs(o, "hit")] == [0, 500, 0, 50, 100])
+    enr = ('[behaviour]\ninitial = "f"\naggro_radius = 2000\nstates = [ { id = "f", kind = "idle" } ]\n'
+           '[enrage]\nsoft_at = 2\nsoft_rate = 2.0\nhard_at = 4\nhard_skill = "doom"\n'
+           '[[skill]]\nid = "tap"\ncooldown_ms = 1000\nunfair_ok = true\nsteps = [ { do = "emit", pattern = "aimed", target = "top_threat" } ]\n'
+           '[[skill]]\nid = "doom"\nunfair_ok = true\nsteps = [ { do = "emit", pattern = "ring", count = 4 }, { at_ms = 500, do = "say", text = "Doom." } ]\n')
+    run_case(C, "enrage", "Soft enrage at 2 s halves cooldowns; hard enrage at 4 s uses the hard skill only.",
+             "phases-and-enrage", {
+        "files": {"server/npcs/e.npc.toml": npc("e", enr)}, "players": [pl(1, 1000, 1300)],
+        "spawns": [{"npc": "e", "at": [1000, 1000]}], "ticks": 600},
+        lambda o: [e["stage"] for e in evs(o, "enrage")] == ["soft", "hard"])
+    sc = ('[scale]\nhp_per_player = 0.5\nmax_players = 3\n[behaviour]\ninitial = "f"\naggro_radius = 2000\n'
+          'states = [ { id = "f", kind = "idle" } ]\n')
+    run_case(C, "scaling-and-difficulty", "Hard difficulty and three players: health × 1.4 × 2, and it never falls "
+             "when a player leaves.", "scaling", {
+        "files": {"server/npcs/c.npc.toml": npc("c", sc, hp=1000)}, "values": {"Difficulty": "hard"},
+        "players": [pl(1, 1000, 1300), pl(2, 1100, 1300), pl(3, 900, 1300), pl(4, 1000, 1350)],
+        "spawns": [{"npc": "c", "at": [1000, 1000]}],
+        "script": [{"tick": 5, "do": "hit", "pid": 2, "npc": 0, "damage": 1}, {"tick": 6, "do": "hit", "pid": 3, "npc": 0, "damage": 1},
+                   {"tick": 7, "do": "hit", "pid": 4, "npc": 0, "damage": 1}, {"tick": 50, "do": "leave", "pid": 4}],
+        "ticks": 100},
+        lambda o: o["npcs"][0]["hp_max"] == 2800)
+
+    D = "run-dialogue"
+    run_case(D, "dialogue-walk", "A walk through the quest-giver: a disabled option, a pick of it ignored, a stale "
+             "pick ignored, then the offer accepted and an item given.", "dialogue-at-run-time", {
+        "files": DOCK_FILES | {"server/spawners.toml": ""}, "players": [pl(1, 8200, 8650, level=3), pl(2, 8250, 8650, level=9)],
+        "spawns": [{"npc": "ilse", "at": [8192, 8600]}],
+        "script": [{"tick": 1, "do": "open", "pid": 1, "npc": 0}, {"tick": 2, "do": "pick", "pid": 1, "npc": 0, "node": 0, "option": 1},
+                   {"tick": 3, "do": "pick", "pid": 1, "npc": 0, "node": 0, "option": 0},
+                   {"tick": 4, "do": "pick", "pid": 1, "npc": 0, "node": 0, "option": 0},
+                   {"tick": 5, "do": "open", "pid": 2, "npc": 0}, {"tick": 6, "do": "pick", "pid": 2, "npc": 0, "node": 0, "option": 1},
+                   {"tick": 7, "do": "pick", "pid": 2, "npc": 0, "node": 2, "option": 0},
+                   {"tick": 8, "do": "pick", "pid": 2, "npc": 0, "node": 3, "option": 0}], "ticks": 10},
+        lambda o: len(evs(o, "dialog", pid=1)) == 2 and evs(o, "action", pid=2, do="give_item"))
+    run_case(D, "dialogue-range-and-close", "Out of talk range nothing opens; a close clears the held node, so a "
+             "later pick for it is dropped.", "dialogue-at-run-time", {
+        "files": DOCK_FILES | {"server/spawners.toml": ""}, "players": [pl(1, 9000, 9000, level=9), pl(2, 8200, 8650)],
+        "spawns": [{"npc": "ilse", "at": [8192, 8600]}],
+        "script": [{"tick": 1, "do": "open", "pid": 1, "npc": 0}, {"tick": 2, "do": "open", "pid": 2, "npc": 0},
+                   {"tick": 3, "do": "close", "pid": 2, "npc": 0, "node": 0},
+                   {"tick": 4, "do": "pick", "pid": 2, "npc": 0, "node": 0, "option": 0}], "ticks": 5},
+        lambda o: len(evs(o, "dialog")) == 1)
+
+    R = "run-rewards"
+    lootnpc = ('[behaviour]\ninitial = "f"\nstates = [ { id = "f", kind = "idle" } ]\n'
+               '[rewards]\nloot = "chest"\n')
+    chest = ('drops = [\n  { points = 100, split = "share" },\n  { credits = 20, min_share = 0.3 },\n'
+             '  { item = "gear", chance = 0.5 },\n]\nvariants.generous = { chance_scale = 2.0, credits_scale = 1.5 }\n')
+    kill = [{"tick": 10, "do": "hit", "pid": 1, "npc": 0, "damage": 300},
+            {"tick": 11, "do": "hit", "pid": 2, "npc": 0, "damage": 100},
+            {"tick": 12, "do": "hit", "pid": 1, "npc": 0, "damage": 600}]
+    run_case(R, "xp-split", "Kill XP by the level formula, split by damage share with a 10% bonus for the second "
+             "contributor, and less for the player far above the NPC's level.", "xp-and-loot", {
+        "files": {"server/npcs/m.npc.toml": npc("m", '[behaviour]\ninitial = "f"\nstates = [ { id = "f", kind = "idle" } ]\n',
+                                                 top="level = 10")},
+        "players": [pl(1, 1000, 1100, level=10), pl(2, 1000, 1150, level=15)],
+        "spawns": [{"npc": "m", "at": [1000, 1000]}], "script": kill, "ticks": 20},
+        lambda o: [e["amount"] for e in evs(o, "xp")] == [99, 5])
+    run_case(R, "loot-rolls", "Personal rolls with the seed: points split by share, credits only above min_share, "
+             "an item at 50%.", "xp-and-loot", {
+        "files": {"server/npcs/m.npc.toml": npc("m", lootnpc), "server/loot/chest.toml": chest},
+        "players": [pl(1, 1000, 1100), pl(2, 1000, 1150)], "seed": 9,
+        "spawns": [{"npc": "m", "at": [1000, 1000]}], "script": kill, "ticks": 20},
+        lambda o: len(evs(o, "loot")) == 5)
+    run_case(R, "loot-generous-and-scale", "LootTable generous applies the variant; XpScale and LootScale multiply.",
+             "xp-and-loot", {
+        "files": {"server/npcs/m.npc.toml": npc("m", lootnpc + "xp = 50\n"), "server/loot/chest.toml": chest},
+        "values": {"LootTable": "generous", "XpScale": 2, "LootScale": 0.5},
+        "players": [pl(1, 1000, 1100), pl(2, 1000, 1150)], "seed": 9,
+        "spawns": [{"npc": "m", "at": [1000, 1000]}], "script": kill, "ticks": 20})
+    run_case(R, "loot-off", "LootTable off gives no loot; XP still comes.", "xp-and-loot", {
+        "files": {"server/npcs/m.npc.toml": npc("m", lootnpc), "server/loot/chest.toml": chest},
+        "values": {"LootTable": "off"}, "players": [pl(1, 1000, 1100)],
+        "spawns": [{"npc": "m", "at": [1000, 1000]}], "script": kill[:1] + [kill[2]] + [
+            {"tick": 13, "do": "hit", "pid": 1, "npc": 0, "damage": 100}], "ticks": 20},
+        lambda o: not evs(o, "loot") and evs(o, "xp"))
+
+    E = "run-encounters"
+    boss = ('[behaviour]\ninitial = "wait"\nstates = [ { id = "wait", kind = "idle" }, { id = "fight", kind = "idle" } ]\n'
+            'on = [ { from = "wait", when = "aggro", to = "fight" } ]\n'
+            '[encounter]\ntrigger = "yard"\nreset_after = 2\nrespawn = 3\n'
+            'announce = { engage = "It wakes.", reset = "It sleeps.", defeat = "It falls." }\n')
+    run_case(E, "wipe-and-reset", "Players enter the trigger and engage it; when all engaged players are dead for "
+             "reset_after seconds it resets to full health.", "encounters-at-run-time", {
+        "files": {"server/npcs/k.npc.toml": npc("k", boss)}, "regions": YARD,
+        "players": [{"pid": 1, "name": "Pilot1", "track": [{"tick": 0, "x": 500, "y": 500}, {"tick": 50, "x": 1200, "y": 1200}]}],
+        "spawns": [{"npc": "k", "at": [1500, 1500]}],
+        "script": [{"tick": 60, "do": "hit", "pid": 1, "npc": 0, "damage": 400}, {"tick": 100, "do": "death", "pid": 1}],
+        "ticks": 400},
+        lambda o: [e["state"] for e in evs(o, "encounter")] == ["engaged", "resetting", "idle"])
+    run_case(E, "defeat-and-respawn", "Defeated, it respawns at home after respawn × RespawnScale seconds.",
+             "encounters-at-run-time", {
+        "files": {"server/npcs/k.npc.toml": npc("k", boss, hp=500)}, "regions": YARD, "values": {"RespawnScale": 0.5},
+        "players": [pl(1, 1200, 1200)], "spawns": [{"npc": "k", "at": [1500, 1500]}],
+        "script": [{"tick": 10, "do": "hit", "pid": 1, "npc": 0, "damage": 600}], "ticks": 200},
+        lambda o: len(evs(o, "spawn")) == 2 and evs(o, "spawn")[1]["tick"] == 160)
+    run_case(E, "late-join-locked", "With late join locked, a player who was not there at the engage does no damage.",
+             "encounters-at-run-time", {
+        "files": {"server/npcs/k.npc.toml": npc("k", boss)}, "regions": YARD,
+        "players": [pl(1, 1200, 1200), {"pid": 2, "name": "Pilot2", "track": [{"tick": 0, "x": 100, "y": 100},
+                                                                               {"tick": 20, "x": 1300, "y": 1300}]}],
+        "spawns": [{"npc": "k", "at": [1500, 1500]}],
+        "script": [{"tick": 30, "do": "hit", "pid": 2, "npc": 0, "damage": 100},
+                   {"tick": 31, "do": "hit", "pid": 1, "npc": 0, "damage": 100}], "ticks": 40},
+        lambda o: [e["amount"] for e in evs(o, "hit")] == [0, 100])
+    run_case(E, "spawner-respawns", "A spawner keeps its NPCs up, respawning respawn_s after a death.",
+             "spawners-at-run-time", {
+        "files": {"server/npcs/mob.npc.toml": npc("mob", '[behaviour]\ninitial = "f"\nstates = [ { id = "f", kind = "idle" } ]\n',
+                                                   hp=100),
+                  "server/spawners.toml": '[[spawner]]\nnpc = "mob"\nregion = "yard"\ngroup_size = 2\nmax_alive = 2\nrespawn_s = 1\n'},
+        "regions": YARD, "seed": 4, "players": [pl(1, 1500, 1500)],
+        "script": [{"tick": 10, "do": "hit", "pid": 1, "npc": 0, "damage": 100}], "ticks": 150},
+        lambda o: len(evs(o, "spawn")) == 3 and evs(o, "spawn")[2]["tick"] == 110)
+    run_case(E, "boss-fight", "The example boss with two players: the encounter, scaling, phases with their "
+             "transitions, background skills from wing emitters, and the vent opening.", "encounters-at-run-time", {
+        "files": {k: v for k, v in RIFT_FILES.items() if k != "server/spawners.toml"}, "settings": RIFT_SETTINGS,
+        "regions": RIFT_MAP, "seed": 3, "ticks": 1500,
+        "players": [pl(1, 3000, 3600, level=18), pl(2, 3300, 3300, level=22)],
+        "spawns": [{"npc": "vesper", "at": [3000, 3000]}],
+        "script": [e for t in range(100, 1400, 25) for e in (
+            {"tick": t, "do": "hit", "pid": 1, "npc": 0, "weapon": "bullet", "damage": 300},
+            {"tick": t + 5, "do": "hit", "pid": 2, "npc": 0, "weapon": "bomb", "damage": 400})]},
+        lambda o: [e["phase"] for e in evs(o, "phase")][:2] == [1, 2])
+
+
+    X = "run-extensions"
+    scripted = ('[behaviour]\ninitial = "drift"\naggro_radius = 2000\nstates = [\n'
+                '  { id = "drift", kind = "script", fn = "drift_path" },\n'
+                '  { id = "fight", kind = "script", fn = "duel" },\n]\n'
+                'on = [ { from = "drift", when = "aggro", to = "fight" } ]\n'
+                '[[skill]]\nid = "fan"\ncooldown_ms = 500\nunfair_ok = true\nwhen = "script:angry"\n'
+                'steps = [ { do = "emit", pattern = "script:petals", shots = 2, every_ms = 100 } ]\n')
+    hooks = {"server/scripts/warden.lua": "-- hooks\n"}
+    run_case(X, "script-hooks", "A script behaviour moves the NPC to the points its function's answers give, from "
+             "the tick it enters the state; a script pattern fires the shots each call answers, and a call past the "
+             "answers fires none; a script condition gates the skill.", "script-hooks-at-run-time", {
+        "files": {"server/npcs/w.npc.toml": npc("w", scripted, top='hooks = "scripts/warden.lua"')} | hooks,
+        "players": [{"pid": 1, "name": "Pilot1", "track": [{"tick": 0, "x": 4000, "y": 1000},
+                                                          {"tick": 150, "x": 1300, "y": 1000}]}],
+        "spawns": [{"npc": "w", "at": [1000, 1000]}],
+        "scripts": {"drift_path": [{"tick": 0, "to": [1000, 1200]}, {"tick": 50, "to": [1100, 1200], "speed": 100}],
+                    "duel": [{"tick": 0, "to": [1200, 900], "speed": 400}],
+                    "angry": True,
+                    "petals": [[{"rot": 0}, {"rot": 10, "dx": 20}], [{"rot": 20, "dy": -20}]]},
+        "ticks": 200, "sample_every": 25},
+        lambda o: [len(e["rot"]) for e in evs(o, "emit")][:3] == [2, 1, 0] and len(evs(o, "script")) == 2
+        and o["npcs"][0]["x"] == 1200)
+    run_case(X, "script-condition-false", "The same NPC whose script condition answers false never uses the skill.",
+             "script-hooks-at-run-time", {
+        "files": {"server/npcs/w.npc.toml": npc("w", scripted, top='hooks = "scripts/warden.lua"')} | hooks,
+        "players": [pl(1, 1300, 1000)], "spawns": [{"npc": "w", "at": [1000, 1000]}],
+        "scripts": {"angry": False}, "ticks": 100},
+        lambda o: not evs(o, "skill"))
+    burst = ('[behaviour]\ninitial = "f"\naggro_radius = 2000\nstates = [ { id = "f", kind = "idle" } ]\n'
+             '[[skill]]\nid = "storm"\ncooldown_ms = 60000\nunfair_ok = true\n'
+             'steps = [ { do = "emit", pattern = "script:storm", shots = 3, every_ms = 500 } ]\n')
+    run_case(X, "script-over-budget", "A script pattern answering more shots than EmitsPerNpc allows in the second: "
+             "the first are fired and the rest dropped; the count starts again in the next second.",
+             "emit-budgets-at-run-time", {
+        "files": {"server/npcs/s.npc.toml": npc("s", burst, top='hooks = "scripts/warden.lua"')} | hooks,
+        "zone": {"EmitsPerNpc": 10}, "players": [pl(1, 1300, 1000)], "spawns": [{"npc": "s", "at": [1000, 1000]}],
+        "scripts": {"storm": [[{"rot": k} for k in range(0, 40, 5)]] * 3}, "ticks": 120},
+        lambda o: [e.get("dropped", 0) for e in evs(o, "emit")] == [0, 6, 0])
+    ringer = ('[behaviour]\ninitial = "f"\naggro_radius = 2000\nstates = [ { id = "f", kind = "idle" } ]\n'
+              '[[skill]]\nid = "r"\ncooldown_ms = 60000\nunfair_ok = true\n'
+              'steps = [ { do = "emit", pattern = "ring", count = 8 } ]\n')
+    run_case(X, "arena-budget", "Three NPCs ring at once under EmitsPerArena 20: the third keeps 4 of its 8 shots.",
+             "emit-budgets-at-run-time", {
+        "files": {"server/npcs/r.npc.toml": npc("r", ringer)}, "zone": {"EmitsPerArena": 20},
+        "players": [pl(1, 1300, 1000)],
+        "spawns": [{"npc": "r", "at": [1000, 1000]}, {"npc": "r", "at": [1000, 1100]}, {"npc": "r", "at": [1000, 1200]}],
+        "ticks": 5},
+        lambda o: [len(e["rot"]) for e in evs(o, "emit")] == [8, 8, 4])
+    run_case(X, "npc-limit", "With MaxPerArena 2, a third spawn is refused; after a death a later one succeeds.",
+             "zone-limits", {
+        "files": {"server/npcs/m.npc.toml": npc("m", '[behaviour]\ninitial = "f"\nstates = [ { id = "f", kind = "idle" } ]\n',
+                                                 hp=100)},
+        "zone": {"MaxPerArena": 2}, "players": [pl(1, 1300, 1000)],
+        "spawns": [{"npc": "m", "at": [1000, 1000]}, {"npc": "m", "at": [1100, 1000]}, {"npc": "m", "at": [1200, 1000]},
+                   {"npc": "m", "at": [1300, 1000], "tick": 20}],
+        "script": [{"tick": 10, "do": "hit", "pid": 1, "npc": 0, "damage": 100}], "ticks": 30},
+        lambda o: len(evs(o, "spawn")) == 3 and len(evs(o, "spawn_refused")) == 1)
+
+    N = "run-numbers"
+    run_case(N, "half-up-setting", "HpScale 1.0000025 is 1000003 millionths, rounded half away from zero from its "
+             "decimal text (binary floating point gives 1000002): health 1000000 becomes 1000003.", "time-and-numbers", {
+        "files": {"server/npcs/m.npc.toml": npc("m", '[behaviour]\ninitial = "f"\nstates = [ { id = "f", kind = "idle" } ]\n',
+                                                 hp=1000000)},
+        "values": {"HpScale": 1.0000025}, "spawns": [{"npc": "m", "at": [1000, 1000]}], "ticks": 0},
+        lambda o: o["npcs"][0]["hp_max"] == 1000003)
+    run_case(N, "half-up-condition", "hp < 0.0001245 is 125 millionths of full health: at 124 of 1000000 health the "
+             "transition fires (with 124 millionths it would not).", "time-and-numbers", {
+        "files": {"server/npcs/m.npc.toml": npc("m", '[behaviour]\ninitial = "a"\nstates = [ { id = "a", kind = "idle" }, '
+                                                 '{ id = "b", kind = "idle" } ]\non = [ { from = "a", when = "hp < 0.0001245", '
+                                                 'to = "b" } ]\n', hp=1000000)},
+        "players": [pl(1, 1300, 1000)], "spawns": [{"npc": "m", "at": [1000, 1000]}],
+        "script": [{"tick": 5, "do": "hit", "pid": 1, "npc": 0, "damage": 999876}], "ticks": 10},
+        lambda o: [e["why"] for e in evs(o, "state")] == ["hp < 0.0001245"])
+    run_case(N, "seed-max", "The largest seed, 2^64 - 1, is used as is.", "random-numbers", {
+        "files": {"server/npcs/drift.npc.toml": npc("drift", '[behaviour]\ninitial = "w"\nstates = [ { id = "w", '
+                  'kind = "wander", region = "yard", speed = 300, pause_ms = 500 } ]\n')},
+        "regions": YARD, "seed": (1 << 64) - 1, "spawns": [{"npc": "drift", "at": [1500, 1500]}], "ticks": 300,
+        "sample_every": 100})
+    run_case(N, "circle-bounds", "A circle's box is inclusive, 2r + 1 wide: wander points in a radius-1 circle.",
+             "random-numbers", {
+        "files": {"server/npcs/drift.npc.toml": npc("drift", '[behaviour]\ninitial = "w"\nstates = [ { id = "w", '
+                  'kind = "wander", region = "dot", speed = 100, pause_ms = 0 } ]\n'),
+                  "server/places.toml": '[circle]\ndot = { x = 1000, y = 1000, r = 1 }\n'},
+        "seed": 1, "spawns": [{"npc": "drift", "at": [1000, 1000]}], "ticks": 12, "sample_every": 1})
+
+    build_host()
+
+
+def build_host():
+    """run-host: what a server's host calls and script failures do, and the clamps on their numbers."""
+    H = "run-host"
+    idle = '[behaviour]\ninitial = "f"\nstates = [ { id = "f", kind = "idle" } ]\n'
+    run_case(H, "spawner-refusal-once", "A spawner at the NPC limit logs spawn_refused once, not at each respawn "
+             "period it tries again; after one of its spawns succeeds, its next refusal is logged again. A direct "
+             "spawn at the limit is logged every time.", "spawners-at-run-time", {
+        "files": {"server/npcs/m.npc.toml": npc("m", idle, hp=100),
+                  "server/spawners.toml": '[[spawner]]\nnpc = "m"\nregion = "yard"\ngroup_size = 1\nmax_alive = 2\n'
+                                          'respawn_s = 1\n'},
+        "regions": YARD, "seed": 2, "zone": {"MaxPerArena": 2}, "players": [pl(1, 1500, 1500)],
+        "spawns": [{"npc": "m", "at": [1200, 1200]}, {"npc": "m", "at": [1300, 1200], "tick": 150},
+                   {"npc": "m", "at": [1400, 1200], "tick": 160}, {"npc": "m", "at": [1500, 1200], "tick": 330}],
+        "script": [{"tick": 250, "do": "hit", "pid": 1, "npc": 0, "damage": 100},
+                   {"tick": 320, "do": "hit", "pid": 1, "npc": 1, "damage": 100}],
+        "ticks": 450},
+        lambda o: [e["tick"] for e in evs(o, "spawn_refused")] == [0, 150, 160, 420])
+    run_case(H, "hit-clamped-and-negative", "A hit with negative damage is refused: no hit event, no threat. A hit "
+             "for more than 1,000,000 deals 1,000,000.", "damage", {
+        "files": {"server/npcs/m.npc.toml": npc("m", idle, hp=1000000)},
+        "players": [pl(1, 1300, 1000)], "spawns": [{"npc": "m", "at": [1000, 1000]}],
+        "script": [{"tick": 5, "do": "hit", "pid": 1, "npc": 0, "damage": -50},
+                   {"tick": 10, "do": "hit", "pid": 1, "npc": 0, "damage": 2000000}], "ticks": 12},
+        lambda o: [(e["tick"], e["amount"], e["kind"]) for e in evs(o, "hit")] == [(10, 1000000, "kill")]
+        and not evs(o, "aggro") and not evs(o, "heal"))
+    run_case(H, "heal-capped", "A host heal restores health up to full and logs the amount gained: 0 at full, and "
+             "for a negative amount; nothing for a dead NPC.", "damage", {
+        "files": {"server/npcs/m.npc.toml": npc("m", idle, hp=1000)},
+        "players": [pl(1, 1300, 1000)], "spawns": [{"npc": "m", "at": [1000, 1000]}],
+        "script": [{"tick": 2, "do": "hit", "pid": 1, "npc": 0, "damage": 300},
+                   {"tick": 3, "do": "heal", "npc": 0, "amount": 100},
+                   {"tick": 4, "do": "heal", "npc": 0, "amount": 5000},
+                   {"tick": 5, "do": "heal", "npc": 0, "amount": 10},
+                   {"tick": 6, "do": "heal", "npc": 0, "amount": -10},
+                   {"tick": 7, "do": "hit", "pid": 1, "npc": 0, "damage": 1000},
+                   {"tick": 8, "do": "heal", "npc": 0, "amount": 100}], "ticks": 10},
+        lambda o: [e["amount"] for e in evs(o, "heal")] == [100, 200, 0, 0] and not o["npcs"][0]["alive"])
+    run_case(H, "heal-amount-clamped", "A host heal of more than 1,000,000 restores 1,000,000.", "damage", {
+        "files": {"server/npcs/m.npc.toml": npc("m", idle, hp=3000000)},
+        "players": [pl(1, 1300, 1000)], "spawns": [{"npc": "m", "at": [1000, 1000]}],
+        "script": [{"tick": 2, "do": "hit", "pid": 1, "npc": 0, "damage": 1000000},
+                   {"tick": 3, "do": "hit", "pid": 1, "npc": 0, "damage": 1000000},
+                   {"tick": 4, "do": "heal", "npc": 0, "amount": 5000000}], "ticks": 5},
+        lambda o: [e["amount"] for e in evs(o, "heal")] == [1000000] and o["npcs"][0]["hp"] == 2000000)
+    walker = ('[behaviour]\ninitial = "walk"\nstates = [ { id = "walk", kind = "patrol", path = [[1000, 1000], '
+              '[1400, 1000]], speed = 400 }, { id = "rest", kind = "idle" } ]\n'
+              'on = [ { from = "walk", when = "attacked", to = "rest" } ]\n')
+    boss = ('[behaviour]\ninitial = "wait"\nstates = [ { id = "wait", kind = "idle" } ]\n'
+            '[encounter]\ntrigger = "command"\nreset_after = 30\n'
+            'announce = { engage = "It wakes.", reset = "It sleeps.", defeat = "It falls." }\n')
+    run_case(H, "reset", "A reset puts an NPC without an encounter back at its home, at full health, in its "
+             "initial state, and logs reset; an encounter NPC resets as on a wipe; a dead NPC is not reset.",
+             "encounters-at-run-time", {
+        "files": {"server/npcs/w.npc.toml": npc("w", walker), "server/npcs/k.npc.toml": npc("k", boss),
+                  "server/npcs/d.npc.toml": npc("d", idle, hp=10)},
+        "regions": YARD, "players": [pl(1, 1500, 1500)],
+        "spawns": [{"npc": "w", "at": [1000, 1000]}, {"npc": "k", "at": [1500, 1500]}, {"npc": "d", "at": [500, 500]}],
+        "script": [{"tick": 50, "do": "hit", "pid": 1, "npc": 0, "damage": 300},
+                   {"tick": 50, "do": "hit", "pid": 1, "npc": 2, "damage": 10},
+                   {"tick": 55, "do": "engage", "npc": 1},
+                   {"tick": 60, "do": "reset", "npc": 0}, {"tick": 60, "do": "reset", "npc": 1},
+                   {"tick": 60, "do": "reset", "npc": 2}], "ticks": 62},
+        lambda o: [(e["npc"], e["x"], e["y"], e["hp"]) for e in evs(o, "reset")] == [(0, 1000, 1000, 1000)]
+        and [e["state"] for e in evs(o, "encounter")] == ["engaged", "resetting", "idle"]
+        and o["npcs"][0]["state"] == "walk")
+    hooks = {"server/scripts/warden.lua": "-- hooks\n"}
+    mover = ('[behaviour]\ninitial = "go"\nstates = [ { id = "go", kind = "script", fn = "edge" } ]\n')
+    run_case(H, "waypoint-off-map", "A script behaviour's point off the map is clamped to it, 0 to 16383.",
+             "script-hooks-at-run-time", {
+        "files": {"server/npcs/g.npc.toml": npc("g", mover, top='hooks = "scripts/warden.lua"')} | hooks,
+        "spawns": [{"npc": "g", "at": [16200, 300]}],
+        "scripts": {"edge": [{"tick": 0, "to": [20000, -500], "speed": 2000}]}, "ticks": 100},
+        lambda o: (o["npcs"][0]["x"], o["npcs"][0]["y"]) == (16383, 0))
+    gun = ('[behaviour]\ninitial = "f"\naggro_radius = 2000\nstates = [ { id = "f", kind = "idle" } ]\n'
+           '[[skill]]\nid = "fan"\ncooldown_ms = 60000\nunfair_ok = true\n'
+           'steps = [ { do = "emit", pattern = "script:petals", shots = 3, every_ms = 100 } ]\n')
+    run_case(H, "script-shot-clamped", "A script pattern's shot offset is clamped to ±4096 pixels and its rotation "
+             "wraps into 0–39; a failed call fires nothing, reports no emit, and logs script_error.",
+             "script-hooks-at-run-time", {
+        "files": {"server/npcs/s.npc.toml": npc("s", gun, top='hooks = "scripts/warden.lua"')} | hooks,
+        "players": [pl(1, 6000, 5000)], "spawns": [{"npc": "s", "at": [5000, 5000]}],
+        "scripts": {"petals": [[{"rot": 45, "dx": 9000, "dy": -5000}, {"rot": -1}], {"error": "failed"},
+                               [{"rot": 40, "dx": -4096}]]}, "ticks": 30},
+        lambda o: [(e["at"], e["rot"]) for e in evs(o, "emit")] == [([[9096, 904], [5000, 5000]], [5, 39]),
+                                                                     ([[904, 5000]], [0])]
+        and [(e["name"], e["error"]) for e in evs(o, "script_error")] == [("petals", "failed")])
+    picky = ('[behaviour]\ninitial = "go"\naggro_radius = 2000\nstates = [ { id = "go", kind = "script", '
+             'fn = "drift" } ]\n'
+             '[[skill]]\nid = "zap"\ncooldown_ms = 60000\nunfair_ok = true\nwhen = "script:angry"\n'
+             'steps = [ { do = "emit", pattern = "aimed" } ]\n')
+    run_case(H, "script-errors", "A script condition that times out is false; a behaviour call that fails leaves "
+             "the NPC where it is for each tick it fails; each logs script_error with the NPC.",
+             "script-hooks-at-run-time", {
+        "files": {"server/npcs/p.npc.toml": npc("p", picky, top='hooks = "scripts/warden.lua"', speed=1000)} | hooks,
+        "players": [pl(1, 3000, 1000)], "spawns": [{"npc": "p", "at": [1000, 1000]}],
+        "scripts": {"angry": {"error": "timeout"},
+                    "drift": [{"tick": 0, "to": [1000, 2000]}, {"tick": 3, "error": "failed"},
+                              {"tick": 6, "to": [1000, 2000]}]}, "ticks": 8},
+        lambda o: not evs(o, "skill") and {e["npc"] for e in evs(o, "script_error")} == {0}
+        and sorted({e["tick"] for e in evs(o, "script_error", name="drift")}) == [3, 4, 5]
+        and evs(o, "script_error", name="angry", error="timeout"))
+    keeper = ('[behaviour]\ninitial = "f"\nstates = [ { id = "f", kind = "idle" } ]\n'
+              '[dialogue]\nstart = "hi"\n[[dialogue.node]]\nid = "hi"\ntext = "Well met."\n'
+              'options = [ { text = "Secret", do = "end", if = "script:trusted", else_text = "Not yet" },\n'
+              '  { text = "Bye", do = "end" } ]\n')
+    run_case(H, "dialogue-script-error", "A dialogue option's script condition that fails is false, and its "
+             "script_error has npc null.", "script-hooks-at-run-time", {
+        "files": {"server/npcs/k.npc.toml": npc("k", keeper, hostile=False, top='hooks = "scripts/warden.lua"')} | hooks,
+        "players": [pl(1, 1050, 1000)], "spawns": [{"npc": "k", "at": [1000, 1000]}],
+        "scripts": {"trusted": {"error": "failed"}},
+        "script": [{"tick": 1, "do": "open", "pid": 1, "npc": 0}], "ticks": 2},
+        lambda o: evs(o, "script_error", npc=None, name="trusted", error="failed")
+        and evs(o, "dialog")[0]["options"][0]["enabled"] is False)
+    run_case(H, "track-clamped", "A player's positions are clamped to the map: a keyframe at x = -300 is at 0, "
+             "inside the aggro radius of an NPC at 100; one at y = 17000 is at 16383, inside that of an NPC at "
+             "16300.", "time-and-numbers", {
+        "files": {"server/npcs/a.npc.toml": npc("a", '[behaviour]\ninitial = "f"\naggro_radius = 150\n'
+                                                 'states = [ { id = "f", kind = "idle" } ]\n')},
+        "players": [pl(1, -300, 100), pl(2, 8000, 17000)],
+        "spawns": [{"npc": "a", "at": [100, 100]}, {"npc": "a", "at": [8000, 16300]}], "ticks": 5},
+        lambda o: evs(o, "aggro", npc=0, pid=1) and evs(o, "aggro", npc=1, pid=2))
+
+
+RIFT_MAP = {"rift": {"x": 2000, "y": 2000, "w": 2000, "h": 2000},
+            "rift_centre": {"x": 2900, "y": 2900, "w": 200, "h": 200},
+            "rift_gate": {"x": 2900, "y": 3950, "w": 200, "h": 50},
+            "rift_exit": {"x": 2900, "y": 4100, "w": 200, "h": 100},
+            "rift_north_wall": {"x": 2100, "y": 2000, "w": 1800, "h": 40},
+            "drone_field": {"x": 5000, "y": 2000, "w": 800, "h": 800}}
+
+
+DESCRIPTIONS = {
+    "examples": "check_npc_pack on whole example packs.",
+    "errors": "check_npc_pack: one case for each error, and the order rules.",
+    "warnings": "check_npc_pack: one case for each warning, and their order.",
+    "values": "check_npc_pack: every value form, condition, event, step, pattern, move and behaviour, checked clean.",
+    "run-behaviours": "run_npc: each behaviour kind and transition event.",
+    "run-combat": "run_npc: threat, social aggro, skill choice, patterns, phases, shields, enrage and scaling.",
+    "run-dialogue": "run_npc: dialogue walks, conditions, stale and refused picks.",
+    "run-rewards": "run_npc: kill XP and personal loot rolls.",
+    "run-extensions": "run_npc: script behaviours, patterns and conditions, emit budgets and the NPC limit.",
+    "run-quests": "run_quest: the five example quests and world events, played through.",
+    "run-quest-zone": "run_quest: zone-wide standing by pack, one XP total, levels without perks, personal loot "
+                      "through the ledger, and the cap on stage changes in one tick.",
+    "run-quest-parts": "run_quest: triggers, goal modifiers, timers, world flags and lasting results one by one.",
+    "run-numbers": "run_npc: exact rounding, the seed's range and inclusive bounds.",
+    "run-host": "run_npc: host calls (reset, heal), script failures, spawner refusals and the clamps on hits, "
+                "positions and script shots.",
+    "run-encounters": "run_npc: encounters (engage, wipe, reset, defeat, respawn, late join), spawners and the "
+                      "example boss.",
+}
+
+
+def render():
+    FILES.clear()
+    build()
+    build_run()
+    build_quests(case, quest_run_case, DOCK_FILES)
+    out = {}
+    for name, cases in FILES.items():
+        doc = {"$schema": "../../schema/vectors.schema.json", "spec": "npc", "spec_version": SPEC_VERSION,
+               "description": DESCRIPTIONS[name], "cases": cases}
+        out[f"{name}.json"] = json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
+    return out
+
+
+def main():
+    files = render()
+    if "--check" in sys.argv:
+        stale = [n for n, text in files.items() if not (OUT / n).exists() or (OUT / n).read_text() != text]
+        if stale:
+            print("out of date: " + ", ".join(stale) + " (run python3 tools/gen_npc_vectors.py)")
+            sys.exit(1)
+        return
+    OUT.mkdir(parents=True, exist_ok=True)
+    for n, text in files.items():
+        (OUT / n).write_text(text)
+    print(f"wrote {len(files)} files, {sum(len(c) for c in FILES.values())} cases")
+
+
+if __name__ == "__main__":
+    main()

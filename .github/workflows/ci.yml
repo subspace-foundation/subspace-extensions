@@ -4,7 +4,9 @@ on:
     # Task branches too: pull_request events from some accounts start no runs,
     # and the required `ci` check is per commit, so a push run satisfies it.
     branches: [main, "t/**"]
-  pull_request:
+  # Merge queue groups: main requires `ci` on each group commit before it merges.
+  # (No pull_request trigger: the t/** push run already covers each PR head.)
+  merge_group:
 
 permissions:
   contents: read

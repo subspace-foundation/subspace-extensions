@@ -13,6 +13,19 @@ conformance/fixtures/<spec id>/...          binary inputs those cases refer to
 conformance/schema/vectors.schema.json      the schema every vector file matches
 ```
 
+`conformance/test-keys/` holds Ed25519 private keys that sign test fixtures,
+so anyone can rebuild those fixtures and their vectors. They are public, are
+test keys only, and sign nothing real: no zone or catalogue should trust them.
+`test-fixtures-look.key` signs the zone-link `look-race-*` bundles.
+
+A fixture is checked by every page it passes through, not only the one whose
+vector names it. A bundle a zone-link case installs or updates successfully
+must also pass feature-bundle's checks and its pack pack-format's, so when a
+fixture is built or rebuilt, run it through those pages' own operations (for
+a bundle, `check_feature`) and keep it only if they accept it. A fixture that
+one page accepts and another refuses makes the vectors contradict each other,
+and no implementation can pass them all.
+
 Split a page's cases into files however reads best (one per op, or one per
 section). A case is addressed as `<spec id>/<file name without .json>/<case id>`,
 which is what an implementation should print when a case fails.

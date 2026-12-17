@@ -1,7 +1,7 @@
 ---
 id: pack-settings
 title: Pack settings
-version: 0.3.0
+version: 0.4.0
 status: draft
 ops: [decode, encode, decode_entries, split, assemble, apply_write]
 errors: [truncated, malformed]
@@ -94,12 +94,24 @@ one key for each, `feature.<key>`, written and deleted as the zone link's
 | `path` (since 0.3.0) | `feature.<key>` | The tiles in order, each `tx,ty` as for a point, separated by `;`, no spaces; between the choice's `min` and `max` of them. At most `10 × max − 1` bytes. |
 
 The zone writes exactly that form, whatever spacing the value it was given
-had: `feature.gates` = `10,20;30,40;30,90`. They are ordinary
+had: `feature.gates` = `10,20;30,40;30,90`.
+
+Since 0.4.0, keys that start with `look.` are the zone's too. A pack that
+declares a [look](pack-format.md#look) gets one key for each of its look
+settings that the zone's staff or an arena's owner set, `look.<key>`, its
+value the setting's [text form](pack-format.md#look-values) (a `per_team`
+value's parts separated by `;`), written and deleted as the zone link's
+[Look in the store](zone-link.md#look-in-the-store) says:
+`look.banner` = `neon`, `look.team_colors` = `#F5D04A;#4AA8F5`. The zone
+writes colours upper-case, an anchor alone when both offsets are 0, and a
+number with no trailing zeros after the point.
+
+Zone keys are ordinary
 entries: in the same list, counted in the same limits, and sent in
 `SETTINGS` to every player who runs the pack.
 
 - **No player writes them.** A `SETTINGS_SET` whose changes name a key that
-  starts with `feature.`, to set it or to delete it, is `denied`, from any
+  starts with `feature.` or, since 0.4.0, `look.`, to set it or to delete it, is `denied`, from any
   player, the zone's staff included, and changes nothing, not even the
   pack's other keys in it.
 - **Room.** A zone writes at most one zone key per pack choice, of at most
@@ -111,7 +123,24 @@ entries: in the same list, counted in the same limits, and sent in
   whose key is not yet set, would break a limit. The zone's own write then
   always fits. A feature's at most 8 choices have at most 5368 bytes of room
   (8 paths of 64 tiles under 24-byte keys).
-- **Reading them.** A pack reads `feature.layout` as any key, through
+
+  Since 0.4.0 the same goes for a look: a look setting's room is its key's
+  length (`look.` and its `key`) and its longest text form, and a player's
+  write is `too_large` if its result, with 1 key and the setting's room
+  more for each look setting whose `look.` key is not yet set, and the
+  pack choices' room as above, would break a limit. The longest text form
+  of one value is 9 bytes for a `color`, `max` for a `text`, 11 for an
+  `int`, 16 for a `number`, 4 for a `scale`, 3 for a `volume`, 1 for a
+  `bool`, 32 for a `choice` or `variant`, and 12 for an `anchor`
+  (`br,-200,-200`); a `per_team` setting of `n` teams has `n` of them and
+  `n − 1` separators. `look.team_colors` with 2 teams has room 16 + 19 =
+  35. A look has at most 32 keys and 5248 bytes of room
+  ([pack-format](pack-format.md#look-settings)), so with a feature's pack
+  choices it is at most 40 keys and 10616 bytes, within the
+  [limits](#limits).
+- **Reading them.** A pack reads its look through
+  [`oss.look()`](lua-client-api.md#look), which skips a `look.` value that
+  is not a value of its setting. A pack reads `feature.layout` as any key, through
   [`oss.settings()`](lua-client-api.md#pack-settings). A pack that offers
   layouts draws the one it names, and its first layout, its default, when
   the key is absent, is not one of its layout ids, or the client was not
@@ -350,7 +379,8 @@ A status above 6 is `malformed`.
   answers the first that fails: `denied`, `stale` (the epoch is not the
   player's current one), `invalid` (the list), since 0.2.0 `denied` (a
   [zone key](#zone-keys) in the list), `stale` (`base` is not the current
-  revision), `too_large`. `busy` and `unavailable` may come first,
+  revision), `too_large`. Since 0.4.0 a `look.` key is a zone key there
+  too. `busy` and `unavailable` may come first,
   before the write is examined. The `apply_write` operation checks these.
 - **Checking early.** A server SHOULD check the first chunk of a write (offset
   0) for `denied` and for the epoch before keeping anything, and if either
@@ -425,7 +455,9 @@ A status above 6 is `malformed`.
   feature (`["layout"]`), for the [room](#zone-keys) kept for them; absent,
   `[]`. Since 0.3.0 an item may instead be `{ "key", "type", "max"? }` for a
   `point` or `path` choice (`max` the path's, default 64); a text item is a
-  `layout` choice. The
+  `layout` choice. Since 0.4.0 `look`, absent `[]`, lists the pack's look
+  settings, each `{ "key", "type", "per_team"?, "max"? }` (`per_team`
+  default 1, `max` a `text`'s, default 32), for their room. The
   result is `{ "status", "revision", "entries" }`: the
   [first check](#how-a-server-keeps-the-store) that fails, or `ok`, with the
   store after it.
@@ -462,6 +494,13 @@ A status above 6 is `malformed`.
   a write carries the epoch of the stay it was made in.
 
 ## Changes
+
+- **0.4.0**: [Zone keys](#zone-keys) for a pack's [look](pack-format.md#look)
+  (pack-format 0.5.0): `look.<key>`, the setting's text form, written by the
+  zone. A player's write naming a `look.` key is `denied`, staff included,
+  and the server keeps each look setting's room, its key and its longest
+  text form, as for pack choices. `apply_write` takes `look`. Messages,
+  entries and the store are unchanged.
 
 - **0.3.0**: [Zone keys](#zone-keys) for a feature's `point` and `path`
   pack choices (feature-bundle 0.7.0): `feature.<key>`, the tiles as

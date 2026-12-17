@@ -1,0 +1,2044 @@
+---
+id: npc
+title: NPC packs
+version: 0.6.1
+status: draft
+ops: [check_npc_pack, run_npc, run_quest]
+errors: []
+---
+
+# NPC packs
+
+An **NPC** is a computer-flown ship that a zone puts in an arena: a swarm
+drone, an elite guard, a quest-giver at the docks, a convoy to escort, or a
+boss with phases. An **NPC pack** describes NPCs as data, in TOML files that
+a server's NPC engine reads, so a zone can add them without writing engine
+code. A pack can also hold loot tables, named places, the rewards it can
+give, spawners, and quests and world events.
+
+This page defines those files, the checks a server, a catalogue and an
+author's tool apply to them (`check_npc_pack`), and what the engine does with
+a checked pack (`run_npc`): how NPCs move, choose skills, take damage, talk
+and reward players. It also defines quests and world events, and how a
+server runs them (`run_quest`). NPC packs, and the quests and storylines
+built on them, install like any other pack: a zone adds them with no server
+rebuild. The script API for NPCs, and how a feature bundle carries an NPC
+pack, are on their own pages or in later versions. The HUD messages that
+show NPCs to players are on the [game HUD](game-hud.md) page.
+
+Servers implement this page. Clients do not read NPC packs: they see NPCs as
+players, and, when granted, through the game HUD.
+
+## Compatibility
+
+NPCs fly as ordinary players of a real ship type (1–8), so every client,
+classic ones included, sees and fights them with no change. Everything else
+an NPC shows (bars, telegraphs, dialogue windows, its own look) goes through
+messages that only clients granted those capabilities receive.
+
+Each NPC file starts with `format = 1`. A checker refuses a format it does
+not read, before reading anything else, so a later format can change the
+file freely. Within format 1, a key the page does not define is a
+[warning](#warnings), not an error, so later versions can add keys that
+older checkers pass over.
+
+## Pack layout
+
+The files sit in the server half of a pack:
+
+```
+server/npcs/<id>.npc.toml    one NPC each
+server/loot/<id>.toml        loot tables
+server/places.toml           named places
+server/rewards.toml          the titles, looks and items the pack can give
+server/spawners.toml         spawners that keep NPCs in the arena
+server/quests/<id>.quest.toml  quests and world events (since 0.3.0)
+server/scripts/*.lua         hooks, for NPCs and quests that name them
+```
+
+Only files whose paths have exactly this form are checked: a `.npc.toml`
+file directly in `server/npcs/`, a `.toml` file directly in `server/loot/`,
+a `.quest.toml` file directly in `server/quests/`, and the three named
+files. Other files are not read, though a `hooks` entry
+may name one under `server/scripts/`. An NPC's id is its file name without
+`.npc.toml`, a loot table's id is its file name without `.toml`, and a
+quest's id is its file name without `.quest.toml`.
+
+The pack's [settings](lua-server-api.md#settings-schema) are declared in its
+module manifest, as for any server module. The engine adds a
+[standard block](#standard-settings) of its own.
+
+A pack may have no module at all: a **data-only** pack, only the files
+above without `server/scripts/`. It runs no Lua, so none of its NPCs or
+quests may name `hooks` (`missing_file`, there being no file to name) or
+use a [script extension point](#script-extension-points) (`needs_hooks`),
+and it has no settings but the standard block (`settings` `[]`). A pack
+with hooks has a module. How each kind is installed is the
+[feature bundle](feature-bundle.md#npc-packs) page's.
+
+## Values
+
+Every file is TOML. The tables below give each key's form and range, with
+these words:
+
+- **whole number**: a TOML integer. A float such as `500.0` is not one.
+- **number**: a TOML integer or float.
+- **text**: a TOML string. Lengths are in bytes of UTF-8.
+- **id**: text of 1–32 bytes, each a lower-case ASCII letter, a digit, `_`
+  or `-`.
+- **fraction**: a number from 0 to 1.
+- **pair**: `[low, high]`, two whole numbers in the given range, with `low`
+  at most `high`.
+- **offset**: `[x, y]`, two whole numbers from −1024 to 1024, in pixels
+  from the NPC's centre, turning with it.
+- **point**: `[x, y]`, two whole numbers from 0 to 16383, in map pixels.
+- **steps**: a list of [steps](#steps).
+
+Ranges are inclusive. A key with a default may be left out. In an NPC file
+or `spawners.toml`, every whole number and number may instead be a
+[setting reference](#setting-references), except `format` and
+`prominence`. Numbers inside conditions and events are written in them.
+
+### Setting references
+
+```toml
+hp = { setting = "WardenHp", default = 12000 }
+```
+
+A number that the arena's owner can tune. `setting` names one of the pack's
+own settings, matched without regard to case, and `default` is the value to
+use while the arena gives none; it is required, and must have the field's
+form and range. A whole-number field may refer to an `int` setting, and a
+number field to an `int` or `number` setting.
+
+A [place field](#place-references) may also refer to a setting:
+`{ setting = "Route" }`, with no default. An area refers to a `region`
+setting, a point to a `point` setting and a path to a `path` setting. Their
+values are read from the map, as the module API's map-bound settings are.
+
+A reference to a setting the pack does not declare is a warning
+(`unknown_setting`): the default is used. A reference to a setting of the
+wrong type is an error (`setting_type`).
+
+No other templating exists, so every file can be checked on its own.
+
+### Spawn parameters
+
+A place field, and a behaviour's `who`, may be left for whoever spawns the
+NPC to fill in: `path = "$route"`. A parameter is `$` and 1–32 lower-case
+letters, digits or `_`. [`check_npc_pack`](#operations) lists each NPC's
+parameters, and a [spawner](#spawners) must fill every one. The script API
+fills them for the NPCs it spawns.
+
+### Place references
+
+A **place field** names somewhere on the map. Its value is one of:
+
+- the name of a place in [`places.toml`](#places);
+- the name of a region of the arena's map;
+- a [spawn parameter](#spawn-parameters);
+- a [setting reference](#setting-references) without a default;
+- for a point field, a point `[x, y]`, and for a path field, a list of 2–64
+  points.
+
+There are three kinds of place field:
+
+| Kind | Accepts |
+|---|---|
+| area | a circle, rect or polygon place, or a map region |
+| point | any place but a path, or a map region; an area means its centre |
+| path | a path place |
+
+The centre of a rect is the middle of its box, of a polygon the mean of its
+corners, and of a map region the middle of the box around its tiles.
+
+A name that is a place or region of the wrong kind is an error
+(`place_kind`). A name that is neither is a warning (`unknown_place`) when
+the check is given the map's regions, and is not checked otherwise: a mode
+can supply regions that a pack does not know.
+
+Some point fields also take a word, as their tables say: `target` (the
+NPC's current target), `telegraph` (where its last telegraph pointed),
+`home` (where it spawned or its encounter's `home`) and `group` (the nearest
+NPC of its social group).
+
+### Target selectors
+
+Where a field takes a **selector**, it is one of `top_threat`,
+`second_threat`, `nearest`, `farthest`, `random`, `all`, `charge` (the
+player or NPC its `escort` or `follow` behaviour names) and `self`.
+
+### Conditions
+
+A **condition** is a test the engine evaluates when it needs it: a skill's
+`when`, a dialogue option's `if`. It combines atoms with `and`, `or`, `not`
+and parentheses; `not` binds tightest and `or` loosest. Atoms are separated
+by spaces; an operator may be written with or without spaces around it.
+`not` and `(` may nest at most 64 levels deep (since 0.4.0); anything
+deeper is `bad_condition`.
+
+```
+atom      = name op number | name | "quest:" id ("=" | "!=") state | "script:" function
+op        = "<" | "<=" | ">" | ">=" | "=" | "!="
+number    = ["-"] digits ["." digits]
+state     = "none" | "active" | "done" | "failed"
+```
+
+Which atoms exist depends on where the condition is:
+
+| Where | Atoms with an operator | Atoms alone |
+|---|---|---|
+| a skill's `when` | `hp` (a fraction of full health), `phase`, `players` (engaged players), `elapsed` (seconds in the fight) | `part:<id>` (the part is alive), `shielded`, `enraged`, `script:<function>` |
+| a dialogue option's `if` | `level`, `ship`, `items:<id>` (how many the player has), `standing:<faction>` or `standing:<pack_id>/<faction>` ([since 0.3.0](#lasting-results)) | `flag:<name>`, `title:<id>`, `world:<name>`, `quest:<id> = <state>`, `script:<function>` |
+
+Anything else is an error (`bad_condition`). `part:<id>` must name a part
+of the NPC (`unknown_ref`). `items:<id>` is checked as an
+[item reference](#pack-rewards).
+
+### Events
+
+An **event** is what a behaviour transition or a bark waits for. It is one
+of:
+
+| Event | Fires when |
+|---|---|
+| `aggro` | the NPC takes a target |
+| `attacked` | a player damages it |
+| `no_target` | it has no target left |
+| `leash` | it goes past its leash |
+| `home_reached` | a `return` behaviour arrives home |
+| `ally_attacked` | an NPC of its social group is attacked |
+| `hp < x`, `hp <= x`, `hp > x`, `hp >= x` | its health crosses the fraction `x` (0–1) |
+| `player_near r`, `player_far r` | a player comes within, or the last one leaves, `r` pixels (1–4096) |
+| `timer ms` | `ms` milliseconds (1–3600000) after it entered the state |
+| `phase n` | it enters phase `n` (1–8) |
+| `signal name` | a step, script or mode raises the signal `name` (an id) |
+
+The parts are separated by single spaces. Anything else is an error
+(`bad_event`).
+
+### Text tokens
+
+In a greeting, a node's text, an option's text and a bark's lines, these
+tokens are replaced when the text is sent: `$player` (the player's name),
+`$level` (the player's level), `$name` (the NPC's name) and `$greeting`
+(the NPC's greeting). Any other `$` followed by lower-case letters or `_` is
+a warning (`unknown_token`).
+
+### Script extension points
+
+A pack can go beyond the built-in parts with functions in its hooks file,
+named as Lua identifiers of at most 64 bytes (`bad_fn`):
+
+- a behaviour of kind `script`;
+- an emit pattern `script:<function>`;
+- a step `do = "script"`;
+- a condition atom `script:<function>`;
+- a dialogue option `do = "script"`.
+
+Any of these in an NPC without `hooks` is an error (`needs_hooks`). What
+the engine does with each one's answers is in
+[Script hooks at run time](#script-hooks-at-run-time). How the functions
+are called, and how often and for how long they may run, are part of the
+script API ([lua-server-api](lua-server-api.md)).
+
+## The NPC file
+
+`server/npcs/<id>.npc.toml`. The keys are checked in the order of these
+tables: the identity keys, then `[stats]`, `[scale]`, `[behaviour]`,
+`[[part]]`, `[[emitter]]`, `[[skill]]`, `[[phase]]`, `[enrage]`,
+`[encounter]`, `[music]`, `[dialogue]` and `[rewards]`. `[stats]` and
+`[behaviour]` are required.
+
+### Identity
+
+| Key | Form | Default | Meaning |
+|---|---|---|---|
+| `format` | whole number | required | `1`. Any other value is `unsupported_format`, checked first. |
+| `id` | id | required | Must equal the file's name (`id_mismatch`). |
+| `name` | 1–20 printable ASCII characters (`0x20`–`0x7E`), without a space at either end | required | The player name it flies under (`bad_name`). |
+| `title` | text, 0–32 | `""` | Shown under the name where the HUD shows one. |
+| `level` | whole number, 1–99 | `1` | |
+| `attitude` | `hostile`, `neutral` or `friendly` | `hostile` | |
+| `faction` | `""` or an id | `""` | |
+| `prominence` | whole number, 0–4, not a setting reference | `0` | How much HUD it gets: 0 none, 1 a tag, 2 an overhead bar, 3 a top bar, 4 a boss presentation. |
+| `marker` | `none`, `offer`, `turn_in` or `shop` | `none` | |
+| `elite` | true or false | `false` | |
+| `classic_hp_bounty` | true or false | `false` | Shows its health in its bounty for classic clients. |
+| `look` | table: `sheet` (a pack path ending `.png`), `sprite` (id), `radius` (1–1024), all required | none | Its own look on clients granted ship visuals. |
+| `hooks` | a pack path under `scripts/` ending `.lua` (`bad_path`) | none | Its script file, which must be in the pack as `server/<hooks>` (`missing_file`). |
+
+A pack path is as the [pack format](pack-format.md#paths) defines it.
+
+### Stats
+
+`[stats]`:
+
+| Key | Form | Default |
+|---|---|---|
+| `hp` | whole number, 1–10000000 | required |
+| `armor` | table: `bullet`, `bomb`, `shrapnel`, `burst`, `thor`, each a number 0–10 | each `1` |
+| `radius` | whole number, 1–1024 | `14` |
+| `speed` | whole number, 0–5000 (pixels a second) | `200` |
+| `turn` | whole number, 0–3600 (degrees a second) | `360` |
+| `ship` | whole number, 1–8 | required |
+| `freq` | whole number, 0–9999 | `9999` |
+| `clip` | true or false (collides with walls) | `true` |
+| `invulnerable` | true or false | `false` |
+| `position_hz` | whole number, 1–100 | `10` |
+
+### Scale
+
+`[scale]`, optional:
+
+| Key | Form | Default |
+|---|---|---|
+| `hp_per_player` | number, 0–10 | `0` |
+| `rate_per_player` | number, 0–1 | `0` |
+| `max_players` | whole number, 1–255 | `40` |
+| `min_players` | whole number, 1–255, at most `max_players` (`min_over_max`) | `1` |
+| `on` | `encounter` or `engaged` | `encounter` |
+
+### Behaviour
+
+`[behaviour]` is a small state machine:
+
+| Key | Form | Default |
+|---|---|---|
+| `initial` | the id of one of `states` | required |
+| `aggro_radius` | whole number, 0–4096 | `0` |
+| `social` | table: `group` (id, required), `radius` (0–4096, default 400) | none |
+| `leash` | table: `region` (an area), `radius` (0–16384); at least one (`needs_one`) | none |
+| `states` | 1–16 tables, each a [behaviour](#behaviours) with an `id` unique in the list | required |
+| `on` | 0–64 transitions: `from` (a state id or `*`), `when` (an [event](#events)), `to` (a state id), all required | `[]` |
+
+```toml
+[behaviour]
+initial = "wander"
+aggro_radius = 300
+states = [
+  { id = "wander", kind = "wander", region = "drone_field", speed = 120 },
+  { id = "fight",  kind = "chase",  keep = [160, 380] },
+  { id = "home",   kind = "return", heal = true },
+]
+on = [
+  { from = "wander", when = "aggro",        to = "fight" },
+  { from = "*",      when = "leash",        to = "home" },
+  { from = "home",   when = "home_reached", to = "wander" },
+]
+```
+
+### Behaviours
+
+Each state has `id` and `kind`, checked in that order, then the keys of its
+kind. A `speed` left out is the NPC's `stats.speed`. Every `speed` is a
+whole number from 0 to 5000.
+
+| Kind | Keys |
+|---|---|
+| `idle` | `face` (`none`, `spin`, `target`; default `none`), `spin_dps` (0–3600, default 0) |
+| `patrol` | `path` (a path, required), `speed`, `loop` (`loop`, `pingpong`, `once`; default `loop`), `wait_ms` (0–60000, default 0) |
+| `wander` | `region` (an area, required), `speed`, `pause_ms` (0–60000, default 0) |
+| `guard` | `at` (a point, required), `radius` (0–4096, default 100) |
+| `chase` | `target` (a selector, default `top_threat`), `keep` (a pair, 0–4096, default `[0, 300]`), `speed` |
+| `flee` | `from` (a selector, default `top_threat`), `to` (a point, or `group`), `speed` |
+| `follow` | `who` (required), `offset` (default `[0, 0]`), `speed` |
+| `escort` | `who` (required), `path` (a path), `mode` (`defend` or `assault`, default `defend`), `defend_radius` (0–4096, default 300), `speed` |
+| `hold` | `at` (a point), `face`, `spin_dps` |
+| `orbit` | `center` (a point, required), `radius` (1–4096, required), `speed`, `dir` (`cw` or `ccw`, default `cw`) |
+| `dash` | `to` (a point, or `target`; required), `speed`, `overshoot` (0–1024, default 0) |
+| `warp` | `to` (a point, required) |
+| `return` | `speed`, `heal` (true or false, default `false`) |
+| `script` | `fn` (a function name, required) |
+
+`who` is `leader`, the id of an NPC in the pack (`unknown_ref`), or a
+[spawn parameter](#spawn-parameters).
+
+### Parts and emitters
+
+`[[part]]`, at most 16: hit circles fixed to the body.
+
+| Key | Form | Default |
+|---|---|---|
+| `id` | id, unique among parts and emitters | required |
+| `offset` | offset | `[0, 0]` |
+| `radius` | whole number, 1–1024 | required |
+| `mult` | number, 0–10 (damage multiplier) | `1` |
+| `active` | true or false | `true` |
+| `hp` | whole number, 1–10000000 | none: shares the body's |
+| `emitter` | true or false: it fires from its own position as its own ship | `false` |
+| `ship` | whole number, 1–8 | `stats.ship` |
+| `on_destroy` | 0–16 steps | `[]` |
+
+`[[emitter]]`: hidden emitters at fixed points, with `id` (unique among parts
+and emitters), `ship` (1–8) and `at` (a point), all required. An NPC has at
+most 7 emitters, counting parts with `emitter = true` (`too_many`, reported
+as `emitters`).
+
+### Skills
+
+`[[skill]]`, at most 32: a timed sequence of steps, and when the NPC may use
+it.
+
+| Key | Form | Default |
+|---|---|---|
+| `id` | id, unique among skills | required |
+| `range` | pair, 0–16384: the target distances it is used at | `[0, 16384]` |
+| `cooldown_ms` | whole number, 0–600000 | `0` |
+| `weight` | whole number, 1–100 | `1` |
+| `when` | a [condition](#conditions) | none |
+| `emitters` | 1–8 distinct ids of emitters, or of parts with `emitter = true` (`not_emitter`, `unknown_ref`) | the body |
+| `repeat` | whole number, 1–20 | `1` |
+| `repeat_gap_ms` | whole number, 0–60000 | `0` |
+| `unfair_ok` | true or false: turns the fairness warning off | `false` |
+| `steps` | 1–32 steps | required |
+
+### Steps
+
+A step is a table with `at_ms` (0–600000, default 0, the time from the start
+of its list) and `do`, checked in that order, then the keys of its kind:
+
+| `do` | Keys |
+|---|---|
+| `telegraph` | below |
+| `emit` | `pattern` (required), then the [pattern's keys](#emit-patterns) |
+| `move` | `kind` (required), then the [move's keys](#moves) |
+| `open`, `close` | `part` (a part id, required) |
+| `shield` | `ms` (1–60000, required) |
+| `unshield` | none |
+| `bricks` | `at` (a path, required), `ms` (1–60000, required) |
+| `summon` | `npc` (an NPC id in the pack, required), `count` (1–16, default 1), `at` (a point), `params` (a table of parameter name, without `$`, to text of 1–64 bytes) |
+| `say` | `text` (1–200, required), `to` (`local`, `arena` or `banner`; default `local`) |
+| `signal` | `name` (an id, required) |
+| `heal` | `amount` (1–10000000) or `fraction` (a fraction): exactly one (`needs_one`, `conflict`) |
+| `restore` | `parts` (1–8 part ids, required) |
+| `script` | `fn` (a function name, required) |
+
+A telegraph shows where an attack will land:
+
+| Key | Form | Default |
+|---|---|---|
+| `shape` | `line`, `cone`, `circle`, `ring` or `lane` | required |
+| `target` | a selector; not with `at` (`conflict`) | the NPC itself |
+| `at` | a point | |
+| `angle_deg` | whole number, 0–359: a fixed direction | toward the target |
+| `size` | whole number, 1–4096 (length or radius) | required |
+| `size2` | as below | as below |
+| `ms` | whole number, 1–10000 (wind-up) | required |
+| `hold_ms` | whole number, 0–10000 | `0` |
+| `safe` | true or false: marks a safe area | `false` |
+| `tell` | `none` or `face` (the NPC turns to the target) | `none` |
+| `count` | whole number, 1–4 (copies on different targets) | `1` |
+| `arms` | whole number, 1–8 (copies turned evenly about the NPC) | `1` |
+
+`size2` is a line's or lane's width (1–1024, default 16), a cone's arc in
+degrees (1–360, required), a ring's inner radius (1 to `size` − 1, default
+`size` ÷ 2 rounded down; a ring's `size` is at least 2), and nothing for a
+circle (0 if given). After the telegraph's other keys, `conflict` is
+checked, then a ring's `size`, then `size2`.
+
+### Emit patterns
+
+An emit fires projectiles. Every pattern takes:
+
+| Key | Form | Default |
+|---|---|---|
+| `weapon` | `bullet`, `bomb`, `mine`, `thor`, `burst` or `repel` | as below |
+| `level` | whole number, 1–4 | `1` |
+| `bounce` | whole number, 0–15 | `0` |
+| `inherit_velocity` | true or false | `false` |
+| `shots` | whole number, 1–1000: volleys | `1` |
+| `every_ms` | whole number, 10–60000: between volleys | `100` |
+| `target` | a selector; not with `angle_deg` (`conflict`) | |
+| `angle_deg` | whole number, 0–359 | |
+| `lead` | true or false: aim where the target will be | `false` |
+
+and the keys of its pattern. **Projectiles** is how many one volley fires,
+for the [budget](#warnings):
+
+| Pattern | Keys | Projectiles | Weapons |
+|---|---|---|---|
+| `aimed` | | 1 | `bullet` (default), `bomb`, `thor` |
+| `spread` | `count` (2–40, required), `arc_deg` (1–360, required) | `count` | as `aimed` |
+| `ring` | `count` (1–40; default 1 with `burst`, else 8) | `count` | as `aimed`, and `burst` |
+| `spiral` | `arms` (1–8, default 1), `start_deg` (0–359, default 0), `step_deg` (−180–180, required) | `arms` | as `aimed` |
+| `sweep` | `from_deg`, `to_deg` (−720–720, required), `step_deg` (1–180, required) | 1 | as `aimed` |
+| `rain` | `at` (an area, required), `columns` (2–64, required), `gaps` (0 to `columns` − 1, default 0) | `columns` − `gaps` | as `aimed` |
+| `mines` | `count` (1–16, default 1), `layout` (`around`, `trail`, `at`; default `around`), `spacing` (16–1024, default 100) | `count` | `mine` (default) |
+| `bomb` | `shrapnel` (0–31, default 0) | 1 | `bomb` (default) |
+| `thor` | | 1 | `thor` (default) |
+| `repel` | | 0 | `repel` (default) |
+| `script:<function>` | | 0 | any (default `bullet`) |
+
+A weapon the pattern does not take is an error (`bad_weapon`), checked
+after the pattern's keys and before `conflict`. A sweep fires
+|`to_deg` − `from_deg`| ÷ `step_deg` volleys, rounded down, plus one; its
+`shots` is not read.
+
+### Moves
+
+A move (a `move` step, or a phase's `move` table without `at_ms` and `do`)
+has `kind`, then the keys of its kind:
+
+| Kind | Keys |
+|---|---|
+| `to` | `to` (a point, `target`, `telegraph` or `home`; required), `speed` |
+| `dash` | `to` (as for `to`, required), `speed`, `overshoot` (0–1024, default 0) |
+| `warp` | `to` (a point, `target` or `home`; required) |
+| `orbit` | `center` (a point, required), `radius` (1–4096, required), `speed`, `dir` |
+| `hold` | `at` (a point), `face`, `spin_dps` |
+| `path` | `path` (a path, required), `speed` |
+
+### Phases
+
+`[[phase]]`, at most 8, in order. Any NPC may have phases.
+
+| Key | Form | Default |
+|---|---|---|
+| `id` | id, unique among phases | required |
+| `banner` | text, 0–64 | `""` |
+| `until_hp` | fraction | |
+| `until_parts` | 1–8 distinct part ids: until all are destroyed | |
+| `until_ms` | whole number, 1–3600000 | |
+| `state` | a state id to switch to | |
+| `move` | a [move](#moves) | |
+| `skills` | 0–16 distinct skill ids | `[]` |
+| `order` | `weight`, `cycle` or `random` | `weight` |
+| `gap_ms` | whole number, 0–60000 | `0` |
+| `background` | 0–4 distinct skill ids, run alongside | `[]` |
+| `damage_mult` | number, 0–10 | `1` |
+| `on_enter`, `on_exit` | 0–16 steps each | `[]` |
+
+After the phases' own keys: every phase but the last needs `until_hp`,
+`until_parts` or `until_ms` (`phase_no_end`, in order), and each `until_hp`
+is below the last one before it (`not_below`, in order). A setting
+reference counts as its default.
+
+### Enrage
+
+`[enrage]`, optional: `soft_at` (1–86400 seconds), `soft_rate` (number,
+1–10, default 1.5), `hard_at` (1–86400), `hard_skill` (a skill id). With
+both times, `soft_at` must be below `hard_at` (`not_below`).
+
+### Encounter
+
+`[encounter]`, optional:
+
+| Key | Form | Default |
+|---|---|---|
+| `trigger` | an area, or `command` | required |
+| `lock` | 0–8 areas | `[]` |
+| `exit_spawn` | a point | |
+| `reset_after` | whole number, 1–600 (seconds) | `10` |
+| `respawn` | whole number, 0–86400 (seconds) | `600` |
+| `home` | a point | |
+| `late_join` | `locked`, `open` or `setting` (the arena's `LateJoin`) | `setting` |
+| `announce` | table: `engage`, `reset`, `defeat`, each text 0–200, default `""` | |
+
+### Music
+
+`[music]`, optional: `engage`, `enrage` and `victory` (ids), and `phase`
+(0–8 ids): names of tracks in the client half of the pack.
+
+### Dialogue
+
+`[dialogue]`, optional:
+
+| Key | Form | Default |
+|---|---|---|
+| `talk_range` | whole number, 0–4096 | `180` |
+| `greeting` | text, 0–400 | `""` |
+| `start` | a node id; required when there are nodes | |
+| `barks` | 0–16 tables: `when` (an event, required), `lines` (1–8 texts of 1–200, required), `every_s` (20–3600, default 20) | `[]` |
+| `node` | 0–64 nodes | `[]` |
+
+A node (`[[dialogue.node]]`) has `id` (unique among nodes, required),
+`text` (1–400, required) and `options` (0–6). An option has:
+
+| Key | Form | Default |
+|---|---|---|
+| `text` | text, 1–64 | required |
+| `go` | a node id | |
+| `do` | an action, below | |
+| `arg` | text, 1–64 | |
+| `amount` | whole number, as below | |
+| `count` | whole number, 1–100 | `1` |
+| `if` | a [condition](#conditions) | |
+| `else_text` | text, 0–32: shown when `if` fails | `""` |
+
+An option needs `go` or `do`, or both (`needs_one`). The actions are `end`,
+`shop`, `set_flag`, `clear_flag` and `signal` (`arg` an id), `give_item` and
+`take_item` (`arg` an [item](#pack-rewards), `count`), `give_xp` and
+`give_credits` (`amount` 1–1000000), `start_quest` (`arg` a quest id, an
+id), `standing` (`arg` a faction of this pack, an id, `amount` −1000 to
+1000) and
+`script` (`arg` a function name). A missing `arg` or `amount` is
+`missing_field`. What these give lasts as
+[lasting results](#lasting-results) says.
+
+A hostile NPC talks only through barks: nodes in one are a warning
+(`hostile_talk`).
+
+### Rewards
+
+`[rewards]`, optional: `xp` (0–100000), and either `loot` (the id of a
+[loot table](#loot-tables) in the pack) or `drops` (1–16 drops, as a loot
+table's), not both (`conflict`).
+
+## Loot tables
+
+`server/loot/<id>.toml`:
+
+```toml
+drops = [
+  { points = 500, split = "share" },
+  { credits = 150, min_share = 0.05 },
+  { item = "rift-shard", chance = 0.35, min_share = 0.05 },
+]
+variants.generous = { chance_scale = 2.0 }
+```
+
+| Key | Form | Default |
+|---|---|---|
+| `drops` | 1–16 drops | required |
+| `variants` | table: `generous`, a table of `chance_scale`, `points_scale` and `credits_scale`, each a number 0–10, default 1 | |
+
+A drop gives exactly one of `points` (1–1000000), `credits` (1–1000000) or
+`item` (an [item](#pack-rewards)); none is `needs_one`, and two are
+`conflict`, naming the first two in that order. It may also have `count`
+(1–100, default 1, for an item), `split` (`each` or `share`, default `each`,
+for points), `chance` (a fraction, default 1) and `min_share` (a fraction,
+default 0). Loot tables take no setting references.
+
+## Places
+
+`server/places.toml` names places in map pixels, layered over the map's own
+regions, so a pack runs on any map that has room for it:
+
+```toml
+[circle]
+dock_office = { x = 8192, y = 8600, r = 160 }
+
+[rect]
+south_docks = { x = 7600, y = 8800, w = 900, h = 400 }
+
+[polygon]
+reef = [[6000, 7000], [6300, 7050], [6200, 7300]]
+
+[point]
+wp1 = [7400, 8400]
+
+[path]
+route = [[7900, 8900], [7400, 8400], [6900, 7800]]
+
+[gates]
+harbour_run = ["dock_office", "south_docks"]
+```
+
+| Table | Entry |
+|---|---|
+| `circle` | `x`, `y` (0–16383), `r` (1–8192), all required |
+| `rect` | `x`, `y` (0–16383, the top-left corner), `w`, `h` (1–16384), all required |
+| `polygon` | 3–32 points |
+| `point` | a point |
+| `path` | 2–64 points |
+| `gates` | 2–32 names of areas, in order |
+
+Each name is an id, and is used once across all six tables
+(`duplicate_id`). The tables are checked in that order, and the names in
+each in byte order. A pack has at most 256 places (`too_many`, reported as
+`places`). A gate list's names are place references to areas.
+
+## Pack rewards
+
+`server/rewards.toml` lists what the pack can give. A zone registers them
+under the pack's id when it installs the pack, so two packs' ids do not
+clash.
+
+| Key | Entries |
+|---|---|
+| `titles` | 0–64: `id` (required), `text` (1–32, required) |
+| `looks` | 0–64: `id`, `name` (1–32), `sheet` (a pack path ending `.png`), `ships` (1–8 distinct ship types 1–8), all required |
+| `items` | 0–128: `id`, `name` (1–32), both required; `text` (0–200, default `""`), `stack` (1–1000, default 1), `cosmetic` (default `true`) |
+| `uses_banners` | 0–16 distinct pack ids of banner packs (`bad_pack_id`) |
+
+Ids are unique within each list.
+
+What a zone grants a player from a pack has one of three **grant kinds**:
+`title` (an entry of `titles`), `skin` (an entry of `looks`) and `banner`
+(an animated banner from a banner pack). A banner's id is
+`<pack_id>/<key>`: the id of a banner pack the pack lists in `uses_banners`,
+and the banner's key in that pack. A pack may also write the bare `<key>`
+when only one of those banner packs has it. The server maps each banner id
+to a stable u32 for the wire. Banner packs, and their keys, are defined on
+their own page. Quests grant them with the actions `title` (which may also
+carry a banner), `look` and `grant_banner`
+([lasting results](#lasting-results)); banner ids resolve as
+[banner references](#banner-references) say.
+
+An item that is not cosmetic is a warning
+(`stat_item`): a zone gives one only where its operator allows items with
+effects.
+
+An **item reference** (a drop's `item`, an option's `arg` for `give_item`
+and `take_item`, an `items:<id>` atom) is an id. When the pack has a valid
+`rewards.toml`, an id it does not list is a warning (`unknown_item`); the
+zone may still have the item from elsewhere.
+
+## Spawners
+
+`server/spawners.toml` keeps NPCs in the arena:
+
+```toml
+[[spawner]]
+npc = "scrap-drone"
+region = "drone_field"
+group_size = 3
+max_alive = 9
+respawn_s = { setting = "DroneRespawn", default = 45 }
+```
+
+`[[spawner]]`, at most 32:
+
+| Key | Form | Default |
+|---|---|---|
+| `npc` | the id of an NPC in the pack | required |
+| `region` | an area | required |
+| `group_size` | whole number, 1–16 | `1` |
+| `max_alive` | whole number, 1–64 | `group_size` |
+| `respawn_s` | whole number, 0–86400 | `30` |
+| `params` | a table of parameter name, without `$`, to text of 1–64 bytes | `{}` |
+
+A spawner must fill every parameter of a valid NPC file
+(`missing_param`, for each missing one in byte order).
+
+## Quest files
+
+Since 0.3.0. `server/quests/<id>.quest.toml` holds one **quest** or one
+**world event**. Quests here are built from what the game is already good
+at: flying, racing, carrying the ball or a flag, holding ground as a team,
+and a shared arena where everyone sees everything. The format gives authors
+**parts to combine**, not a list of quest types.
+
+A quest is a list of **stages**. In each stage, **rules** say *when this
+happens, if this holds, do these actions*, and **goals** (rules that count
+as progress) decide when the stage ends and which stage comes next.
+
+| Key | Form | Default |
+|---|---|---|
+| `format` | `1`; checked first (`unsupported_format`) | required |
+| `id` | the file name without `.quest.toml` (`id_mismatch`) | required |
+| `name` | text, 1–64 | required |
+| `kind` | `quest` or `event`; checked before the other keys | `quest` |
+| `who` | `solo`, `party` or `arena`; for an event also `nearby` | `solo`, or `nearby` for an event |
+| `party_max` | whole number, 1–16 | `4` |
+| `join_range` | whole number, 0–4096 pixels | `600` |
+| `start` | a [start](#starting) | required |
+| `requires` | a [condition](#conditions-in-quests) | |
+| `repeat` | `never`, `daily` or `always` | `never` |
+| `cooldown_s` | whole number, 0–604800 | `0` |
+| `time_limit` | whole number, 0–86400 seconds; 0 is none | `0` |
+| `hooks` | a pack path under `scripts/` ending `.lua`, as an NPC's | |
+| `auto_join` | true or false | `false` |
+| `quiet` | true or false: no banner, the tracker shows it only once a goal is met | `false` |
+| `stage` | 1–16 [stages](#stages) | required |
+| `rewards` | [rewards](#rewards-of-a-quest) | |
+
+### Who takes part
+
+- `solo`: the player who starts it.
+- `party`: the starter, then the present, living players on the starter's
+  frequency within `join_range` pixels of them, in pid order, up to
+  `party_max` in all.
+- `arena`: every player present.
+- `nearby` (events only): everyone who is inside the event's area, or
+  within `join_range` of its centre, when it starts or at any time while it
+  runs. An event's area is its picked region, or the region of its start
+  trigger; without one, `nearby` is everyone present.
+
+What a quest spawns is in the shared arena, as everything in the game is:
+others see the escort and can help or get in the way. Rewards go to the
+participants.
+
+### Starting
+
+`start` is one of:
+
+- `{ talk, node }`: a player reaches the node `node` of the NPC `talk`'s
+  dialogue. A dialogue option's `start_quest` action also starts the quest.
+- `{ on, ... }` with a [trigger](#triggers) and its filters, for a quest:
+  any trigger except `gate`, `hold`, `near`, `elapsed` and `timer`, which
+  need a running attempt to count from. With `auto_join` and a trigger that
+  has no player (an NPC's phase, say), one attempt starts for each present,
+  living player.
+- For an event: `{ on = "schedule", every_s, jitter_s?, pick_region?, ref? }`
+  (`every_s` 60–604800, `jitter_s` 0–604800, default 0; `pick_region` 1–16
+  areas, and `ref` binds the one picked as `@<ref>`), or `{ on = "world",
+  flag, set? }`.
+
+`requires` is checked for the starting player, or with no player for an
+event; `repeat` and `cooldown_s` apply to quests, per player. At most 2
+attempts of one quest and 1 of an event run in an arena at once; a further
+start is refused.
+
+### Stages
+
+| Key | Form | Default |
+|---|---|---|
+| `id` | an id, unique among the stages | required |
+| `text` | text, 0–200, with [tokens](#text-tokens) | `""` |
+| `on_enter` | 0–16 [actions](#actions) | `[]` |
+| `rules` | 0–12 rules | `[]` |
+| `goals` | 0–8 goals, ids unique in the stage | `[]` |
+| `need` | `all` or `any` | `all` |
+| `next` | a stage id | |
+| `branch` | goal id → stage id, for the stage's goals | |
+
+`next` and `branch` cannot both be set (`conflict`). A stage whose
+`on_enter` ends with a `stage` action, through the `on_enter` of the stages
+it moves to, must not come back to itself: that would change stage for
+ever with no event between (`stage_loop`, reported at the first such stage
+in the file). A **rule** is a
+[trigger](#triggers) with its filters, an optional `if`, and `do`, 1–16
+actions. A **goal** is a trigger with its filters and an optional `if`,
+plus `id` (required), `text` (0–64), and:
+
+- `count` (1–1000, default 1): it must fire that many times;
+- `sustain` (integer, 1–86400 whole seconds): the condition must hold
+  continuously that long. Only `near`, `hold` and `ball_carry` goals take
+  it. A sustained `ball_carry` requires `to` (`missing_field` if absent).
+  Other triggers, including one-shot events like `kill`, and all
+  rules reject it as `unknown_key`;
+- `within` (1–86400 seconds): it counts only that long after the stage starts;
+- `together` (default false): every participant must fire it;
+- `hidden` (default false): the tracker shows "???" until it is met;
+- `optional` (default false): a bonus goal; it never ends the stage.
+
+A stage ends when its goals that are not optional are met: all of them, or
+any one with `need = "any"`. A stage with none ends only through actions.
+`branch` maps the goal that ended it to the next stage; otherwise `next`
+names it; with neither, the quest is complete.
+
+### Triggers
+
+`on` is one of these, with its filters:
+
+| `on` | Filters | Fires |
+|---|---|---|
+| `enter`, `leave` | `region` (an area, required) | a participant enters or leaves it |
+| `gate` | `gates` (1–32 areas, required) | a participant enters them in order |
+| `near` | `at` (a point or area) or `npc`, one of them; `radius` (1–4096, default 200) | a participant comes within `radius` |
+| `hold` | `region` (required), `seconds` (1–3600, required), `total` (default false) | participants have held it that long |
+| `ball_carry` | `ball` (a ball ref), `to` (an area) | a participant picks it up, or carries it into `to` |
+| `ball_goal` | `ball` | it goes into a goal |
+| `flag_pickup`, `flag_drop` | `flag` (a flag ref), `at` (an area) | a participant picks up or drops it, in `at` |
+| `prize` | `kind` (a prize name) | a participant picks up a prize |
+| `attach` | | a participant attaches to a ship |
+| `npc_arrive` | `npc` (required), `at` (a point or area, required) | the NPC arrives |
+| `npc_hp` | `npc` (required), `below` or `above` (0–1), one of them | its health crosses the fraction |
+| `npc_death` | `npc` (required) | it dies |
+| `npc_phase`, `npc_state` | `npc`, and `phase` or `state` (ids), required | it enters the phase or state |
+| `talk` | `npc`, `node` (required) | a participant reaches the dialogue node |
+| `choice` | `npc`, `node`, `option` (0–5), required | a participant picks the option |
+| `hit_taken`, `death` | | a participant is hit, or dies |
+| `kill` | `npc` | a participant kills an NPC, or that one |
+| `ship_change` | `ship` (1–8) | a participant changes ship |
+| `timer` | `name` (required) | a timer the quest started fires |
+| `elapsed` | `seconds` (1–86400, required) | that long into the stage |
+| `world` | `flag` (required), `set` (default true) | a world flag is set or cleared |
+| `signal` | `name` (required) | a signal is raised |
+
+An `npc` is an NPC id of the pack, or `@<ref>` for one the quest spawned
+with `ref`; a ball or flag ref is `@<ref>` from `spawn_ball` or
+`spawn_flag`. An area may be `@<ref>` for a picked region. The prize names
+are `recharge`, `energy`, `rotation`, `stealth`, `cloak`, `xradar`, `warp`,
+`guns`, `bombs`, `bounce`, `thrust`, `speed`, `full_charge`, `shutdown`,
+`multifire`, `proximity`, `super`, `shields`, `shrapnel`, `antiwarp`,
+`repel`, `burst`, `decoy`, `thor`, `multiprize`, `brick`, `rocket` and
+`portal`. Every trigger is built on what a server already knows, so
+classic players can do every quest.
+
+### Conditions in quests
+
+`requires` and a rule's or goal's `if` use the [condition](#conditions)
+grammar with these atoms:
+
+| Numbers (`name op number`) | True or false |
+|---|---|
+| `level`, `ship`, `items:<id>`, `standing:<faction>` or `standing:<pack_id>/<faction>` (the player); `hits_taken`, `deaths` (the player, this attempt); `elapsed` (seconds into the stage), `carried` (seconds the player has carried a ball or flag this attempt), `party` (participants); `hour` (0–23, UTC); `team_count:<area>` (living players in it, or `arena`); `npc_hp:@<ref>` (a fraction) | `alive`, `flag:<name>`, `title:<id>` (the player); `world:<name>`; `in:<area>` (the player is in it); `quest:<id> = <state>`; `chance:<n>` (true n times in 100, n 1–99); `script:<function>` |
+
+"Hits" are the clients' damage reports, so a "no hit" goal is only as
+trustworthy as the client: use it for titles and looks, not for anything
+that gives power or money.
+
+### Actions
+
+An action is a table with `do`:
+
+| `do` | Fields |
+|---|---|
+| `set_flag`, `clear_flag`, `unlock` | `flag` |
+| `give_xp` | `amount` (1–1000000), `once_per_day` (default false) |
+| `give_credits` | `amount` (1–1000000) |
+| `give_item`, `take_item` | `item`, `count` (1–100, default 1) |
+| `standing` | `faction`, `amount` (−1000 to 1000) |
+| `signal` | `name` |
+| `spawn` | `npc` (an NPC id of the pack), `at` (a point, an area or `[x, y]`), `ref` (binds `@<ref>`) |
+| `spawn_group` | `npc`, `at`, `size` (1–16, or `party`, `party + n`, `party - n` or `party * n`, n 0–16; default 1) |
+| `despawn`, `npc_state`, `npc_path`, `bark` | `npc`; and `state` (an id), `path` (a path place) or `text` (1–200) |
+| `npc_attitude` | `npc` or `faction`, one of them; `attitude` (`hostile`, `neutral`, `friendly`); `to` (`player`, `team`, `everyone`; default `player`); `for` (seconds) |
+| `bricks`, `clear_bricks` | `id` |
+| `lvz` | `show` or `hide` (an object id), one of them; `at`; `to` |
+| `world_flag` | `flag`, `set` (default true), and `for` (seconds) or `until = "next_event"`, not both |
+| `spawn_ball`, `spawn_flag` | `at`, `ref`; `lvz` for a ball |
+| `prize` | `kind` |
+| `warp` | `to` (an area) |
+| `stage` | `to` (a stage id) |
+| `timer` | `name`; `s` (1–86400, required unless `stop`), `repeat` (default false), `stop` (default false) |
+| `start` | `quest` (a quest id of the pack) |
+| `complete` | |
+| `fail` | `text` (0–200, default `""`), `silent` (default false) |
+| `banner` | `text` (1–64), `style` (`info`, `quest`, `boss`; default `quest`), `to` |
+| `message` | `text` (1–200), `to` |
+| `sound`, `music` | `id`, `to` |
+| `title` | `id` (a title of `rewards.toml`), `banner` (a [banner](#banner-references)) |
+| `look` | `id` (a look of `rewards.toml`) |
+| `grant_banner` | `banner` |
+| `loot` | `table` (a loot table of the pack): rolled for each participant |
+| `record` | `board`, `value` (`elapsed`, the default) |
+| `script` | `fn`; the file needs `hooks` |
+
+`to` is `participants` (the default) or `arena`. A missing field the table
+requires is `missing_field`; a bad `size` is `bad_size`. Actions run in
+order; `stage`, `complete` and `fail` end the list they are in.
+
+### Lasting results
+
+What a quest or an NPC gives a player belongs to the zone, not to the pack
+or the arena: every pack, and the zone's own features, read and add to the
+same records.
+
+- **Standing** is per player and faction, −1000 to 1000, kept zone-wide
+  under `<pack_id>/<faction>`. A pack writes only its own factions: its
+  `standing` actions and dialogue options name a bare faction, which means
+  its own. Its conditions read `standing:<faction>` for its own, or
+  `standing:<pack_id>/<faction>` for another pack's. Two packs that both
+  have a `dock` faction keep two standings.
+- **XP** is one zone-wide total per player. `give_xp` and the XP for an
+  NPC kill add to it, scaled as their sections say; no pack keeps an XP
+  total of its own.
+- **Levels** are the zone's: it works a player's level out from their XP
+  total by its own rule, which this page does not set. Packs read the
+  level (`level` in conditions, the XP falloff for kills) and never change
+  it. By default a level carries no perks: no ship stat, prize or power
+  changes with it, and an NPC pack has no way to add one. A zone that wants
+  level perks sets them up itself, outside NPC packs.
+- **Credits and items** are kept in the zone's **ledger**, which records
+  each entry once. `give_credits`, `give_item` and `take_item`, the credits
+  and items of a won loot drop (a quest's `loot` or an NPC's), are personal:
+  each is a ledger entry for one player, written before that player is
+  told. `take_item` takes at most what the ledger says the player has.
+- **World flags** are per arena, with an optional duration. Chains read
+  them with `world:` and the `world` trigger.
+- **Titles, looks and banners** are grants of the kinds `title`, `skin` and
+  `banner` ([pack rewards](#pack-rewards)). `title` grants a title and,
+  with `banner`, that banner too; `grant_banner` grants a banner alone. A
+  player granted a banner while they wear nothing but a still banner wears
+  it at once, as [banners](banners.md#grants-and-choosing) says.
+- **Unlocks** are player flags that arenas, doors and dialogue check.
+- **Records** keep each player's best (lowest) time on a named board.
+
+**What lasts.** A player's XP, credits and items (the ledger), standing,
+flags and unlocks, titles, looks, banners and the one worn, records, and
+quest states with their last completion day and last end, last between
+sessions and are the same in every arena of the zone. World flags,
+running attempts, their timers and what they spawned belong to one arena
+and end with it.
+
+### Banner references
+
+A banner is `<pack_id>/<key>` or a bare `<key>`, with the key's form from
+[banners](banners.md) (`bad_banner`). It resolves among the banner packs
+the NPC pack lists in `uses_banners`:
+
+- `<pack_id>/<key>` names that pack, which must be in `uses_banners`
+  (`banner_pack_not_used`). When the zone's banner packs are known, the
+  pack must be one of them (`unknown_banner_pack`) and have the key
+  (`unknown_banner_key`).
+- A bare key must be in exactly one of the used packs that the zone has:
+  none is `unknown_banner`, which lists the packs searched, and more than
+  one `ambiguous_banner`, which lists the packs that have it.
+
+`check_npc_pack` resolves them against its input's `banner_packs`, the
+zone's banner packs and their keys. Without it, only the pack id of the
+full form is checked; with no valid `rewards.toml`, nothing is. A zone
+resolves the same way at install, among its own banner packs that the pack
+uses. This narrows banners 0.1.0's rule for a bare key (only one of the
+zone's banner packs has it) to the packs the NPC pack names, so installing
+another banner pack never changes what an NPC pack grants.
+
+### Rewards of a quest
+
+`[rewards]`: `on_complete` (0–16 actions), run when the quest completes,
+and `on_goal.<goal id>` (1–16 actions each), run when that goal is met. The
+goal must be one of a stage's (`unknown_ref`).
+
+### References in quests
+
+Checked after the walk, in the order met: stages (`next`, `branch`, the
+`stage` action), goals (`branch` keys, `on_goal`), `@` refs, which must be
+bound somewhere in the file by `spawn`, `spawn_ball`, `spawn_flag` or a
+schedule's `ref`, each bound once in the file (`duplicate_id`): the refs of
+all kinds share one namespace; NPC ids, dialogue nodes of a valid NPC file, loot tables,
+quest ids, titles and looks of a valid `rewards.toml`, items, places,
+banners, and the hooks file (all `unknown_ref` unless named otherwise).
+
+### Limits of quests
+
+16 stages; 12 rules and 8 goals in a stage; 16 actions in a list. These
+are format limits; a zone may run fewer quests at once.
+
+## Standard settings
+
+The engine gives every NPC pack a block of settings, so an arena's owner can
+tune any pack with no pack code. Its schema has the form of the module API's
+[settings](lua-server-api.md#settings-schema):
+
+| Key | Type | Default | Effect |
+|---|---|---|---|
+| `Difficulty` | choice: `story`, `normal`, `hard`, `heroic` | `normal` | Health ×0.6, 1, 1.4 or 2, and skill rate ×0.8, 1, 1.15 or 1.3. |
+| `HpScale` | number, 0.1–10 | 1 | Multiplies health. |
+| `PlayerScaling` | bool | true | Turns `[scale]` on or off. |
+| `RespawnScale` | number, 0–10 | 1 | Multiplies every respawn time; 0 never respawns. |
+| `LootTable` | choice: `normal`, `generous`, `off` | `normal` | Picks the loot variant. |
+| `LootScale` | number, 0–5 | 1 | Multiplies drop chances. |
+| `XpScale` | number, 0–5 | 1 | Multiplies XP. |
+| `LateJoin` | choice: `locked`, `open` | `locked` | Who may join an encounter under way. |
+| `Prominence.<id>` | int, 0–4 | the NPC's `prominence` | One per NPC. |
+| `Enabled.<id>` | bool | true | One per NPC: false leaves it out. |
+
+A pack setting whose key equals a standard key without regard to case is an
+error (`setting_clash`). `check_npc_pack` gives the block for a pack, the
+per-NPC keys for its valid NPC files in byte order of their ids, all the
+`Prominence` keys first.
+
+## Limits
+
+| What | Limit |
+|---|---|
+| States, transitions | 16, 64 |
+| Parts, emitters | 16, 7 |
+| Skills, steps in a skill | 32, 32 |
+| Phases, steps in `on_enter`, `on_exit` or `on_destroy` | 8, 16 |
+| Dialogue nodes, options in a node, barks | 64, 6, 16 |
+| Drops in a table | 16 |
+| Places | 256 |
+| Spawners | 32 |
+
+These are format limits. A zone sets its own limits on how many NPCs run
+and how many projectiles they fire.
+
+## The engine at run time
+
+Since 0.2.0. This section is what a server's NPC engine does with a checked
+pack. `run_npc` models it: the same pack, the same scripted arena and the
+same seed give the same event log in every implementation. The model leaves
+out what other pages own: walls and projectile flight (the simulation),
+weapon speeds and lead aiming, and the wire messages. It reports what the
+engine decides.
+
+### Zone limits
+
+A zone bounds how much NPC work its arenas can ask for. These are zone
+settings that only the zone's operator can change; an arena's owner, a pack
+and a mode cannot raise them:
+
+| Setting | Default | Most an operator may set | Meaning |
+|---|---|---|---|
+| `[Npc] MaxPerArena` | 24 | 64 | NPCs alive in one arena |
+| `[Npc] MaxPerZone` | 64 | 256 | NPCs alive in the zone |
+| `[Npc] EmitsPerArena` | 160 | | projectiles a second from all NPCs in one arena |
+| `[Npc] EmitsPerNpc` | 60 | | projectiles a second from one NPC; the checker's budget |
+
+A spawn past either NPC limit does not happen, and logs `spawn_refused`. A
+spawner logs its refusal once: it tries again at each respawn period, and
+for each NPC of a group, without logging, until one of its spawns succeeds;
+its next refusal after that is logged again. Any other spawn (the host's,
+a summon) logs each refusal. Emits past a budget in the
+current second are dropped, as in
+[Emit budgets at run time](#emit-budgets-at-run-time). `run_npc` models one
+arena in a zone with no other NPCs, so both NPC limits count its living
+NPCs, and its input's `zone` may set the four values (`MaxPerArena` and
+`MaxPerZone` are capped at 64 and 256).
+
+### Time and numbers
+
+The engine runs in **ticks** of 10 ms. A time in milliseconds becomes ticks
+by dividing by 10, rounded down. Everything else is whole numbers:
+
+- NPC positions are kept in **milli-pixels**; players' and reported
+  positions are pixels (a milli-pixel position divided by 1000, rounded
+  down).
+- Fractions and multipliers (health fractions, armor, `mult`,
+  `damage_mult`, scales, setting values) become **millionths**: the value ×
+  1000000, rounded half away from zero. This is worked exactly from the
+  number's decimal text, as written in the pack or the input, never through
+  binary floating point: `0.0001245` is 125 millionths and `1.0000025` is
+  1000003. (A reader that has already parsed a number as a 64-bit float
+  gets the text back as the shortest decimal that reads as the same float,
+  which is the written text for up to 15 significant digits.) A product
+  `a × m` with `m` in millionths is `a × m ÷ 1000000`, rounded down, and a
+  chain of them is worked left to right, rounding after each step.
+- `isqrt(n)` is the integer square root, rounded down. A division of
+  positions "toward zero" is the integer quotient with the fraction dropped;
+  any other division here is of non-negative numbers and rounds down.
+- Every value outside the random streams fits in a 64-bit signed integer,
+  intermediate products included, for packs that check valid and inputs
+  within their stated ranges. The random streams are unsigned 64-bit
+  arithmetic modulo 2⁶⁴.
+- **Directions** are the 40 classic rotations. Rotation `k` is 9k degrees
+  clockwise from up (−y), with the unit vector `ROT[k]` in thousandths:
+
+  ```
+  (0,-1000) (156,-988) (309,-951) (454,-891) (588,-809)
+  (707,-707) (809,-588) (891,-454) (951,-309) (988,-156)
+  (1000,0) (988,156) (951,309) (891,454) (809,588)
+  (707,707) (588,809) (454,891) (309,951) (156,988)
+  (0,1000) (-156,988) (-309,951) (-454,891) (-588,809)
+  (-707,707) (-809,588) (-891,454) (-951,309) (-988,156)
+  (-1000,0) (-988,-156) (-951,-309) (-891,-454) (-809,-588)
+  (-707,-707) (-588,-809) (-454,-891) (-309,-951) (-156,-988)
+  ```
+
+  The rotation **toward** a vector `(dx, dy)` is the `k` with the largest
+  `dx × ROT[k].x + dy × ROT[k].y`, the lowest `k` on a tie; for `(0, 0)` it
+  is the NPC's current facing. An angle in millidegrees `a` rounds to
+  rotation `floor((a + 4500) ÷ 9000) mod 40`. Patterns work in
+  millidegrees from a rotation (`k × 9000`) and round each direction at the
+  end, so a spiral's unrounded angle carries forward.
+- **Moving** toward a point at `speed` pixels a second covers `speed × 10`
+  milli-pixels a tick. With `d = isqrt(dx² + dy²)` to the point: if `d` is at
+  most that budget, the NPC arrives; otherwise it moves `dx × budget ÷ d`
+  and `dy × budget ÷ d`, toward zero, and faces the rotation toward
+  `(dx, dy)`. Moving **away** from a point is the same along the opposite
+  vector (the facing's vector when they coincide), clamped to the map.
+
+### Random numbers
+
+Random choices come from named **streams** of SplitMix64, seeded by the
+run's `seed`, an integer from 0 to 2⁶⁴ − 1 used as it is (no other value is
+valid input). A stream's state starts at `seed XOR FNV-1a-64(name)` (the
+64-bit FNV-1a of the name's UTF-8 bytes). Each draw adds
+`0x9E3779B97F4A7C15` to the state, then mixes a copy `z`:
+`z = (z ^ (z >> 30)) × 0xBF58476D1CE4E5B9`,
+`z = (z ^ (z >> 27)) × 0x94D049BB133111EB`, `z ^ (z >> 31)`, all modulo
+2⁶⁴. A number **below** `n` is a draw modulo `n`. The streams are
+`wander:<i>`, `spawn:<s>`, `skill:<i>`, `target:<i>`, `gaps:<i>`, `bark:<i>`
+and `loot:<i>`, where `<i>` is the NPC's index and `<s>` the spawner's.
+
+An area's **bounding box** is inclusive, from `(x0, y0)` to `(x1, y1)`:
+for a circle `x ± r` and `y ± r`, so it is `2r + 1` wide; for a rect or map
+region `x` to `x + w − 1` and `y` to `y + h − 1`; for a polygon the least
+and greatest of its vertices' coordinates. Its width is `x1 − x0 + 1` and
+its height `y1 − y0 + 1`. An area's **centre** is a circle's `(x, y)`, a
+rect's or region's `(x + w ÷ 2, y + h ÷ 2)`, and a polygon's vertex sums
+divided by the vertex count, each rounded down.
+
+A **random point** in an area draws `x` then `y` below the width and height
+of its bounding box (added to `x0` and `y0`) until the point is inside, at
+most 64 times, and then uses the area's centre. A point is inside a
+circle when `dx² + dy² ≤ r²`, inside a rect or map region when
+`x ≤ px < x + w` and `y ≤ py < y + h`, and inside a polygon by the even-odd
+rule, comparing `(px − xi)(yj − yi)` with `(py − yi)(xj − xi)` for each
+edge that crosses the point's row.
+
+### The tick
+
+Each tick, in order:
+
+1. The script's entries for this tick, in input order: hits, deaths and
+   respawns of players, players leaving and entering, signals, dialogue
+   opens, picks and closes, and encounter starts by command.
+2. Spawns due this tick, in input order; then spawners, in order; then
+   encounter respawns that are due.
+3. Each living NPC, in index order (the order NPCs were spawned):
+   1. its shield expires if its time is up;
+   2. threat upkeep, once every 100 ticks of its life;
+   3. aggro;
+   4. an idle encounter engages;
+   5. its target;
+   6. an engaged encounter's wipe check, which may reset it and end its tick;
+   7. health crossings, `player_near` and `player_far`, the leash, the phase,
+      enrage, and timers, which raise events;
+   8. at most one transition;
+   9. at most one bark;
+   10. skills;
+   11. movement.
+
+Events an NPC raises while moving (`home_reached`), and those a hit raises
+(`attacked`, `ally_attacked`), are seen in step 3.8 of its next update.
+Signals raised during a tick are delivered on the next tick.
+
+### Spawning
+
+An NPC spawns at its given position, or at its encounter's `home`. Its home
+is where it spawned, or that `home`. It starts in its `initial` state, at
+full health, facing rotation 20, with no threat. An NPC whose `Enabled.<id>`
+is false does not spawn. Spawn parameters come from the spawn (a place
+name, or `x,y` in pixels).
+
+Its full health is `stats.hp` (or the arena's value of its setting) ×
+`Difficulty`'s health factor × `HpScale`, and with scaling on and `n`
+players, × (1 + `hp_per_player` × (n − 1)), at least 1.
+
+### Behaviour kinds
+
+A `speed` left out is `stats.speed`. Each tick, in its current state:
+
+- `idle` does nothing.
+- `patrol` flies to its path's current point; on arriving it waits
+  `wait_ms`, then takes the next point: back to the first (`loop`), turning
+  back at an end (`pingpong`), or stopping at the last (`once`).
+- `wander` picks a random point in its region (stream `wander:<i>`), flies
+  there, and waits `pause_ms`.
+- `guard` flies back to `at` while farther than `radius`, and faces its
+  target.
+- `chase` takes its selector's player; farther than `keep`'s high value it
+  closes in, nearer than the low value it backs away, and it faces them.
+- `flee` flies to `to` when it has one, or away from its selector's player.
+- `follow` flies to its `who`'s position plus `offset`.
+- `escort` flies its path to the end, then follows its `who`. `who` is an NPC
+  id, a parameter naming one, or `leader`: the first living NPC spawned
+  into its group, when that is another NPC.
+- `hold` flies to `at` if given; `face = "target"` turns to its target and
+  `"spin"` turns `spin_dps` degrees a second.
+- `orbit` flies to the point at rotation `k` on its circle (`center` +
+  `ROT[k] × radius`), starting with the rotation toward it from the centre,
+  and on arriving steps `k` by one, clockwise for `cw`.
+- `dash` flies, once per entry into the state, to `to` fixed when it starts,
+  plus `overshoot` pixels further along the line; `warp` moves there at once.
+- `return` flies home ignoring players. Entering it clears the NPC's
+  threat, target and skills. On arriving it heals to full if `heal`, and
+  raises `home_reached`.
+- `script` moves as its function decides, as in
+  [Script hooks at run time](#script-hooks-at-run-time).
+
+A phase's `move` replaces the state's movement, except in `return`. A `move`
+step replaces both until it is done.
+
+### Transitions
+
+Each update collects the events that happened. Then the NPC takes the first
+entry of `on`, in order, whose `from` is its state or `*`, whose `when` is
+among them, and whose `to` is another state. Entering a state resets its
+timer and its movement.
+
+- `aggro`: it took a target, having none. `no_target`: it lost its last.
+- `attacked`: a hit damaged it. `ally_attacked`: social aggro pulled it in.
+- `hp < x` and the other three: the comparison is false for its health
+  before this update's change and true after it, in millionths of full
+  health.
+- `player_near r`: the count of living players within `r` pixels went from
+  0 to more; `player_far r`, from more to 0.
+- `timer ms`: exactly `ms ÷ 10` ticks after it entered its state.
+- `phase n`: it entered phase `n`. `signal name`: the signal arrived.
+- `leash`, `home_reached`: below and above.
+
+### Aggro, threat and leash
+
+Each NPC keeps a **threat table**, in thousandths, of the players it fights.
+
+- **Aggro**: a hostile NPC with an `aggro_radius`, an empty table and not in
+  `return` takes the nearest living player within the radius whose
+  frequency is not its own (the lowest pid on a tie), at threat 1000.
+- **Damage** adds `amount × 1000` to the attacker's threat.
+- **Upkeep**, every 100 ticks of the NPC's life: each player in the table
+  within 1024 pixels gains 1000; then every entry becomes `× 98 ÷ 100`.
+- A player who dies or leaves the arena leaves every table.
+- **Target**: the player with the most threat, the lowest pid on a tie. A
+  new top player takes over only after the current target has held it for
+  100 ticks, unless the current target has left the table.
+- **Social**: when an NPC with `social` is attacked or takes aggro, every
+  living NPC of the same group within its `social.radius` that does not
+  have the player adds them at threat 1000 and raises `ally_attacked`.
+- **Leash**: outside `return`, farther than `leash.radius` from home, or
+  outside `leash.region`, it raises `leash`.
+
+Selectors at run time: `top_threat` is its target; `second_threat` the
+second in the table's order (the first when there is one); `nearest` and
+`farthest` by distance (the lower pid on a tie); `random` draws from
+`target:<i>` among the table's living players in pid order; `all` is each of
+them; `charge` is its escort's or follower's `who`; `self` is the NPC.
+
+### Damage
+
+A hit names the player, the NPC, optionally a part, the weapon and the
+arena damage. It deals nothing (`blocked`) when the NPC is invulnerable,
+friendly or shielded, the part is closed or destroyed, or the encounter is
+locked against the player (below). Otherwise it deals arena damage × the
+armor for the weapon × the part's `mult` × the phase's `damage_mult`, each
+in millionths. A part with `mult` above 1 reports `weak_point`. A part with
+its own `hp` takes the damage instead of the body; at 0 it is destroyed,
+closes, and runs its `on_destroy` steps. A body at 0 dies (`kill`).
+
+Since 0.6.0, the host's numbers are bounded. A hit with negative damage is
+refused: nothing happens, with no `hit` event, no threat and no share in
+rewards. Arena damage above 1,000,000 is taken as 1,000,000. The host
+restores health only through **heal**, never by a negative hit: a heal of a
+living NPC restores up to the amount (taken as 0–1,000,000), never above
+full health, and logs a `heal` event with the amount gained, 0 when there
+was nothing to restore. A heal adds no threat and counts toward no player's
+rewards. A heal or hit of a dead NPC does nothing.
+
+The host may also **reset** a living NPC. One with an `[encounter]` resets
+as on a wipe ([Encounters at run time](#encounters-at-run-time)). Any other
+goes back to its home at full health, in its `initial` state, with no
+threat, phase 0 and its parts restored, and logs `reset`. It keeps its
+facing, and a `script` initial state is not called again, so it logs no
+`script` event; its moves count from the reset. A reset of a dead NPC does
+nothing.
+
+The host's player positions are clamped to the map: each of `x` and `y` to
+0–16383.
+
+### Skill choice
+
+An NPC uses skills while it has a target and is not in `return` or `flee`.
+A sequence (a phase change's `on_exit` and `on_enter` steps, or a part's
+`on_destroy`) runs first, and no skill runs while it does.
+
+Background skills of the current phase each start whenever ready and not
+already running. The main slot holds one skill at a time. When it is free
+and the gap since the last skill has passed, the NPC picks one among the
+phase's `skills` (all its skills without phases, except a `hard_skill`):
+
+- **ready** means off cooldown, the target's distance (rounded down to
+  pixels) within `range`, and `when` true;
+- `weight`: a draw below the total weight of the ready skills, from
+  `skill:<i>`, walking them in list order;
+- `cycle`: the next skill in the list, waiting until it is ready;
+- `random`: a draw below the count of ready skills.
+
+A skill's cooldown starts when it starts. Cooldowns and gaps are divided by
+the NPC's **rate**: `Difficulty`'s rate factor × (1 + `rate_per_player` ×
+(n − 1)) with scaling on, × `soft_rate` once soft-enraged. A run is over on
+the tick its last step has run and its length has passed; the main slot is
+free from the next tick plus the gap.
+
+A run's steps happen at their `at_ms` from its start, each emit volley at
+`at_ms + k × every_ms`, with repeats as in [Warnings](#warnings); steps due
+on the same tick run in time order, then list order.
+
+### Emits and telegraphs
+
+An emit is reported once per volley, per target of its selector, and per
+emitter of its skill (from a hidden emitter's point, or the NPC's position
+for an emitting part). Its base direction is `angle_deg`, or the rotation
+toward the target, or the NPC's facing; in millidegrees:
+
+| Pattern | Directions |
+|---|---|
+| `aimed`, `bomb`, `thor` | the base |
+| `spread` | `base − arc ÷ 2 + arc × i ÷ (count − 1)` for each i |
+| `ring` | `base + 360000 × i ÷ count` |
+| `spiral` | `start + volley × step + 360000 × arm ÷ arms` |
+| `sweep` | `from + volley × step`, toward `to` |
+| `rain` | `angle_deg`, default 180; positions: `columns` points spaced evenly along the top of its area's bounding box, `x0 + (x1 − x0) × (2i + 1) ÷ (2 × columns)`, less `gaps` distinct columns: draws below `columns` from `gaps:<i>`, a draw already taken being drawn again, until there are `gaps` of them |
+| `mines` | none; positions: `around` at `ROT[40i ÷ count] × spacing` from the NPC (its position for one mine), `trail` behind it every `spacing` pixels, `at` on the target |
+| `script:` | as its function answers, below |
+| `repel` | none |
+
+A telegraph is reported for each of up to `count` selected targets, at its
+`at`, or at the target for a circle, or at the NPC; its rotation is
+`angle_deg`, or toward the target, or the facing, with `arms` copies turned
+by `40 ÷ arms` rotations. `tell = "face"` turns the NPC to it. The point it
+aims at is what a later `to = "telegraph"` means.
+
+Other steps: `move` replaces movement until it arrives; `open` and `close`
+set a part active; `shield` blocks hits for `ms`; `summon` spawns at `at` or
+the NPC; `say`, `signal`, `heal` (by `amount`, or `fraction` of full
+health), `restore` (a part's health, active state and life) and `script`
+are reported.
+
+### Emit budgets at run time
+
+Each emit counts its projectiles: one per direction, or one per position
+for `rain`, `mines` and `script:` (a `repel` counts none). Counting goes by
+whole seconds of the run (the tick ÷ 100, rounded down) and starts again
+at each second. An emit may use what is left of the NPC's `EmitsPerNpc`
+and of the arena's `EmitsPerArena` in the current second, whichever is
+less: it keeps its first projectiles, in the order the table above gives
+them, up to that number, and the rest are dropped: for an emit with
+positions (`rain`, `mines`, `script:`) the list `at` is cut to that number,
+and `rot` with it where it has one entry per position. Script emits count
+like any other.
+
+### Script hooks at run time
+
+A server calls the hooks file's functions through the script API, which
+also sets how often a function may run and for how long
+([lua-server-api](lua-server-api.md)). `run_npc` does not run Lua: its
+input's `scripts` gives each function's answers, and the engine does with
+them exactly what it would do with the function's results.
+
+- **Condition** `script:<fn>`: the answer is `true` or `false`; a function
+  with no answer is false.
+- **Behaviour** `kind = "script"`: entering the state (or spawning in it)
+  calls the function, reported as a `script` event with `call =
+  "behaviour"`. The answer is a list of moves `{ "tick", "to", "speed"? }`,
+  `tick` counted from entering the state and `to` a point in pixels, in
+  ascending order of `tick`. Each
+  tick in the state the NPC flies toward the `to` of the last move whose
+  `tick` has come, at its `speed` (default `stats.speed`); before the first,
+  or with no answer, it stays where it is. Since 0.6.0, a `to` off the map
+  is clamped to it, each of `x` and `y` to 0–16383. The script decides
+  nothing else: transitions, skills and threat work as for any state.
+- **Pattern** `script:<fn>`: each volley calls the function once for each
+  target its selector gives (once when it has none) and each emitter, in
+  the order an emit is reported. The calls are counted for each NPC and
+  function from 0, and call `k` uses the `k`th answer of a list; past the
+  end of the list, or with no answer, the call fires nothing, and its emit
+  is still reported, with `call` and empty `rot` and `at`. An answer is a
+  list of shots `{ "rot", "dx"?, "dy"? }`: a rotation from 0 to 39, from
+  the emit's origin offset by `dx` and `dy` pixels (default 0). Since
+  0.6.0, a rotation outside 0–39 wraps (it is taken modulo 40, so −1 is
+  39), and an offset beyond ±4096 pixels is clamped to it. The emit
+  reports `call`, `rot` and `at` in the shots' order, and the budget
+  applies to it.
+- **Steps and dialogue options** `do = "script"` are reported as `script`
+  and `action` events; what the function then does is the script API's.
+
+Since 0.6.0: a call can **fail**, when the function raises an error
+(`failed`) or runs past its budget (`timeout`). Each failed call logs
+`script_error` with the NPC (`null` for a dialogue option's condition), the
+function's `name` and the `error`. A failed condition is false. A failed
+pattern call fires nothing and reports no `emit`; it still counts as a
+call. A failed behaviour call leaves the NPC where it is for that tick. In
+`run_npc`, an answer `{ "error": "failed" }` or `{ "error": "timeout" }`
+makes a call fail: as a condition's answer, as one call's entry in a
+pattern's list, or as a move `{ "tick", "error" }` in a behaviour's list,
+which fails each tick's call while it is the last move whose `tick` has
+come.
+
+### Phases and enrage
+
+An NPC with phases enters phase 1 when it engages: its encounter starts, or,
+without one, it takes its first target. Each update, the current phase ends
+when health × 1000000 ≤ `until_hp` × full health, `until_ms` has passed, or
+every `until_parts` part is destroyed; the last phase never ends. Entering
+the next phase stops the running skill, switches `state` if given, and runs
+a sequence: the old phase's `on_exit` steps, then the new phase's `on_enter`
+steps 10 ms after the last `on_exit` step.
+
+Enrage counts whole seconds from the engage: at `soft_at` the rate gains
+`soft_rate`; at `hard_at` the running skill stops and only `hard_skill`
+runs, again and again.
+
+### Scaling
+
+With `PlayerScaling` on and a `[scale]`, `n` is the number of players
+engaged, between `min_players` and `max_players`: an encounter's engaged
+players, or the NPC's threat table. When `n` grows, full health is worked
+out again and health keeps its proportion, rounded down. `n` never falls.
+
+### Encounters at run time
+
+An NPC with `[encounter]` starts `idle`. It **engages** when a living player
+is inside its trigger area, it takes threat, or the script starts it (for
+`trigger = "command"`). The players inside the trigger then, and those in
+its threat table, are its **engaged players**; each is added at threat 1000.
+
+- **Late join**: with `late_join` `locked` (or `setting` and the arena's
+  `LateJoin` locked), a hit from a player who is not engaged is blocked.
+- **Wipe**: when none of its engaged players is alive, present and inside
+  the trigger for `reset_after` seconds, it **resets**: back home at full
+  health, phase 0, no threat, parts restored, in its initial state, `idle`.
+- **Defeat**: on death it is `defeated`, and respawns at home after
+  `respawn` × `RespawnScale` seconds, unless either is 0.
+
+### Spawners at run time
+
+When the run starts, each spawner fills to `max_alive` in groups of
+`group_size`, at random points in its region (stream `spawn:<s>`). After
+that, `respawn_s` × `RespawnScale` seconds after it first has fewer than
+`max_alive`, it spawns one more group, up to `max_alive`. A `RespawnScale`
+of 0 never respawns. A spawn the NPC limit refuses is logged as
+[Zone limits](#zone-limits) says: once for the spawner, until one of its
+spawns succeeds.
+
+### Dialogue at run time
+
+A player may open a conversation with a living NPC that is not hostile, has
+nodes, is within `talk_range` pixels, and does not have them in its threat
+table. The NPC sends its `start` node and **holds** it for that player. Each
+option is enabled when its `if` is true for the player (its level, ship,
+items, standing, flags, titles, quests and the world's flags); a disabled
+option shows its `else_text`. Text tokens are filled in.
+
+A pick counts only for the node held, and for an option that is enabled;
+any other pick is dropped silently. A counted pick or a close clears the
+held node. A counted pick runs its `do` and then sends its `go` node, or
+closes the conversation.
+
+### XP and loot
+
+When an NPC dies, its **contributors** are the players who damaged it, each
+with a **share** of the damage in millionths.
+
+- **XP**: the base is `rewards.xp`, or `10 × level × f`, where `f` is 1
+  when the player's level is at most the NPC's and falls by 0.09 a level
+  above it to at least 0.1. Each contributor gets base × `f` × share × (1 +
+  0.1 × the other contributors, at most 3) × `XpScale`.
+- **Loot**: with `LootTable` `off` there is none; `generous` applies the
+  table's `generous` variant. For each contributor in pid order whose share
+  is at least a drop's `min_share`, and each drop in order: the chance is
+  `chance` × `LootScale` × `chance_scale`, at most 1; `need` is the chance ×
+  100, rounded down; `roll` is a draw below 100 from `loot:<i>`, plus 1; it
+  is won when `roll ≤ need`. Points are × `points_scale` and, with `split =
+  "share"`, × the share; credits × `credits_scale`.
+
+### Running quests
+
+Since 0.3.0. `run_quest` models how a server runs a pack's quests and
+events against a scripted arena, in the same 10 ms ticks and whole numbers
+as the NPC engine. It does not run NPCs: the script says what they do.
+
+**Each tick**, in order:
+
+1. Signals raised and world flags changed on the previous tick are seen.
+2. The script's entries for this tick, in input order.
+3. World flags whose time is up are cleared.
+4. Entering and leaving: for each present player in pid order, and each
+   area a quest's `enter`, `leave` or `gate` trigger names or a running
+   event picked (in byte order),
+   an `enter` or `leave` when the player, alive, is inside now and was not
+   last tick, or the reverse.
+5. Starts, quest by quest in byte order of id: a `talk` start or a
+   `start_quest` entry, a schedule whose time has come, or a start trigger
+   among this tick's events.
+6. Each running attempt, in the order they started: `nearby` events add
+   players who have come near; carrying time, hits and deaths are counted;
+   timers that are due fire; then this tick's events, and one last check
+   for the triggers that need no event (`hold`, `near`, `elapsed`, a
+   `ball_carry` with `to`), go through the stage's rules, in order, and
+   then its goals. A stage change carried over from the last tick (below)
+   comes first, and then the attempt sees nothing else that tick. After a
+   stage changes, the attempt sees nothing more
+   this tick. Then the time limit: an attempt that has run `time_limit`
+   seconds fails, with `why = "time"`.
+
+A **rule** fires for each participant its event is for, or once for an
+event with no player; its `if` is checked for that player, or for the
+attempt's starter while they take part, else its first participant. A
+**goal** counts the same way, once for each participant the event fires
+it for, until it is met. After every goal has
+seen the event, the stage ends if its goals are met, by the first goal
+that is not optional and was met on that event; `on_goal` actions run as
+each goal is met. Conditions evaluate every atom, left to right, so
+`chance:` draws do not depend on the other atoms.
+
+Triggers with their own state count per attempt and stage:
+
+- `gate`: each participant's next gate; entering it moves them on, and
+  the last one fires the trigger and starts them again at the first.
+- `hold`: one tick of progress each tick a living participant is inside;
+  a tick with none resets it unless `total`. It fires once, at `seconds`.
+- `near`: when a participant comes within `radius` (the distance squared
+  at most `radius²`), having not been within it last tick.
+- `elapsed`: on the tick exactly `seconds × 100` after the stage started.
+- `ball_carry` with `to`: when the carrier, a participant, is in `to`,
+  having not been last tick.
+- `npc_hp`: `below = x` when the old fraction is at least x and the new is
+  below it; `above` the reverse.
+
+For a goal with `sustain`, count consecutive qualifying ticks. For
+`near` and `ball_carry`, track each participant separately while in range
+or carrying a matching ball inside `to`, respectively. For `hold`, count
+one streak for the attempt while any living participant is inside.
+The tick on which hold progress reaches `seconds × 100` is the first
+streak tick, so `seconds = 10` and `sustain = 5` take 1499 uninterrupted
+ticks.
+
+A tick that fails the trigger condition or the goal's `if` resets the
+streak, even with `total` (which preserves only the hold progress).
+Each time the streak reaches `sustain × 100` ticks, add one toward
+`count` and restart the streak.
+
+**Starting** an attempt checks, in order: for an event, that none is
+running (`running`); for a quest, that the player takes part in no attempt
+of it (`active`), that fewer than 2 run (`limit`), `repeat` (`never`: not
+after a completion; `daily`: not twice in one UTC day), and `cooldown_s`
+since their last attempt ended (`cooldown`); then `requires` (`requires`).
+A refusal is reported with its reason. A schedule's next time is drawn when
+the run starts and again each time it comes, whether the event starts or
+not: `every_s` plus a draw below `jitter_s + 1` from the stream
+`schedule:<id>`, in seconds. The picked region is a draw below the number
+of `pick_region` entries from `pick:<id>`; `chance:` draws come from
+`chance:<id>`. A day is the UTC day of `clock + tick ÷ 100`.
+
+**Stage changes in one tick.** An attempt enters at most 8 stages in one
+tick. A stage change past that is carried over: the stage is entered at the
+start of the attempt's step on the next tick, and changes it as a stage
+change does: once it is set, the attempt runs no more rules, goals or
+actions that tick. On the next tick the attempt joins nearby players and
+counts carrying, hits and deaths, then enters the stage and checks its time
+limit; it fires no timer and sees no event or trigger that tick. The checker refuses an
+`on_enter` loop (`stage_loop`), so this only spreads a long chain over
+ticks, and a server that meets a loop anyway still never hangs.
+
+**Actions.** Those that change a player (`set_flag`, `clear_flag`,
+`unlock`, `give_xp`, `give_credits`, `give_item`, `take_item`, `standing`,
+`title`, `look`, `grant_banner`, `record`, `loot`) apply to each
+participant in order; the others run once. `take_item` takes at most what
+the player has. `standing` changes `<pack_id>/<faction>`, the pack's
+`pack_id`, clamped to −1000 to 1000. `give_xp` and `give_credits` add to
+the player's totals, which the events report. `loot` rolls the table for
+the player as an NPC's loot does for a contributor with the whole share,
+drawing from the stream `loot:<quest id>`; won credits and items go to the
+player as `give_credits` and `give_item` would.
+`give_xp` with `once_per_day` gives nothing to a player who had it from the
+same action today. `size` counts participants, between 1 and 16.
+`$player` in a text becomes the participants' names, joined by `, `. A
+`signal` is seen on the next tick, as are world flag changes. A world flag
+set `until = "next_event"` is cleared when the same event next starts.
+`record` keeps the time since the attempt started, in milliseconds.
+`complete` runs `on_complete` for the participants and marks the quest
+`done` for them; `fail` marks it `failed`. A participant who leaves the
+arena leaves the attempt; a quest with nobody left fails.
+
+## Checking a pack
+
+### Order
+
+The pack is checked in this order:
+
+1. The pack settings, in order, for `setting_clash`.
+2. `server/places.toml`.
+3. `server/rewards.toml`.
+4. The loot tables, in byte order of path.
+5. The NPC files, in byte order of path.
+6. `server/spawners.toml`.
+7. The quest files, in byte order of path (since 0.3.0).
+
+Each file is checked in three passes:
+
+1. **The walk.** The TOML is parsed (`toml_syntax`). Then the keys are
+   checked in the order of the page's tables: for each table, first any key
+   the table does not define (`unknown_key`, in byte order of the keys),
+   then each key in turn: present when required (`missing_field`), its form
+   (`wrong_type`), its range and length (`out_of_range`, `bad_length`,
+   `too_many`, `too_few`), and its own rules (`bad_id`, `bad_value`,
+   `bad_name` and the like). Lists are checked entry by entry, and then for
+   repeated ids (`duplicate_id`). The rules of a table that involve more
+   than one key (`conflict`, `needs_one`, `min_over_max`, `not_below`,
+   `bad_weapon`, `phase_no_end`, and a telegraph's `size2`) run after its
+   keys. Some keys decide what the others are, so they are checked first,
+   before the table's unknown keys: `format` in an NPC file; a behaviour's
+   `id` and `kind`; a step's `at_ms` and `do`, and an emit's `pattern` or a
+   move step's `kind`; a move's `kind`.
+2. **References**, in the order the walk met them: ids of states, skills,
+   parts, emitters, nodes, NPCs and loot tables (`unknown_ref`,
+   `not_emitter`), places (`place_kind`, `unknown_place`), settings
+   (`setting_type`, `unknown_setting`), items (`unknown_item`), the hooks
+   file (`missing_file`, `needs_hooks`), and for spawners, parameters
+   (`missing_param`).
+3. **The file's own checks**: for an NPC, `ship_not_reserved`, then for
+   each skill in order `unfair_skill` and `emit_budget`, then
+   `hostile_talk`; for `rewards.toml`, `stat_item` for each item in order.
+
+A file stops at its **first error**: it reports that error alone, and none
+of its warnings. A file without errors reports every warning, in the order
+the passes found them. One file's error does not stop the others.
+
+What other files may refer to does not depend on whether they are valid:
+the NPC ids and loot table ids are the file names. Places are those of a
+valid `places.toml`; with none, or an invalid one, names are checked
+against the map's regions alone. Items are checked only against a valid
+`rewards.toml`, and parameters only against valid NPC files. A quest's
+titles and looks are checked only against a valid `rewards.toml`, its
+banners as [banner references](#banner-references) say, and its dialogue
+nodes only against valid NPC files.
+
+### Problems
+
+A problem has a `code`, a `severity` (`error` or `warning`), the `file` it
+is in (`null` for the pack settings), `where` it is, and a one-sentence
+`message`. `where` is the key's path, written with `.` between keys and
+`[i]` for the entry of a list, counting from 0: `skill[2].steps[0].ms`. It
+is `null` for `toml_syntax`, and is `settings` for `setting_clash`.
+
+The message is the template below with its placeholders filled in. An
+implementation MUST produce these English messages exactly, so authors see
+the same sentence from every tool, catalogue and zone. It MAY show a
+translation beside them.
+
+| Code | Message |
+|---|---|
+| `toml_syntax` | {p} is not valid TOML. |
+| `missing_field` | {f} is required. |
+| `wrong_type` | {f} must be {t}. |
+| `out_of_range` | {f} must be from {lo} to {hi}. |
+| `bad_length` | {f} must be {lo} to {hi} bytes long. |
+| `too_many` | {f} may have at most {n} entries. |
+| `too_few` | {f} has too few entries: it needs at least {n}. |
+| `bad_id` | {f} "{v}" is not a valid id: use 1 to 32 lowercase letters, digits, "_" or "-". |
+| `bad_value` | {f} "{v}" is not one of: {list}. |
+| `duplicate_id` | {f} "{v}" is used more than once. |
+| `unsupported_format` | format {v} is not supported: this checker reads format 1. |
+| `id_mismatch` | id "{v}" does not match the file name "{s}". |
+| `bad_name` | name "{v}" must be 1 to 20 printable ASCII characters, without a space at either end. |
+| `bad_path` | {f} "{v}" is not a valid pack path for this field. |
+| `bad_pack_id` | {f} "{v}" is not a valid pack id. |
+| `bad_param` | {f} "{v}" is not a valid parameter: use "$" and 1 to 32 lowercase letters, digits or "_". |
+| `bad_fn` | {f} "{v}" is not a valid script function name. |
+| `conflict` | {f} and {g} cannot both be set. |
+| `needs_one` | {f} needs one of: {list}. |
+| `min_over_max` | {f} is above {g}. |
+| `not_below` | {f} must be below {g}. |
+| `unknown_ref` | {f} names "{v}", but there is no {k} with that id. |
+| `not_emitter` | {f} names "{v}", which is a part without emitter = true. |
+| `missing_file` | {f} names "{v}", but the pack has no file server/{v}. |
+| `bad_condition` | {f} "{v}" is not a valid condition: {why}. |
+| `bad_event` | {f} "{v}" is not a valid event. |
+| `place_kind` | {f} names "{v}", which is a {k}, but it must be {w}. |
+| `setting_type` | {f} refers to the {t} setting "{v}", but it must be {w}. |
+| `setting_clash` | The pack setting "{v}" has the name of a standard NPC setting. |
+| `needs_hooks` | {f} uses a script function, but its file names no hooks file. |
+| `bad_size` | {f} "{v}" is not a size: use a whole number, or "party" with +, - or * and a whole number. |
+| `bad_banner` | {f} "{v}" is not a banner id: use <pack_id>/<key> or a bare key. |
+| `unknown_banner` | {f} "{v}" is a key in none of the banner packs the pack uses that the zone has ({list}). |
+| `banner_pack_not_used` | {f} "{v}" names the banner pack {p}, which uses_banners does not list ({list}). |
+| `unknown_banner_pack` | {f} "{v}" names the banner pack {p}, which the zone does not have. |
+| `unknown_banner_key` | {f} "{v}": the banner pack {p} has no key "{k}". |
+| `stage_loop` | {f} enters stage "{v}" again with no event between: {list}. |
+| `ambiguous_banner` | {f} "{v}" is a key in more than one banner pack the pack uses ({list}): write <pack_id>/<key>. |
+| `bad_weapon` | {f} "{v}" cannot be used with the pattern "{s}". |
+| `missing_param` | {f} spawns "{v}" without its parameter "{s}". |
+| `phase_no_end` | {f} needs until_hp, until_parts or until_ms: only the last phase may run to the end. |
+
+In `bad_condition`, `{why}` is the first thing wrong, reading left to
+right, as one of: `"<c>" is not a name, a number, a comparison or a
+parenthesis`; `it is empty`; `it ends too early`; `it ends where a name
+should be`; `"<word>" is where a name should be`; `"<name>" needs a
+comparison and a number, such as <name> >= 1`; `it ends where a number
+should follow "<name>"`; `"<word>" should be a number`; `"<word>" takes =
+or != and a state (none, active, done, failed)`; `"<word>" is not a quest
+state: use none, active, done, failed`; `a "(" is not closed`; `a ")" has
+no "(" before it`; `"<word>" follows a complete condition: join them with
+and or or`; `"<arg>" is not a function name`; `"<word>" is not a chance:
+use chance: and a whole number from 1 to 99`; `"<arg>" is not a valid name after
+<name>:`; `"<word>" is not something <kind> can read`, where `<kind>` is
+`an NPC condition`, `a dialogue condition` or `a quest condition`. `{list}`
+is `none` when it would be empty.
+
+Placeholders:
+
+- `{f}` is `where`, and `{g}` the path of the other key of the rule.
+- `{p}` is the file's path.
+- `{v}` is the value as written: text as it is, a number as below.
+- `{lo}`, `{hi}`, `{n}`, `{m}`: numbers, written as below.
+- `{t}`, for `wrong_type`: `text`, `a whole number`, `a number`, `true or
+  false`, `a table`, `a list`, `a point [x, y]`, `an offset [x, y]` or `a
+  pair [low, high]`; for a field that takes a setting reference, `a whole
+  number or a setting reference` or `a number or a setting reference`; for
+  a place field, `a place name or a setting reference` (an area), `a place
+  name, a point [x, y] or a setting reference` (a point) or `a place name, a
+  list of points or a setting reference` (a path). For `setting_type`, the
+  setting's type.
+- `{list}`: the allowed words in the order the page gives them, joined by
+  `, `. For an emit's `pattern` the list ends with `script:<function>`.
+- `{k}`: for `unknown_ref`, `state`, `skill`, `part`, `emitter`, `node`,
+  `NPC` or `loot table`; for `place_kind`, `point place`, `circle place`,
+  `rect place`, `polygon place`, `path place` or `map region`.
+- `{w}`: for `place_kind`, `an area`, `a point or an area` or `a path`; for
+  `setting_type`, `an int setting`, `an int or number setting`, `a region
+  setting`, `a point setting` or `a path setting`.
+- `{s}`: the file name's id for `id_mismatch`, the pattern for `bad_weapon`,
+  the parameter with its `$` for `missing_param`.
+
+Numbers are written in decimal without an exponent: a whole number as
+digits, any other value as the shortest decimal that reads back as the same
+double, and a float with no fraction (`10.0`) as a whole number (`10`).
+
+A list's count is checked before its entries, and its upper limit before
+its lower. A point that is not two whole numbers is `wrong_type`; a
+coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
+`gaps` that is not below `columns` is `out_of_range` with the limits 0 and
+`columns` − 1. A setting reference's `setting` that is missing is
+`missing_field`, and one that is not text is `wrong_type` with `{t}` `text`.
+
+### Warnings
+
+| Code | Message |
+|---|---|
+| `unknown_key` | {f} is not a key this format defines. |
+| `unknown_setting` | {f} refers to the setting "{v}", which the pack does not declare. |
+| `unknown_place` | {f} names "{v}", which is neither a place of the pack nor a region of the map. |
+| `unknown_item` | {f} names the item "{v}", which rewards.toml does not list. |
+| `unknown_token` | {f} has the token "{v}", which is not one of $player, $level, $name and $greeting. |
+| `unfair_skill` | {f} can hit less than 300 ms after it starts with no telegraph before it. |
+| `emit_budget` | {f} can fire {n} projectiles in one second, above the NPC budget of {m}. |
+| `ship_not_reserved` | stats.ship {v} is not one of the arena's reserved ship types. |
+| `hostile_talk` | dialogue has nodes, but a hostile NPC talks only through barks. |
+| `stat_item` | {f} is not cosmetic: a zone gives it only where its operator allows items with effects. |
+
+- **`unfair_skill`**: an emit with a `target` other than `self` is aimed.
+  A skill is unfair when its earliest aimed emit starts before 300 ms and
+  no telegraph step starts at or before it, unless `unfair_ok`. `where` is
+  `skill[i]`.
+- **`emit_budget`**: each volley of each emit step fires at `at_ms` +
+  k × `every_ms`, for k from 0 to `shots` − 1, the pattern's projectiles. A
+  skill's length is the latest of its steps' ends: an emit's last volley, a
+  telegraph's `at_ms` + `ms`, any other step's `at_ms`. Repeat r (from 0)
+  starts at r × (length + `repeat_gap_ms`). The skill's peak is the most
+  projectiles fired at times t with s ≤ t < s + 1000, over every volley time
+  s. A peak above the NPC budget (an input, 60 by default) is the warning,
+  with `{n}` the peak and `{m}` the budget. `where` is `skill[i]`.
+- **`ship_not_reserved`**: given the arena's reserved ship types, an NPC
+  whose `stats.ship` is not among them. A setting reference counts as its
+  default.
+
+## Operations
+
+- **`check_npc_pack`**: input `{ "files", "settings"?, "regions"?,
+  "reserved_ships"?, "npc_emit_budget"?, "banner_packs"? }`.
+  - `files`: path → text, for the pack's files under `server/`.
+  - `settings`: the pack's own settings, as the module manifest declares
+    them, each `{ "key", "type", ... }` with the manifest's other members;
+    only `key` and `type` are read. Default `[]`.
+  - `regions`: the names of the arena map's regions, or `null` (the
+    default) when the check has no map.
+  - `reserved_ships`: the arena's reserved ship types. Default `[]`, which
+    turns `ship_not_reserved` off.
+  - `npc_emit_budget`: default 60.
+  - `banner_packs` (since 0.3.0): the zone's banner packs, pack id → their
+    keys, or absent; see [banner references](#banner-references).
+
+  Result `{ "valid", "problems", "npcs", "quests", "settings" }`:
+  - `valid` is `true` exactly when no problem is an error;
+  - `problems` lists them in [order](#order), each `{ "code", "severity",
+    "file", "where", "message" }`;
+  - `npcs` has an entry for each NPC file without errors, in byte order of
+    path: `{ "id", "file", "prominence", "params", "settings" }`, with
+    `params` the names of its [spawn parameters](#spawn-parameters) without
+    `$` and `settings` the keys of its setting references as written, both
+    without repeats in byte order;
+  - `quests` (since 0.3.0) has an entry for each quest file without errors,
+    in byte order of path: `{ "id", "file", "kind" }`;
+  - `settings` is the [standard block](#standard-settings), each entry `{
+    "key", "type", "default" }` with `"choices"` for a choice and `"min"`
+    and `"max"` for a number or an int.
+
+- **`run_npc`** (since 0.2.0): input `{ "files", "settings"?, "values"?,
+  "regions"?, "world"?, "scripts"?, "seed"?, "pack_id"?, "players",
+  "spawns", "script", "ticks", "sample_every"? }`.
+  - `pack_id` (since 0.3.0): the pack's id (a
+    [pack id](pack-format.md#manifest-fields)), for its factions; default
+    `example.pack`. A player's `standing` is keyed `<pack_id>/<faction>`.
+  - `files` and `settings`: as for `check_npc_pack`; the pack must check
+    valid.
+  - `values`: the arena's setting values, key → value, for the pack's
+    settings and the standard block. A value outside its setting's range is
+    not used.
+  - `regions`: the map's regions, name → `{ "x", "y", "w", "h" }`, in
+    pixels.
+  - `world`: the world flags that are set.
+  - `scripts`: function name → its answers, as in
+    [Script hooks at run time](#script-hooks-at-run-time). Since 0.6.0, an
+    answer `{ "error": "failed" }` or `{ "error": "timeout" }` makes a call
+    fail: as a condition's answer, as one call's entry in a pattern's list,
+    or as a move `{ "tick", "error" }` in a behaviour's list.
+  - `zone`: `{ "MaxPerArena"?, "MaxPerZone"?, "EmitsPerArena"?,
+    "EmitsPerNpc"? }`, the zone limits; defaults as in
+    [Zone limits](#zone-limits).
+  - `seed`: an integer from 0 to 2⁶⁴ − 1, default 0.
+  - `players`: `{ "pid", "name"?, "level"?, "ship"?, "freq"?, "flags"?,
+    "items"?, "standing"?, "titles"?, "quests"?, "track" }`, where `track`
+    is keyframes `{ "tick", "x", "y" }`: the position at a tick between two
+    keyframes is linear between them, rounded down, and before the first or
+    after the last it is that keyframe's. Since 0.6.0, each keyframe's `x`
+    and `y` are clamped to the map first, as the host's positions are.
+  - `spawns`: `{ "npc", "at", "tick"?, "params"?, "group"? }`.
+  - `script`: entries with `tick` and `do`: `hit` (`pid`, `npc` index,
+    `part`?, `weapon`? default `bullet`, `damage`), `death`, `respawn`,
+    `leave`, `enter` (`pid`), `signal` (`name`, `npc`? for one NPC),
+    `engage` (`npc`), `open` (`pid`, `npc`), `pick` (`pid`, `npc`, `node`,
+    `option`, the node's index in the file), `close` (`pid`, `npc`,
+    `node`); since 0.6.0, `heal` (`npc`, `amount`) and `reset` (`npc`), the
+    host's calls in [Damage](#damage).
+  - `ticks`: the run covers ticks 0 to `ticks`.
+  - `sample_every`: when above 0, a `pos` event for each living NPC every
+    that many ticks.
+
+  Result `{ "events", "npcs" }`. `events` is in the order they happened,
+  each with `tick` and `ev`:
+
+  | `ev` | Members |
+  |---|---|
+  | `spawn` | `npc`, `id`, `x`, `y`, `hp`; `by` (a summoner), `respawn` |
+  | `spawn_refused` | `id`, `why` (`limit`) |
+  | `reset` | `npc`, `x`, `y`, `hp`: a host reset of an NPC with no encounter |
+  | `script_error` | `npc` (`null` for a dialogue condition), `name`, `error` (`failed`, `timeout`) |
+  | `state` | `npc`, `from`, `to`, `why` (the event) |
+  | `aggro`, `target` | `npc`, `pid` (`null` for no target) |
+  | `scale` | `npc`, `players`, `hp`, `hp_max` |
+  | `skill` | `npc`, `skill` |
+  | `telegraph` | `npc`, `skill`, `shape`, `x`, `y`, `rot` (a list), `size`, `size2`, `ms`, `hold_ms`, `safe` |
+  | `emit` | `npc`, `skill`, `pattern`, `weapon`, `level`, `x`, `y` (or `at`, a list of points), `rot` (a list); `from` (an emitter), `lead`, `call` (a script pattern's call), `dropped` (projectiles past the budget) |
+  | `hit` | `npc`, `pid`, `part`, `amount`, `kind` (`hit`, `weak_point`, `blocked`, `kill`) |
+  | `part` | `npc`, `part`, `state` (`open`, `closed`, `destroyed`, `restored`) |
+  | `shield` | `npc`, `on`, `ms` |
+  | `phase` | `npc`, `phase`, `id`, `banner` |
+  | `enrage` | `npc`, `stage` (`soft`, `hard`) |
+  | `leash`, `home` | `npc` |
+  | `heal` | `npc`, `amount`; `full` when `return` heals |
+  | `warp` | `npc`, `x`, `y` |
+  | `say`, `signal`, `script`, `bricks` | `npc` and the step's `text` and `to`, `name`, `fn`, or `path` and `ms`; a script behaviour's `script` has `fn` and `call` (`behaviour`) |
+  | `bark` | `npc`, `text`, `to` (pids within 1024 pixels) |
+  | `death` | `npc`, `killer`, `contributors` |
+  | `xp` | `pid`, `npc`, `amount`, `reason` (`kill`, `dialogue`) |
+  | `loot` | `pid`, `npc`, `roll`, `need`, `won`, `kind` (`points`, `credits`, `item`), `amount`, `item` |
+  | `dialog` | `npc`, `pid`, `node`, `text`, `options` (`text`, `enabled`, `reason`) |
+  | `dialog_close` | `npc`, `pid` |
+  | `action` | `npc`, `pid`, `do`, `arg`, `amount`, `count` |
+  | `encounter` | `npc`, `state` (`engaged`, `resetting`, `idle`, `defeated`), and `players`, `lock`, `announce` or `hp` |
+  | `pos` | `npc`, `x`, `y`, `hp`, `state` |
+
+  `npcs` gives each NPC's end state: `{ "npc", "id", "alive", "x", "y",
+  "hp", "hp_max", "state", "phase", "target" }`. Outside `run_npc`, a
+  server that runs for a long time may forget NPCs that are dead with no
+  respawn coming, and stop reporting them; an NPC's index is never given
+  to another NPC.
+
+  Barks: at most one per NPC each 20 seconds, and each bark entry at most
+  each `every_s`; the line is drawn from `bark:<i>`.
+
+- **`run_quest`** (since 0.3.0): input `{ "files", "settings"?,
+  "values"?, "regions"?, "banner_packs"?, "scripts"?, "seed"?, "clock"?,
+  "pack_id"?, "world"?, "players", "script", "ticks" }`.
+  - `files`, `settings`, `regions` and `banner_packs`: as for
+    `check_npc_pack`; the pack must check valid. `values` and `pack_id`:
+    as for `run_npc`.
+  - `scripts`: function name → `true` or `false`, for `script:` atoms.
+  - `seed`: as for `run_npc`. `clock`: the Unix time in seconds at tick 0,
+    default 0.
+  - `world`: the world flags set when the run starts.
+  - `players`: as for `run_npc`, and `xp` and `credits` (their zone-wide
+    totals, default 0), `looks`, `banners` (granted already) and `wearing`
+    (a banner id, or `still`, the default).
+  - `script`: entries with `tick` and `ev`: `talk` (`pid`, `npc`, `node`),
+    `choice` (`pid`, `npc`, `node`, `option`), `start_quest` (`pid`,
+    `quest`), `prize` (`pid`, `kind`), `attach`, `hit_taken`, `death`,
+    `respawn`, `leave_arena`, `enter_arena` (`pid`), `kill` (`pid`, `npc`),
+    `ship_change` (`pid`, `ship`), `ball_carry` and `ball_drop` (`pid`,
+    `ball`), `ball_goal` (`ball`), `flag_pickup` and `flag_drop` (`pid`,
+    `flag`), `npc_arrive` (`npc`, `at`, a place name), `npc_hp` (`npc`,
+    `hp`, a fraction), `npc_death` (`npc`), `npc_phase` (`npc`, `phase`),
+    `npc_state` (`npc`, `state`), `npc_move` (`npc`, `x`, `y`), `signal`
+    (`name`), `world` (`flag`, `set`). An `npc` is the index a quest's spawn
+    reported, or an NPC id; a `ball` or `flag` is the index its spawn
+    reported.
+  - `ticks`: the run covers ticks 0 to `ticks`.
+
+  Result `{ "events", "players", "world" }`. `events`, each with `tick` and
+  `ev`:
+
+  | `ev` | Members |
+  |---|---|
+  | `start` | `quest`, `inst` (the attempt's number, from 0), `pids`; `region` (a picked region) |
+  | `join`, `leave` | `inst`, `pid`; `why` for a leave |
+  | `refused` | `quest`, `pid` (or `null`), `why` (`running`, `active`, `limit`, `repeat`, `cooldown`, `requires`) |
+  | `stage` | `inst`, `stage` |
+  | `goal` | `inst`, `goal`, `pid` (or `null`), `count`, `met`; `hidden`, `optional` |
+  | `action` | `inst`, `do` and the action's fields; `index` for what a spawn made or an `@` ref names; `size` for a group; picked regions written out |
+  | `complete`, `fail` | `inst`, `quest`, `pids`; for a fail `text`, `silent` or `why` |
+  | `world` | `flag`, `set` |
+  | `xp`, `credits` | `pid`, `amount`, `quest`, `total` (the player's total after it) |
+  | `loot` | `pid`, `quest`, `table`, `roll`, `need`, `won`, `kind` (`points`, `credits`, `item`), `amount`; `item` |
+  | `item` | `pid`, `item`, `count` (negative when taken) |
+  | `standing` | `pid`, `faction`, `amount`, `value` |
+  | `flag` | `pid`, `flag`, `set` |
+  | `grant` | `pid`, `kind` (`title`, `skin`, `banner`), `item`; `worn` when a banner is worn at once |
+  | `record` | `pid`, `board`, `ms`, `best` |
+
+  `players` gives each player's end state: `{ "pid", "level", "xp", "credits",
+  "flags", "items", "standing", "titles", "looks", "banners", "wearing",
+  "records", "quests" }`; `world` lists the flags set at the end.
+
+Checking never fails as an operation: a bad pack is a valid result that
+says it is invalid. So this page defines no error codes.
+
+The vectors are generated by `tools/gen_npc_vectors.py` from the checker in
+`tools/npc_check.py`, and the repository's tests check they are up to date.
+
+## Security considerations
+
+A pack is untrusted input to a zone and to a catalogue. Every list and
+number on this page has an upper bound, so a checked file describes a
+bounded amount of work: at most 32 skills of 32 steps, 1000 volleys a step,
+and 40 projectiles a volley. The budget warning is advice for authors; a
+zone enforces its own emit limits at run time, whatever a file says.
+
+A condition is parsed by the grammar above and never evaluated as code.
+Text from a pack (names, titles, dialogue, barks) is shown to players and
+goes through the zone's usual chat and name rules. Hooks run in the
+server's Lua sandbox, under its budgets.
+
+## Changes
+
+- **0.6.1**: The `run_npc` input's `scripts` names the failing answer
+  `{ "error": "failed" | "timeout" }` and where it may appear. No change in
+  behaviour: [Script hooks at run time](#script-hooks-at-run-time) already
+  defined it.
+
+- **0.6.0**: What a server's host calls and failing scripts do.
+  [Damage](#damage): a hit with negative damage is refused, damage above
+  1,000,000 is clamped, and the host's heal and reset are defined, with
+  the `reset` event; player positions are clamped to the map.
+  [Zone limits](#zone-limits) and [spawners](#spawners-at-run-time): a
+  spawner logs `spawn_refused` once until one of its spawns succeeds.
+  [Script hooks](#script-hooks-at-run-time): a behaviour's points are
+  clamped to the map, a pattern's rotations wrap and its offsets are
+  clamped to ±4096, and a failed or timed-out call logs `script_error`.
+  `run_npc` gains the `heal` and `reset` entries and failing answers, and
+  clamps its players' tracks (and so `run_quest`'s, whose players are as
+  for `run_npc`); an index is never reused. Vectors in `run-host`.
+
+- **0.5.0**: [Stages](#stages) adds `sustain` to `near`, `hold` and
+  `ball_carry` goals with `to`. [Running quests](#running-quests) defines
+  how streaks count and reset. For `hold`, the streak starts on the tick
+  when hold progress reaches `seconds × 100`.
+
+- **0.4.0**: [Conditions](#conditions): `not` and `(` may nest at most 64
+  levels deep; anything deeper is `bad_condition`. The reference checkers
+  now reject a trailing newline in every whole-text name, id and number
+  check, as the page has always meant.
+
+- **0.3.1**: [Pack layout](#pack-layout) names the data-only pack, one
+  with no module, and what it may not use. No change in behaviour: the
+  checks it relies on were already there.
+
+- **0.3.0**: [Quest files](#quest-files): quests and world events, with
+  stages, rules, goals, triggers, quest conditions, actions and lasting
+  results; [banner references](#banner-references) for `title` and
+  `grant_banner`, with `banner_pack_not_used`, `unknown_banner_pack`,
+  `unknown_banner_key`, `unknown_banner` and `ambiguous_banner`;
+  [running quests](#running-quests) and `run_quest`. `check_npc_pack` reads
+  quest files and `banner_packs`, and reports `quests`; `bad_size` and
+  `bad_banner`, `stage_loop`, and `duplicate_id` for a ref bound twice.
+  `bad_condition` says what is wrong. `needs_hooks` names the file, since
+  quests have hooks too. Lasting results are zone-wide: standing under
+  `<pack_id>/<faction>` (dialogue's `standing` too, with `pack_id` in
+  `run_npc`), one XP total, levels without perks, credits and items in the
+  ledger, personal loot; what lasts between sessions. At most 8 stages in
+  one tick per attempt.
+  The script hooks text says how a script pattern is called per target and
+  emitter, that move lists are in order of `tick`, and how budget drops cut
+  `at`.
+- **0.2.0**: [The engine at run time](#the-engine-at-run-time) and
+  `run_npc`: ticks and whole-number arithmetic, the 40 rotations, seeded
+  random streams, behaviours, transitions, threat, damage, skill choice,
+  emits, phases, enrage, scaling, encounters, spawners, dialogue, XP and
+  loot; script hooks; emit budgets and the zone's NPC limits.
+- **0.1.0**: First version: the NPC file, loot tables, places, pack
+  rewards, spawners, the standard settings, and `check_npc_pack`.

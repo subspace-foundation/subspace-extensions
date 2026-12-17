@@ -1,7 +1,7 @@
 ---
 id: feature-bundle
 title: Feature bundles
-version: 0.7.1
+version: 0.10.0
 status: draft
 ops: [parse_feature, check_feature, resolve, migrate, verify_signature]
 errors: []
@@ -59,11 +59,14 @@ server/                      the module, when the bundle has one
   module.toml                required in server/: the module manifest
   main.lua                   required in server/: the module's main chunk
   scripts/                   optional: the module's other scripts (.lua)
+  npcs/ loot/ quests/        since 0.9.0, in an NPC pack: its files (NPC packs)
+  places.toml rewards.toml spawners.toml
 pack/                        the pack, when the bundle has one
   <pack_id>-<version>.zip    exactly one file: an unchanged pack archive
 README.md                    optional: shown by a catalogue
 CHANGELOG.md                 optional: shown by a catalogue
 media/                       optional: pictures shown by a catalogue
+arena/                       since 0.9.0, optional, not in an NPC pack: map, level files
 ```
 
 Nothing else may appear at the root (`unexpected_path`), and nothing else may
@@ -89,6 +92,11 @@ to install (`no_server_half`).
 |---|---|
 | `server/` (`module.toml`, `main.lua`) and `server/scripts/` | `toml` (only `server/module.toml`), `lua` |
 | `pack/` | `zip` |
+| `server/npcs/` (since 0.9.0) | `toml`, each name ending `.npc.toml` |
+| `server/loot/` (since 0.9.0) | `toml` |
+| `server/quests/` (since 0.9.0) | `toml`, each name ending `.quest.toml` |
+| `server/places.toml`, `server/rewards.toml`, `server/spawners.toml` (since 0.9.0) | `toml` |
+| `arena/` (since 0.9.0) | `lvl`, `lvz` |
 | `media/` | `png`, `jpg` |
 | root | `toml` (only `feature.toml`), `md` (only `README.md` and `CHANGELOG.md`) |
 
@@ -114,6 +122,10 @@ capitals. A path that breaks a rule is `unsafe_path`.
 | `README.md`, `CHANGELOG.md` | 64 KiB (65 536 bytes) each, declared size | `file_too_large` |
 | One file in `media/` | 1 MiB (1 048 576 bytes), declared size | `file_too_large` |
 | Files in `media/` | 16 | `too_many_files` |
+| One NPC pack file in `server/` (since 0.9.0) | 64 KiB (65 536 bytes), declared size | `file_too_large` |
+| A map in `arena/` (since 0.9.0) | 2 MiB (2 097 152 bytes), declared size | `file_too_large` |
+| A level file in `arena/` (since 0.9.0) | 4 MiB (4 194 304 bytes), declared size | `file_too_large` |
+| Files in `arena/` (since 0.9.0) | 16 | `too_many_files` |
 | Unpacked total | 16 MiB (16 777 216 bytes), declared sizes | `too_large_unpacked` |
 
 The pack archive is held to the pack format's own 4 MiB limit, so a bundle
@@ -151,7 +163,7 @@ scope = ["arena"]
 
 | Field | Required | Type | Rule |
 |---|---|---|---|
-| `id` | yes | text | 1–64 of `a`–`z`, `0`–`9`, `.`, `_`, `-`, as a pack id. Unique per feature. |
+| `id` | yes | text | 1–64 of `a`–`z`, `0`–`9`, `.`, `_`, `-`, as a pack id. Must not start with `.`. Unique per feature. An id that starts with `owner.` is reserved for what an arena's owner installs through the zone link ([owner pack ids](zone-link.md#owner-pack-ids)): a zone refuses a feature with one through the feature ops. |
 | `version` | yes | text | `major.minor.patch`, as a pack's `version`. One version for the whole bundle. |
 | `name` | yes | text | 1–64 characters, shown to zone owners. |
 | `summary` | yes | text | 1–200 characters: one line on what it does. |
@@ -160,6 +172,7 @@ scope = ["arena"]
 | `homepage` | no | text | 1–256 characters, starting `https://` or `http://`. |
 | `module` | no | text | `"server/"`: the bundle has a module. The only value in this version. |
 | `pack` | no | table | The bundle's pack; see [The pack](#the-pack). |
+| `kind` | no | text | Since 0.9.0. `"npcs"`: the bundle is an [NPC pack](#npc-packs). The only value in this version (`bad_kind`). |
 | `[requires]` | no | table | See [Requires](#requires). |
 | `[uses]` | no | table | See [Uses](#uses). |
 | `[migrate]` | no | table | See [Migrate](#migrate). |
@@ -173,7 +186,8 @@ inside `[uses]` it is `bad_uses`, inside `[owner]` `bad_owner`, and inside
 allows, so a key a reader does not understand must not be passed over as if it
 were met.
 In an archive, `module` is set exactly when `server/` holds files
-(`module_missing`, `module_undeclared`), and `pack` is set exactly when
+(`module_missing`, `module_undeclared`), not counting, since 0.9.0, an NPC
+pack's [NPC files](#npc-packs), and `pack` is set exactly when
 `pack/` holds files (`pack_missing`, `pack_undeclared`).
 
 ### The pack
@@ -182,7 +196,7 @@ In an archive, `module` is set exactly when `server/` holds files
 
 | Key | Required | Type | Rule |
 |---|---|---|---|
-| `id` | yes | text | A pack id, the embedded pack's `pack_id`. |
+| `id` | yes | text | The embedded pack's `pack_id`. The same id rules apply, including no leading `.`. |
 | `version` | yes | text | A version, the embedded pack's `version`. |
 | `sha256` | yes | text | 64 lower-case hex digits: SHA-256 over the embedded archive's bytes, its [pack identity](pack-format.md#pack-identity). |
 | `cosmetic` | no | boolean | The embedded pack's `cosmetic`. Default `false`. |
@@ -379,6 +393,7 @@ label.
 | `ledger.items` | list of text | Item ids the module may give or take, each 1–32 of `a`–`z`, `0`–`9`, `_`, `-`. At most 32. Default `[]`. |
 | `ledger.items_per_player_hour` | integer | 0–1000: the most items, counted one by one over all of `items`, the module may give one player in one hour. Default 0. |
 | `store` | text | `"none"` or `"module"`: whether the module keeps [saved data](lua-server-api.md#saved-data). Default `"none"`. |
+| `banners` | list of text | Since 0.9.0, only with `kind = "npcs"`: the banner packs its NPC pack grants from, pack ids, at most 16, no repeats. Default `[]`. |
 | `scope` | list of text | Where it may be installed: one or both of `"zone"` (every arena, including new ones) and `"arena"` (chosen arenas), no repeats. Default `["zone", "arena"]`. |
 
 A value of the wrong type is `wrong_type`, as for every field. A value of the
@@ -401,6 +416,68 @@ A zone that installs a bundle:
 - with `store = "none"`, MUST make `store.set` a runtime error and
   `store.get` return `nil` for the module;
 - MUST refuse to install it with a scope not in `scope`.
+
+### NPC packs
+
+Since 0.9.0. An **NPC pack** is a bundle with `kind = "npcs"`. Its server
+half is the **NPC files** of the [NPC pack format](npc.md#pack-layout) in
+`server/` (`npcs/`, `loot/`, `quests/`, `places.toml`, `rewards.toml`,
+`spawners.toml`). Its pack, if it has one, holds the client half: ship
+sheets, sounds and music. It is one of two kinds, which install by
+different routes:
+
+- A **data-only** NPC pack has no module. `server/` holds only NPC files,
+  so no NPC or quest can name `hooks` or use a
+  [script extension point](npc.md#script-extension-points):
+  `check_npc_pack` refuses those as `missing_file` and `needs_hooks`. Its
+  pack, if it has one, holds art and sounds only: no file under `scripts/`
+  and no `entry` in its manifest (`npc_pack_scripts`), so no client script
+  rides in with it either. It runs no Lua, on the server or in clients; the
+  zone's NPC engine only reads its files. So an arena's
+  owner may install one in their own arena without a signature, with the
+  zone operator's leave: through the zone link's owner write
+  [`set_arena_npc_pack`](zone-link.md#set_arena_npc_pack) (zone-link
+  0.19.0), which the zone allows when its `OwnerWrites` names `npcs`, and
+  which checks the bundle when it is installed.
+- An NPC pack **with hooks** has a module whose manifest sets `npc = true`,
+  holding its hooks files (`server/scripts/`) and script callbacks
+  ([Lua server module API](lua-server-api.md#npcs-rpg-and-quests)). It
+  runs Lua, so it installs only as every bundle with a module does: signed
+  ([Signatures](#signatures)), by the zone's staff or as an
+  [owner feature](zone-link.md#owner-features) the zone lists.
+
+- It needs the zone's NPC engine: `[requires] server` names `npc`
+  (`npc_not_required`).
+- `[uses] banners` lists the banner packs its NPC pack grants from: every
+  pack its `rewards.toml` lists in `uses_banners` (`banners_not_used`). A
+  zone resolves its banner ids among those, as the
+  [NPC page](npc.md#banner-references) says.
+- Installed in an arena, its [spawners](npc.md#spawners) keep their NPCs
+  there, and its NPCs talk, fight and give quests as their files say.
+  Without spawners it spawns nothing alone: a mode's module spawns its
+  NPCs.
+
+### Mode bundles
+
+Since 0.9.0. A **mode bundle** is any other bundle whose module uses NPC packs: its
+manifest's `npcs` names them. Each must be one of its `[requires]
+features` (`npcs_not_required`), and it too needs `npc` in `[requires]
+server`. Requirements are resolved per scope as always, so installing a
+mode in one arena needs its NPC packs installed for that arena, not for
+the whole zone.
+
+A mode bundle may carry an **`arena/`** folder: at most one map (a `.lvl`
+file) and level files (`.lvz`) for the arenas it is installed in, each with
+a [file name](zone-link.md#files) of the zone link and passing the zone
+link's check for its kind (`too_many_maps`, `arena_file_invalid`). A zone
+writes them into an arena only as the zone link's
+[owner writes](zone-link.md#owner-writes) `map` and `files` would: when its
+`OwnerWrites` allows those kinds, and with the consent of whoever installs
+the bundle there, who is shown the files first. A zone that doesn't allow
+them installs the mode without its arena files, and the zone's
+`MapMaxBytes`, `FileMaxBytes` and `FilesMax` hold as for an owner.
+Removing the mode removes the files it wrote. An NPC pack has no `arena/`
+(`arena_in_npc_pack`).
 
 ### Migrate
 
@@ -465,7 +542,9 @@ It has one key:
 |---|---|---|
 | `settings` | table | Setting key → a table of limits, at most 64 entries. The settings an owner may set; every other setting keeps what the zone gives it. Default `{}`: the owner may install the feature and set nothing. |
 
-Each key is a setting key, 1–64 of letters, digits and `_`, and no two
+Each key is a setting key, 1–64 of letters, digits and `_`, or, since
+0.8.0, `look.` and the key of one of the pack's [look
+settings](pack-format.md#look-settings) (`look.team_colors`), and no two
 differ only in case. Each value is a table with any of these members, which
 narrow what the module's [settings schema](lua-server-api.md#settings-schema)
 allows, for an owner only:
@@ -485,8 +564,8 @@ stage may also be a rectangle of tiles, as the zone link says.
 
 The manifest alone is checked for the shape (`bad_owner`): `[owner]` is a
 table whose only key is `settings`; `settings` is a table of at most 64
-entries; each key is a setting key and not a second spelling of an earlier
-one; each value is a table whose only members are `min`, `max` and
+entries; each key is a setting key, or `look.` and 1–24 of letters, digits and
+`_`, and not a second spelling of an earlier one; each value is a table whose only members are `min`, `max` and
 `choices`, with `min` and `max` numbers and `choices` a list of 1–32 texts,
 each 1–32 characters, no repeats. Entries are checked in byte order of their
 keys, and within one in the order `min`, `max`, `choices`.
@@ -503,7 +582,20 @@ given and the other is the setting's own. A `layout` pack choice is a
 (step 13). Since 0.7.0 a `point` pack choice is a `point` setting and takes
 no members, and a `path` pack choice is a `path` setting whose own `min`
 and `max` are its entry's: it takes `min` and `max`. A bundle without a module has no module
-settings, so its `[owner] settings` may name only its pack choices.
+settings, so its `[owner] settings` may name only its pack choices and,
+since 0.8.0, its pack's look settings.
+
+Since 0.8.0 a key `look.<key>` names a look setting of the bundle's pack,
+`<key>` matched without regard to case, and is checked once the pack has
+been (step 13), against the pack's manifest: the pack declares that setting;
+`choices` is allowed only for a `choice` setting, each one of its choices'
+ids, and for a `variant` setting, each the id of a variant of its set
+`from`; `min` and `max` only for an `int`, `number` or `scale` setting,
+within the setting's own (their defaults when it gives none); `min` is at
+most `max`, as above. Every other type takes no members: an owner may set
+it, or not. A `per_team` setting's limits hold for each team's value. The
+zone's operator may still keep owners from setting `text` settings
+([`OwnerLookText`](zone-link.md#who-may-change-features)).
 
 `[migrate]` does not change `[owner]`: each version names its own owner
 settings, by its own keys.
@@ -534,7 +626,10 @@ Publishers' tools, catalogues and zones all apply the same checks.
    codes of [Manifest problems](#manifest-problems). A manifest that is not
    UTF-8 is `toml_syntax`.
 10. The layout against the manifest: `module_missing`, `module_undeclared`,
-    `pack_missing`, `pack_undeclared`, `no_server_half`, in that order.
+    `pack_missing`, `pack_undeclared`, `no_server_half`, and since 0.9.0
+    `npc_files_undeclared` (an NPC file, in zip order, in a bundle that is
+    not an NPC pack) and `arena_in_npc_pack` (an `arena/` file, in zip
+    order, in an NPC pack), in that order.
 11. With a module:
     1. `server/module.toml` exists (`missing_module_manifest`), and
        `server/main.lua` exists (`missing_main`);
@@ -548,11 +643,18 @@ Publishers' tools, catalogues and zones all apply the same checks.
        equal (`module_pack_mismatch`);
     6. since 0.4.0, `[owner] settings` fit the module's settings, as
        [Owner](#owner) says (`owner_mismatch`), the entries that name a
-       pack choice aside;
+       pack choice aside, and since 0.8.0, when the bundle has a pack, those
+       whose key starts with `look.`, without regard to case;
     7. since 0.5.0, no module setting has the key of a pack choice
-       (`pack_setting_clash`).
+       (`pack_setting_clash`);
+    8. since 0.9.0, the module manifest sets `npc = true` exactly when
+       `kind` is `"npcs"` (`npc_kind_mismatch`);
+    9. since 0.9.0, each id in the module manifest's `npcs`, in order, is a
+       feature in `[requires] features` (`npcs_not_required`), and with any,
+       `[requires] server` names `npc` (`npc_not_required`).
 12. Since 0.4.0, without a module, `[owner] settings` names nothing but
-    pack choices (`owner_mismatch`).
+    pack choices and, since 0.8.0 when the bundle has a pack, keys that
+    start with `look.` (`owner_mismatch`).
 13. With a pack:
     1. the archive's SHA-256 equals `pack.sha256` (`pack_hash`);
     2. the archive passes the pack format's [archive checks](pack-format.md#archive-checks)
@@ -568,7 +670,25 @@ Publishers' tools, catalogues and zones all apply the same checks.
        `from = "layouts"`, in byte order of the keys, the pack offers
        layouts (`no_layouts`);
     5. since 0.5.0, the `[owner] settings` entries that name a pack choice
-       fit it, as [Owner](#owner) says (`owner_mismatch`).
+       fit it, as [Owner](#owner) says (`owner_mismatch`);
+    6. since 0.8.0, the `[owner] settings` entries whose key starts with
+       `look.` fit the pack's look settings, as [Owner](#owner) says
+       (`owner_mismatch`). A pack whose `[[setting]]` the pack format
+       refused has failed step 2.
+
+14. Since 0.9.0, in an NPC pack:
+    1. without a module, the embedded pack, if any, has no file under
+       `scripts/` and its manifest no `entry` (`npc_pack_scripts`);
+    2. the NPC files pass [`check_npc_pack`](npc.md#operations), given
+       every file in `server/` by its path, the module's settings (none
+       without a module), and no map, banner packs or reserved ships: its
+       first error, in its own order, is `npc_pack_invalid`; warnings don't
+       make a bundle invalid;
+    3. each pack in `rewards.toml`'s `uses_banners`, in order, is in
+       `[uses] banners` (`banners_not_used`).
+15. Since 0.9.0, the `arena/` files in zip order: a second map is
+    `too_many_maps`, and a file whose name or content fails the zone
+    link's checks is `arena_file_invalid`.
 
 The order makes a cheap problem show before an expensive one, and the hash
 before anything in the pack is read.
@@ -630,6 +750,16 @@ files in media/; bundles may have at most 16 there." and reports `where` as
 | `pack_invalid` | `{p}` | {p} is not a valid pack: {d} |
 | `pack_mismatch` | `{p}` | {p} has {f} "{v}", but feature.toml says "{s}". |
 | `no_layouts` | `pack_settings` | pack_settings "{k}" takes its choices from the pack's layouts, but {p} offers none. |
+| `npc_files_undeclared` | `{p}` | {p} is an NPC pack file, but feature.toml does not set kind = "npcs". |
+| `arena_in_npc_pack` | `{p}` | {p} is an arena file, which a bundle of kind "npcs" may not have. |
+| `npc_kind_mismatch` | `server/module.toml` | server/module.toml must set npc = true in a bundle of kind "npcs", and only there. |
+| `npcs_not_required` | `server/module.toml` | server/module.toml uses the NPC pack "{v}", which [requires] features does not name. |
+| `npc_not_required` | `requires.server` | A module with npcs needs "npc" in [requires] server. |
+| `npc_pack_scripts` | `{p}` | {p} holds client scripts, which a data-only NPC pack's pack may not have. |
+| `npc_pack_invalid` | `{p}` | {p} is not a valid NPC pack file: {d} |
+| `banners_not_used` | `server/rewards.toml` | server/rewards.toml uses the banner pack "{v}", which [uses] banners does not list. |
+| `too_many_maps` | `{p}` | {p} is a second map; arena/ may hold one. |
+| `arena_file_invalid` | `{p}` | {p} does not pass the zone link's check for a {t}. |
 
 `{p}` is the pack's path, `pack/<id>-<version>.zip`: for `pack_missing` the
 path `pack` names, for the other pack codes the path in the archive. For
@@ -654,7 +784,10 @@ are checked in byte order of their keys and each in the order of
   setting.` for `min` or `max`, and `"{c}" is not one of the pack's
   layouts.`, `{c}` as written; since 0.7.0, for a `point` or `path` pack
   choice, the messages above with `{t}` `point` or `path`, the path's own
-  range being its entry's `min` and `max`.
+  range being its entry's `min` and `max`;
+- since 0.8.0, for a `look.` key: `the pack has no such look setting.`, the
+  messages above with `{t}` the look setting's type, and for a `variant`
+  setting `"{c}" is not a variant of the set "{s}".`, `{s}` its `from`.
 
 For a bundle without a module, `{k}` is the first key in byte order that is
 not a pack choice, and `{d}` is `the module has no such setting.` For
@@ -669,14 +802,18 @@ in the order of the [table](#manifest-fields), and within `pack`,
 `[requires]`, `[uses]` and `[migrate]` in the order of their own tables and
 then of their entries. `[migrate]` entries are checked in byte order of their
 keys, and within one entry its keys before its `rename` pairs and `drop`
-keys. `[owner]` is checked as [Owner](#owner) orders it.
+keys. `[owner]` is checked as [Owner](#owner) orders it. Since 0.9.0,
+`[uses] banners` without `kind = "npcs"` is `bad_uses` as an unknown key
+would be, and an entry that is not a pack id, or repeats one, is
+`bad_uses` with that entry; after `[uses]`, `kind = "npcs"` without `npc`
+in `[requires] server` is `npc_not_required`.
 
 | Code | Message |
 |---|---|
 | `toml_syntax` | feature.toml is not valid TOML. |
 | `missing_field` | feature.toml is missing the required field "{f}". |
 | `wrong_type` | {f} must be {t}. |
-| `invalid_id` | {f} "{v}" is not a valid id: use lowercase letters, digits, ".", "_" or "-" (at most 64). |
+| `invalid_id` | {f} "{v}" is not a valid id: use lowercase letters, digits, ".", "_" or "-" (at most 64). The id must not start with ".". |
 | `invalid_version` | {f} "{v}" is not a version like "1.0.0" (each part at most 65535). |
 | `bad_length` | {f} must be {lo} to {hi} characters long. |
 | `too_many` | {f} may list at most {n} entries. |
@@ -693,6 +830,8 @@ keys. `[owner]` is checked as [Owner](#owner) orders it.
 | `bad_migrate` | [migrate] "{v}" is not a valid entry: {d} |
 | `bad_owner` | {f} "{v}" is not allowed in [owner]. |
 | `bad_pack_settings` | {f} "{v}" is not allowed in [pack_settings]. |
+| `bad_kind` | kind must be "npcs". |
+| `npc_not_required` | kind = "npcs" needs "npc" in [requires] server. |
 
 Placeholders: `{f}` is the field's dotted name (`pack.id`, `requires.server_api`,
 `requires.server entry` for one item of that list, `each of authors` for one
@@ -852,7 +991,8 @@ installed or updated.
   keyed as written with the members it gives; since 0.5.0
   `pack_settings`, `{}` when absent, else key → `{ "type", "from" }`;
   since 0.7.0 a `point` entry is `{ "type" }` and a `path` entry `{ "type",
-  "min", "max" }`, with the defaults filled in.
+  "min", "max" }`, with the defaults filled in; since 0.9.0 `kind`, `null`
+  when absent, and `uses` with `banners`, `[]` when absent.
 - **`check_feature`** — input `{ "archive_file" }`, and optionally
   `"append_zeros"`: a number of zero bytes the harness appends to the file's
   bytes before checking, so a vector can describe an archive over 8 MiB
@@ -862,9 +1002,14 @@ installed or updated.
   `server/module.toml` or `null`, and `pack` is `{ "path",
   "archive_sha256_hex", "content_hash_hex", "layouts" }` for the embedded
   pack or `null`, `layouts` being the ids of the layouts the pack offers, in
-  order (`[]` for none; since 0.5.0); or the invalid shape. For `module_invalid` and `pack_invalid` the
-  invalid result also has `"inner"`: the inner problem's code, `bad_manifest`
-  or a pack format code.
+  order (`[]` for none; since 0.5.0); since 0.9.0 the valid result also has
+  `npc_pack`, `null` unless `kind` is `"npcs"`, else `{ "npcs", "quests",
+  "hooks" }`: the ids `check_npc_pack` gives, in its order, and whether the
+  pack has a module (`false` for a data-only pack); or the invalid shape. For
+  `module_invalid`, `pack_invalid` and, since 0.9.0, `npc_pack_invalid` the
+  invalid result also has `"inner"`: the inner problem's code,
+  `bad_manifest`, a pack format code or an [NPC page](npc.md#problems)
+  code.
 - **`resolve`** — input `{ "feature_toml", "module_id", "module_api", "zone",
   "scope" }`. `feature_toml` is a valid manifest's text; `module_id` and
   `module_api` are the module's `id` and `api` (`null` without a module);
@@ -955,6 +1100,50 @@ result that says it is invalid. So this page defines no error codes.
   `feature.toml` and the embedded pack included.
 
 ## Changes
+
+- **0.10.0** — Rejects a leading `.` in `id` and `pack.id` (`invalid_id`),
+  including `.` and `..`, so ids can be used as path components.
+
+- **0.9.2** — The `id` field says that ids starting with `owner.` are
+  reserved for owner installs, as the zone link (0.19.0) already refuses
+  them. No change in behaviour.
+
+- **0.9.1** — [NPC packs](#npc-packs) and the 0.9.0 entry link the zone
+  link's [`set_arena_npc_pack`](zone-link.md#set_arena_npc_pack)
+  (zone-link 0.19.0), the owner write they named. No change in behaviour.
+
+- **0.9.0** — [NPC packs](#npc-packs): `kind = "npcs"` marks a bundle as an
+  NPC pack, whose `server/` holds the NPC page's files (`npcs/*.npc.toml`,
+  `loot/*.toml`, `quests/*.quest.toml`, `places.toml`, `rewards.toml`,
+  `spawners.toml`); `check_feature` runs `check_npc_pack` on them (step
+  14). A data-only pack has no module and may be installed by an arena's
+  owner, unsigned, with the operator's leave, through the zone link's
+  [`set_arena_npc_pack`](zone-link.md#set_arena_npc_pack); a pack with hooks has a module with `npc = true` and
+  installs signed, as any module does. `[uses] banners` names the banner
+  packs it grants from. A mode bundle names the NPC packs its module uses in
+  `[requires] features`, and may carry an `arena/` folder with a map and
+  level files, written into its arenas as the zone link's owner writes,
+  with consent. Adds the codes `bad_kind` and `npc_not_required` (manifest
+  problems), `npc_files_undeclared` and `arena_in_npc_pack` (step 10),
+  `npc_kind_mismatch` and `npcs_not_required` (steps 11.8–11.9),
+  `npc_pack_scripts`, `npc_pack_invalid` and `banners_not_used` (step 14),
+  and `too_many_maps` and `arena_file_invalid` (step 15), and the file
+  types and limits for the new files. **Consumers.** `parse_feature`'s `feature` has
+  `kind` and `uses.banners`, and `check_feature`'s result has `npc_pack`: a
+  harness MUST emit them, and when comparing with results written before
+  0.9.0 a missing `kind` or `npc_pack` compares as `null` and a missing
+  `banners` as `[]`. A 0.8 reader ignores `kind`, but refuses the new files
+  as `file_type` and `[uses] banners` as `bad_uses`, so an NPC pack or a
+  mode with `arena/` needs a 0.9 zone.
+
+- **0.8.0** — `[owner] settings` may name a pack's [look
+  settings](pack-format.md#look-settings) (pack-format 0.5.0) as
+  `look.<key>`: an owner may then set them in their arena, a `choice` or
+  `variant` narrowed by `choices` (ids), an `int`, `number` or `scale` by
+  `min` and `max`. They are checked against the pack as step 13.6
+  (`owner_mismatch`, with the reasons `the pack has no such look setting.`
+  and `"{c}" is not a variant of the set "{s}".`). A 0.7 checker refuses a
+  `look.` key as `bad_owner`, so a bundle that uses it needs a 0.8 zone.
 
 - **0.7.1** — Two vectors fixed, no change in behaviour: in
   `pack-settings`, `map-path-max-text` writes the string `"8"` bare in its

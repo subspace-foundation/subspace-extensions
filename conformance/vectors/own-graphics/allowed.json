@@ -1,0 +1,120 @@
+{
+  "$schema": "../../schema/vectors.schema.json",
+  "spec": "own-graphics",
+  "spec_version": "0.1.0",
+  "description": "When a pilot's own graphics show.",
+  "cases": [
+    {
+      "id": "allowed-offline",
+      "description": "Use my own on and signed in, session offline: shown.",
+      "section": "where-they-show",
+      "op": "allowed",
+      "input": {
+        "use_own": true,
+        "signed_in": true,
+        "session": "offline"
+      },
+      "expect": {
+        "ok": {
+          "show": true
+        }
+      }
+    },
+    {
+      "id": "allowed-granted",
+      "description": "Use my own on and signed in, session granted: shown.",
+      "section": "where-they-show",
+      "op": "allowed",
+      "input": {
+        "use_own": true,
+        "signed_in": true,
+        "session": "granted"
+      },
+      "expect": {
+        "ok": {
+          "show": true
+        }
+      }
+    },
+    {
+      "id": "allowed-not-granted",
+      "description": "Use my own on and signed in, session not_granted: not shown.",
+      "section": "where-they-show",
+      "op": "allowed",
+      "input": {
+        "use_own": true,
+        "signed_in": true,
+        "session": "not_granted"
+      },
+      "expect": {
+        "ok": {
+          "show": false
+        }
+      }
+    },
+    {
+      "id": "allowed-classic",
+      "description": "Use my own on and signed in, session classic: shown.",
+      "section": "where-they-show",
+      "op": "allowed",
+      "input": {
+        "use_own": true,
+        "signed_in": true,
+        "session": "classic"
+      },
+      "expect": {
+        "ok": {
+          "show": true
+        }
+      }
+    },
+    {
+      "id": "allowed-waiting",
+      "description": "Use my own on and signed in, session waiting: not shown.",
+      "section": "where-they-show",
+      "op": "allowed",
+      "input": {
+        "use_own": true,
+        "signed_in": true,
+        "session": "waiting"
+      },
+      "expect": {
+        "ok": {
+          "show": false
+        }
+      }
+    },
+    {
+      "id": "allowed-switch-off",
+      "description": "Use my own off hides them even where the zone grants them.",
+      "section": "where-they-show",
+      "op": "allowed",
+      "input": {
+        "use_own": false,
+        "signed_in": true,
+        "session": "granted"
+      },
+      "expect": {
+        "ok": {
+          "show": false
+        }
+      }
+    },
+    {
+      "id": "allowed-not-signed-in",
+      "description": "Not signed in to a hub: nothing to show, offline too.",
+      "section": "where-they-show",
+      "op": "allowed",
+      "input": {
+        "use_own": true,
+        "signed_in": false,
+        "session": "offline"
+      },
+      "expect": {
+        "ok": {
+          "show": false
+        }
+      }
+    }
+  ]
+}

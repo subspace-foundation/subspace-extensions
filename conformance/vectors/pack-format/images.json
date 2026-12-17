@@ -1,0 +1,127 @@
+{
+  "$schema": "../../schema/vectors.schema.json",
+  "spec": "pack-format",
+  "spec_version": "0.7.0",
+  "description": "Image dimensions and the shared decoded image budget.",
+  "cases": [
+    {
+      "id": "image-sheet",
+      "description": "A 205-pixel frame gives a sheet wider than 2048.",
+      "section": "image-limits",
+      "op": "check_image",
+      "input": {
+        "use": "ship_sheet",
+        "width": 2050,
+        "height": 40,
+        "held_bytes": 0
+      },
+      "expect": {
+        "ok": {
+          "allowed": true
+        }
+      }
+    },
+    {
+      "id": "image-ordinary",
+      "description": "The same dimensions fail for ordinary art.",
+      "section": "image-limits",
+      "op": "check_image",
+      "input": {
+        "use": "other",
+        "width": 2050,
+        "height": 40,
+        "held_bytes": 0
+      },
+      "expect": {
+        "ok": {
+          "allowed": false
+        }
+      }
+    },
+    {
+      "id": "image-height",
+      "description": "An ordinary image one row too tall.",
+      "section": "image-limits",
+      "op": "check_image",
+      "input": {
+        "use": "other",
+        "width": 1,
+        "height": 2049,
+        "held_bytes": 0
+      },
+      "expect": {
+        "ok": {
+          "allowed": false
+        }
+      }
+    },
+    {
+      "id": "image-limit",
+      "description": "Both sides reach the ordinary limit.",
+      "section": "image-limits",
+      "op": "check_image",
+      "input": {
+        "use": "other",
+        "width": 2048,
+        "height": 2048,
+        "held_bytes": 0
+      },
+      "expect": {
+        "ok": {
+          "allowed": true
+        }
+      }
+    },
+    {
+      "id": "image-roll",
+      "description": "A roll image with 64-pixel frames fills the remaining budget.",
+      "section": "image-limits",
+      "op": "check_image",
+      "input": {
+        "use": "roll_asset",
+        "width": 640,
+        "height": 2560,
+        "held_bytes": 60555264
+      },
+      "expect": {
+        "ok": {
+          "allowed": true
+        }
+      }
+    },
+    {
+      "id": "image-roll-over",
+      "description": "One more pixel already held leaves too little room for the roll image.",
+      "section": "image-limits",
+      "op": "check_image",
+      "input": {
+        "use": "roll_asset",
+        "width": 640,
+        "height": 2560,
+        "held_bytes": 60555268
+      },
+      "expect": {
+        "ok": {
+          "allowed": false
+        }
+      }
+    },
+    {
+      "id": "image-sheet-over",
+      "description": "A sheet with 1024-pixel square frames exceeds the budget on its own.",
+      "section": "image-limits",
+      "op": "check_image",
+      "input": {
+        "use": "ship_sheet",
+        "width": 10240,
+        "height": 4096,
+        "held_bytes": 0
+      },
+      "expect": {
+        "ok": {
+          "allowed": false
+        }
+      }
+    }
+  ]
+}
