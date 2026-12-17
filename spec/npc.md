@@ -2171,18 +2171,18 @@ server's Lua sandbox, under its budgets.
 - **0.11.0**: A quest's NPC is kept while it is alive, whether or not its
   attempt has ended, and forgotten once it is despawned or dead and its
   attempt has ended ([Lasting results](#lasting-results)). `run_quest` forgets
-  it at the end of that tick, and an entry naming a forgotten index does
-  nothing, as one naming an index not yet made does. Before, the reference
-  model kept every NPC a quest spawned for the run, and an engine had no rule
-  for when it could forget one. No earlier vector changes. New vectors in
-  `run-quests`: `leftover-npc-kill-counts` (a kill on a raider still alive
-  after its escort completed counts toward another quest's goal),
-  `forgotten-npc-hp-does-nothing` (an `npc_hp` on that raider once it is dead
-  does nothing), `despawned-npc-forgotten` (nor does a kill once escort
-  despawned it by `@ref`), `dead-npc-known-while-attempt-runs` (`npc_hp:@ref`
-  reads a dead NPC's last health while its attempt runs) and
-  `forgotten-at-end-of-tick` (an `npc_hp` in the tick of the kill still
-  applies).
+  it at the end of the tick in which both first hold, and an entry naming a
+  forgotten index does nothing, as one naming an index not yet made does.
+  Before, the reference model kept every NPC a quest spawned for the run, and
+  an engine had no rule for when it could forget one. No earlier vector
+  changes. New vectors in `run-quests`: `leftover-npc-kill-counts` (a kill on
+  a raider still alive after its escort completed counts toward another
+  quest's goal), `forgotten-npc-hp-does-nothing` (an `npc_hp` on that raider
+  once it is dead does nothing), `despawned-npc-forgotten` (nor does a kill
+  once escort despawned it by `@ref` and completed),
+  `dead-npc-known-while-attempt-runs` (`npc_hp:@ref` reads a dead NPC's last
+  health, 0.5, not 0, while its attempt runs) and `forgotten-at-end-of-tick`
+  (an `npc_hp` in the tick of the kill still applies).
 - **0.10.0**: The run inputs' remaining members have forms, and references are
   defined. `run_npc` and `run_quest` refuse with `bad_input` a `ticks` above
   8,640,000 (one day of ticks), two players with one `pid`, a script entry

@@ -666,7 +666,7 @@ def build_quests(case, run_case, dock_files, bad_run_case):
     reading = leftover('on = "kill", npc = "rift-spawn"')
     reading["files"] = dict(reading["files"])
     reading["files"]["server/quests/escort.quest.toml"] = ESCORT.replace('goals = [', 'rules = [ { on = "signal", '
-        'name = "check", if = "npc_hp:@raider < 0.6", do = [ { do = "signal", name = "low" } ] } ]\ngoals = [')
+        'name = "check", if = "npc_hp:@raider > 0.4 and npc_hp:@raider < 0.6", do = [ { do = "signal", name = "low" } ] } ]\ngoals = [')
     run_case(R, "dead-npc-known-while-attempt-runs", "While escort runs, the raider it spawned is still known after it "
              "dies: npc_hp:@raider reads its last health, 0.5 (since 0.11.0).", "running-quests", reading | {"script": [
                  {"tick": 0, "ev": "attach", "pid": 1}, {"tick": 40, "ev": "npc_hp", "npc": 0, "hp": 0.5},
