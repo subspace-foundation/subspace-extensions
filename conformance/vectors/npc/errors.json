@@ -5609,12 +5609,12 @@
     },
     {
       "id": "regions-a-number",
-      "description": "regions given as a number is reported (since 0.9.0), and the check goes on with no map, so the wander state's region is not looked up in one.",
+      "description": "regions given as a number is reported (since 0.9.0), and the check goes on with no map, so the wander state's region \"pen\", in no map, gets no unknown_place warning.",
       "section": "operations",
       "op": "check_npc_pack",
       "input": {
         "files": {
-          "server/npcs/drift.npc.toml": "format = 1\nid = \"drift\"\nname = \"Drift\"\nattitude = \"hostile\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"wander\", region = \"yard\", speed = 300, pause_ms = 500 } ]\n"
+          "server/npcs/drift.npc.toml": "format = 1\nid = \"drift\"\nname = \"Drift\"\nattitude = \"hostile\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"wander\", region = \"pen\", speed = 300, pause_ms = 500 } ]\n"
         },
         "regions": 5
       },
@@ -5725,12 +5725,12 @@
     },
     {
       "id": "regions-a-boolean",
-      "description": "regions given as true is reported (since 0.9.0), and the check goes on with no map, so the wander state's region is not looked up in one.",
+      "description": "regions given as true is reported (since 0.9.0), and the check goes on with no map, so the wander state's region \"pen\", in no map, gets no unknown_place warning.",
       "section": "operations",
       "op": "check_npc_pack",
       "input": {
         "files": {
-          "server/npcs/drift.npc.toml": "format = 1\nid = \"drift\"\nname = \"Drift\"\nattitude = \"hostile\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"wander\", region = \"yard\", speed = 300, pause_ms = 500 } ]\n"
+          "server/npcs/drift.npc.toml": "format = 1\nid = \"drift\"\nname = \"Drift\"\nattitude = \"hostile\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"wander\", region = \"pen\", speed = 300, pause_ms = 500 } ]\n"
         },
         "regions": true
       },
@@ -5841,12 +5841,12 @@
     },
     {
       "id": "regions-a-string",
-      "description": "regions given as the text \"yard\" (once matched by substring) is reported (since 0.9.0), and the check goes on with no map, so the wander state's region is not looked up in one.",
+      "description": "regions given as the text \"yard\" (once matched by substring) is reported (since 0.9.0), and the check goes on with no map, so the wander state's region \"pen\", in no map, gets no unknown_place warning.",
       "section": "operations",
       "op": "check_npc_pack",
       "input": {
         "files": {
-          "server/npcs/drift.npc.toml": "format = 1\nid = \"drift\"\nname = \"Drift\"\nattitude = \"hostile\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"wander\", region = \"yard\", speed = 300, pause_ms = 500 } ]\n"
+          "server/npcs/drift.npc.toml": "format = 1\nid = \"drift\"\nname = \"Drift\"\nattitude = \"hostile\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"wander\", region = \"pen\", speed = 300, pause_ms = 500 } ]\n"
         },
         "regions": "yard"
       },

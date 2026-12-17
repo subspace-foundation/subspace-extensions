@@ -2050,12 +2050,11 @@ server's Lua sandbox, under its budgets.
   pixels wide had no defined result. `check_npc_pack` reads only a region's
   name, and reports a `regions` that is neither a list nor an object as
   `wrong_type`, where before a number or a boolean crashed it and text
-  matched names by substring. No earlier vector changes. New
-  vectors in `run-numbers`: each pixel-form refusal, a region and a
-  `regions` that are not objects, the whole map as one pixel rectangle, and
-  a null region hidden by a pack place; in `run-quests`, `run_quest`
-  refusals; in `errors`, `regions` as a number, a boolean and text for
-  `check_npc_pack`.
+  matched names by substring. No earlier vector changes. New vectors in
+  `run-numbers`: each pixel-form refusal, a region and a `regions` that are
+  not objects, the whole map as one pixel rectangle, and a null region
+  hidden by a pack place; in `run-quests`, `run_quest` refusals; in
+  `errors`, `regions` as a number, a boolean and text for `check_npc_pack`.
 - **0.8.0**: [Errors](#errors): `run_npc` and `run_quest` refuse a tile-form
   region that breaks its rules, a `seed` out of range, a bad `pack_id` and a
   pack that does not check valid, with the error `bad_input`, reported as the

@@ -878,9 +878,9 @@ def build():
     for cid, what, value in (("regions-a-number", "a number", 5), ("regions-a-boolean", "true", True),
                              ("regions-a-string", 'the text "yard" (once matched by substring)', "yard")):
         neg(E, cid, f"regions given as {what} is reported (since 0.9.0), and the check goes on with no map, so "
-            "the wander state's region is not looked up in one.", "operations",
+            "the wander state's region \"pen\", in no map, gets no unknown_place warning.", "operations",
             {"files": {"server/npcs/drift.npc.toml": npc("drift", '[behaviour]\ninitial = "w"\nstates = [ { '
-                                                     'id = "w", kind = "wander", region = "yard", speed = 300, '
+                                                     'id = "w", kind = "wander", region = "pen", speed = 300, '
                                                      'pause_ms = 500 } ]\n')},
              "regions": value}, ["wrong_type"])
     neg(E, "missing-param", "A spawner that leaves out the NPC's parameter.", "spawners",
