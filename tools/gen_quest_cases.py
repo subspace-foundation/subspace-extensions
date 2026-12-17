@@ -350,6 +350,16 @@ goals = [ { id = "back", on = "enter", region = "ell" } ]
 '''
 
 
+HUNT = '''format = 1
+id = "hunt"
+name = "The Hunt"
+start = { on = "kill" }
+[[stage]]
+id = "one"
+goals = [ { id = "more", on = "kill" } ]
+'''
+
+
 def build_quests(case, run_case, dock_files, bad_run_case):
     """case(file, id, description, section, input, codes) and run_case(file, id, description, section, input,
     check) add one case each."""
@@ -601,11 +611,15 @@ def build_quests(case, run_case, dock_files, bad_run_case):
         "level": 2, "xp": 0, "credits": 5, "looks": ["shiny"], "banners": [], "wearing": "still"}], "script": [
         {"tick": 5, "ev": "kill", "pid": 1, "npc": "warden"}, {"tick": 5, "ev": "ship_change", "pid": 1, "ship": 8},
         {"tick": 5, "ev": "npc_hp", "npc": 0, "hp": 0.5}, {"tick": 5, "ev": "flag_pickup", "pid": 1, "flag": 0}]})
-    # 0.10.0: an entry naming an NPC index the run never made does nothing: the run is as without it
-    run_case(R, "input-script-npc-never-made", "An npc_hp entry naming an NPC index the run never made does "
-             "nothing: the run is as without it (since 0.10.0).", "running-quests",
-             corner | {"script": [{"tick": 5, "ev": "npc_hp", "npc": 7, "hp": 0.5}]},
-             lambda o, a=run_quest(corner | {"script": []}): o == a)
+    # 0.10.0: an entry naming an NPC index the run has not made does nothing, though a rule with no npc
+    # filter would take it; the same kill naming an NPC by its id starts the quest
+    hunt = {"files": quest_only(HUNT, path="server/quests/hunt.quest.toml"), "ticks": 20,
+            "players": [track(1, [(0, 900, 1100)])]}
+    assert evs(run_quest(hunt | {"script": [{"tick": 5, "ev": "kill", "pid": 1, "npc": "drone"}]}), "start")
+    run_case(R, "input-script-npc-never-made", "A kill naming an NPC index the run has not made does nothing, "
+             "though the quest starts on any kill: the run is as without it (since 0.10.0).", "running-quests",
+             hunt | {"script": [{"tick": 5, "ev": "kill", "pid": 1, "npc": 7}]},
+             lambda o, a=run_quest(hunt | {"script": []}): o == a)
     dance = {"files": QUEST_FILES, "clock": 0}
     run_case(R, "dance-with-the-warden", "Vesper enters its Lantern phase: every pilot present is enrolled; one is "
              "hit and fails silently, the other reaches the Frenzy phase untouched and earns the title.",

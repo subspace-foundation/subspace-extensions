@@ -15470,6 +15470,55 @@
       ]
     },
     {
+      "id": "input-spawn-param-not-text",
+      "description": "a spawn whose param is a number is refused (since 0.10.0).",
+      "section": "errors",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/drift.npc.toml": "format = 1\nid = \"drift\"\nname = \"Drift\"\nattitude = \"hostile\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"wander\", region = \"yard\", speed = 300, pause_ms = 500 } ]\n"
+        },
+        "players": [
+          {
+            "pid": 1,
+            "track": [
+              {
+                "tick": 0,
+                "x": 1200,
+                "y": 1200
+              }
+            ]
+          }
+        ],
+        "spawns": [
+          {
+            "npc": "drift",
+            "at": [
+              1500,
+              1500
+            ],
+            "params": {
+              "at": 5
+            }
+          }
+        ],
+        "script": [
+          {
+            "tick": 5,
+            "do": "signal",
+            "name": "go"
+          }
+        ],
+        "ticks": 20
+      },
+      "expect": {
+        "error": "bad_input"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
       "id": "input-spawn-group-not-text",
       "description": "a spawn whose group is a number is refused (since 0.10.0).",
       "section": "errors",
@@ -16320,6 +16369,147 @@
             "pid": 1,
             "npc": 3,
             "damage": 40
+          }
+        ],
+        "ticks": 20
+      },
+      "expect": {
+        "ok": {
+          "events": [
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 0,
+              "id": "react",
+              "x": 1500,
+              "y": 1500,
+              "hp": 1000
+            }
+          ],
+          "npcs": [
+            {
+              "npc": 0,
+              "id": "react",
+              "alive": true,
+              "x": 1500,
+              "y": 1500,
+              "hp": 1000,
+              "hp_max": 1000,
+              "state": "a",
+              "phase": 0,
+              "target": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "input-script-npc-not-yet-made",
+      "description": "A hit at the tick an NPC spawns comes before the spawn, so it names an NPC the run has not made yet and does nothing (since 0.10.0).",
+      "section": "operations",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/react.npc.toml": "format = 1\nid = \"react\"\nname = \"React\"\nattitude = \"hostile\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\narmor = { bullet = 0.5, bomb = 1.0 }\n[behaviour]\ninitial = \"a\"\nstates = [ { id = \"a\", kind = \"idle\" }, { id = \"b\", kind = \"idle\" } ]\non = [ { from = \"a\", when = \"signal go\", to = \"b\" } ]\n"
+        },
+        "players": [
+          {
+            "pid": 1,
+            "track": [
+              {
+                "tick": 0,
+                "x": 1200,
+                "y": 1200
+              }
+            ]
+          }
+        ],
+        "spawns": [
+          {
+            "npc": "react",
+            "at": [
+              1500,
+              1500
+            ]
+          }
+        ],
+        "script": [
+          {
+            "tick": 0,
+            "do": "hit",
+            "pid": 1,
+            "npc": 0,
+            "damage": 40
+          }
+        ],
+        "ticks": 20
+      },
+      "expect": {
+        "ok": {
+          "events": [
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 0,
+              "id": "react",
+              "x": 1500,
+              "y": 1500,
+              "hp": 1000
+            }
+          ],
+          "npcs": [
+            {
+              "npc": 0,
+              "id": "react",
+              "alive": true,
+              "x": 1500,
+              "y": 1500,
+              "hp": 1000,
+              "hp_max": 1000,
+              "state": "a",
+              "phase": 0,
+              "target": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "input-script-npc-not-listed",
+      "description": "A death entry with an npc member its do does not list kills the player as one without it (since 0.10.0).",
+      "section": "operations",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/react.npc.toml": "format = 1\nid = \"react\"\nname = \"React\"\nattitude = \"hostile\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\narmor = { bullet = 0.5, bomb = 1.0 }\n[behaviour]\ninitial = \"a\"\nstates = [ { id = \"a\", kind = \"idle\" }, { id = \"b\", kind = \"idle\" } ]\non = [ { from = \"a\", when = \"signal go\", to = \"b\" } ]\n"
+        },
+        "players": [
+          {
+            "pid": 1,
+            "track": [
+              {
+                "tick": 0,
+                "x": 1200,
+                "y": 1200
+              }
+            ]
+          }
+        ],
+        "spawns": [
+          {
+            "npc": "react",
+            "at": [
+              1500,
+              1500
+            ]
+          }
+        ],
+        "script": [
+          {
+            "tick": 5,
+            "do": "death",
+            "pid": 1,
+            "npc": 9
           }
         ],
         "ticks": 20

@@ -304,6 +304,9 @@ class World:
     def script_entry(self, s):
         do = s["ev"]
         p = self.players.get(s.get("pid"))
+        # since 0.10.0: an entry naming an NPC index the run has not made yet does nothing
+        if isinstance(s.get("npc"), int) and s["npc"] >= len(self.npcs):
+            return []
         if do == "death" and p:
             p.alive = False
         elif do == "respawn" and p:
@@ -324,7 +327,7 @@ class World:
             i = s["npc"]
             if isinstance(i, int) and 0 <= i < len(self.npcs):
                 old = self.npcs[i]["hp"]
-                self.npcs[i]["hp"] = num(str(s["hp"]))
+                self.npcs[i]["hp"] = ppm(s["hp"])  # read exactly, as written (since 0.10.0)
                 return [dict(s, on="npc_hp", old=old, new=self.npcs[i]["hp"])]
             return []
         elif do == "npc_move":

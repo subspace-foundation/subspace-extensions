@@ -1779,6 +1779,7 @@ def build_run():
             ("input-ticks-above-bound", "ticks above 8,640,000, one day of ticks", {"ticks": 8_640_001}),
             ("input-zone-limit-fractional", "a zone limit that is not a whole number", {"zone": {"MaxPerArena": 2.5}}),
             ("input-spawn-params-not-an-object", "a spawn whose params is a list", {"spawns": [s1 | {"params": []}]}),
+            ("input-spawn-param-not-text", "a spawn whose param is a number", {"spawns": [s1 | {"params": {"at": 5}}]}),
             ("input-spawn-group-not-text", "a spawn whose group is a number", {"spawns": [s1 | {"group": 1}]})) + tuple(
             (f"input-player-{m.replace('_', '-')}-wrong-form", f"a player whose {m} is {v!r}",
              {"players": [p1 | {m: v}]}) for m, v in (
@@ -1805,6 +1806,16 @@ def build_run():
              "as without it (since 0.10.0).", "operations",
              rbase | {"script": [{"tick": 5, "do": "hit", "pid": 1, "npc": 3, "damage": 40}]},
              lambda o, a=absent: o == a)
+    # 0.10.0: the script runs before the spawns in a tick, so a hit at the spawn's own tick finds no NPC yet;
+    # an entry whose do does not list npc runs whatever its npc
+    run_case(N, "input-script-npc-not-yet-made", "A hit at the tick an NPC spawns comes before the spawn, so it "
+             "names an NPC the run has not made yet and does nothing (since 0.10.0).", "operations",
+             rbase | {"script": [{"tick": 0, "do": "hit", "pid": 1, "npc": 0, "damage": 40}]},
+             lambda o, a=run_npc(rbase | {"script": []}): o == a)
+    run_case(N, "input-script-npc-not-listed", "A death entry with an npc member its do does not list kills the "
+             "player as one without it (since 0.10.0).", "operations",
+             rbase | {"script": [{"tick": 5, "do": "death", "pid": 1, "npc": 9}]},
+             lambda o, a=run_npc(rbase | {"script": [{"tick": 5, "do": "death", "pid": 1}]}): o == a)
     # 0.10.0: values, zone and banner_packs given as null are as if absent
     for m in ("values", "zone", "banner_packs"):
         run_case(N, f"input-{m.replace('_', '-')}-null", f"{m} given as null runs as without it (since 0.9.0).",

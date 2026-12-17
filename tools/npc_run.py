@@ -293,8 +293,8 @@ def check_run_input(inp, quest=False):
                 or not all(whole(c) for c in at) or not whole(s.get("tick", 0))):
             bad("a spawn needs an npc id, an at [x, y] of whole numbers and a whole-number tick")
         # since 0.10.0: params, when given, an object; group, when given, text
-        if ("params" in s and not isinstance(s["params"], dict)) or ("group" in s and not _text(s["group"])):
-            bad("a spawn's params is an object and its group text")
+        if ("params" in s and not _object_of(_text)(s["params"])) or ("group" in s and not _text(s["group"])):
+            bad("a spawn's params is an object of text and its group text")
     sample = inp.get("sample_every", 0)
     if not whole(sample) or sample < 0:
         bad("sample_every must be a whole number, 0 or more")
@@ -471,7 +471,7 @@ class Player:
         self.track = sorted(({"tick": k["tick"], "x": on_map(k["x"]), "y": on_map(k["y"])}
                              for k in d.get("track", [{"tick": 0, "x": 0, "y": 0}])), key=lambda k: k["tick"])
         self.alive = True
-        self.present = d.get("present", True)
+        self.present = True  # leave and enter change it
 
     def pos(self, t):
         tr = self.track
@@ -999,8 +999,8 @@ def respawns(w):
 
 def script_entry(w, s):
     do = s["do"]
-    # since 0.10.0: an entry naming an NPC index the run never made does nothing
-    if s.get("npc") is not None and do != "signal" and s["npc"] >= len(w.npcs):
+    # since 0.10.0: an entry whose do lists npc, naming an index the run has not made yet, does nothing
+    if "npc" in SCRIPT_NEEDS.get(do, ()) and s["npc"] >= len(w.npcs):
         return
     if do == "hit":
         n = w.npcs[s["npc"]]
