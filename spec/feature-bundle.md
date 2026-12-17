@@ -1,7 +1,7 @@
 ---
 id: feature-bundle
 title: Feature bundles
-version: 0.9.2
+version: 0.10.0
 status: draft
 ops: [parse_feature, check_feature, resolve, migrate, verify_signature]
 errors: []
@@ -163,7 +163,7 @@ scope = ["arena"]
 
 | Field | Required | Type | Rule |
 |---|---|---|---|
-| `id` | yes | text | 1–64 of `a`–`z`, `0`–`9`, `.`, `_`, `-`, as a pack id. Unique per feature. An id that starts with `owner.` is reserved for what an arena's owner installs through the zone link ([owner pack ids](zone-link.md#owner-pack-ids)): a zone refuses a feature with one through the feature ops. |
+| `id` | yes | text | 1–64 of `a`–`z`, `0`–`9`, `.`, `_`, `-`, as a pack id. Must not start with `.`. Unique per feature. An id that starts with `owner.` is reserved for what an arena's owner installs through the zone link ([owner pack ids](zone-link.md#owner-pack-ids)): a zone refuses a feature with one through the feature ops. |
 | `version` | yes | text | `major.minor.patch`, as a pack's `version`. One version for the whole bundle. |
 | `name` | yes | text | 1–64 characters, shown to zone owners. |
 | `summary` | yes | text | 1–200 characters: one line on what it does. |
@@ -196,7 +196,7 @@ pack's [NPC files](#npc-packs), and `pack` is set exactly when
 
 | Key | Required | Type | Rule |
 |---|---|---|---|
-| `id` | yes | text | A pack id, the embedded pack's `pack_id`. |
+| `id` | yes | text | The embedded pack's `pack_id`. The same id rules apply, including no leading `.`. |
 | `version` | yes | text | A version, the embedded pack's `version`. |
 | `sha256` | yes | text | 64 lower-case hex digits: SHA-256 over the embedded archive's bytes, its [pack identity](pack-format.md#pack-identity). |
 | `cosmetic` | no | boolean | The embedded pack's `cosmetic`. Default `false`. |
@@ -813,7 +813,7 @@ in `[requires] server` is `npc_not_required`.
 | `toml_syntax` | feature.toml is not valid TOML. |
 | `missing_field` | feature.toml is missing the required field "{f}". |
 | `wrong_type` | {f} must be {t}. |
-| `invalid_id` | {f} "{v}" is not a valid id: use lowercase letters, digits, ".", "_" or "-" (at most 64). |
+| `invalid_id` | {f} "{v}" is not a valid id: use lowercase letters, digits, ".", "_" or "-" (at most 64). The id must not start with ".". |
 | `invalid_version` | {f} "{v}" is not a version like "1.0.0" (each part at most 65535). |
 | `bad_length` | {f} must be {lo} to {hi} characters long. |
 | `too_many` | {f} may list at most {n} entries. |
@@ -1100,6 +1100,9 @@ result that says it is invalid. So this page defines no error codes.
   `feature.toml` and the embedded pack included.
 
 ## Changes
+
+- **0.10.0** — Rejects a leading `.` in `id` and `pack.id` (`invalid_id`),
+  including `.` and `..`, so ids can be used as path components.
 
 - **0.9.2** — The `id` field says that ids starting with `owner.` are
   reserved for owner installs, as the zone link (0.19.0) already refuses
