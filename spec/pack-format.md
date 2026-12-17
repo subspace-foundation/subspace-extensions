@@ -1,9 +1,9 @@
 ---
 id: pack-format
 title: Pack format, zone declaration, download and cache
-version: 0.6.0
+version: 0.7.0
 status: draft
-ops: [validate_manifest, validate_archive, content_hash, parse_packs_setting, personal_packs, load_layouts, load_look, read_look_value]
+ops: [check_image, validate_manifest, validate_archive, content_hash, parse_packs_setting, personal_packs, load_layouts, load_look, read_look_value]
 errors: []
 ---
 
@@ -598,13 +598,19 @@ Since 0.5.0, a client bounds the images a pack loads, in `assets/`:
 
 | Limit | Value |
 |---|---|
-| One image | 2048 × 2048 pixels |
+| One image except a ship sheet or roll image | 2048 × 2048 pixels |
 | A pack's decoded images held at once | 64 MiB (67 108 864 bytes) as RGBA |
 
 A client MUST read an image's width and height from its header before
-decoding it, and MUST refuse one over the limit. A refused image draws
-nothing, and a client SHOULD tell the pack's author once. An image that would
-take a pack's decoded images past 64 MiB is not loaded.
+decoding it. It MUST refuse an image if either side exceeds 2048 pixels,
+except when loading it as a [ship sheet](ship-visual.md#ship-sheets) or
+[roll image](ship-visual.md#roll-images). Those uses follow the dimensions
+in ship-visual. Loading the same file for any other use gets no exception.
+
+For every image, including sheets and rolls, the client MUST refuse the
+load before decoding if adding `width × height × 4` bytes to the pack's
+decoded images held at once would exceed 64 MiB. A refused image draws
+nothing, and a client SHOULD tell the pack's author once.
 
 ## Files and hashes
 
@@ -794,6 +800,12 @@ cannot add, require or remove one. A zone's own packs stay the zone's choice.
 
 ## Operations
 
+- **`check_image`** — input `{ "use", "width", "height", "held_bytes" }`.
+  For `other`, `ship_sheet` or `roll_asset`, given header dimensions and
+  decoded bytes already held for the pack, return `{ "allowed" }`, true
+  if the [image limits](#image-limits) permit the load. Ship dimensions
+  are checked separately by `load_sheets`.
+
 - **`validate_manifest`** — input `{ "manifest_toml", "api_version"?,
   "ext_protocol"? }`: the manifest's text and the client's script API and
   extension protocol (both default 1). Result `{ "valid": true, "manifest" }`
@@ -891,6 +903,11 @@ result that says it is invalid. So this page defines no error codes.
   them.
 
 ## Changes
+
+- **0.7.0** — Adds `check_image`. Clients applying the 2048-pixel limit to
+  all images must skip that limit for ship sheets and roll images. Clients
+  bypassing image checks for either must read their headers before decoding
+  and count both against the same 64 MiB as other images.
 
 - **0.6.0** — Rejects a leading `.` in `pack_id` (`invalid_pack_id`),
   including `.` and `..`, so ids can be used as path components.

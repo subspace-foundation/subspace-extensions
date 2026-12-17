@@ -1,7 +1,7 @@
 ---
 id: ship-visual
 title: Ship visuals (SHIP_VISUAL) and ship sheets
-version: 0.3.1
+version: 0.4.0
 status: draft
 ops: [resolve, fanout, load_sheets, choose_sprite]
 errors: [malformed]
@@ -145,6 +145,13 @@ frame 0 points up and frames turn clockwise. So the image MUST be exactly
 `frame_width` and `frame_height`, they are the image width over 10 and the
 height over 4, which must both be whole numbers from 8 to 1024. Frames need
 not be square.
+
+For both sheets and roll images, the dimensions here replace the
+2048-pixel side limit in [pack-format](pack-format.md#image-limits).
+A client MUST check the header dimensions before decoding and count both
+images against the pack's shared 64 MiB decoded RGBA budget. If the sheet
+would exceed the budget, draw stock. If only the roll image would exceed
+it, keep the sheet and draw level.
 
 A sheet that breaks any rule is invalid and is not used, and so is every sheet
 of the pack that shares an id with another. An invalid sheet does not make the
@@ -332,6 +339,10 @@ to draw every skin as the stock ship.
   can always turn skins off for themselves.
 
 ## Changes
+
+- **0.4.0** — Clients that capped sheets and roll images at 2048 pixels
+  must use the frame rules here instead. Clients checking only frame sizes
+  must also enforce the pack's shared 64 MiB budget before decoding.
 
 - **0.3.1**: Points [skins](#skins) at [name effects](name-effects.md), which are
   assigned the same way. No change to behaviour.

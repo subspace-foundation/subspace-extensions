@@ -1,9 +1,43 @@
 {
   "$schema": "../../schema/vectors.schema.json",
   "spec": "ship-visual",
-  "spec_version": "0.3.0",
+  "spec_version": "0.4.0",
   "description": "Which [[ship_sheet]] tables a client can use.",
   "cases": [
+    {
+      "id": "sheets-over-2048",
+      "description": "A 2050-pixel sheet fits the pack budget and has 205 by 10 frames.",
+      "section": "ship-sheets",
+      "op": "load_sheets",
+      "input": {
+        "sheets": [
+          {
+            "id": 1,
+            "asset": "assets/graphics/wide.png"
+          }
+        ],
+        "images": {
+          "assets/graphics/wide.png": {
+            "width": 2050,
+            "height": 40
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "valid": [
+            {
+              "id": 1,
+              "frame_width": 205,
+              "frame_height": 10,
+              "roll": false,
+              "skin": null
+            }
+          ],
+          "invalid": []
+        }
+      }
+    },
     {
       "id": "sheets-explicit-frames",
       "description": "frame_width and frame_height given, matching the image.",
