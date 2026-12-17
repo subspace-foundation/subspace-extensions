@@ -530,6 +530,8 @@ def build_quests(case, run_case, dock_files, bad_run_case):
              {"x": 1024, "y": 1024, "w": 0, "h": 640}),
             ("region-not-an-object", "A region given as a string is refused.", "ell")):
         bad_run_case(R, cid, description, "errors", dict(corner, regions={"ell": value}))
+    bad_run_case(R, "regions-a-number", "regions given as a number is refused, though the quest names a region "
+                 "in it.", "errors", dict(corner, regions=7))
     dance = {"files": QUEST_FILES, "clock": 0}
     run_case(R, "dance-with-the-warden", "Vesper enters its Lantern phase: every pilot present is enrolled; one is "
              "hit and fails silently, the other reaches the Frenzy phase untouched and earns the title.",

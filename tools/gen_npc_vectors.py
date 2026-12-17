@@ -1630,6 +1630,10 @@ def build_run():
     bad_run_case(N, "regions-not-an-object", "regions given as a list of names, as check_npc_pack takes it, is "
                  "refused by a run: a run needs each region's shape.", "errors",
                  {"files": drift, "regions": ["yard"]})
+    bad_run_case(N, "regions-a-number", "regions given as a number is refused, though the pack names a region "
+                 "in it.", "errors", {"files": drift, "regions": 5})
+    bad_run_case(N, "regions-a-boolean", "regions given as true is refused.", "errors",
+                 {"files": drift, "regions": True})
     run_case(N, "region-hidden-by-place-not-read", "A region whose name a pack place takes is not read: a null value "
              "under that name runs, and the NPC wanders the place.", "operations", {
         "files": drift | {"server/places.toml": '[circle]\nyard = { x = 1500, y = 1500, r = 200 }\n'},

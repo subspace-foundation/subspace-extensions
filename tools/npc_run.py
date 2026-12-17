@@ -144,11 +144,17 @@ MAP_TILES = 1024
 MAX_TILE_RECTS = 1024
 
 
+def check_regions_object(regions):
+    """A run's regions is null or an object, name to region (since 0.9.0).
+    Checked before the pack, whose checker only looks names up in it."""
+    if regions is not None and not isinstance(regions, dict):
+        raise ValueError("regions must be an object, name to region")
+
+
 class Places:
     def __init__(self, pack, regions):
         self.geo = dict(pack.place_geo)
-        if regions is not None and not isinstance(regions, dict):
-            raise ValueError("regions must be an object, name to region")
+        check_regions_object(regions)
         for name, r in (regions or {}).items():
             if name not in self.geo:
                 if not isinstance(r, dict):
@@ -333,6 +339,7 @@ class Npc:
 
 class World:
     def __init__(self, inp):
+        check_regions_object(inp.get("regions"))
         result, pack = check_pack(inp)
         if not result["valid"]:
             raise ValueError("invalid pack")
