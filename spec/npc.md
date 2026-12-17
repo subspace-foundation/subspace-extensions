@@ -2116,24 +2116,25 @@ server's Lua sandbox, under its budgets.
   those members, each a whole number written as an integer, at least 1 × 1,
   and on the map. Before, it had no limits, and a rectangle 0 pixels wide had
   no defined result. The operations' inputs now have defined forms, apart from
-  the members the `run_npc` input leaves undefined, where before a wrong one
-  could crash an implementation: `check_npc_pack` reports a `regions`,
-  `settings` (with each entry's `key`, `type`, `min` and `max`), `files`,
-  file, `reserved_ships`, `npc_emit_budget` or `banner_packs` of the wrong
-  form as `wrong_type` or `missing_field`, and goes on without it; before, a
-  number or a boolean `regions` crashed it and text matched names by
-  substring. `check_npc_pack` reads only a region's name. `run_npc` and
-  `run_quest` refuse with `bad_input` a pixel form that breaks its limits, a
-  region or `regions` that is not an object, a pack input the check reports,
-  and a `values`, `scripts`, `world`, `zone`, `players`, `spawns`, `script`,
+  the members the runs' inputs leave undefined, where before a wrong one could
+  crash an implementation: `check_npc_pack` reports a `regions`, `settings`
+  (with each entry's `key`, `type`, `min` and `max`), `files`, file,
+  `reserved_ships`, `npc_emit_budget` or `banner_packs` of the wrong form as
+  `wrong_type` or `missing_field`, and goes on without it; before, a number or
+  a boolean `regions` crashed it and text matched names by substring.
+  `check_npc_pack` reads only a region's name. `run_npc` and `run_quest`
+  refuse with `bad_input` a pixel form that breaks its limits, a region or
+  `regions` that is not an object, a pack input the check reports, and a
+  `values`, `scripts`, `world`, `zone`, `players`, `spawns`, `script`,
   `ticks`, `sample_every` or `clock` of the wrong form, including a script
   entry without the members its `do` or `ev` lists. An optional member of a
   script entry given as `null` is as if absent. `run_quest` needs `ticks`, as
   its input always said. No earlier vector changes. New vectors: in `errors`,
   each `check_npc_pack` input of the wrong form; in `run-numbers`, each
   pixel-form refusal, the whole map as one pixel rectangle, a null region
-  hidden by a pack place, and one `run_npc` refusal per input; in
-  `run-quests`, one `run_quest` refusal per input.
+  hidden by a pack place, one `run_npc` refusal per input, and script members
+  given as null run as if absent; in `run-quests`, one `run_quest` refusal per
+  input, and a `world` entry with `set` null.
 - **0.8.0**: [Errors](#errors): `run_npc` and `run_quest` refuse a tile-form
   region that breaks its rules, a `seed` out of range, a bad `pack_id` and a
   pack that does not check valid, with the error `bad_input`, reported as the

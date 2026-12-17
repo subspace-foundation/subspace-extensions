@@ -15015,12 +15015,12 @@
     },
     {
       "id": "input-optional-member-null",
-      "description": "An optional script member given as null is as if absent (since 0.9.0): a signal entry with npc null runs as one without npc.",
+      "description": "An optional script member given as null is as if absent (since 0.9.0): a signal entry with npc null goes to every NPC, as one without npc: the NPC moves on it.",
       "section": "operations",
       "op": "run_npc",
       "input": {
         "files": {
-          "server/npcs/drift.npc.toml": "format = 1\nid = \"drift\"\nname = \"Drift\"\nattitude = \"hostile\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"wander\", region = \"yard\", speed = 300, pause_ms = 500 } ]\n"
+          "server/npcs/react.npc.toml": "format = 1\nid = \"react\"\nname = \"React\"\nattitude = \"hostile\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\narmor = { bullet = 0.5, bomb = 1.0 }\n[behaviour]\ninitial = \"a\"\nstates = [ { id = \"a\", kind = \"idle\" }, { id = \"b\", kind = \"idle\" } ]\non = [ { from = \"a\", when = \"signal go\", to = \"b\" } ]\n"
         },
         "players": [
           {
@@ -15036,7 +15036,7 @@
         ],
         "spawns": [
           {
-            "npc": "drift",
+            "npc": "react",
             "at": [
               1500,
               1500
@@ -15060,22 +15060,30 @@
               "tick": 0,
               "ev": "spawn",
               "npc": 0,
-              "id": "drift",
+              "id": "react",
               "x": 1500,
               "y": 1500,
               "hp": 1000
+            },
+            {
+              "tick": 6,
+              "ev": "state",
+              "npc": 0,
+              "from": "a",
+              "to": "b",
+              "why": "signal go"
             }
           ],
           "npcs": [
             {
               "npc": 0,
-              "id": "drift",
+              "id": "react",
               "alive": true,
               "x": 1500,
               "y": 1500,
               "hp": 1000,
               "hp_max": 1000,
-              "state": "w",
+              "state": "b",
               "phase": 0,
               "target": null
             }
@@ -15085,12 +15093,12 @@
     },
     {
       "id": "input-hit-weapon-null",
-      "description": "An optional script member given as null is as if absent (since 0.9.0): a hit with weapon null is a bullet hit, as one without weapon.",
+      "description": "An optional script member given as null is as if absent (since 0.9.0): a hit with weapon null is a bullet hit, as one without weapon: the NPC's bullet armour halves it.",
       "section": "operations",
       "op": "run_npc",
       "input": {
         "files": {
-          "server/npcs/drift.npc.toml": "format = 1\nid = \"drift\"\nname = \"Drift\"\nattitude = \"hostile\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"wander\", region = \"yard\", speed = 300, pause_ms = 500 } ]\n"
+          "server/npcs/react.npc.toml": "format = 1\nid = \"react\"\nname = \"React\"\nattitude = \"hostile\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\narmor = { bullet = 0.5, bomb = 1.0 }\n[behaviour]\ninitial = \"a\"\nstates = [ { id = \"a\", kind = \"idle\" }, { id = \"b\", kind = \"idle\" } ]\non = [ { from = \"a\", when = \"signal go\", to = \"b\" } ]\n"
         },
         "players": [
           {
@@ -15106,7 +15114,7 @@
         ],
         "spawns": [
           {
-            "npc": "drift",
+            "npc": "react",
             "at": [
               1500,
               1500
@@ -15132,7 +15140,7 @@
               "tick": 0,
               "ev": "spawn",
               "npc": 0,
-              "id": "drift",
+              "id": "react",
               "x": 1500,
               "y": 1500,
               "hp": 1000
@@ -15143,7 +15151,7 @@
               "npc": 0,
               "pid": 1,
               "part": null,
-              "amount": 40,
+              "amount": 20,
               "kind": "hit"
             },
             {
@@ -15156,13 +15164,13 @@
           "npcs": [
             {
               "npc": 0,
-              "id": "drift",
+              "id": "react",
               "alive": true,
               "x": 1500,
               "y": 1500,
-              "hp": 960,
+              "hp": 980,
               "hp_max": 1000,
-              "state": "w",
+              "state": "a",
               "phase": 0,
               "target": 1
             }

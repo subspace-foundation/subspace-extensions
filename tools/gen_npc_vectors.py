@@ -1741,15 +1741,24 @@ def build_run():
             ("input-sample-every-not-a-whole-number", "sample_every given as 2.5", {"sample_every": 2.5})):
         inp = {k: v for k, v in (base | change).items() if v is not None}
         bad_run_case(N, cid, f"{what} is refused (since 0.9.0).", "errors", inp)
-    for cid, what, entry, member in (
-            ("input-optional-member-null", "a signal entry with npc null runs as one without npc",
-             {"tick": 5, "do": "signal", "name": "go"}, "npc"),
-            ("input-hit-weapon-null", "a hit with weapon null is a bullet hit, as one without weapon",
-             {"tick": 5, "do": "hit", "pid": 1, "npc": 0, "damage": 40}, "weapon")):
-        absent = run_npc(base | {"script": [entry]})
-        assert "error" not in absent
+    # an NPC that moves on the signal go, and whose armour tells a bullet from a bomb
+    react = {"server/npcs/react.npc.toml": npc(
+        "react", 'armor = { bullet = 0.5, bomb = 1.0 }\n[behaviour]\ninitial = "a"\nstates = [ { id = "a", '
+        'kind = "idle" }, { id = "b", kind = "idle" } ]\non = [ { from = "a", when = "signal go", to = "b" } ]\n')}
+    rbase = base | {"files": react, "spawns": [{"npc": "react", "at": [1500, 1500]}]}
+    for cid, what, entry, member, proof in (
+            ("input-optional-member-null", "a signal entry with npc null goes to every NPC, as one without npc: "
+             "the NPC moves on it", {"tick": 5, "do": "signal", "name": "go"}, "npc",
+             lambda o: [e["why"] for e in evs(o, "state")] == ["signal go"]),
+            ("input-hit-weapon-null", "a hit with weapon null is a bullet hit, as one without weapon: the "
+             "NPC's bullet armour halves it", {"tick": 5, "do": "hit", "pid": 1, "npc": 0, "damage": 40}, "weapon",
+             lambda o: [e["amount"] for e in evs(o, "hit")] == [20])):
+        absent = run_npc(rbase | {"script": [entry]})
+        assert "error" not in absent and proof(absent), absent
         run_case(N, cid, f"An optional script member given as null is as if absent (since 0.9.0): {what}.",
-                 "operations", base | {"script": [entry | {member: None}]}, lambda o, a=absent: o == a)
+                 "operations", rbase | {"script": [entry | {member: None}]}, lambda o, a=absent: o == a)
+    bomb = run_npc(rbase | {"script": [{"tick": 5, "do": "hit", "pid": 1, "npc": 0, "damage": 40, "weapon": "bomb"}]})
+    assert [e["amount"] for e in evs(bomb, "hit")] == [40], bomb
     bad_run_case(N, "settings-min-not-a-number", "A setting whose min is not a number, with an arena value for "
                  "it and a reference to it, is refused: the pack does not check valid (since 0.9.0).", "errors",
                  {"files": {MINI_PATH: mini(replace={"hp = 500": 'hp = { setting = "DroneHp", default = 500 }'})},
