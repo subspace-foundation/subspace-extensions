@@ -51,6 +51,10 @@ class Owners(unittest.TestCase):
         self.assertEqual(r["slots"][f"{Z}:p"]["by"], "pack")  # a panel is outside both
         self.assertTrue(r["slots"][f"{Z}:p"]["shown"])
 
+    def test_pin_before_player_off(self):
+        r = run(packs_on=False, pins={"radar": {}}, claims=[gen.take("example.a", "radar"), gen.take("example.a", "chat")])
+        self.assertEqual([c["why"] for c in r["claims"]], ["player", "player_off"])
+
     def test_zone_rule_bits_are_table_order(self):
         for bit, name in enumerate(SLOTS):
             r = run(pack_slots=0x03FF & ~(1 << bit), claims=[gen.take("example.a", n) for n in SLOTS])
@@ -131,7 +135,7 @@ class Panels(unittest.TestCase):
     def test_stack_sides(self):
         # 200 x 800 at tl covers the whole height: no place along y, none along x
         # clear of the items column and chat, so it stacks at the top left.
-        r = run(panels=[gen.panel("example.a", "p", 200, 800, gen.at("tl"))])
+        r = run(panels=[gen.panel("example.a", "p", 200, 800, gen.at("tl", 50, 0))])
         self.assertEqual(rect(r["slots"]["example.a:p"]), (0, 0, 200, 800))
         # At mr, 500 tall always meets the effects (64-144) or the radar (582-794):
         # it stacks top right, and the next 200-tall one 4 past it, at 504.

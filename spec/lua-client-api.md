@@ -336,7 +336,9 @@ part of the game's own HUD is this frame, in HUD units, so a pack can place
 something beside it (a bar under the energy bar, a line above the radar)
 rather than guess where the client draws it. For `"energy_below"` it returns
 a third value, `half_width`: half the width of the energy bar as drawn this
-frame, 0 when it is not drawn.
+frame, 0 when it is not drawn. A client with [HUD slots](#hud-slots-api-2)
+gives the `energy_bar` slot's `w // 2` instead, and 0 while the slot is not
+shown, whoever draws it.
 
 The names are the reference points of LVZ screen objects, and a client
 returns the same point it places those objects by:
@@ -1060,9 +1062,9 @@ With nothing pinned or taken, the HUD is classic.
   | `by` | The slot is |
   |---|---|
   | `"classic"` | the client's, as classic. |
-  | `"player"` | placed by the player. |
+  | `"player"` | pinned by the player: placed, resized, turned or hidden. |
   | `"pack"` | another pack's. |
-  | `"you"` | this pack's: it took the slot, or it is this pack's panel and the player has not placed it. |
+  | `"you"` | this pack's: it took the slot, or it is this pack's panel and the player has not pinned it. |
 
   A panel's table also has `frame`. As with `ui.ref`, a pack reads slots in
   each `on_draw_hud` run rather than keeping them. On the world context,
@@ -1081,9 +1083,9 @@ With nothing pinned or taken, the HUD is classic.
   one of the [`why`s](#hud-slot-events) when another owner has it, or
   `"unknown_slot"` for a name that is not in the table, so a pack can ask
   for a slot a later version adds. A panel's name, the pack's own or
-  another's, is `"unknown_slot"` too: a panel is always its pack's. A value of the wrong type, or outside its listed
-  values, is a runtime error. A second call for the same slot replaces the
-  pack's request.
+  another's, is `"unknown_slot"` too: a panel is always its pack's. A value
+  of the wrong type, or outside its listed values, is a runtime error. A
+  second call for the same slot replaces the pack's request.
 
   **A request stays in force** while the pack runs, whether it got the slot
   or not. When an owner ahead of it goes (the player clears a pin, a pack
@@ -1128,7 +1130,8 @@ Within a rank, the pack that loads first wins; the client starts packs in a
 fixed order and keeps it. Ranks 2 to 4 hold only:
 
 - while the player's "Let packs change my HUD" is on (`player_off`
-  otherwise, before any other reason);
+  otherwise, before any reason but the player's pin: a request for a slot
+  the player pinned is told `player`);
 - on a slot whose bit is set in the zone's `HUD_POLICY` `pack_slots`, or on
   every slot when the zone sent none (`zone_rule` otherwise).
 
@@ -1145,7 +1148,10 @@ rest of the HUD.
 - **`oss.hud_panel(name, spec)`** adds the panel, or changes it if the pack
   has one of that name. Its slot is named `<pack id>:<name>`, and `name` is 1
   to 32 of `a`–`z`, `0`–`9` and `_`, and not a name in the slot table, so
-  that `oss.hud_release(name)` names one thing. `spec` is a table:
+  that `oss.hud_release(name)` names one thing. Should a later version add a
+  slot with the name of a pack's panel, the name means the slot in
+  `oss.hud_take` and `oss.hud_release`, and the pack can no longer release
+  that panel by name; it goes when the pack stops. `spec` is a table:
 
   | Field | Values |
   |---|---|
@@ -1870,7 +1876,7 @@ The result is `{ results }`, one per state:
 
 | Member | Meaning |
 |---|---|
-| `slots` | Every slot in the table, in its order, then every panel, in input order, to `{ x, y, w, h, shown, by }`. `by` is `"classic"`, `"player"` or `"pack"`; for `"pack"`, `pack` is the owner's id, and for a slot in the table `draw` is its `how.draw`. `row` is `true` on a turned column, and `frame` is on a panel with a frame. A panel's `by` is `"pack"` unless the player placed it. |
+| `slots` | Every slot in the table, in its order, then every panel, in input order, to `{ x, y, w, h, shown, by }`. `by` is `"classic"`, `"player"` or `"pack"`; for `"pack"`, `pack` is the owner's id, and for a slot in the table `draw` is its `how.draw`. `row` is `true` on a turned column, and `frame` is on a panel with a frame. A panel's `by` is `"pack"` unless the player pinned it. |
 | `claims` | Each claim, in input order: `{ pack, name, got }`, with `why` when `got` is `false`. |
 | `events` | From the second state on: the `on_hud_slot` calls the change makes, in claim order, `{ pack, name, kind, why? }`, for each claim in both states whose `got` changed. |
 | `refs` | With `refs` in the input: each name to `[x, y]`. |
