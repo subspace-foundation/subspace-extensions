@@ -104,12 +104,40 @@ class Rng:
 
 # ---------------------------------------------------------------- places
 
+def tile_region(r):
+    """A map region in the tile form: a union of tile rectangles, kept as the
+    rectangles and the inclusive pixel box around their tiles."""
+    rects = r["tiles"]
+    if not isinstance(rects, list) or not 1 <= len(rects) <= MAX_TILE_RECTS:
+        raise ValueError(f"a region's tiles must list 1 to {MAX_TILE_RECTS} rectangles")
+    for t in rects:
+        if (not isinstance(t, list) or len(t) != 4
+                or not all(isinstance(v, int) and not isinstance(v, bool) for v in t)):
+            raise ValueError("a region's tile rectangle must be [tx, ty, tw, th] in whole tiles")
+        tx, ty, tw, th = t
+        if tx < 0 or ty < 0 or tw < 1 or th < 1 or tx + tw > MAP_TILES or ty + th > MAP_TILES:
+            raise ValueError("a region's tile rectangle must lie on the map and be at least one tile")
+    x0 = TILE * min(t[0] for t in rects)
+    y0 = TILE * min(t[1] for t in rects)
+    x1 = TILE * max(t[0] + t[2] for t in rects) - 1
+    y1 = TILE * max(t[1] + t[3] for t in rects) - 1
+    return {"rects": [tuple(t) for t in rects], "box": (x0, y0, x1, y1)}
+
+
+TILE = 16
+MAP_TILES = 1024
+MAX_TILE_RECTS = 1024
+
+
 class Places:
     def __init__(self, pack, regions):
         self.geo = dict(pack.place_geo)
         for name, r in (regions or {}).items():
             if name not in self.geo:
-                self.geo[name] = ("region", r)
+                if isinstance(r, dict) and "tiles" in r:
+                    self.geo[name] = ("tiles", tile_region(r))
+                else:
+                    self.geo[name] = ("region", r)
 
     def point(self, name):
         kind, v = self.geo[name]
@@ -119,6 +147,9 @@ class Places:
             return v["x"], v["y"]
         if kind in ("rect", "region"):
             return v["x"] + v["w"] // 2, v["y"] + v["h"] // 2
+        if kind == "tiles":
+            x0, y0, x1, y1 = v["box"]
+            return x0 + (x1 - x0 + 1) // 2, y0 + (y1 - y0 + 1) // 2
         if kind == "polygon":
             return sum(p[0] for p in v) // len(v), sum(p[1] for p in v) // len(v)
         raise KeyError(name)
@@ -135,6 +166,8 @@ class Places:
             return v["x"] - v["r"], v["y"] - v["r"], v["x"] + v["r"], v["y"] + v["r"]
         if kind in ("rect", "region"):
             return v["x"], v["y"], v["x"] + v["w"] - 1, v["y"] + v["h"] - 1
+        if kind == "tiles":
+            return v["box"]
         xs, ys = [p[0] for p in v], [p[1] for p in v]
         return min(xs), min(ys), max(xs), max(ys)
 
@@ -144,6 +177,9 @@ class Places:
             return (x - v["x"]) ** 2 + (y - v["y"]) ** 2 <= v["r"] ** 2
         if kind in ("rect", "region"):
             return v["x"] <= x < v["x"] + v["w"] and v["y"] <= y < v["y"] + v["h"]
+        if kind == "tiles":
+            tx, ty = x // TILE, y // TILE
+            return any(rx <= tx < rx + rw and ry <= ty < ry + rh for rx, ry, rw, rh in v["rects"])
         if kind == "polygon":
             inside = False
             n = len(v)
@@ -415,7 +451,7 @@ class World:
         if isinstance(v, str) and v.startswith("$"):
             v = n.params.get(v[1:])
         if isinstance(v, str) and v in self.places.geo and self.places.geo[v][0] in ("circle", "rect", "polygon",
-                                                                                      "region"):
+                                                                                      "region", "tiles"):
             return v
         return None
 

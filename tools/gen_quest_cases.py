@@ -336,6 +336,20 @@ goals = [ { id = "g", on = "enter", region = "fence" } ]
 '''
 
 
+CORNER = '''format = 1
+id = "corner"
+name = "Round the Corner"
+start = { on = "enter", region = "ell" }
+[[stage]]
+id = "out"
+next = "back"
+goals = [ { id = "left", on = "leave", region = "ell" } ]
+[[stage]]
+id = "back"
+goals = [ { id = "back", on = "enter", region = "ell" } ]
+'''
+
+
 def build_quests(case, run_case, dock_files):
     """case(file, id, description, section, input, codes) and run_case(file, id, description, section, input,
     check) add one case each."""
@@ -497,6 +511,17 @@ def build_quests(case, run_case, dock_files):
                                             (4540, 4870, 5000)] + [
                  (4600 + 300 * i, 5100 + 200 * i, 5000) for i in range(8)])], ticks=7000),
              lambda o: len(evs(o, "xp")) == 2)
+    # npc 0.7.0: an L-shaped map region in the tile form. The pilot comes in
+    # along the bar, flies down into the missing quarter of its box (a leave,
+    # though still inside the box) and on into the leg (an enter again).
+    ell = {"tiles": [[64, 64, 40, 20], [64, 84, 20, 20]]}
+    corner = {"files": quest_only(CORNER, path="server/quests/corner.quest.toml"), "regions": {"ell": ell}, "clock": 1700000000, "ticks": 400,
+              "players": [track(1, [(0, 900, 1100), (50, 1100, 1100), (150, 1500, 1100), (250, 1500, 1500),
+                                    (350, 1200, 1500)])]}
+    run_case(R, "region-l-shape-enter-leave", "enter and leave on an L-shaped map region: flying from its bar into "
+             "the missing quarter of its box is a leave, and on into its leg an enter again.", "triggers", corner,
+             lambda o: [e["goal"] for e in evs(o, "goal")] == ["left", "back"]
+             and not evs(run_quest(dict(corner, regions={"ell": {"x": 1024, "y": 1024, "w": 640, "h": 640}})), "goal"))
     dance = {"files": QUEST_FILES, "clock": 0}
     run_case(R, "dance-with-the-warden", "Vesper enters its Lantern phase: every pilot present is enrolled; one is "
              "hit and fails silently, the other reaches the Frenzy phase untouched and earns the title.",

@@ -21,7 +21,7 @@ from gen_quest_cases import build_quests  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
 OUT = REPO / "conformance" / "vectors" / "npc"
-SPEC_VERSION = "0.6.1"
+SPEC_VERSION = "0.7.0"
 
 # ---------------------------------------------------------------- example packs
 
@@ -1116,6 +1116,29 @@ def pl(pid, x, y, **kw):
 YARD = {"yard": {"x": 1000, "y": 1000, "w": 1000, "h": 1000}, "post": {"x": 1400, "y": 1400, "w": 200, "h": 200}}
 
 
+# Tile-form map regions (npc 0.7.0): an L (a 40 x 20 tile bar over a 20 x 20
+# tile leg, so the box's lower right quarter is not part of it) and a ring
+# (a 40 x 40 tile square around a 16 x 16 tile hole). BOX is the pixel box
+# around both, for checking that a case tells the shape from its box.
+ELL = {"tiles": [[64, 64, 40, 20], [64, 84, 20, 20]]}
+RING = {"tiles": [[64, 64, 40, 12], [64, 92, 40, 12], [64, 76, 12, 16], [92, 76, 12, 16]]}
+BOX = {"x": 1024, "y": 1024, "w": 640, "h": 640}
+
+
+def in_ell(x, y):
+    return 1024 <= x < 1664 and 1024 <= y < 1344 or 1024 <= x < 1344 and 1344 <= y < 1664
+
+
+def stops(o):
+    """The points a run's NPC 0 rests at: two samples in a row at one place."""
+    ps = [(e["x"], e["y"]) for e in o["events"] if e["ev"] == "pos"]
+    return {ps[i] for i in range(1, len(ps)) if ps[i] == ps[i - 1]}
+
+
+def in_hole(x, y):
+    return 1216 <= x < 1472 and 1216 <= y < 1472
+
+
 def run_case(file, cid, description, section, inp, check=None):
     out = run_npc(inp)
     if check:
@@ -1156,6 +1179,32 @@ def build_run():
         "files": {"server/npcs/drift.npc.toml": npc("drift", '[behaviour]\ninitial = "w"\nstates = [ { id = "w", '
                   'kind = "wander", region = "yard", speed = 300, pause_ms = 1000 } ]\n')},
         "regions": YARD, "seed": 11, "spawns": [{"npc": "drift", "at": [1500, 1500]}], "ticks": 600, "sample_every": 100})
+    ell_wander = {
+        "files": {"server/npcs/drift.npc.toml": npc("drift", '[behaviour]\ninitial = "w"\nstates = [ { id = "w", '
+                  'kind = "wander", region = "ell", speed = 400, pause_ms = 2000 } ]\n')},
+        "regions": {"ell": ELL}, "seed": 5, "spawns": [{"npc": "drift", "at": [1100, 1100]}], "ticks": 3000,
+        "sample_every": 25}
+    run_case(B, "region-l-shape-wander", "wander in an L-shaped map region (two tile rectangles): draws that land "
+             "in the missing quarter of its box are drawn again, so every point it stops at is inside the L, in "
+             "both of its arms.", "random-numbers", ell_wander,
+             lambda o: all(in_ell(*p) for p in stops(o)) and any(x >= 1344 for x, _ in stops(o))
+             and any(y >= 1344 for _, y in stops(o))
+             and any(not in_ell(*p) for p in stops(run_npc(dict(ell_wander, regions={"ell": BOX})))))
+    ring_leash = {
+        "files": {"server/npcs/g.npc.toml": npc("g", '[behaviour]\ninitial = "guard"\naggro_radius = 600\n'
+                  'leash = { region = "ring" }\nstates = [\n'
+                  '  { id = "guard", kind = "idle" },\n  { id = "fight", kind = "chase", keep = [0, 20], speed = 300 },\n'
+                  '  { id = "back", kind = "idle" },\n]\non = [\n'
+                  '  { from = "guard", when = "aggro", to = "fight" },\n  { from = "*", when = "leash", to = "back" },\n]\n')},
+        "regions": {"ring": RING}, "players": [pl(1, 1340, 1150, track=[{"tick": 0, "x": 1340, "y": 1150},
+                                                                      {"tick": 300, "x": 1340, "y": 1340}])],
+        "spawns": [{"npc": "g", "at": [1340, 1100]}], "ticks": 400, "sample_every": 20}
+    run_case(B, "region-hole-leash", "An NPC leashed to a ring-shaped map region (four tile rectangles around a "
+             "hole) chases a pilot into the hole: leash fires when it enters the hole, though it is still inside "
+             "the region's box.", "aggro-threat-and-leash", ring_leash,
+             lambda o: [e["why"] for e in evs(o, "state")] == ["aggro", "leash"]
+             and in_hole(*next((e["x"], e["y"]) for e in evs(o, "pos") if e["tick"] >= evs(o, "leash")[0]["tick"]))
+             and not evs(run_npc(dict(ring_leash, regions={"ring": BOX})), "leash"))
     run_case(B, "guard-and-chase", "A guard aggroes on a player inside its radius, chases to its band, and stops "
              "chasing when the player dies: aggro, then no_target.", "transitions", {
         "files": {"server/npcs/g.npc.toml": npc("g", '[behaviour]\ninitial = "guard"\naggro_radius = 400\nstates = [\n'
@@ -1400,6 +1449,14 @@ def build_run():
         "regions": YARD, "seed": 4, "players": [pl(1, 1500, 1500)],
         "script": [{"tick": 10, "do": "hit", "pid": 1, "npc": 0, "damage": 100}], "ticks": 150},
         lambda o: len(evs(o, "spawn")) == 3 and evs(o, "spawn")[2]["tick"] == 110)
+    ring_spawn = {
+        "files": {"server/npcs/mob.npc.toml": npc("mob", '[behaviour]\ninitial = "f"\nstates = [ { id = "f", kind = "idle" } ]\n'),
+                  "server/spawners.toml": '[[spawner]]\nnpc = "mob"\nregion = "ring"\ngroup_size = 8\nmax_alive = 8\n'},
+        "regions": {"ring": RING}, "seed": 1, "ticks": 5}
+    run_case(E, "region-hole-spawner", "A spawner on a ring-shaped map region places its whole group on the ring, "
+             "none in the hole.", "spawners-at-run-time", ring_spawn,
+             lambda o: len(evs(o, "spawn")) == 8 and not any(in_hole(e["x"], e["y"]) for e in evs(o, "spawn"))
+             and any(in_hole(e["x"], e["y"]) for e in evs(run_npc(dict(ring_spawn, regions={"ring": BOX})), "spawn")))
     run_case(E, "boss-fight", "The example boss with two players: the encounter, scaling, phases with their "
              "transitions, background skills from wing emitters, and the vent opening.", "encounters-at-run-time", {
         "files": {k: v for k, v in RIFT_FILES.items() if k != "server/spawners.toml"}, "settings": RIFT_SETTINGS,
