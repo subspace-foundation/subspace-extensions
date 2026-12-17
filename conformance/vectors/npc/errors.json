@@ -5418,6 +5418,618 @@
       ]
     },
     {
+      "id": "settings-not-a-list",
+      "description": "settings given as a number is reported (since 0.9.0).",
+      "section": "operations",
+      "op": "check_npc_pack",
+      "input": {
+        "files": {
+          "server/npcs/drone.npc.toml": "format = 1\nid = \"drone\"\nname = \"Test Drone\"\n\n[stats]\nhp = 500\nship = 3\n\n[behaviour]\ninitial = \"idle\"\nstates = [ { id = \"idle\", kind = \"idle\" } ]\n"
+        },
+        "settings": 5
+      },
+      "expect": {
+        "ok": {
+          "valid": false,
+          "problems": [
+            {
+              "code": "wrong_type",
+              "severity": "error",
+              "file": null,
+              "where": "settings",
+              "message": "settings must be a list."
+            }
+          ],
+          "npcs": [
+            {
+              "id": "drone",
+              "file": "server/npcs/drone.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            }
+          ],
+          "quests": [],
+          "settings": [
+            {
+              "key": "Difficulty",
+              "type": "choice",
+              "default": "normal",
+              "choices": [
+                "story",
+                "normal",
+                "hard",
+                "heroic"
+              ]
+            },
+            {
+              "key": "HpScale",
+              "type": "number",
+              "default": 1,
+              "min": 0.1,
+              "max": 10
+            },
+            {
+              "key": "PlayerScaling",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "RespawnScale",
+              "type": "number",
+              "default": 1,
+              "min": 0,
+              "max": 10
+            },
+            {
+              "key": "LootTable",
+              "type": "choice",
+              "default": "normal",
+              "choices": [
+                "normal",
+                "generous",
+                "off"
+              ]
+            },
+            {
+              "key": "LootScale",
+              "type": "number",
+              "default": 1,
+              "min": 0,
+              "max": 5
+            },
+            {
+              "key": "XpScale",
+              "type": "number",
+              "default": 1,
+              "min": 0,
+              "max": 5
+            },
+            {
+              "key": "LateJoin",
+              "type": "choice",
+              "default": "locked",
+              "choices": [
+                "locked",
+                "open"
+              ]
+            },
+            {
+              "key": "Prominence.drone",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Enabled.drone",
+              "type": "bool",
+              "default": true
+            }
+          ]
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "settings-entry-not-an-object",
+      "description": "A settings entry that is not an object is reported (since 0.9.0).",
+      "section": "operations",
+      "op": "check_npc_pack",
+      "input": {
+        "files": {
+          "server/npcs/drone.npc.toml": "format = 1\nid = \"drone\"\nname = \"Test Drone\"\n\n[stats]\nhp = 500\nship = 3\n\n[behaviour]\ninitial = \"idle\"\nstates = [ { id = \"idle\", kind = \"idle\" } ]\n"
+        },
+        "settings": [
+          "Hp"
+        ]
+      },
+      "expect": {
+        "ok": {
+          "valid": false,
+          "problems": [
+            {
+              "code": "wrong_type",
+              "severity": "error",
+              "file": null,
+              "where": "settings[0]",
+              "message": "settings[0] must be an object."
+            }
+          ],
+          "npcs": [
+            {
+              "id": "drone",
+              "file": "server/npcs/drone.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            }
+          ],
+          "quests": [],
+          "settings": [
+            {
+              "key": "Difficulty",
+              "type": "choice",
+              "default": "normal",
+              "choices": [
+                "story",
+                "normal",
+                "hard",
+                "heroic"
+              ]
+            },
+            {
+              "key": "HpScale",
+              "type": "number",
+              "default": 1,
+              "min": 0.1,
+              "max": 10
+            },
+            {
+              "key": "PlayerScaling",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "RespawnScale",
+              "type": "number",
+              "default": 1,
+              "min": 0,
+              "max": 10
+            },
+            {
+              "key": "LootTable",
+              "type": "choice",
+              "default": "normal",
+              "choices": [
+                "normal",
+                "generous",
+                "off"
+              ]
+            },
+            {
+              "key": "LootScale",
+              "type": "number",
+              "default": 1,
+              "min": 0,
+              "max": 5
+            },
+            {
+              "key": "XpScale",
+              "type": "number",
+              "default": 1,
+              "min": 0,
+              "max": 5
+            },
+            {
+              "key": "LateJoin",
+              "type": "choice",
+              "default": "locked",
+              "choices": [
+                "locked",
+                "open"
+              ]
+            },
+            {
+              "key": "Prominence.drone",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Enabled.drone",
+              "type": "bool",
+              "default": true
+            }
+          ]
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "settings-entry-missing-members",
+      "description": "A settings entry without key and type is reported, each member in turn (since 0.9.0).",
+      "section": "operations",
+      "op": "check_npc_pack",
+      "input": {
+        "files": {
+          "server/npcs/drone.npc.toml": "format = 1\nid = \"drone\"\nname = \"Test Drone\"\n\n[stats]\nhp = 500\nship = 3\n\n[behaviour]\ninitial = \"idle\"\nstates = [ { id = \"idle\", kind = \"idle\" } ]\n"
+        },
+        "settings": [
+          {
+            "default": 1
+          }
+        ]
+      },
+      "expect": {
+        "ok": {
+          "valid": false,
+          "problems": [
+            {
+              "code": "missing_field",
+              "severity": "error",
+              "file": null,
+              "where": "settings[0].key",
+              "message": "settings[0].key is required."
+            },
+            {
+              "code": "missing_field",
+              "severity": "error",
+              "file": null,
+              "where": "settings[0].type",
+              "message": "settings[0].type is required."
+            }
+          ],
+          "npcs": [
+            {
+              "id": "drone",
+              "file": "server/npcs/drone.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            }
+          ],
+          "quests": [],
+          "settings": [
+            {
+              "key": "Difficulty",
+              "type": "choice",
+              "default": "normal",
+              "choices": [
+                "story",
+                "normal",
+                "hard",
+                "heroic"
+              ]
+            },
+            {
+              "key": "HpScale",
+              "type": "number",
+              "default": 1,
+              "min": 0.1,
+              "max": 10
+            },
+            {
+              "key": "PlayerScaling",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "RespawnScale",
+              "type": "number",
+              "default": 1,
+              "min": 0,
+              "max": 10
+            },
+            {
+              "key": "LootTable",
+              "type": "choice",
+              "default": "normal",
+              "choices": [
+                "normal",
+                "generous",
+                "off"
+              ]
+            },
+            {
+              "key": "LootScale",
+              "type": "number",
+              "default": 1,
+              "min": 0,
+              "max": 5
+            },
+            {
+              "key": "XpScale",
+              "type": "number",
+              "default": 1,
+              "min": 0,
+              "max": 5
+            },
+            {
+              "key": "LateJoin",
+              "type": "choice",
+              "default": "locked",
+              "choices": [
+                "locked",
+                "open"
+              ]
+            },
+            {
+              "key": "Prominence.drone",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Enabled.drone",
+              "type": "bool",
+              "default": true
+            }
+          ]
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "settings-key-not-text",
+      "description": "A settings entry whose key is not text is reported (since 0.9.0).",
+      "section": "operations",
+      "op": "check_npc_pack",
+      "input": {
+        "files": {
+          "server/npcs/drone.npc.toml": "format = 1\nid = \"drone\"\nname = \"Test Drone\"\n\n[stats]\nhp = 500\nship = 3\n\n[behaviour]\ninitial = \"idle\"\nstates = [ { id = \"idle\", kind = \"idle\" } ]\n"
+        },
+        "settings": [
+          {
+            "key": 7,
+            "type": "int"
+          }
+        ]
+      },
+      "expect": {
+        "ok": {
+          "valid": false,
+          "problems": [
+            {
+              "code": "wrong_type",
+              "severity": "error",
+              "file": null,
+              "where": "settings[0].key",
+              "message": "settings[0].key must be text."
+            }
+          ],
+          "npcs": [
+            {
+              "id": "drone",
+              "file": "server/npcs/drone.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": []
+            }
+          ],
+          "quests": [],
+          "settings": [
+            {
+              "key": "Difficulty",
+              "type": "choice",
+              "default": "normal",
+              "choices": [
+                "story",
+                "normal",
+                "hard",
+                "heroic"
+              ]
+            },
+            {
+              "key": "HpScale",
+              "type": "number",
+              "default": 1,
+              "min": 0.1,
+              "max": 10
+            },
+            {
+              "key": "PlayerScaling",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "RespawnScale",
+              "type": "number",
+              "default": 1,
+              "min": 0,
+              "max": 10
+            },
+            {
+              "key": "LootTable",
+              "type": "choice",
+              "default": "normal",
+              "choices": [
+                "normal",
+                "generous",
+                "off"
+              ]
+            },
+            {
+              "key": "LootScale",
+              "type": "number",
+              "default": 1,
+              "min": 0,
+              "max": 5
+            },
+            {
+              "key": "XpScale",
+              "type": "number",
+              "default": 1,
+              "min": 0,
+              "max": 5
+            },
+            {
+              "key": "LateJoin",
+              "type": "choice",
+              "default": "locked",
+              "choices": [
+                "locked",
+                "open"
+              ]
+            },
+            {
+              "key": "Prominence.drone",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Enabled.drone",
+              "type": "bool",
+              "default": true
+            }
+          ]
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "settings-bad-entry-not-declared",
+      "description": "A settings entry without a type is reported and declares nothing (since 0.9.0): a reference to its key is to an unknown setting.",
+      "section": "operations",
+      "op": "check_npc_pack",
+      "input": {
+        "files": {
+          "server/npcs/drone.npc.toml": "format = 1\nid = \"drone\"\nname = \"Test Drone\"\n\n[stats]\nhp = { setting = \"DroneHp\", default = 500 }\nship = 3\n\n[behaviour]\ninitial = \"idle\"\nstates = [ { id = \"idle\", kind = \"idle\" } ]\n"
+        },
+        "settings": [
+          {
+            "key": "DroneHp",
+            "default": 500
+          }
+        ]
+      },
+      "expect": {
+        "ok": {
+          "valid": false,
+          "problems": [
+            {
+              "code": "missing_field",
+              "severity": "error",
+              "file": null,
+              "where": "settings[0].type",
+              "message": "settings[0].type is required."
+            },
+            {
+              "code": "unknown_setting",
+              "severity": "warning",
+              "file": "server/npcs/drone.npc.toml",
+              "where": "stats.hp",
+              "message": "stats.hp refers to the setting \"DroneHp\", which the pack does not declare."
+            }
+          ],
+          "npcs": [
+            {
+              "id": "drone",
+              "file": "server/npcs/drone.npc.toml",
+              "prominence": 0,
+              "params": [],
+              "settings": [
+                "DroneHp"
+              ]
+            }
+          ],
+          "quests": [],
+          "settings": [
+            {
+              "key": "Difficulty",
+              "type": "choice",
+              "default": "normal",
+              "choices": [
+                "story",
+                "normal",
+                "hard",
+                "heroic"
+              ]
+            },
+            {
+              "key": "HpScale",
+              "type": "number",
+              "default": 1,
+              "min": 0.1,
+              "max": 10
+            },
+            {
+              "key": "PlayerScaling",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "RespawnScale",
+              "type": "number",
+              "default": 1,
+              "min": 0,
+              "max": 10
+            },
+            {
+              "key": "LootTable",
+              "type": "choice",
+              "default": "normal",
+              "choices": [
+                "normal",
+                "generous",
+                "off"
+              ]
+            },
+            {
+              "key": "LootScale",
+              "type": "number",
+              "default": 1,
+              "min": 0,
+              "max": 5
+            },
+            {
+              "key": "XpScale",
+              "type": "number",
+              "default": 1,
+              "min": 0,
+              "max": 5
+            },
+            {
+              "key": "LateJoin",
+              "type": "choice",
+              "default": "locked",
+              "choices": [
+                "locked",
+                "open"
+              ]
+            },
+            {
+              "key": "Prominence.drone",
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "key": "Enabled.drone",
+              "type": "bool",
+              "default": true
+            }
+          ]
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
       "id": "needs-hooks",
       "description": "A script condition in an NPC without hooks.",
       "section": "script-extension-points",

@@ -1624,8 +1624,9 @@ arena leaves the attempt; a quest with nobody left fails.
 
 The pack is checked in this order:
 
-1. The pack settings, in order, for `setting_clash`; then, since 0.9.0,
-   the input's `regions`, for `wrong_type`.
+1. The input's `settings`, in order: since 0.9.0 each entry's form
+   (`wrong_type`, `missing_field`), then `setting_clash`; then, since
+   0.9.0, the input's `regions`, for `wrong_type`.
 2. `server/places.toml`.
 3. `server/rewards.toml`.
 4. The loot tables, in byte order of path.
@@ -1675,11 +1676,12 @@ nodes only against valid NPC files.
 ### Problems
 
 A problem has a `code`, a `severity` (`error` or `warning`), the `file` it
-is in (`null` for the pack settings and the input's `regions`), `where` it
-is, and a one-sentence `message`. `where` is the key's path, written with
+is in (`null` for the input's `settings` and `regions`), `where` it is,
+and a one-sentence `message`. `where` is the key's path, written with
 `.` between keys and `[i]` for the entry of a list, counting from 0:
 `skill[2].steps[0].ms`. It is `null` for `toml_syntax`, `settings` for
-`setting_clash`, and `regions` for the input's `regions`.
+`setting_clash`, and the input member's path for a problem with the
+input's `settings` or `regions`.
 
 The message is the template below with its placeholders filled in. An
 implementation MUST produce these English messages exactly, so authors see
@@ -1760,7 +1762,8 @@ Placeholders:
   list of points or a setting reference` (a path); in a quest file, `a place
   name`, `a place name or a point [x, y]` and `a whole number or a size such
   as "party + 1"`; for the input's `regions` (since 0.9.0), `a list of names
-  or an object`. For `setting_type`, the setting's type.
+  or an object`, and for its `settings`, `a list` and, for an entry, `an
+  object`. For `setting_type`, the setting's type.
 - `{list}`: the allowed words in the order the page gives them, joined by
   `, `. For an emit's `pattern` the list ends with `script:<function>`.
 - `{k}`: for `unknown_ref`, `state`, `skill`, `part`, `emitter`, `node`,
@@ -1821,7 +1824,13 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
   - `files`: path → text, for the pack's files under `server/`.
   - `settings`: the pack's own settings, as the module manifest declares
     them, each `{ "key", "type", ... }` with the manifest's other members;
-    only `key` and `type` are read. Default `[]`.
+    only `key` and `type` are read. Default `[]`. Since 0.9.0 the check
+    reports, with `file` `null`, a `settings` that is not a list
+    (`wrong_type`, `where` `settings`), an entry that is not an object
+    (`wrong_type`, `settings[i]`), and an entry without `key` or `type`
+    (`missing_field`) or with one that is not text (`wrong_type`), at
+    `settings[i].key` or `settings[i].type`. Such an entry declares no
+    setting.
   - `regions`: the names of the arena map's regions, or `null` (the
     default) when the check has no map. Since 0.7.0 it may also be the
     object `run_npc` takes, whose keys are the names; the check reads only
@@ -2048,13 +2057,16 @@ server's Lua sandbox, under its budgets.
   that is not an object (such as a list of names), as they refuse a bad tile
   form since 0.8.0. Before, the pixel form had no limits, and a rectangle 0
   pixels wide had no defined result. `check_npc_pack` reads only a region's
-  name, and reports a `regions` that is neither a list nor an object as
+  name. It reports a `regions` that is neither a list nor an object as
   `wrong_type`, where before a number or a boolean crashed it and text
-  matched names by substring. No earlier vector changes. New vectors in
-  `run-numbers`: each pixel-form refusal, a region and a `regions` that are
-  not objects, the whole map as one pixel rectangle, and a null region
-  hidden by a pack place; in `run-quests`, `run_quest` refusals; in
-  `errors`, `regions` as a number, a boolean and text for `check_npc_pack`.
+  matched names by substring; and a `settings` that is not a list, or an
+  entry that is not an object or lacks a text `key` or `type`, as
+  `wrong_type` or `missing_field`, where before it crashed. No earlier
+  vector changes. New vectors in `run-numbers`: each pixel-form refusal, a
+  region and a `regions` that are not objects, the whole map as one pixel
+  rectangle, and a null region hidden by a pack place; in `run-quests`,
+  `run_quest` refusals; in `errors`, `regions` as a number, a boolean and
+  text, and malformed `settings`, for `check_npc_pack`.
 - **0.8.0**: [Errors](#errors): `run_npc` and `run_quest` refuse a tile-form
   region that breaks its rules, a `seed` out of range, a bad `pack_id` and a
   pack that does not check valid, with the error `bad_input`, reported as the

@@ -1685,20 +1685,49 @@ def check_npc_pack(inp: dict) -> dict:
     return check_pack(inp)[0]
 
 
+def input_problem(code, where, **kw):
+    """A problem with the check's input rather than a file: file null."""
+    return {"code": code, "severity": "error", "file": None, "where": where,
+            "message": MESSAGES[code].format(f=where, **kw)}
+
+
+def check_settings(settings):
+    """Since 0.9.0: the problems with the input's settings, and the entries
+    that are well formed (an object with text key and type), in order."""
+    if not isinstance(settings, list):
+        return [input_problem("wrong_type", "settings", t="a list")], []
+    problems, good = [], []
+    for i, s in enumerate(settings):
+        w = f"settings[{i}]"
+        if not isinstance(s, dict):
+            problems.append(input_problem("wrong_type", w, t="an object"))
+            continue
+        ok = True
+        for m in ("key", "type"):
+            if m not in s:
+                problems.append(input_problem("missing_field", f"{w}.{m}"))
+                ok = False
+            elif not isinstance(s[m], str):
+                problems.append(input_problem("wrong_type", f"{w}.{m}", t="text"))
+                ok = False
+        if ok:
+            good.append(s)
+    return problems, good
+
+
 def check_pack(inp: dict):
     """The check's result, and the Pack with the valid files' contents."""
-    pack = Pack(inp)
-    problems = []
+    problems, settings = check_settings(inp.get("settings", []))
+    pack = Pack(inp | {"settings": settings})
     standard = {s["key"].lower() for s in STANDARD_SETTINGS}
-    for s in inp.get("settings", []):
+    for s in settings:
         k = s["key"].lower()
         if k in standard or k.startswith("prominence.") or k.startswith("enabled."):
             problems.append({"code": "setting_clash", "severity": "error", "file": None, "where": "settings",
                              "message": MESSAGES["setting_clash"].format(v=s["key"])})
     if pack.regions is not None and not isinstance(pack.regions, (list, dict)):
         # since 0.9.0: reported, and the check goes on as if it had no map
-        problems.append({"code": "wrong_type", "severity": "error", "file": None, "where": "regions",
-                         "message": MESSAGES["wrong_type"].format(f="regions", t="a list of names or an object")})
+        problems.append(input_problem("wrong_type", "regions", t="a list of names or an object"))
         pack.regions = None
     files = pack.files
     if "server/places.toml" in files:

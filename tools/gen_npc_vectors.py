@@ -870,6 +870,19 @@ def build():
         "standard-settings",
         {"files": {MINI_PATH: MINI}, "settings": [{"key": "difficulty", "type": "int", "default": 1}]},
         ["setting_clash"])
+    for cid, description, settings, codes in (
+            ("settings-not-a-list", "settings given as a number is reported (since 0.9.0).", 5, ["wrong_type"]),
+            ("settings-entry-not-an-object", "A settings entry that is not an object is reported (since 0.9.0).",
+             ["Hp"], ["wrong_type"]),
+            ("settings-entry-missing-members", "A settings entry without key and type is reported, each member "
+             "in turn (since 0.9.0).", [{"default": 1}], ["missing_field", "missing_field"]),
+            ("settings-key-not-text", "A settings entry whose key is not text is reported (since 0.9.0).",
+             [{"key": 7, "type": "int"}], ["wrong_type"])):
+        neg(E, cid, description, "operations", {"files": {MINI_PATH: MINI}, "settings": settings}, codes)
+    neg(E, "settings-bad-entry-not-declared", "A settings entry without a type is reported and declares "
+        "nothing (since 0.9.0): a reference to its key is to an unknown setting.", "operations",
+        one(mini(replace={"hp = 500": 'hp = { setting = "DroneHp", default = 500 }'}),
+            settings=[{"key": "DroneHp", "default": 500}]), ["missing_field", "unknown_setting"])
     neg(E, "needs-hooks", "A script condition in an NPC without hooks.", "script-extension-points",
         one(mini(extra=SKILL_FAIR.replace('id = "zap"', 'id = "zap"\nwhen = "script:ready"'))), ["needs_hooks"])
     neg(E, "bad-weapon", "The mines pattern lays mines only.", "emit-patterns",

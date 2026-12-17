@@ -73,6 +73,15 @@ class NpcVectorsTest(unittest.TestCase):
                 res = check_npc_pack({"files": {}, "regions": regions})
                 self.assertEqual([(p["code"], p["file"], p["where"]) for p in res["problems"]],
                                  [("wrong_type", None, "regions")])
+        for settings, want in ((5, [("wrong_type", "settings")]), (None, [("wrong_type", "settings")]),
+                               ([5], [("wrong_type", "settings[0]")]),
+                               ([{}], [("missing_field", "settings[0].key"), ("missing_field", "settings[0].type")]),
+                               ([{"key": "A", "type": 1}], [("wrong_type", "settings[0].type")]),
+                               ([{"key": "A", "type": "int"}], [])):
+            with self.subTest(settings=settings):
+                res = check_npc_pack({"files": {}, "settings": settings})
+                self.assertEqual([(p["code"], p["where"]) for p in res["problems"]], want)
+                self.assertTrue(all(p["file"] is None for p in res["problems"]))
         for regions in (None, ["yard"], {"yard": 5}):
             self.assertTrue(check_npc_pack({"files": {}, "regions": regions})["valid"])
         # a pack place of the same name hides the region, which is not read
