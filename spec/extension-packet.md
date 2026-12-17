@@ -1,7 +1,7 @@
 ---
 id: extension-packet
 title: Extension packet and capability handshake
-version: 0.12.0
+version: 0.13.0
 status: draft
 ops: [decode, encode, check_ack, transport_limits, assemble_pack_list]
 errors: [truncated, wrong_type, unknown_proto, unknown_msg, length_mismatch, oversize, bad_pack_idx, malformed, not_offered]
@@ -162,6 +162,7 @@ page.
 | `0x1B` | `PACK_LIST_ADD` | S2C | yes | [PACK_LIST_ADD](#pack_list_add-s2c-0x1b) |
 | `0x1C` | `BANNER_SEQ` | S2C | yes | [BANNER_SEQ and BANNER_SEQ_SET](#banner_seq-s2c-0x1c-banner_seq_set-c2s-0x1d), body in [banners](banners.md) (draft) |
 | `0x1D` | `BANNER_SEQ_SET` | C2S | yes | the same |
+| `0x1E` | `HUD_POLICY` | S2C | yes | [HUD_POLICY](#hud_policy-s2c-0x1e) |
 
 A message sent in the wrong direction is ignored.
 
@@ -459,6 +460,34 @@ setting their own. Their bodies are defined on that page; at this layer they
 are opaque. They are sent only after `animated_banners` was granted, always as
 reliable datagrams within the frame limit.
 
+### `HUD_POLICY` (S2C, 0x1E)
+
+The zone's rule for [HUD slots](lua-client-api.md#hud-slots-api-2) in the
+player's arena. A server sends it only after `hud_layout` was granted, on each
+arena entry once the arena's packs are known, as a reliable control message
+(`pack_idx` `0xFFFF`). A client keeps it until the player leaves the arena,
+so an arena whose entry brings none has no zone rule.
+
+| Size | Type | Field | Meaning |
+|---|---|---|---|
+| 1 | u8 | `version` | 0. Any other value is `malformed`. |
+| 2 | u16 | `pack_slots` | One bit per slot, in the order of the [slot table](lua-client-api.md#the-slots): bit 0 `energy_bar` to bit 9 `centre_note`. Packs may take a slot whose bit is set. Bits 10–15 are reserved: senders MUST set them to 0 and receivers MUST ignore them. |
+| 1 | u8 | `flags` | Bit 0: the player's personal HUD styles may run here. Bits 1–7 are reserved: senders MUST set them to 0 and receivers MUST ignore them. |
+
+The decoded body is `{ version, pack_slots, personal_styles }`, with
+`pack_slots` holding bits 0–9 only. `HUD_POLICY` limits packs only: it never
+limits the player, and a pack's own panels are outside it.
+
+For example, a zone that keeps packs off the radar (bit 6) and allows
+personal styles sends:
+
+```
+40 01 1e 00 ff ff 04 00   header: HUD_POLICY, 4 bytes
+00                        version 0
+bf 03                     pack_slots 0x03BF
+01                        personal styles allowed
+```
+
 ## Capabilities
 
 Capabilities are a list of entries, each:
@@ -485,9 +514,10 @@ Capabilities are a list of entries, each:
 | `0x0C` | `pack_settings` | none | The zone sends each pack's settings for the player's arena, and the player's packs may ask to change them ([pack settings](pack-settings.md)). | Packs run on their own defaults. |
 | `0x0D` | `own_graphics` | none | The client may draw the pilot's own Armory graphics for the pilot alone ([own graphics](own-graphics.md)). | Own graphics stay off in this zone. |
 | `0x0E` | `animated_banners` | none | `BANNER_SEQ` and `BANNER_SEQ_SET` messages: players' banners may be sequences of frames that the client animates ([animated banners](banners.md)). | Every banner is the still 12×8 core banner. |
+| `0x0F` | `hud_layout` | none | The zone sends [`HUD_POLICY`](#hud_policy-s2c-0x1e) on each arena entry: which [HUD slots](lua-client-api.md#hud-slots-api-2) packs may take, and whether personal HUD styles may run. | The client applies no zone rule to HUD slots. |
 
 `ext_protocol` is a field of `CAPS` and `CAPS_ACK` rather than a capability
-entry. Ids `0x0F`–`0xFF` are reserved for later versions; `0x00` is never
+entry. Ids `0x10`–`0xFF` are reserved for later versions; `0x00` is never
 used. Encoders SHOULD write entries in ascending `cap_id` order; decoders MUST
 accept any order. How each feature behaves is defined by its own page; this
 page only negotiates it.
@@ -713,6 +743,11 @@ Vectors use these operations. Bytes are hex, as in
 
 ## Changes
 
+- **0.13.0** — Assigns capability `0x0F` to `hud_layout`, which takes no value,
+  and msg `0x1E` to `HUD_POLICY` (S2C): the zone's `pack_slots` and whether
+  personal HUD styles may run, for [HUD slots](lua-client-api.md#hud-slots-api-2).
+  Capability ids `0x10`–`0xFF` are reserved. The `decode-unknown-msg-0x1e`
+  vector, which used `0x1E` as unassigned, now uses `0x1F`.
 - **0.12.0** — Assigns capability `0x0E` to `animated_banners`, which takes no
   value, and msg `0x1C` and `0x1D` to `BANNER_SEQ` and `BANNER_SEQ_SET`,
   defined in [animated banners](banners.md). Sessions without the grant, and

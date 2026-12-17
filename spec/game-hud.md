@@ -1,7 +1,7 @@
 ---
 id: game-hud
 title: Game HUD DATA messages
-version: 0.3.0
+version: 0.3.1
 status: draft
 ops: [decode, encode]
 errors: [truncated, unknown_msg, malformed]
@@ -716,6 +716,12 @@ its own when the player flies away or the unit is removed, and then sends no
 `DIALOG_PICK` for it. A pack that holds `HUD_UNIT`s draws each at its
 prominence; how it draws them is the pack's choice.
 
+A pack that draws a HUD from these messages places it beside the game's own
+parts with [`ui.slot` and `ui.ref`](lua-client-api.md#hud-slots-api-2), never
+where the classic HUD would have them: the player and other packs may have
+moved them. Its own parts SHOULD be [panels](lua-client-api.md#pack-panels),
+so the player can move them and they keep clear of the rest of the HUD.
+
 ## Operations
 
 - **`decode`**: input `{ "payload_hex" }`, the `DATA` payload. The result is
@@ -796,6 +802,9 @@ prominence; how it draws them is the pack's choice.
 
 ## Changes
 
+- **0.3.1**: [Client behaviour](#client-behaviour): a pack places its HUD
+  beside the game's parts with `ui.slot` and `ui.ref`, and its own parts
+  should be panels.
 - **0.3.0**: `HUD_UNIT`, `HUD_HIT`, `HUD_TELEGRAPH`, `HUD_PROGRESS`,
   `HUD_LOOT`, `HUD_DIALOG`, `HUD_QUEST`, `HUD_TITLE`, the first
   client-to-server message `DIALOG_PICK`, and the banner styles `boss` and
