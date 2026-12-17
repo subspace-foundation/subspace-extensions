@@ -126,20 +126,135 @@ def tile_region(r):
     return {"rects": [tuple(t) for t in rects], "box": (x0, y0, x1, y1)}
 
 
+def pixel_region(r):
+    """A map region in the pixel form (since 0.9.0, with limits): one
+    rectangle { x, y, w, h } of whole pixels, at least 1 x 1, on the map."""
+    if set(r) != {"x", "y", "w", "h"}:
+        raise ValueError("a region in the pixel form has the members x, y, w and h and no others")
+    if not all(isinstance(r[k], int) and not isinstance(r[k], bool) for k in "xywh"):
+        raise ValueError("a region's x, y, w and h must be whole numbers")
+    if (r["x"] < 0 or r["y"] < 0 or r["w"] < 1 or r["h"] < 1
+            or r["x"] + r["w"] > MAP_PX or r["y"] + r["h"] > MAP_PX):
+        raise ValueError("a region's pixel rectangle must lie on the map and be at least one pixel")
+    return r
+
+
 TILE = 16
 MAP_TILES = 1024
 MAX_TILE_RECTS = 1024
 
 
+def check_regions_object(regions):
+    """A run's regions is null or an object, name to region (since 0.9.0).
+    Checked before the pack, whose checker only looks names up in it."""
+    if regions is not None and not isinstance(regions, dict):
+        raise ValueError("regions must be an object, name to region")
+
+
+# since 0.9.0: the members each script entry needs, by its do (run_npc) or ev (run_quest), as the spec lists them
+SCRIPT_NEEDS = {
+    "hit": ("pid", "npc", "damage"), "death": ("pid",), "respawn": ("pid",), "leave": ("pid",),
+    "enter": ("pid",), "signal": ("name",), "engage": ("npc",), "open": ("pid", "npc"),
+    "pick": ("pid", "npc", "node", "option"), "close": ("pid", "npc", "node"), "heal": ("npc", "amount"),
+    "reset": ("npc",)}
+QUEST_SCRIPT_NEEDS = {
+    "talk": ("pid", "npc", "node"), "choice": ("pid", "npc", "node", "option"), "start_quest": ("pid", "quest"),
+    "prize": ("pid", "kind"), "attach": ("pid",), "hit_taken": ("pid",), "death": ("pid",), "respawn": ("pid",),
+    "leave_arena": ("pid",), "enter_arena": ("pid",), "kill": ("pid", "npc"), "ship_change": ("pid", "ship"),
+    "ball_carry": ("pid", "ball"), "ball_drop": ("pid", "ball"), "ball_goal": ("ball",),
+    "flag_pickup": ("pid", "flag"), "flag_drop": ("pid", "flag"), "npc_arrive": ("npc", "at"),
+    "npc_hp": ("npc", "hp"), "npc_death": ("npc",), "npc_phase": ("npc", "phase"), "npc_state": ("npc", "state"),
+    "npc_move": ("npc", "x", "y"), "signal": ("name",), "world": ("flag",)}
+
+
+def check_run_input(inp, quest=False):
+    """Since 0.9.0: the run inputs' types and shapes, checked before the pack.
+    A wrong one is a ValueError, so the run answers bad_input. The pack's own
+    inputs (files, settings, reserved_ships, npc_emit_budget, banner_packs)
+    are reported by the check, which then does not check valid."""
+    def bad(what):
+        raise ValueError(what)
+
+    def whole(v):
+        return isinstance(v, int) and not isinstance(v, bool)
+
+    def num(v):
+        return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+    def list_of(k, test):
+        v = inp.get(k, [])
+        if not isinstance(v, list) or not all(test(e) for e in v):
+            bad(f"{k} has the wrong form")
+        return v
+
+    if not isinstance(inp, dict):
+        bad("the input must be an object")
+    check_regions_object(inp.get("regions"))
+    if inp.get("values") is not None and not isinstance(inp["values"], dict):
+        bad("values must be an object")
+    scripts = inp.get("scripts", {})
+    if not isinstance(scripts, dict):
+        bad("scripts must be an object")
+    if quest and not all(isinstance(v, bool) for v in scripts.values()):
+        bad("a run_quest script answer must be true or false")
+    list_of("world", lambda f: isinstance(f, str))
+    for p in list_of("players", lambda p: isinstance(p, dict)):
+        if not whole(p.get("pid")):
+            bad("a player needs a whole-number pid")
+        if "track" in p:
+            tr = p["track"]
+            if not isinstance(tr, list) or not tr or not all(
+                    isinstance(k, dict) and all(whole(k.get(m)) for m in ("tick", "x", "y")) for k in tr):
+                bad("a track is a non-empty list of { tick, x, y } whole numbers")
+    needs = QUEST_SCRIPT_NEEDS if quest else SCRIPT_NEEDS
+    for e in list_of("script", lambda e: isinstance(e, dict)):
+        kind = e.get("ev" if quest else "do")
+        if not whole(e.get("tick")) or not isinstance(kind, str):
+            bad("a script entry needs a whole-number tick and its " + ("ev" if quest else "do"))
+        if any(e.get(m) is None for m in needs.get(kind, ())):
+            bad(f"a {kind} entry needs " + ", ".join(needs[kind]))
+        # an optional member given as null is as if absent
+        if e.get("pid") is not None and not whole(e["pid"]):
+            bad("a script entry's pid is a whole number")
+        if not quest and e.get("npc") is not None and not (whole(e["npc"]) and e["npc"] >= 0):
+            bad("a run_npc script entry's npc is an index, a whole number, 0 or more")
+        if quest and kind == "world" and (not isinstance(e["flag"], str)
+                                          or (e.get("set") is not None and not isinstance(e["set"], bool))):
+            bad("a world entry's flag is text and its set, default true, true or false")
+    ticks = inp.get("ticks")
+    if not whole(ticks) or ticks < 0:
+        bad("ticks must be a whole number, 0 or more")
+    if quest:
+        if not whole(inp.get("clock", 0)):
+            bad("clock must be a whole number")
+        return
+    for s in list_of("spawns", lambda s: isinstance(s, dict)):
+        at = s.get("at")
+        if (not isinstance(s.get("npc"), str) or not isinstance(at, list) or len(at) != 2
+                or not all(whole(c) for c in at) or not whole(s.get("tick", 0))):
+            bad("a spawn needs an npc id, an at [x, y] of whole numbers and a whole-number tick")
+    sample = inp.get("sample_every", 0)
+    if not whole(sample) or sample < 0:
+        bad("sample_every must be a whole number, 0 or more")
+    zone = inp.get("zone")
+    if zone is not None and (not isinstance(zone, dict) or not all(
+            whole(zone[m]) and zone[m] >= 0
+            for m in ("MaxPerArena", "MaxPerZone", "EmitsPerArena", "EmitsPerNpc") if m in zone)):
+        bad("zone must be an object of whole numbers, 0 or more")
+
+
 class Places:
     def __init__(self, pack, regions):
         self.geo = dict(pack.place_geo)
+        check_regions_object(regions)
         for name, r in (regions or {}).items():
             if name not in self.geo:
-                if isinstance(r, dict) and "tiles" in r:
+                if not isinstance(r, dict):
+                    raise ValueError("a region must be an object, in the tile or the pixel form")
+                if "tiles" in r:
                     self.geo[name] = ("tiles", tile_region(r))
                 else:
-                    self.geo[name] = ("region", r)
+                    self.geo[name] = ("region", pixel_region(r))
 
     def point(self, name):
         kind, v = self.geo[name]
@@ -316,6 +431,7 @@ class Npc:
 
 class World:
     def __init__(self, inp):
+        check_run_input(inp)
         result, pack = check_pack(inp)
         if not result["valid"]:
             raise ValueError("invalid pack")
@@ -822,7 +938,7 @@ def script_entry(w, s):
         n = w.npcs[s["npc"]]
         # negative damage is refused; more than the most one hit may do is clamped
         if n.alive and s["damage"] >= 0:
-            hit(w, n, s["pid"], s.get("part"), s.get("weapon", "bullet"), min(s["damage"], MAX_HIT_DAMAGE))
+            hit(w, n, s["pid"], s.get("part"), "bullet" if s.get("weapon") is None else s["weapon"], min(s["damage"], MAX_HIT_DAMAGE))
     elif do == "heal":
         n = w.npcs[s["npc"]]
         if n.alive:

@@ -1,6 +1,6 @@
 """Quest and world event cases for the npc vectors (npc 0.5.0): check_npc_pack on quest files, and run_quest.
 
-gen_npc_vectors.py calls build_quests(case, run_case_fn) after its other cases. Every name, number and line
+gen_npc_vectors.py calls build_quests(case, run_case_fn, bad_run_case_fn) after its other cases. Every name, number and line
 of text here is invented for the vectors.
 """
 
@@ -350,7 +350,7 @@ goals = [ { id = "back", on = "enter", region = "ell" } ]
 '''
 
 
-def build_quests(case, run_case, dock_files):
+def build_quests(case, run_case, dock_files, bad_run_case):
     """case(file, id, description, section, input, codes) and run_case(file, id, description, section, input,
     check) add one case each."""
     dock = dict(dock_files)
@@ -522,6 +522,51 @@ def build_quests(case, run_case, dock_files):
              "the missing quarter of its box is a leave, and on into its leg an enter again.", "triggers", corner,
              lambda o: [e["goal"] for e in evs(o, "goal")] == ["left", "back"]
              and not evs(run_quest(dict(corner, regions={"ell": {"x": 1024, "y": 1024, "w": 640, "h": 640}})), "goal"))
+    # 0.8.0 / 0.9.0: run_quest refuses a region outside its form's rules, as run_npc does
+    for cid, description, value in (
+            ("region-bad-tile-form", "A tile-form region with a pixel member as well is refused.",
+             {"tiles": [[64, 64, 40, 20]], "w": 16}),
+            ("region-bad-pixel-form", "A pixel-form region 0 pixels wide is refused.",
+             {"x": 1024, "y": 1024, "w": 0, "h": 640}),
+            ("region-not-an-object", "A region given as a string is refused.", "ell")):
+        bad_run_case(R, cid, description, "errors", dict(corner, regions={"ell": value}))
+    bad_run_case(R, "regions-a-number", "regions given as a number is refused, though the quest names a region "
+                 "in it.", "errors", dict(corner, regions=7))
+    # 0.9.0: each run_quest input of the wrong type or shape is refused (the sweep), one change to corner each
+    assert "error" not in run_quest(corner)
+    bad_player = dict(corner["players"][0])
+    for cid, what, change in (
+            ("input-files-not-an-object", "files given as a list", {"files": []}),
+            ("input-values-not-an-object", "values given as a number", {"values": 5}),
+            ("input-banner-packs-not-an-object", "banner_packs given as a list", {"banner_packs": []}),
+            ("input-scripts-not-an-object", "scripts given as a list", {"scripts": []}),
+            ("input-scripts-answer-not-a-boolean", "a script answer that is not true or false",
+             {"scripts": {"lucky": 1}}),
+            ("input-clock-not-a-whole-number", "clock given as text", {"clock": "noon"}),
+            ("input-world-not-a-list", "world given as text", {"world": "dawn"}),
+            ("input-players-not-a-list", "players given as an object", {"players": {"1": bad_player}}),
+            ("input-player-not-an-object", "a player given as a number", {"players": [1]}),
+            ("input-player-pid-not-a-whole-number", "a player whose pid is text",
+             {"players": [bad_player | {"pid": "1"}]}),
+            ("input-script-not-a-list", "script given as an object", {"script": {}}),
+            ("input-script-entry-not-an-object", "a script entry given as a number", {"script": [0]}),
+            ("input-script-entry-no-ev", "a script entry without ev", {"script": [{"tick": 5, "pid": 1}]}),
+            ("input-script-pid-not-a-whole-number", "a script entry whose pid is a list",
+             {"script": [{"tick": 5, "ev": "death", "pid": [1]}]}),
+            ("input-script-member-missing", "a ship_change entry without its ship",
+             {"script": [{"tick": 5, "ev": "ship_change", "pid": 1}]}),
+            ("input-ticks-not-a-whole-number", "ticks given as 400.5", {"ticks": 400.5})):
+        bad_run_case(R, cid, f"{what} is refused (since 0.9.0).", "errors", corner | change)
+    for entry in ({"tick": 5, "ev": "death", "pid": 1}, {"tick": 5, "ev": "ship_change", "pid": 1, "ship": 2}):
+        assert "error" not in run_quest(corner | {"script": [entry]}), entry
+    absent = run_quest(corner | {"world": ["calm"], "script": [{"tick": 5, "ev": "world", "flag": "dusk"}]})
+    assert "error" not in absent and evs(absent, "world", flag="dusk")
+    run_case(R, "input-world-set-null", "A world entry with set null sets the flag, as one without set "
+             "(since 0.9.0): an optional script member given as null is as if absent.", "running-quests",
+             corner | {"world": ["calm"], "script": [{"tick": 5, "ev": "world", "flag": "dusk", "set": None}]},
+             lambda o: o == absent)
+    bad_run_case(R, "input-ticks-missing", "an input without ticks is refused (since 0.9.0).", "errors",
+                 {k: v for k, v in corner.items() if k != "ticks"})
     dance = {"files": QUEST_FILES, "clock": 0}
     run_case(R, "dance-with-the-warden", "Vesper enters its Lantern phase: every pilot present is enrolled; one is "
              "hit and fails silently, the other reaches the Frenzy phase untouched and earns the title.",
@@ -549,7 +594,7 @@ def build_quests(case, run_case, dock_files):
     surge = {"files": QUEST_FILES, "clock": 0, "seed": 4}
     four = [pl(1, 9000, 3000), pl(2, 10000, 4000), pl(3, 11000, 3000), pl(4, 400, 400)]
     from quest_run import World
-    t0 = World(dict(surge, players=four)).schedule["rift-surge"]
+    t0 = World(dict(surge, players=four, ticks=0)).schedule["rift-surge"]
     run_case(R, "rift-surge-sealed", "The surge starts on its schedule in a region drawn from the seed, nearby "
              "pilots join, waves come every 20 s, and 90 s of holding seal it: the vault flag is set for 10 "
              "minutes, then clears.", "running-quests",

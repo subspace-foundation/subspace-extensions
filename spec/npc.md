@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.8.0
+version: 0.9.0
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: [bad_input]
@@ -1624,7 +1624,14 @@ arena leaves the attempt; a quest with nobody left fails.
 
 The pack is checked in this order:
 
-1. The pack settings, in order, for `setting_clash`.
+1. The input's `settings`. Since 0.9.0, first each entry in order for its
+   form (`wrong_type`, `missing_field`): its `key`, `type`, `min` and
+   `max` in that order, each reported. Then each well-formed entry in
+   order for `setting_clash`. Then, since 0.9.0, the input's `regions`,
+   `files` (the object, then each file in byte order of path),
+   `reserved_ships` (the list, then each entry), `npc_emit_budget` and
+   `banner_packs` (the object, then each pack in byte order of pack id:
+   its keys, then each key), for `wrong_type`.
 2. `server/places.toml`.
 3. `server/rewards.toml`.
 4. The loot tables, in byte order of path.
@@ -1674,10 +1681,12 @@ nodes only against valid NPC files.
 ### Problems
 
 A problem has a `code`, a `severity` (`error` or `warning`), the `file` it
-is in (`null` for the pack settings), `where` it is, and a one-sentence
-`message`. `where` is the key's path, written with `.` between keys and
-`[i]` for the entry of a list, counting from 0: `skill[2].steps[0].ms`. It
-is `null` for `toml_syntax`, and is `settings` for `setting_clash`.
+is in (`null` for a problem with the input other than a file), `where` it
+is, and a one-sentence `message`. `where` is the key's path, written with
+`.` between keys and `[i]` for the entry of a list, counting from 0:
+`skill[2].steps[0].ms`. It is `null` for `toml_syntax` and for a file
+that is not text, `settings` for `setting_clash`, and the input member's
+path, such as `reserved_ships[1]`, for another problem with the input.
 
 The message is the template below with its placeholders filled in. An
 implementation MUST produce these English messages exactly, so authors see
@@ -1745,7 +1754,8 @@ is `none` when it would be empty.
 
 Placeholders:
 
-- `{f}` is `where`, and `{g}` the path of the other key of the rule.
+- `{f}` is `where` (for a file that is not text, since 0.9.0, the file's
+  path), and `{g}` the path of the other key of the rule.
 - `{p}` is the file's path.
 - `{v}` is the value as written: text as it is, a number as below.
 - `{lo}`, `{hi}`, `{n}`, `{m}`: numbers, written as below.
@@ -1755,8 +1765,15 @@ Placeholders:
   number or a setting reference` or `a number or a setting reference`; for
   a place field, `a place name or a setting reference` (an area), `a place
   name, a point [x, y] or a setting reference` (a point) or `a place name, a
-  list of points or a setting reference` (a path). For `setting_type`, the
-  setting's type.
+  list of points or a setting reference` (a path); in a quest file, `a place
+  name`, `a place name or a point [x, y]` and `a whole number or a size such
+  as "party + 1"`. For the input's members (since 0.9.0): `regions`, `a
+  list of names or an object`; `settings` and `reserved_ships`, `a list`;
+  a settings entry, `files` and `banner_packs`, `an object`; a settings
+  entry's `key` and `type`, a file and a banner key, `text`; a settings
+  entry's `min` and `max`, `a number`; a reserved ship and
+  `npc_emit_budget`, `a whole number`; a banner pack's keys, `a list`. For
+  `setting_type`, the setting's type.
 - `{list}`: the allowed words in the order the page gives them, joined by
   `, `. For an emit's `pattern` the list ends with `script:<function>`.
 - `{k}`: for `unknown_ref`, `state`, `skill`, `part`, `emitter`, `node`,
@@ -1814,18 +1831,43 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
 
 - **`check_npc_pack`**: input `{ "files", "settings"?, "regions"?,
   "reserved_ships"?, "npc_emit_budget"?, "banner_packs"? }`.
-  - `files`: path → text, for the pack's files under `server/`.
+  - `files`: path → text, for the pack's files under `server/`. Since
+    0.9.0 a `files` that is not an object is `wrong_type` (`where`
+    `files`), and the check goes on with no files; a file that is not text
+    is `wrong_type` with the file's path as `file` and `where` `null`, and
+    is not checked.
   - `settings`: the pack's own settings, as the module manifest declares
     them, each `{ "key", "type", ... }` with the manifest's other members;
-    only `key` and `type` are read. Default `[]`.
+    only `key`, `type`, `min` and `max` are read. Default `[]`. Since
+    0.9.0 the check reports, with `file` `null`, a `settings` that is not
+    a list, `null` included (`wrong_type`, `where` `settings`); an entry
+    that is not an object (`wrong_type`, `settings[i]`); an entry without
+    `key` or `type` (`missing_field`) or with one that is not text
+    (`wrong_type`), at `settings[i].key` or `settings[i].type`; and a
+    `min` or `max` that is given (`null` included) and is not a number
+    (`wrong_type`, at `settings[i].min` or `settings[i].max`). Such an
+    entry declares no setting.
   - `regions`: the names of the arena map's regions, or `null` (the
     default) when the check has no map. Since 0.7.0 it may also be the
-    object `run_npc` takes, whose keys are the names.
+    object `run_npc` takes, whose keys are the names; the check reads only
+    the names, never the regions' values, so a malformed value is for the
+    run to refuse. Since 0.9.0, any other `regions` is the problem
+    `wrong_type` (`file` `null`, `where` `regions`), and the check goes on
+    as if it had no map.
   - `reserved_ships`: the arena's reserved ship types. Default `[]`, which
     turns `ship_not_reserved` off.
   - `npc_emit_budget`: default 60.
   - `banner_packs` (since 0.3.0): the zone's banner packs, pack id → their
-    keys, or absent; see [banner references](#banner-references).
+    keys, or absent or `null`; see [banner references](#banner-references).
+
+  Since 0.9.0, a `reserved_ships` that is not a list, an entry of it that
+  is not a whole number, an `npc_emit_budget` that is not a whole number, a
+  `banner_packs` that is not an object, a pack's keys that are not a list
+  and a key that is not text are each `wrong_type`, with `file` `null` and
+  `where` the member's path (`banner_packs.<pack id>[i]` for a key). The
+  check goes on without the bad value: as if `reserved_ships` or
+  `banner_packs` were absent, without that entry, pack or key, or with
+  `npc_emit_budget` 60.
 
   Result `{ "valid", "problems", "npcs", "quests", "settings" }`:
   - `valid` is `true` exactly when no problem is an error;
@@ -1843,7 +1885,8 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     and `"max"` for a number or an int.
 
 - **`run_npc`** (since 0.2.0): input `{ "files", "settings"?, "values"?,
-  "regions"?, "world"?, "scripts"?, "seed"?, "pack_id"?, "players",
+  "regions"?, "world"?, "scripts"?, "seed"?, "pack_id"?, "zone"?,
+  "reserved_ships"?, "npc_emit_budget"?, "banner_packs"?, "players",
   "spawns", "script", "ticks", "sample_every"? }`.
   - `pack_id` (since 0.3.0): the pack's id (a
     [pack id](pack-format.md#manifest-fields)), for its factions; default
@@ -1863,10 +1906,16 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     - the **pixel form** `{ "x", "y", "w", "h" }`: one rectangle in pixels,
       inside when `x ≤ px < x + w` and `y ≤ py < y + h`, with the bounding
       box and centre of a rect. It is kept so that inputs written before
-      0.7.0 run as they did.
+      0.7.0 run as they did. Since 0.9.0 it has exactly those four members,
+      each a whole number written as an integer (`16`, not `16.0`), with
+      `w`, `h` ≥ 1 and the rectangle on the map:
+      `x`, `y` ≥ 0, `x + w` ≤ 16384 and `y + h` ≤ 16384.
 
-    Any other value, such as a tile form with another member or a
-    rectangle outside those limits, is not valid input.
+    Any other value, such as a tile form with another member, a rectangle
+    of either form outside its limits, or a region that is not an object,
+    is not valid input (see [Errors](#errors)), and so is a `regions` that
+    is not an object, such as `check_npc_pack`'s list of names. A region
+    whose name a pack place takes is not read, so its value is not checked.
   - `world`: the world flags that are set.
   - `scripts`: function name → its answers, as in
     [Script hooks at run time](#script-hooks-at-run-time). Since 0.6.0, an
@@ -1894,6 +1943,38 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
   - `ticks`: the run covers ticks 0 to `ticks`.
   - `sample_every`: when above 0, a `pos` event for each living NPC every
     that many ticks.
+
+  Since 0.9.0, the input's members have these forms, or the run refuses it
+  with `bad_input` (see [Errors](#errors)); `run_quest` takes the same, as
+  its own members allow:
+  - `values` and `zone`: an object, or absent or `null`; `zone`'s four
+    limits, when given, whole numbers, 0 or more.
+  - In a script entry, a member its list marks optional (`?`, or with a
+    default), given as `null`, is as if absent; a member it does not mark
+    is needed. Elsewhere `null` is a value only where this page allows it.
+  - `scripts`: an object; for `run_quest`, each answer `true` or `false`.
+  - `world`: a list of text.
+  - `players`: a list of objects, each with a whole-number `pid`; a
+    `track`, when given, a list of at least one `{ "tick", "x", "y" }`,
+    each a whole number.
+  - `spawns`: a list of objects, each with an `npc` id as text, `at` a
+    list of two whole numbers, and a `tick`, when given, a whole number.
+  - `script`: a list of objects, each with a whole-number `tick`, its `do`
+    (`ev` for `run_quest`) as text, and the members its `do` or `ev`
+    lists; a `pid`, when given, a whole number; for `run_npc` an `npc`,
+    when given, a whole number, 0 or more; for a `run_quest` `world`
+    entry, `flag` text and `set` `true` or `false`.
+  - `ticks`: a whole number, 0 or more, which both runs need.
+    `sample_every`: a whole number, 0 or more. `run_quest`'s `clock`: a
+    whole number.
+
+  The pack's own inputs (`files`, `settings`, `regions`'s names,
+  `reserved_ships`, `npc_emit_budget`, `banner_packs`) are checked as
+  `check_npc_pack` checks them: a problem there leaves the pack invalid.
+  The types of other members (such as a `hit`'s `damage` or a player's
+  `level`), and references to what the run does not have (a `pid` with
+  no player, an NPC index or id the run never made), are not defined
+  here.
 
   Result `{ "events", "npcs" }`. `events` is in the order they happened,
   each with `tick` and `ev`:
@@ -1939,8 +2020,9 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
   each `every_s`; the line is drawn from `bark:<i>`.
 
 - **`run_quest`** (since 0.3.0): input `{ "files", "settings"?,
-  "values"?, "regions"?, "banner_packs"?, "scripts"?, "seed"?, "clock"?,
-  "pack_id"?, "world"?, "players", "script", "ticks" }`.
+  "values"?, "regions"?, "banner_packs"?, "reserved_ships"?,
+  "npc_emit_budget"?, "scripts"?, "seed"?, "clock"?, "pack_id"?,
+  "world"?, "players", "script", "ticks" }`.
   - `files`, `settings` and `banner_packs`: as for `check_npc_pack`; the
     pack must check valid. `values`, `regions` (since 0.7.0 either form)
     and `pack_id`: as for `run_npc`.
@@ -1960,9 +2042,9 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     `flag`), `npc_arrive` (`npc`, `at`, a place name), `npc_hp` (`npc`,
     `hp`, a fraction), `npc_death` (`npc`), `npc_phase` (`npc`, `phase`),
     `npc_state` (`npc`, `state`), `npc_move` (`npc`, `x`, `y`), `signal`
-    (`name`), `world` (`flag`, `set`). An `npc` is the index a quest's spawn
-    reported, or an NPC id; a `ball` or `flag` is the index its spawn
-    reported.
+    (`name`), `world` (`flag`, `set`? default `true`). An `npc` is the
+    index a quest's spawn reported, or an NPC id; a `ball` or `flag` is the
+    index its spawn reported.
   - `ticks`: the run covers ticks 0 to `ticks`.
 
   Result `{ "events", "players", "world" }`. `events`, each with `tick` and
@@ -2001,14 +2083,19 @@ that says it is invalid, so it defines no error codes. `run_npc` and
 
 - a region in the tile form that breaks one of its rules (see
   [Place references](#place-references));
+- since 0.9.0, a region in the pixel form that breaks one of its rules, a
+  region that is not an object, and a `regions` that is not an object (see
+  the `run_npc` input's `regions`);
 - a `seed` outside its range;
 - a `pack_id` that is not a pack id;
-- a pack that does not check valid.
+- since 0.9.0, an input member of the wrong form (see the `run_npc`
+  input), including the input not being an object;
+- a pack that does not check valid, which since 0.9.0 includes a pack
+  input of the wrong form (see the `check_npc_pack` input).
 
 The refusal is the error `bad_input`, reported as the result
-`{ "error": "bad_input" }`. This version gives the pixel form no limits, so
-what a run does with a malformed pixel-form region, or with other malformed
-input, is not defined here.
+`{ "error": "bad_input" }`. What a run does with other malformed input is
+not defined here.
 
 ## Security considerations
 
@@ -2025,6 +2112,29 @@ server's Lua sandbox, under its budgets.
 
 ## Changes
 
+- **0.9.0**: A pixel-form region `{ "x", "y", "w", "h" }` has limits: exactly
+  those members, each a whole number written as an integer, at least 1 × 1,
+  and on the map. Before, it had no limits, and a rectangle 0 pixels wide had
+  no defined result. The operations' inputs now have defined forms, apart from
+  the members the runs' inputs leave undefined, where before a wrong one could
+  crash an implementation: `check_npc_pack` reports a `regions`, `settings`
+  (with each entry's `key`, `type`, `min` and `max`), `files`, file,
+  `reserved_ships`, `npc_emit_budget` or `banner_packs` of the wrong form as
+  `wrong_type` or `missing_field`, and goes on without it; before, a number or
+  a boolean `regions` crashed it and text matched names by substring.
+  `check_npc_pack` reads only a region's name. `run_npc` and `run_quest`
+  refuse with `bad_input` a pixel form that breaks its limits, a region or
+  `regions` that is not an object, a pack input the check reports, and a
+  `values`, `scripts`, `world`, `zone`, `players`, `spawns`, `script`,
+  `ticks`, `sample_every` or `clock` of the wrong form, including a script
+  entry without the members its `do` or `ev` lists. An optional member of a
+  script entry given as `null` is as if absent. `run_quest` needs `ticks`, as
+  its input always said. No earlier vector changes. New vectors: in `errors`,
+  each `check_npc_pack` input of the wrong form; in `run-numbers`, each
+  pixel-form refusal, the whole map as one pixel rectangle, a null region
+  hidden by a pack place, one `run_npc` refusal per input, and script members
+  given as null run as if absent; in `run-quests`, one `run_quest` refusal per
+  input, and a `world` entry with `set` null.
 - **0.8.0**: [Errors](#errors): `run_npc` and `run_quest` refuse a tile-form
   region that breaks its rules, a `seed` out of range, a bad `pack_id` and a
   pack that does not check valid, with the error `bad_input`, reported as the

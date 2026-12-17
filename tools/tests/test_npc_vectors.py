@@ -46,6 +46,81 @@ class NpcVectorsTest(unittest.TestCase):
         self.assertFalse(places.inside("r", 10, 40))
         self.assertEqual(places.point("r"), (32, 32))
 
+    def test_pixel_region_limits(self):
+        from npc_run import Places, pixel_region
+
+        whole = {"x": 0, "y": 0, "w": 16384, "h": 16384}
+        self.assertEqual(pixel_region(whole), whole)
+        self.assertEqual(pixel_region({"x": 16383, "y": 16383, "w": 1, "h": 1})["w"], 1)
+        px = {"x": 10, "y": 10, "w": 10, "h": 10}
+        bad = [px | {"w": 0}, px | {"h": 0}, px | {"w": -1}, px | {"x": -1}, px | {"y": -1},
+               px | {"x": 16375, "w": 10}, px | {"y": 16375, "h": 10}, px | {"w": 1.0}, px | {"x": True},
+               px | {"name": "yard"}, {"x": 10, "y": 10, "w": 10}, {}]
+        for r in bad:
+            with self.subTest(r=r), self.assertRaises(ValueError):
+                pixel_region(r)
+        pack = type("P", (), {"place_geo": {}})()
+        for r in ([10, 10, 10, 10], None, "yard", 5, True):
+            with self.subTest(r=r), self.assertRaises(ValueError):
+                Places(pack, {"yard": r})
+        for regions in (["yard"], "yard", 5):
+            with self.subTest(regions=regions), self.assertRaises(ValueError):
+                Places(pack, regions)
+        self.assertEqual(Places(pack, None).geo, {})
+        from npc_check import check_npc_pack
+        for regions in (5, True, 1.5, "yard"):
+            with self.subTest(check_regions=regions):
+                res = check_npc_pack({"files": {}, "regions": regions})
+                self.assertEqual([(p["code"], p["file"], p["where"]) for p in res["problems"]],
+                                 [("wrong_type", None, "regions")])
+        for settings, want in ((5, [("wrong_type", "settings")]), (None, [("wrong_type", "settings")]),
+                               ([5], [("wrong_type", "settings[0]")]),
+                               ([{}], [("missing_field", "settings[0].key"), ("missing_field", "settings[0].type")]),
+                               ([{"key": "A", "type": 1}], [("wrong_type", "settings[0].type")]),
+                               ([{"key": "A", "type": "int", "min": "1", "max": None}],
+                                [("wrong_type", "settings[0].min"), ("wrong_type", "settings[0].max")]),
+                               ([{"key": "A", "type": "int", "min": True}], [("wrong_type", "settings[0].min")]),
+                               ([{"key": "A", "type": "number", "min": 0, "max": 2.5}], []),
+                               ([{"key": "A", "type": "int"}], [])):
+            with self.subTest(settings=settings):
+                res = check_npc_pack({"files": {}, "settings": settings})
+                self.assertEqual([(p["code"], p["where"]) for p in res["problems"]], want)
+                self.assertTrue(all(p["file"] is None for p in res["problems"]))
+        for regions in (None, ["yard"], {"yard": 5}):
+            self.assertTrue(check_npc_pack({"files": {}, "regions": regions})["valid"])
+        # a pack place of the same name hides the region, which is not read
+        hidden = type("P", (), {"place_geo": {"yard": ("circle", {"x": 0, "y": 0, "r": 5})}})()
+        self.assertEqual(Places(hidden, {"yard": None}).geo["yard"][0], "circle")
+
+    def test_run_input_forms(self):
+        from npc_run import check_run_input
+
+        good = {"players": [{"pid": 1, "track": [{"tick": 0, "x": 1, "y": 2}]}],
+                "spawns": [{"npc": "a", "at": [1, 2]}], "script": [{"tick": 0, "do": "leave", "pid": 1}],
+                "ticks": 0, "zone": {"MaxPerArena": 0}, "values": None, "scripts": {}, "world": ["w"]}
+        check_run_input(good)
+        check_run_input({"ticks": 3, "clock": 5, "scripts": {"f": True}}, quest=True)
+        check_run_input(good | {"script": [{"tick": 0, "do": "signal", "name": "go", "npc": None}]})
+        check_run_input({"ticks": 0, "script": [{"tick": 0, "ev": "world", "flag": "f"}]}, quest=True)
+        bad = [[], {}, good | {"ticks": -1}, good | {"ticks": True}, good | {"values": []},
+               good | {"zone": {"EmitsPerNpc": 1.5}}, good | {"world": [1]}, good | {"players": [{"pid": "1"}]},
+               good | {"players": [{"pid": 1, "track": []}]}, good | {"spawns": [{"npc": "a", "at": [1]}]},
+               good | {"spawns": [{"npc": "a", "at": [1, True]}]}, good | {"script": [{"tick": 0}]},
+               good | {"script": [{"tick": 0, "do": "engage", "npc": "a"}]}, good | {"sample_every": "1"},
+               good | {"sample_every": -1}, good | {"spawns": [{"npc": "a", "at": [1, 2.5]}]},
+               good | {"script": [{"tick": 0, "do": "engage", "npc": -1}]},
+               good | {"script": [{"tick": 0, "do": "hit", "pid": 1, "npc": 0}]},
+               good | {"script": [{"tick": 0, "do": "leave", "pid": None}]}]
+        for inp in bad:
+            with self.subTest(inp=inp), self.assertRaises(ValueError):
+                check_run_input(inp)
+        for inp in ({"ticks": 0, "scripts": {"f": 1}}, {"ticks": 0, "clock": 1.5},
+                    {"ticks": 0, "script": [{"tick": 0, "do": "talk"}]}, {"ticks": "1"}, {},
+                    {"ticks": 0, "script": [{"tick": 0, "ev": "talk", "pid": 1, "npc": 0}]},
+                    {"ticks": 0, "script": [{"tick": 0, "ev": "world", "flag": "f", "set": 1}]}):
+            with self.subTest(quest=inp), self.assertRaises(ValueError):
+                check_run_input(inp, quest=True)
+
     def test_runtime_condition_depth(self):
         from npc_check import CondError
         from npc_run import evaluate

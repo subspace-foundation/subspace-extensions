@@ -1685,16 +1685,106 @@ def check_npc_pack(inp: dict) -> dict:
     return check_pack(inp)[0]
 
 
+def input_problem(code, where, **kw):
+    """A problem with the check's input rather than a file: file null."""
+    return {"code": code, "severity": "error", "file": None, "where": where,
+            "message": MESSAGES[code].format(f=where, **kw)}
+
+
+def check_settings(settings):
+    """Since 0.9.0: the problems with the input's settings, and the entries
+    that are well formed (an object with text key and type, and min and max
+    numbers when given), in order. Every entry's form comes before any
+    setting_clash, and within an entry key, type, min, max, each reported."""
+    if not isinstance(settings, list):
+        return [input_problem("wrong_type", "settings", t="a list")], []
+    problems, good = [], []
+    for i, s in enumerate(settings):
+        w = f"settings[{i}]"
+        if not isinstance(s, dict):
+            problems.append(input_problem("wrong_type", w, t="an object"))
+            continue
+        ok = True
+        for m in ("key", "type"):
+            if m not in s:
+                problems.append(input_problem("missing_field", f"{w}.{m}"))
+                ok = False
+            elif not isinstance(s[m], str):
+                problems.append(input_problem("wrong_type", f"{w}.{m}", t="text"))
+                ok = False
+        for m in ("min", "max"):
+            if m in s and not is_num(s[m]):
+                problems.append(input_problem("wrong_type", f"{w}.{m}", t="a number"))
+                ok = False
+        if ok:
+            good.append(s)
+    return problems, good
+
+
+def check_pack_inputs(inp):
+    """Since 0.9.0: the problems with the check's other inputs, and the
+    values the check goes on with (a bad one is left out, as if absent)."""
+    problems, use = [], {}
+    files = inp.get("files", {})
+    if not isinstance(files, dict):
+        problems.append(input_problem("wrong_type", "files", t="an object"))
+        files = {}
+    good = {}
+    for path, text in sorted(files.items()):  # byte order of path
+        if isinstance(text, str):
+            good[path] = text
+        else:
+            problems.append({"code": "wrong_type", "severity": "error", "file": path, "where": None,
+                             "message": MESSAGES["wrong_type"].format(f=path, t="text")})
+    use["files"] = good
+    ships = inp.get("reserved_ships", [])
+    if not isinstance(ships, list):
+        problems.append(input_problem("wrong_type", "reserved_ships", t="a list"))
+        ships = []
+    for i, v in enumerate(ships):
+        if not is_int(v):
+            problems.append(input_problem("wrong_type", f"reserved_ships[{i}]", t="a whole number"))
+    use["reserved_ships"] = [v for v in ships if is_int(v)]
+    budget = inp.get("npc_emit_budget", 60)
+    if not is_int(budget):
+        problems.append(input_problem("wrong_type", "npc_emit_budget", t="a whole number"))
+        budget = 60
+    use["npc_emit_budget"] = budget
+    bp = inp.get("banner_packs")
+    if bp is not None and not isinstance(bp, dict):
+        problems.append(input_problem("wrong_type", "banner_packs", t="an object"))
+        bp = None
+    if bp is not None:
+        clean = {}
+        for pid, keys in sorted(bp.items()):  # byte order of pack id
+            if not isinstance(keys, list):
+                problems.append(input_problem("wrong_type", f"banner_packs.{pid}", t="a list"))
+                continue
+            for i, k in enumerate(keys):
+                if not isinstance(k, str):
+                    problems.append(input_problem("wrong_type", f"banner_packs.{pid}[{i}]", t="text"))
+            clean[pid] = [k for k in keys if isinstance(k, str)]
+        bp = clean
+    use["banner_packs"] = bp
+    return problems, use
+
+
 def check_pack(inp: dict):
     """The check's result, and the Pack with the valid files' contents."""
-    pack = Pack(inp)
-    problems = []
+    problems, settings = check_settings(inp.get("settings", []))
+    more, use = check_pack_inputs(inp)
+    pack = Pack(inp | use | {"settings": settings})
     standard = {s["key"].lower() for s in STANDARD_SETTINGS}
-    for s in inp.get("settings", []):
+    for s in settings:
         k = s["key"].lower()
         if k in standard or k.startswith("prominence.") or k.startswith("enabled."):
             problems.append({"code": "setting_clash", "severity": "error", "file": None, "where": "settings",
                              "message": MESSAGES["setting_clash"].format(v=s["key"])})
+    if pack.regions is not None and not isinstance(pack.regions, (list, dict)):
+        # since 0.9.0: reported, and the check goes on as if it had no map
+        problems.append(input_problem("wrong_type", "regions", t="a list of names or an object"))
+        pack.regions = None
+    problems += more
     files = pack.files
     if "server/places.toml" in files:
         problems += check_places(pack, "server/places.toml")

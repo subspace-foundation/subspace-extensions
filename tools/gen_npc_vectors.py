@@ -21,7 +21,7 @@ from gen_quest_cases import build_quests  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
 OUT = REPO / "conformance" / "vectors" / "npc"
-SPEC_VERSION = "0.8.0"
+SPEC_VERSION = "0.9.0"
 
 # ---------------------------------------------------------------- example packs
 
@@ -870,11 +870,62 @@ def build():
         "standard-settings",
         {"files": {MINI_PATH: MINI}, "settings": [{"key": "difficulty", "type": "int", "default": 1}]},
         ["setting_clash"])
+    for cid, description, settings, codes in (
+            ("settings-not-a-list", "settings given as a number is reported (since 0.9.0).", 5, ["wrong_type"]),
+            ("settings-entry-not-an-object", "A settings entry that is not an object is reported (since 0.9.0).",
+             ["Hp"], ["wrong_type"]),
+            ("settings-entry-missing-members", "A settings entry without key and type is reported, each member "
+             "in turn (since 0.9.0).", [{"default": 1}], ["missing_field", "missing_field"]),
+            ("settings-key-not-text", "A settings entry whose key is not text is reported (since 0.9.0).",
+             [{"key": 7, "type": "int"}], ["wrong_type"]),
+            ("settings-null", "settings given as null is not a list, and is reported (since 0.9.0).", None,
+             ["wrong_type"]),
+            ("settings-min-max-not-numbers", "A settings entry whose min and max are not numbers is reported, "
+             "min then max (since 0.9.0).", [{"key": "Waves", "type": "int", "min": "1", "max": None}],
+             ["wrong_type", "wrong_type"]),
+            ("settings-form-before-clash", "Every entry's form is checked before any setting_clash: the clash "
+             "in the first entry is reported after the second entry's wrong_type (since 0.9.0).",
+             [{"key": "Difficulty", "type": "int"}, 5], ["wrong_type", "setting_clash"])):
+        neg(E, cid, description, "operations", {"files": {MINI_PATH: MINI}, "settings": settings}, codes)
+    for cid, description, change, codes in (
+            ("files-not-an-object", "files given as a list is reported (since 0.9.0), and the check goes on with "
+             "no files.", {"files": []}, ["wrong_type"]),
+            ("file-not-text", "A file given as a number is reported, with the file's path and no where (since "
+             "0.9.0), and is not checked.", {"files": {MINI_PATH: MINI, "server/places.toml": 5}}, ["wrong_type"]),
+            ("reserved-ships-not-a-list", "reserved_ships given as a number is reported (since 0.9.0).",
+             {"reserved_ships": 3}, ["wrong_type"]),
+            ("reserved-ship-not-a-whole-number", "A reserved ship given as text is reported (since 0.9.0).",
+             {"reserved_ships": [3, "2"]}, ["wrong_type"]),
+            ("npc-emit-budget-not-a-whole-number", "npc_emit_budget given as text is reported, and the check "
+             "uses the default (since 0.9.0).", {"npc_emit_budget": "lots"}, ["wrong_type"]),
+            ("banner-packs-not-an-object", "banner_packs given as a list is reported, and the check goes on as "
+             "if it were absent (since 0.9.0).", {"banner_packs": []}, ["wrong_type"]),
+            ("banner-pack-keys-not-a-list", "A banner pack's keys given as text are reported (since 0.9.0).",
+             {"banner_packs": {"example.dock": "anchor"}}, ["wrong_type"]),
+            ("banner-pack-key-not-text", "A banner pack key given as a number is reported (since 0.9.0).",
+             {"banner_packs": {"example.dock": ["anchor", 2]}}, ["wrong_type"])):
+        neg(E, cid, description, "operations", {"files": {MINI_PATH: MINI}} | change, codes)
+    neg(E, "settings-bad-min-not-declared", "A settings entry whose min is not a number is reported and "
+        "declares nothing (since 0.9.0): a reference to its key is to an unknown setting.", "operations",
+        one(mini(replace={"hp = 500": 'hp = { setting = "DroneHp", default = 500 }'}),
+            settings=[{"key": "DroneHp", "type": "int", "min": "1"}]), ["wrong_type", "unknown_setting"])
+    neg(E, "settings-bad-entry-not-declared", "A settings entry without a type is reported and declares "
+        "nothing (since 0.9.0): a reference to its key is to an unknown setting.", "operations",
+        one(mini(replace={"hp = 500": 'hp = { setting = "DroneHp", default = 500 }'}),
+            settings=[{"key": "DroneHp", "default": 500}]), ["missing_field", "unknown_setting"])
     neg(E, "needs-hooks", "A script condition in an NPC without hooks.", "script-extension-points",
         one(mini(extra=SKILL_FAIR.replace('id = "zap"', 'id = "zap"\nwhen = "script:ready"'))), ["needs_hooks"])
     neg(E, "bad-weapon", "The mines pattern lays mines only.", "emit-patterns",
         one(mini(extra='\n[[skill]]\nid = "m"\nsteps = [ { do = "emit", pattern = "mines", weapon = "bullet" } ]\n')),
         ["bad_weapon"])
+    for cid, what, value in (("regions-a-number", "a number", 5), ("regions-a-boolean", "true", True),
+                             ("regions-a-string", 'the text "yard" (once matched by substring)', "yard")):
+        neg(E, cid, f"regions given as {what} is reported (since 0.9.0), and the check goes on with no map, so "
+            "the wander state's region \"pen\", in no map, gets no unknown_place warning.", "operations",
+            {"files": {"server/npcs/drift.npc.toml": npc("drift", '[behaviour]\ninitial = "w"\nstates = [ { '
+                                                     'id = "w", kind = "wander", region = "pen", speed = 300, '
+                                                     'pause_ms = 500 } ]\n')},
+             "regions": value}, ["wrong_type"])
     neg(E, "missing-param", "A spawner that leaves out the NPC's parameter.", "spawners",
         {"files": {"server/npcs/raider.npc.toml": RAIDER,
                    "server/spawners.toml": '[[spawner]]\nnpc = "raider"\nregion = "yard"\n'
@@ -1171,6 +1222,15 @@ def quest_run_case(file, cid, description, section, inp, check=None):
         assert check(out), f"{cid}: check failed: {json.dumps(out)[:4000]}"
     FILES.setdefault(file, []).append({"id": cid, "description": description, "section": section,
                                        "op": "run_quest", "input": inp, "expect": {"ok": out}})
+
+
+def bad_quest_run_case(file, cid, description, section, inp):
+    """A run_quest input the run refuses: the result is the bad_input error, and the case is negative."""
+    out = run_quest(inp)
+    assert out == {"error": "bad_input"}, f"{cid}: wanted bad_input, got {json.dumps(out)[:500]}"
+    FILES.setdefault(file, []).append({"id": cid, "description": description, "section": section,
+                                       "op": "run_quest", "input": inp, "expect": {"error": "bad_input"},
+                                       "tags": ["negative"]})
 
 
 def evs(out, ev, **kw):
@@ -1600,6 +1660,122 @@ def build_run():
         "spawns": [{"npc": "drift", "at": [8192, 8]}], "ticks": 120, "sample_every": 60},
         lambda o: len(evs(o, "spawn")) == 1 and o["npcs"][0]["alive"])
 
+    # 0.9.0: the pixel form has limits too, and a region must be an object
+    px = {"x": 1000, "y": 1000, "w": 1000, "h": 1000}
+    bad_region("region-pixel-zero-width", "A pixel rectangle 0 pixels wide is refused.", px | {"w": 0})
+    bad_region("region-pixel-zero-height", "A pixel rectangle 0 pixels high is refused.", px | {"h": 0})
+    bad_region("region-pixel-negative-size", "A pixel rectangle of negative width is refused.", px | {"w": -10})
+    bad_region("region-pixel-negative-x", "A pixel rectangle starting at x = -1 is refused.", px | {"x": -1})
+    bad_region("region-pixel-past-map-edge", "A pixel rectangle reaching past the map's last pixel, 16383, is "
+               "refused.", px | {"y": 16000, "h": 385})
+    bad_region("region-pixel-missing-member", "A pixel rectangle without h is refused.",
+               {k: v for k, v in px.items() if k != "h"})
+    bad_region("region-pixel-extra-member", "A pixel rectangle with another member is refused.", px | {"name": "yard"})
+    bad_region("region-pixel-non-integer", "A pixel rectangle with a fractional width is refused.", px | {"w": 10.5})
+    bad_region("region-pixel-float-integer", "A pixel rectangle with a width written 16.0 is refused: a whole "
+               "number is written as an integer.", px | {"w": 16.0})
+    bad_region("region-pixel-boolean", "A pixel rectangle with true for a coordinate is refused.", px | {"x": True})
+    bad_region("region-not-an-object", "A region given as a list rather than an object is refused.",
+               [1000, 1000, 1000, 1000])
+    bad_region("region-null", "A region given as null is refused.", None)
+    bad_run_case(N, "regions-not-an-object", "regions given as a list of names, as check_npc_pack takes it, is "
+                 "refused by a run: a run needs each region's shape.", "errors",
+                 {"files": drift, "regions": ["yard"]})
+    bad_run_case(N, "regions-a-number", "regions given as a number is refused, though the pack names a region "
+                 "in it.", "errors", {"files": drift, "regions": 5})
+    bad_run_case(N, "regions-a-boolean", "regions given as true is refused.", "errors",
+                 {"files": drift, "regions": True})
+    # 0.9.0: each run_npc input of the wrong type or shape is refused (the sweep), one change to a run that runs
+    base = {"files": drift, "players": [{"pid": 1, "track": [{"tick": 0, "x": 1200, "y": 1200}]}],
+            "spawns": [{"npc": "drift", "at": [1500, 1500]}], "script": [{"tick": 5, "do": "signal", "name": "go"}],
+            "ticks": 20}
+    assert "error" not in run_npc(base)
+    p1, s1 = base["players"][0], base["spawns"][0]
+    # the changed script entries below are valid with a whole number where the case puts the wrong form
+    for entry in ({"tick": 5, "do": "leave", "pid": 1}, {"tick": 5, "do": "engage", "npc": 0},
+                  {"tick": 5, "do": "signal", "name": "go", "npc": None}):
+        assert "error" not in run_npc(base | {"script": [entry]}), entry
+    for cid, what, change in (
+            ("input-files-not-an-object", "files given as a list", {"files": []}),
+            ("input-file-not-text", "a file given as a number", {"files": drift | {"server/places.toml": 5}}),
+            ("input-reserved-ships-not-a-list", "reserved_ships given as a number", {"reserved_ships": 3}),
+            ("input-npc-emit-budget-not-a-whole-number", "npc_emit_budget given as text",
+             {"npc_emit_budget": "lots"}),
+            ("input-banner-packs-not-an-object", "banner_packs given as a list", {"banner_packs": []}),
+            ("input-values-not-an-object", "values given as a list", {"values": []}),
+            ("input-scripts-not-an-object", "scripts given as a list", {"scripts": []}),
+            ("input-world-not-a-list", "world given as text", {"world": "dawn"}),
+            ("input-world-flag-not-text", "a world flag given as a number", {"world": [1]}),
+            ("input-zone-not-an-object", "zone given as a number", {"zone": 24}),
+            ("input-zone-limit-negative", "a zone limit below 0", {"zone": {"MaxPerArena": -1}}),
+            ("input-players-not-a-list", "players given as an object", {"players": {"1": p1}}),
+            ("input-player-not-an-object", "a player given as a number", {"players": [1]}),
+            ("input-player-pid-not-a-whole-number", "a player whose pid is text", {"players": [p1 | {"pid": "1"}]}),
+            ("input-player-track-empty", "a player whose track is empty", {"players": [p1 | {"track": []}]}),
+            ("input-player-keyframe-not-whole", "a keyframe whose x is not a whole number",
+             {"players": [p1 | {"track": [{"tick": 0, "x": "1200", "y": 1200}]}]}),
+            ("input-spawns-not-a-list", "spawns given as an object", {"spawns": {}}),
+            ("input-spawn-not-an-object", "a spawn given as text", {"spawns": ["drift"]}),
+            ("input-spawn-npc-not-text", "a spawn whose npc is a number", {"spawns": [s1 | {"npc": 1}]}),
+            ("input-spawn-at-not-a-point", "a spawn whose at is a number", {"spawns": [s1 | {"at": 1500}]}),
+            ("input-spawn-tick-not-a-whole-number", "a spawn whose tick is text", {"spawns": [s1 | {"tick": "0"}]}),
+            ("input-script-not-a-list", "script given as an object", {"script": {}}),
+            ("input-script-entry-not-an-object", "a script entry given as a number", {"script": [0]}),
+            ("input-script-tick-not-a-whole-number", "a script entry whose tick is text",
+             {"script": [{"tick": "5", "do": "signal", "name": "go"}]}),
+            ("input-script-no-do", "a script entry without do", {"script": [{"tick": 5, "name": "go"}]}),
+            ("input-script-pid-not-a-whole-number", "a script entry whose pid is text",
+             {"script": [{"tick": 5, "do": "leave", "pid": "1"}]}),
+            ("input-script-npc-not-an-index", "a script entry whose npc is text",
+             {"script": [{"tick": 5, "do": "engage", "npc": "drift"}]}),
+            ("input-script-npc-negative", "a script entry whose npc index is below 0",
+             {"script": [{"tick": 5, "do": "engage", "npc": -1}]}),
+            ("input-script-member-missing", "a signal entry without its name",
+             {"script": [{"tick": 5, "do": "signal"}]}),
+            ("input-spawn-at-not-whole", "a spawn whose at is not whole numbers",
+             {"spawns": [s1 | {"at": [1500.5, 1500]}]}),
+            ("input-sample-every-negative", "sample_every below 0", {"sample_every": -5}),
+            ("input-ticks-not-a-whole-number", "ticks given as text", {"ticks": "20"}),
+            ("input-ticks-negative", "ticks below 0", {"ticks": -1}),
+            ("input-ticks-missing", "an input without ticks", {"ticks": None}),
+            ("input-sample-every-not-a-whole-number", "sample_every given as 2.5", {"sample_every": 2.5})):
+        inp = {k: v for k, v in (base | change).items() if v is not None}
+        bad_run_case(N, cid, f"{what} is refused (since 0.9.0).", "errors", inp)
+    # an NPC that moves on the signal go, and whose armour tells a bullet from a bomb
+    react = {"server/npcs/react.npc.toml": npc(
+        "react", 'armor = { bullet = 0.5, bomb = 1.0 }\n[behaviour]\ninitial = "a"\nstates = [ { id = "a", '
+        'kind = "idle" }, { id = "b", kind = "idle" } ]\non = [ { from = "a", when = "signal go", to = "b" } ]\n')}
+    rbase = base | {"files": react, "spawns": [{"npc": "react", "at": [1500, 1500]}]}
+    for cid, what, entry, member, proof in (
+            ("input-optional-member-null", "a signal entry with npc null goes to every NPC, as one without npc: "
+             "the NPC moves on it", {"tick": 5, "do": "signal", "name": "go"}, "npc",
+             lambda o: [e["why"] for e in evs(o, "state")] == ["signal go"]),
+            ("input-hit-weapon-null", "a hit with weapon null is a bullet hit, as one without weapon: the "
+             "NPC's bullet armour halves it", {"tick": 5, "do": "hit", "pid": 1, "npc": 0, "damage": 40}, "weapon",
+             lambda o: [e["amount"] for e in evs(o, "hit")] == [20])):
+        absent = run_npc(rbase | {"script": [entry]})
+        assert "error" not in absent and proof(absent), absent
+        run_case(N, cid, f"An optional script member given as null is as if absent (since 0.9.0): {what}.",
+                 "operations", rbase | {"script": [entry | {member: None}]}, lambda o, a=absent: o == a)
+    bomb = run_npc(rbase | {"script": [{"tick": 5, "do": "hit", "pid": 1, "npc": 0, "damage": 40, "weapon": "bomb"}]})
+    assert [e["amount"] for e in evs(bomb, "hit")] == [40], bomb
+    bad_run_case(N, "settings-min-not-a-number", "A setting whose min is not a number, with an arena value for "
+                 "it and a reference to it, is refused: the pack does not check valid (since 0.9.0).", "errors",
+                 {"files": {MINI_PATH: mini(replace={"hp = 500": 'hp = { setting = "DroneHp", default = 500 }'})},
+                  "settings": [{"key": "DroneHp", "type": "int", "min": "x"}], "values": {"DroneHp": 300}})
+    run_case(N, "region-hidden-by-place-not-read", "A region whose name a pack place takes is not read: a null value "
+             "under that name runs, and the NPC wanders the place.", "operations", {
+        "files": drift | {"server/places.toml": '[circle]\nyard = { x = 1500, y = 1500, r = 200 }\n'},
+        "regions": {"yard": None}, "seed": 3, "spawns": [{"npc": "drift", "at": [1500, 1500]}], "ticks": 120,
+        "sample_every": 60},
+        lambda o: len(evs(o, "spawn")) == 1 and all((e["x"] - 1500) ** 2 + (e["y"] - 1500) ** 2 <= 200 ** 2
+                                                    for e in evs(o, "pos")))
+    run_case(N, "region-pixel-whole-map", "The largest pixel rectangle runs: the whole map, 0 to 16383 each way, "
+             "and the NPC wanders it.", "operations", {
+        "files": drift, "regions": {"yard": {"x": 0, "y": 0, "w": 16384, "h": 16384}}, "seed": 7,
+        "spawns": [{"npc": "drift", "at": [8192, 8192]}], "ticks": 120, "sample_every": 60},
+        lambda o: len(evs(o, "spawn")) == 1 and o["npcs"][0]["alive"])
+
     build_host()
 
 
@@ -1760,7 +1936,7 @@ def render():
     FILES.clear()
     build()
     build_run()
-    build_quests(case, quest_run_case, DOCK_FILES)
+    build_quests(case, quest_run_case, DOCK_FILES, bad_quest_run_case)
     out = {}
     for name, cases in FILES.items():
         doc = {"$schema": "../../schema/vectors.schema.json", "spec": "npc", "spec_version": SPEC_VERSION,
