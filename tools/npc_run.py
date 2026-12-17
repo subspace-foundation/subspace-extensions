@@ -734,7 +734,10 @@ def script_condition(w, n, name):
 
 
 def run_npc(inp):
-    w = World(inp)
+    try:
+        w = World(inp)
+    except ValueError:
+        return {"error": "bad_input"}
     ticks = inp["ticks"]
     for t in range(ticks + 1):
         w.t = t

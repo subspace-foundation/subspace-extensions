@@ -75,7 +75,8 @@ class NpcVectorsTest(unittest.TestCase):
             self.assertEqual(case["expect"]["ok"]["problems"], [], case["id"])
 
     def test_vectors_replay(self):
-        """Every case's expectation is what its op gives on the stored input (the JSON round trip included)."""
+        """Every case's expectation is what its op gives on the stored input (the JSON round trip included);
+        an error case's op gives just that error."""
         import json
         from npc_check import check_npc_pack
         from npc_run import run_npc
@@ -84,7 +85,10 @@ class NpcVectorsTest(unittest.TestCase):
         for path in sorted(gen_npc_vectors.OUT.glob("*.json")):
             for case in json.loads(path.read_text())["cases"]:
                 got = ops[case["op"]](case["input"])
-                self.assertEqual(json.loads(json.dumps(got)), case["expect"]["ok"], f"{path.name}: {case['id']}")
+                if "error" in case["expect"]:
+                    self.assertEqual(got, {"error": case["expect"]["error"]}, f"{path.name}: {case['id']}")
+                else:
+                    self.assertEqual(json.loads(json.dumps(got)), case["expect"]["ok"], f"{path.name}: {case['id']}")
 
     def test_quest_codes_covered(self):
         """Each problem code 0.3.0 adds is produced by some case."""

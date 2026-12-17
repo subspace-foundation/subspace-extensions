@@ -1010,5 +1010,8 @@ def all_triggers(q):
 
 
 def run_quest(inp):
-    w = World(inp)
+    try:
+        w = World(inp)
+    except ValueError:
+        return {"error": "bad_input"}
     return w.run(inp.get("ticks", 0))
