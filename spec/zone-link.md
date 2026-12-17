@@ -1135,8 +1135,8 @@ look of no other arena.
 
 **Owners.** This version defines no way for an arena's owner to set a zone
 pack's values. The owner writes never set one: an [owner
-setting](#owner-settings) in section `Packs` is ignored, and players cannot
-write `look.` keys ([zone keys](pack-settings.md#zone-keys)). A feature an
+setting](#owner-settings) cannot name a `Look:` section or a `look.` key,
+and players cannot write `look.` keys ([zone keys](pack-settings.md#zone-keys)). A feature an
 owner installs from `OwnerList` keeps its own [look
 settings](#look-settings), as since 0.18.0: when its pack is a zone pack,
 they apply in the owner's arena as the rule above says for any feature,
@@ -3322,7 +3322,7 @@ it can check for itself.
   written. The zone brings the stores into line at start, for a new arena,
   and in the ops that change where such a feature runs. New error
   `no_such_pack`. Owner access to
-  a zone pack's look is not defined in this version. `zone_info`'s `ops`
+  a zone pack's own values is not defined in this version. `zone_info`'s `ops`
   gains the two ops after `feature_log`; the harness takes
   `zone_pack_files` and `zone_pack_settings`, a zone pack op case's `after`
   has `zone_packs`, and a feature op case's `after` has `stores` when a zone
