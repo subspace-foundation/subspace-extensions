@@ -205,7 +205,7 @@ SCRIPT_FORMS = {
 QUEST_SCRIPT_FORMS = {
     "npc": lambda v: _count(v) or _text(v), "node": _text, "option": _count, "quest": _text, "kind": _text,
     "ship": PLAYER_FORMS["ship"], "ball": _count, "at": _text,
-    "hp": lambda v: isinstance(v, (int, float)) and not isinstance(v, bool), "phase": _text, "state": _text,
+    "hp": lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v <= 1, "phase": _text, "state": _text,
     "x": _whole, "y": _whole, "name": _text}
 
 

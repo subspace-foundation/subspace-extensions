@@ -356,7 +356,7 @@ name = "The Hunt"
 start = { on = "kill" }
 [[stage]]
 id = "one"
-goals = [ { id = "more", on = "kill" } ]
+goals = [ { id = "wait", on = "elapsed", seconds = 60 } ]
 '''
 
 
@@ -606,6 +606,9 @@ def build_quests(case, run_case, dock_files, bad_run_case):
                 ("x", {"tick": 5, "ev": "npc_move", "npc": 0, "x": 1.5, "y": 0}),
                 ("name", {"tick": 5, "ev": "signal", "name": 1}))):
         bad_run_case(R, cid, f"{what} is refused (since 0.10.0).", "errors", corner | change)
+    bad_run_case(R, "input-script-npc-hp-hp-above-one", "an npc_hp entry whose hp is 1.5, above the whole of the "
+                 "NPC's health, is refused (since 0.10.0).", "errors",
+                 corner | {"script": [{"tick": 5, "ev": "npc_hp", "npc": 0, "hp": 1.5}]})
     # the same members, each of the right form, run
     assert "error" not in run_quest(corner | {"players": [bad_player | {
         "level": 2, "xp": 0, "credits": 5, "looks": ["shiny"], "banners": [], "wearing": "still"}], "script": [
@@ -620,6 +623,14 @@ def build_quests(case, run_case, dock_files, bad_run_case):
              "though the quest starts on any kill: the run is as without it (since 0.10.0).", "running-quests",
              hunt | {"script": [{"tick": 5, "ev": "kill", "pid": 1, "npc": 7}]},
              lambda o, a=run_quest(hunt | {"script": []}): o == a)
+    # an entry whose ev does not list npc runs whatever its npc; a kill naming an id the pack does not have
+    # matches a trigger with no npc filter
+    ghost = [{"tick": 5, "ev": "kill", "pid": 1, "npc": "ghost"}, {"tick": 8, "ev": "leave_arena", "pid": 1}]
+    run_case(R, "input-script-npc-not-listed", "A kill naming an NPC id the pack does not have starts a quest "
+             "that starts on any kill; a leave_arena with an npc member its ev does not list drops the player as "
+             "one without it (since 0.10.0).", "running-quests",
+             hunt | {"script": [ghost[0], ghost[1] | {"npc": 7}]},
+             lambda o, a=run_quest(hunt | {"script": ghost}): o == a and evs(o, "start") and evs(o, "leave", why="left"))
     dance = {"files": QUEST_FILES, "clock": 0}
     run_case(R, "dance-with-the-warden", "Vesper enters its Lantern phase: every pilot present is enrolled; one is "
              "hit and fails silently, the other reaches the Frenzy phase untouched and earns the title.",

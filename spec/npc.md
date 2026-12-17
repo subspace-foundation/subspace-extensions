@@ -1980,7 +1980,8 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     `quest`, `kind`, `at`, `phase`, `state` and `name`, text; `option` and
     `ball`, whole numbers, 0 or more; `flag`, text in a `world` entry and a
     whole number, 0 or more, in any other; `ship`, a whole number from 1 to 8;
-    `hp`, a number, read exactly as written, an exponent included; `x` and
+    `hp`, a number from 0 to 1 (a fraction of the NPC's health, an exponent
+    allowed), read to the nearest millionth, halves away from zero; `x` and
     `y`, whole numbers.
   - `ticks`: a whole number from 0 to 8,640,000 (since 0.10.0; one day of
     ticks), which both runs need. `sample_every`: a whole number, 0 or more.
@@ -1993,15 +1994,13 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
   References (since 0.10.0). A spawn's `npc` must name an NPC of the pack, and
   a script entry's `pid` one of the run's players; either one that does not is
   `bad_input`. An NPC's index is known only once the run makes that NPC, and a
-  tick's script runs before its spawns. So a `run_npc` entry whose `do` lists
-  `npc`, and any `run_quest` entry with an `npc` index, naming an index the
-  run has not made when the entry runs does nothing, as an entry for an NPC
-  that is dead does what its host call does for one. Another `run_npc` entry
-  runs whatever its `npc`, and a `signal` for one NPC reaches no NPC that does
-  not exist when it arrives. A `run_quest` `npc` given as text is an NPC id,
-  checked against nothing: an id the pack does not have matches only a trigger
-  with no `npc` filter.
-
+  tick's script runs before its spawns. So an entry whose `do` or `ev` lists
+  `npc`, naming an index the run has not made when the entry runs, does
+  nothing, as an entry for an NPC that is dead does what its host call does
+  for one. Any other entry runs whatever its `npc`, and a `run_npc` `signal`
+  for one NPC reaches no NPC that does not exist when it arrives. A
+  `run_quest` `npc` given as text is an NPC id, checked against nothing: an id
+  the pack does not have matches only a trigger with no `npc` filter.
 
   A whole number on this page is a JSON number written without a fraction or
   an exponent. One written `-0`, or one below −2⁶³ or above 2⁶⁴ − 1, is not
@@ -2159,23 +2158,25 @@ server's Lua sandbox, under its budgets.
   8,640,000 (one day of ticks), two players with one `pid`, a script entry
   whose `pid` names no player, a player member, script member or spawn
   `params` (an object of text) or `group` of the wrong form, and (`run_npc`) a
-  spawn of an NPC the pack does not have. An entry that uses an NPC index the
-  run has not made yet does nothing, and a `run_quest` `hp` is read exactly as
-  written. A player's `present`, never part of the input, is not read: a
-  player starts present. `damage` and `amount` stay whole numbers of either
-  sign, so a negative one keeps its meaning. A whole number written `-0`, or
-  out of the 64-bit range, is not defined here, and an implementation may
-  refuse it. [Security considerations](#security-considerations) now separate
-  a pack's bounds from a run input's, and let a harness set lower limits of
-  its own. 0.9.0 also made `ticks` required for `run_npc`, which its entry did
-  not say; and a `null` `reserved_ships` or `npc_emit_budget` is `wrong_type`,
-  as it was. No earlier vector changes. New vectors: in `errors`, problems in
-  every input group at once, in order; in `run-numbers`, each new `run_npc`
-  refusal, a hit on an NPC not yet made, a death whose `npc` its `do` does not
-  list, and `values`, `zone` and `banner_packs` given as null; in
-  `run-quests`, each new `run_quest` refusal, a non-boolean `set`, and a
-  `kill` on an NPC not yet made, which a quest that starts on any kill does
-  not take.
+  spawn of an NPC the pack does not have. An entry whose `do` or `ev` lists
+  `npc`, naming an index the run has not made yet, does nothing, and a
+  `run_quest` `hp` is a fraction from 0 to 1, read to the nearest millionth. A
+  player's `present`, never part of the input, is not read: a player starts
+  present. `damage` and `amount` stay whole numbers of either sign, so a
+  negative one keeps its meaning. A whole number written `-0`, or out of the
+  64-bit range, is not defined here, and an implementation may refuse it.
+  [Security considerations](#security-considerations) now separate a pack's
+  bounds from a run input's, and let a harness set lower limits of its own.
+  0.9.0 also made `ticks` required for `run_npc`, which its entry did not say;
+  and a `null` `reserved_ships` or `npc_emit_budget` is `wrong_type`, as it
+  was. No earlier vector changes. New vectors: in `errors`, problems in every
+  input group at once, in order; in `run-numbers`, each new `run_npc` refusal,
+  a hit on an NPC not yet made, a death whose `npc` its `do` does not list,
+  and `values`, `zone` and `banner_packs` given as null; in `run-quests`, each
+  new `run_quest` refusal, a non-boolean `set`, a `kill` on an NPC not yet
+  made, which a quest that starts on any kill does not take, a `kill` naming
+  an id the pack does not have, which it does, and a `leave_arena` whose `npc`
+  its `ev` does not list.
 - **0.9.0**: A pixel-form region `{ "x", "y", "w", "h" }` has limits: exactly
   those members, each a whole number written as an integer, at least 1 × 1,
   and on the map. Before, it had no limits, and a rectangle 0 pixels wide had
