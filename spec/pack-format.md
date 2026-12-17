@@ -524,9 +524,17 @@ replaces it:
 
 1. a running personal pack, the first in the byte order of entry names, as
    [`personal_packs`](#operations) orders them;
-2. the zone's level files;
-3. a pack the zone offered, the first in `CAPS_ACK` order;
+2. a pack the zone offered, the first in `CAPS_ACK` order;
+3. the zone's level files;
 4. the stock sheet.
+
+The player's choice wins on their own screen. A personal pack runs only
+because the player added it, and a zone's pack runs either because the zone
+requires it or because the player chose to run an optional one, so each
+comes before the level files the zone gives everyone. Otherwise a cosmetic
+pack the player turned on would do nothing in any zone whose level files
+replace the same sheet. The zone keeps control through what it offers and
+whether it grants `personal_packs`.
 
 A replacement from a [cosmetic pack](#cosmetic-packs) is drawn only while
 "Show cosmetics" is on. A pack whose only purpose is to replace stock sheets
@@ -1051,10 +1059,11 @@ result that says it is invalid. So this page defines no error codes.
   the game's standard images on the screen of the player who runs it, at
   their exact sizes, with the `sheet_*` codes and the `stock_sheets`
   operation. A personal pack's replacements apply only where personal packs
-  run, and come before the zone's own; an entry that breaks a rule is
-  ignored and leaves the pack valid. Additive: a reader of 0.10 ignores the
-  table, and `validate_manifest` and `validate_archive` results are
-  unchanged.
+  run. For each sheet a personal pack comes first, then the zone's packs,
+  then its level files, so the player's choice wins on their own screen. An
+  entry that breaks a rule is ignored and leaves the pack valid. Additive: a
+  reader of 0.10 ignores the table, and `validate_manifest` and
+  `validate_archive` results are unchanged.
 - **0.10.0** — The server applies the compatibility gates itself, from the
   client's `CAPS` versions: a required pack the client can't run refuses
   entry whether or not it was sent, and a `PACK_WANT` for one is answered

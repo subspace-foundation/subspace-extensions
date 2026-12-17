@@ -1,7 +1,7 @@
 {
   "$schema": "../../schema/vectors.schema.json",
   "spec": "pack-format",
-  "spec_version": "0.5.0",
+  "spec_version": "0.11.0",
   "description": "Which stock sheets packs replace, and the entries they ignore.",
   "cases": [
     {
@@ -113,8 +113,8 @@
       }
     },
     {
-      "id": "zone-files-over-zone-pack",
-      "description": "The zone's level files come before a pack the zone offered.",
+      "id": "zone-pack-over-zone-files",
+      "description": "A pack the zone offered comes before the zone's level files: the player's choice wins on their own screen.",
       "section": "stock-sheets",
       "op": "stock_sheets",
       "input": {
@@ -151,6 +151,80 @@
               "path": "assets/flag.bmp"
             },
             "wall": {
+              "from": "zone_pack",
+              "source": "zone.walls",
+              "path": "assets/wall.bmp"
+            }
+          },
+          "ignored": []
+        }
+      }
+    },
+    {
+      "id": "zone-files-only",
+      "description": "No packs replace anything: the zone's level files are used.",
+      "section": "stock-sheets",
+      "op": "stock_sheets",
+      "input": {
+        "zone_files": [
+          "wall",
+          "ship2"
+        ],
+        "zone_packs": [],
+        "personal": []
+      },
+      "expect": {
+        "ok": {
+          "sheets": {
+            "ship2": {
+              "from": "zone_files",
+              "source": null,
+              "path": null
+            },
+            "wall": {
+              "from": "zone_files",
+              "source": null,
+              "path": null
+            }
+          },
+          "ignored": []
+        }
+      }
+    },
+    {
+      "id": "no-grant-no-personal",
+      "description": "In a zone that does not grant personal_packs, personal_packs runs none, so personal is empty and only the zone's sources apply.",
+      "section": "stock-sheets",
+      "op": "stock_sheets",
+      "input": {
+        "zone_files": [
+          "flag"
+        ],
+        "zone_packs": [
+          {
+            "source": "zone.look",
+            "stock_sheets": {
+              "bombs": "assets/bombs.png"
+            },
+            "images": {
+              "assets/bombs.png": {
+                "width": 160,
+                "height": 208
+              }
+            }
+          }
+        ],
+        "personal": []
+      },
+      "expect": {
+        "ok": {
+          "sheets": {
+            "bombs": {
+              "from": "zone_pack",
+              "source": "zone.look",
+              "path": "assets/bombs.png"
+            },
+            "flag": {
               "from": "zone_files",
               "source": null,
               "path": null
