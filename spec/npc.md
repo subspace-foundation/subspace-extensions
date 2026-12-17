@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.5.0
+version: 0.6.0
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: []
@@ -1060,7 +1060,11 @@ and a mode cannot raise them:
 | `[Npc] EmitsPerArena` | 160 | | projectiles a second from all NPCs in one arena |
 | `[Npc] EmitsPerNpc` | 60 | | projectiles a second from one NPC; the checker's budget |
 
-A spawn past either NPC limit does not happen. Emits past a budget in the
+A spawn past either NPC limit does not happen, and logs `spawn_refused`. A
+spawner logs its refusal once: it tries again at each respawn period, and
+for each NPC of a group, without logging, until one of its spawns succeeds;
+its next refusal after that is logged again. Any other spawn (the host's,
+a summon) logs each refusal. Emits past a budget in the
 current second are dropped, as in
 [Emit budgets at run time](#emit-budgets-at-run-time). `run_npc` models one
 arena in a zone with no other NPCs, so both NPC limits count its living
@@ -1277,6 +1281,26 @@ in millionths. A part with `mult` above 1 reports `weak_point`. A part with
 its own `hp` takes the damage instead of the body; at 0 it is destroyed,
 closes, and runs its `on_destroy` steps. A body at 0 dies (`kill`).
 
+Since 0.6.0, the host's numbers are bounded. A hit with negative damage is
+refused: nothing happens, with no `hit` event, no threat and no share in
+rewards. Arena damage above 1,000,000 is taken as 1,000,000. The host
+restores health only through **heal**, never by a negative hit: a heal of a
+living NPC restores up to the amount (taken as 0–1,000,000), never above
+full health, and logs a `heal` event with the amount gained, 0 when there
+was nothing to restore. A heal adds no threat and counts toward no player's
+rewards. A heal or hit of a dead NPC does nothing.
+
+The host may also **reset** a living NPC. One with an `[encounter]` resets
+as on a wipe ([Encounters at run time](#encounters-at-run-time)). Any other
+goes back to its home at full health, in its `initial` state, with no
+threat, phase 0 and its parts restored, and logs `reset`. It keeps its
+facing, and a `script` initial state is not called again, so it logs no
+`script` event; its moves count from the reset. A reset of a dead NPC does
+nothing.
+
+The host's player positions are clamped to the map: each of `x` and `y` to
+0–16383.
+
 ### Skill choice
 
 An NPC uses skills while it has a target and is not in `return` or `flee`.
@@ -1366,8 +1390,9 @@ them exactly what it would do with the function's results.
   ascending order of `tick`. Each
   tick in the state the NPC flies toward the `to` of the last move whose
   `tick` has come, at its `speed` (default `stats.speed`); before the first,
-  or with no answer, it stays where it is. The script decides nothing else:
-  transitions, skills and threat work as for any state.
+  or with no answer, it stays where it is. Since 0.6.0, a `to` off the map
+  is clamped to it, each of `x` and `y` to 0–16383. The script decides
+  nothing else: transitions, skills and threat work as for any state.
 - **Pattern** `script:<fn>`: each volley calls the function once for each
   target its selector gives (once when it has none) and each emitter, in
   the order an emit is reported. The calls are counted for each NPC and
@@ -1375,11 +1400,25 @@ them exactly what it would do with the function's results.
   end of the list, or with no answer, the call fires nothing, and its emit
   is still reported, with `call` and empty `rot` and `at`. An answer is a
   list of shots `{ "rot", "dx"?, "dy"? }`: a rotation from 0 to 39, from
-  the emit's origin offset by `dx` and `dy` pixels (default 0). The emit
+  the emit's origin offset by `dx` and `dy` pixels (default 0). Since
+  0.6.0, a rotation outside 0–39 wraps (it is taken modulo 40, so −1 is
+  39), and an offset beyond ±4096 pixels is clamped to it. The emit
   reports `call`, `rot` and `at` in the shots' order, and the budget
   applies to it.
 - **Steps and dialogue options** `do = "script"` are reported as `script`
   and `action` events; what the function then does is the script API's.
+
+Since 0.6.0: a call can **fail**, when the function raises an error
+(`failed`) or runs past its budget (`timeout`). Each failed call logs
+`script_error` with the NPC (`null` for a dialogue option's condition), the
+function's `name` and the `error`. A failed condition is false. A failed
+pattern call fires nothing and reports no `emit`; it still counts as a
+call. A failed behaviour call leaves the NPC where it is for that tick. In
+`run_npc`, an answer `{ "error": "failed" }` or `{ "error": "timeout" }`
+makes a call fail: as a condition's answer, as one call's entry in a
+pattern's list, or as a move `{ "tick", "error" }` in a behaviour's list,
+which fails each tick's call while it is the last move whose `tick` has
+come.
 
 ### Phases and enrage
 
@@ -1423,7 +1462,9 @@ When the run starts, each spawner fills to `max_alive` in groups of
 `group_size`, at random points in its region (stream `spawn:<s>`). After
 that, `respawn_s` × `RespawnScale` seconds after it first has fewer than
 `max_alive`, it spawns one more group, up to `max_alive`. A `RespawnScale`
-of 0 never respawns.
+of 0 never respawns. A spawn the NPC limit refuses is logged as
+[Zone limits](#zone-limits) says: once for the spawner, until one of its
+spawns succeeds.
 
 ### Dialogue at run time
 
@@ -1812,14 +1853,16 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     "items"?, "standing"?, "titles"?, "quests"?, "track" }`, where `track`
     is keyframes `{ "tick", "x", "y" }`: the position at a tick between two
     keyframes is linear between them, rounded down, and before the first or
-    after the last it is that keyframe's.
+    after the last it is that keyframe's. Since 0.6.0, each keyframe's `x`
+    and `y` are clamped to the map first, as the host's positions are.
   - `spawns`: `{ "npc", "at", "tick"?, "params"?, "group"? }`.
   - `script`: entries with `tick` and `do`: `hit` (`pid`, `npc` index,
     `part`?, `weapon`? default `bullet`, `damage`), `death`, `respawn`,
     `leave`, `enter` (`pid`), `signal` (`name`, `npc`? for one NPC),
     `engage` (`npc`), `open` (`pid`, `npc`), `pick` (`pid`, `npc`, `node`,
     `option`, the node's index in the file), `close` (`pid`, `npc`,
-    `node`).
+    `node`); since 0.6.0, `heal` (`npc`, `amount`) and `reset` (`npc`), the
+    host's calls in [Damage](#damage).
   - `ticks`: the run covers ticks 0 to `ticks`.
   - `sample_every`: when above 0, a `pos` event for each living NPC every
     that many ticks.
@@ -1831,6 +1874,8 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
   |---|---|
   | `spawn` | `npc`, `id`, `x`, `y`, `hp`; `by` (a summoner), `respawn` |
   | `spawn_refused` | `id`, `why` (`limit`) |
+  | `reset` | `npc`, `x`, `y`, `hp`: a host reset of an NPC with no encounter |
+  | `script_error` | `npc` (`null` for a dialogue condition), `name`, `error` (`failed`, `timeout`) |
   | `state` | `npc`, `from`, `to`, `why` (the event) |
   | `aggro`, `target` | `npc`, `pid` (`null` for no target) |
   | `scale` | `npc`, `players`, `hp`, `hp_max` |
@@ -1857,7 +1902,10 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
   | `pos` | `npc`, `x`, `y`, `hp`, `state` |
 
   `npcs` gives each NPC's end state: `{ "npc", "id", "alive", "x", "y",
-  "hp", "hp_max", "state", "phase", "target" }`.
+  "hp", "hp_max", "state", "phase", "target" }`. Outside `run_npc`, a
+  server that runs for a long time may forget NPCs that are dead with no
+  respawn coming, and stop reporting them; an NPC's index is never given
+  to another NPC.
 
   Barks: at most one per NPC each 20 seconds, and each bark entry at most
   each `every_s`; the line is drawn from `bark:<i>`.
@@ -1934,6 +1982,19 @@ goes through the zone's usual chat and name rules. Hooks run in the
 server's Lua sandbox, under its budgets.
 
 ## Changes
+
+- **0.6.0**: What a server's host calls and failing scripts do.
+  [Damage](#damage): a hit with negative damage is refused, damage above
+  1,000,000 is clamped, and the host's heal and reset are defined, with
+  the `reset` event; player positions are clamped to the map.
+  [Zone limits](#zone-limits) and [spawners](#spawners-at-run-time): a
+  spawner logs `spawn_refused` once until one of its spawns succeeds.
+  [Script hooks](#script-hooks-at-run-time): a behaviour's points are
+  clamped to the map, a pattern's rotations wrap and its offsets are
+  clamped to ±4096, and a failed or timed-out call logs `script_error`.
+  `run_npc` gains the `heal` and `reset` entries and failing answers, and
+  clamps its players' tracks (and so `run_quest`'s, whose players are as
+  for `run_npc`); an index is never reused. Vectors in `run-host`.
 
 - **0.5.0**: [Stages](#stages) adds `sustain` to `near`, `hold` and
   `ball_carry` goals with `to`. [Running quests](#running-quests) defines

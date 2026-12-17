@@ -253,7 +253,8 @@ class Player:
         self.standing = dict(d.get("standing", {}))
         self.titles = set(d.get("titles", []))
         self.quests = dict(d.get("quests", {}))
-        self.track = sorted(d.get("track", [{"tick": 0, "x": 0, "y": 0}]), key=lambda k: k["tick"])
+        self.track = sorted(({"tick": k["tick"], "x": on_map(k["x"]), "y": on_map(k["y"])}
+                             for k in d.get("track", [{"tick": 0, "x": 0, "y": 0}])), key=lambda k: k["tick"])
         self.alive = True
         self.present = d.get("present", True)
 
@@ -309,7 +310,7 @@ class World:
         self.sample = inp.get("sample_every", 0)
         self.spawners = []
         for i, sp in enumerate(pack.spawner_data):
-            self.spawners.append({"i": i, "d": sp, "alive": [], "next": 0})
+            self.spawners.append({"i": i, "d": sp, "alive": [], "next": 0, "refused": False})
         self.groups = {}
 
     # ---- settings
@@ -425,8 +426,15 @@ class World:
         if not self.npc_setting("Enabled", nid):
             return None
         if sum(1 for m in self.npcs if m.alive) >= self.max_npcs:
-            self.emit("spawn_refused", id=nid, why="limit")
+            # a spawner logs a refusal once, until one of its spawns succeeds
+            sp = self.spawners[spawner] if spawner is not None else None
+            if sp is None or not sp["refused"]:
+                self.emit("spawn_refused", id=nid, why="limit")
+            if sp is not None:
+                sp["refused"] = True
             return None
+        if spawner is not None:
+            self.spawners[spawner]["refused"] = False
         n = Npc()
         n.index = len(self.npcs)
         n.id = nid
@@ -657,6 +665,36 @@ class World:
 
 # ---------------------------------------------------------------- the engine
 
+MAP_PX = 16384  # positions are clamped to 0..MAP_PX - 1, in pixels
+MAX_HIT_DAMAGE = 1_000_000  # the most one hit may do, or one heal restore
+MAX_SHOT_OFFSET = 4096  # how far a script pattern's shot may be from its emitter
+
+
+def on_map(v):
+    return max(0, min(MAP_PX - 1, v))
+
+
+def script_failure(answer):
+    """The error of an answer that makes a script call fail, or None."""
+    if isinstance(answer, dict) and answer.get("error") in ("failed", "timeout"):
+        return answer["error"]
+    return None
+
+
+def script_error(w, n, name, error):
+    w.emit("script_error", npc=n.index if n is not None else None, name=name, error=error)
+
+
+def script_condition(w, n, name):
+    """A script: condition; false when the call fails."""
+    answer = w.scripts.get(name, False)
+    error = script_failure(answer)
+    if error:
+        script_error(w, n, name, error)
+        return False
+    return bool(answer)
+
+
 def run_npc(inp):
     w = World(inp)
     ticks = inp["ticks"]
@@ -741,8 +779,25 @@ def script_entry(w, s):
     do = s["do"]
     if do == "hit":
         n = w.npcs[s["npc"]]
+        # negative damage is refused; more than the most one hit may do is clamped
+        if n.alive and s["damage"] >= 0:
+            hit(w, n, s["pid"], s.get("part"), s.get("weapon", "bullet"), min(s["damage"], MAX_HIT_DAMAGE))
+    elif do == "heal":
+        n = w.npcs[s["npc"]]
         if n.alive:
-            hit(w, n, s["pid"], s.get("part"), s.get("weapon", "bullet"), s["damage"])
+            before = n.hp
+            n.hp = max(before, min(n.hp_max, n.hp + max(0, min(s["amount"], MAX_HIT_DAMAGE))))
+            w.emit("heal", npc=n.index, amount=n.hp - before)
+    elif do == "reset":
+        n = w.npcs[s["npc"]]
+        if not n.alive:
+            return
+        if n.encounter is not None:
+            reset_encounter(w, n)
+        else:
+            w.reset_npc(n)
+            n.x, n.y = n.home
+            w.emit("reset", npc=n.index, x=n.x // 1000, y=n.y // 1000, hp=n.hp)
     elif do == "death":
         p = w.players[s["pid"]]
         p.alive = False
@@ -1305,7 +1360,7 @@ def npc_ctx(w, n):
         if name == "enraged":
             return n.enrage is not None
         if name == "script":
-            return bool(w.scripts.get(arg, False))
+            return script_condition(w, n, arg)
         return False
     return ctx
 
@@ -1507,7 +1562,16 @@ def emit_from(w, n, s, volley, skill, src):
             w.script_calls[key] = k + 1
             answers = w.scripts.get(fn)
             shots = answers[k] if isinstance(answers, list) and k < len(answers) else []
-            kw["at"] = [[ox // 1000 + sh.get("dx", 0), oy // 1000 + sh.get("dy", 0)] for sh in shots]
+            error = script_failure(shots)
+            if error:
+                # a failed call fires nothing and reports no emit
+                script_error(w, n, fn, error)
+                continue
+
+            def off(v):
+                return max(-MAX_SHOT_OFFSET, min(MAX_SHOT_OFFSET, v))
+
+            kw["at"] = [[ox // 1000 + off(sh.get("dx", 0)), oy // 1000 + off(sh.get("dy", 0))] for sh in shots]
             kw["call"] = k
             angles = [sh["rot"] * 9000 for sh in shots]
         elif pat == "mines":
@@ -1659,8 +1723,12 @@ def movement(w, n, events):
         for mv in moves if isinstance(moves, list) else []:
             if mv["tick"] <= el:
                 cur = mv
-        if cur is not None:
-            w.step_toward(n, cur["to"][0] * 1000, cur["to"][1] * 1000, w.speed(n, cur.get("speed")))
+        error = script_failure(cur)
+        if error:
+            # a failed call leaves the NPC where it is
+            script_error(w, n, st["fn"], error)
+        elif cur is not None:
+            w.step_toward(n, on_map(cur["to"][0]) * 1000, on_map(cur["to"][1]) * 1000, w.speed(n, cur.get("speed")))
     elif k == "return":
         if w.step_toward(n, *n.home, sp):
             if st["heal"] and n.hp < n.hp_max:
@@ -1768,7 +1836,7 @@ def player_ctx(w, p):
         if name == "quest":
             return p.quests.get(arg, "none")
         if name == "script":
-            return bool(w.scripts.get(arg, False))
+            return script_condition(w, None, arg)
         return False
     return ctx
 
