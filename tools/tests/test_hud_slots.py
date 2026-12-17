@@ -200,6 +200,17 @@ class Invariants(unittest.TestCase):
                         if hits:
                             self.assertIn(case["id"], STACKED, f"{n} overlaps {hits}")
                             self.assertIn(s["x"], (0, sw - s["w"]), f"{n} is stacked off its corner")
+                    # The members each slot carries, as the hud_slots result table says.
+                    for n, s in slots.items():
+                        if ":" in n:
+                            self.assertIn("pack", s, n)  # a panel always names its pack
+                            self.assertNotIn("draw", s, n)
+                        elif s["by"] == "pack":
+                            self.assertIn("pack", s, n)
+                            self.assertIn("draw", s, n)
+                        else:
+                            self.assertNotIn("pack", s, n)
+                            self.assertNotIn("draw", s, n)
                     # Each claim appears once, in order, with a why exactly when it lost.
                     self.assertEqual([(c["pack"], c["name"]) for c in res["claims"]], [(c["pack"], c["name"]) for c in state["claims"]])
                     for c in res["claims"]:

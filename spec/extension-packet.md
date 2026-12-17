@@ -3,7 +3,7 @@ id: extension-packet
 title: Extension packet and capability handshake
 version: 0.13.0
 status: draft
-ops: [decode, encode, check_ack, transport_limits, assemble_pack_list]
+ops: [decode, encode, check_ack, transport_limits, assemble_pack_list, hud_policy]
 errors: [truncated, wrong_type, unknown_proto, unknown_msg, length_mismatch, oversize, bad_pack_idx, malformed, not_offered]
 ---
 
@@ -476,7 +476,9 @@ zone rule.
 | 2 | u16 | `pack_slots` | One bit per slot, in the order of the [slot table](lua-client-api.md#the-slots): bit 0 `energy_bar` to bit 9 `centre_note`. Packs may take a slot whose bit is set. Bits 10–15 are reserved: senders MUST set them to 0 and receivers MUST ignore them. An encoder writes bits 0–9 of the value it is given, so reserved bits it is given are sent as 0. |
 | 1 | u8 | `flags` | Bit 0: the player's personal HUD styles may run here. Bits 1–7 are reserved: senders MUST set them to 0 and receivers MUST ignore them. |
 
-The decoded body is `{ version, pack_slots, personal_styles }`, with
+The fields are read in order and each is checked as it is read, so a body
+whose `version` is not 0 is `malformed` even when it is too short to hold
+the rest. The decoded body is `{ version, pack_slots, personal_styles }`, with
 `pack_slots` holding bits 0–9 only. `HUD_POLICY` limits packs only: it never
 limits the player, and a pack's own panels are outside it.
 
@@ -710,6 +712,13 @@ Vectors use these operations. Bytes are hex, as in
   the `PACK_LIST` frames brought the list to `total` entries, that total,
   and every entry in arrival order, those of `PACK_LIST_ADD` included, each
   as in `caps_ack`.
+- **`hud_policy`** — input `{ "granted", "frames" }`: whether `hud_layout`
+  was granted, and the frames a client received in one arena, in order, each
+  as a datagram. The result is the [`HUD_POLICY`](#hud_policy-s2c-0x1e) in
+  force after them, `{ "pack_slots", "personal_styles" }` as `decode` gives
+  them, or `null` when there is none. Without the grant every frame is
+  ignored. With it, each `HUD_POLICY` replaces the one before, and a frame
+  that does not decode, or is not a `HUD_POLICY`, changes nothing.
 
 ## Errors
 
@@ -748,7 +757,9 @@ Vectors use these operations. Bytes are hex, as in
 - **0.13.0** — Assigns capability `0x0F` to `hud_layout`, which takes no value,
   and msg `0x1E` to `HUD_POLICY` (S2C): the zone's `pack_slots` and whether
   personal HUD styles may run, for [HUD slots](lua-client-api.md#hud-slots-api-2).
-  Capability ids `0x10`–`0xFF` are reserved. The `decode-unknown-msg-0x1e`
+  Capability ids `0x10`–`0xFF` are reserved. The `hud_policy` operation
+  gives the policy in force after an arena's frames; vectors
+  `hud-policy.json`. The `decode-unknown-msg-0x1e`
   vector, which used `0x1E` as unassigned, now uses `0x1F`.
 - **0.12.0** — Assigns capability `0x0E` to `animated_banners`, which takes no
   value, and msg `0x1C` and `0x1D` to `BANNER_SEQ` and `BANNER_SEQ_SET`,

@@ -1876,7 +1876,7 @@ The result is `{ results }`, one per state:
 
 | Member | Meaning |
 |---|---|
-| `slots` | Every slot in the table, in its order, then every panel, in input order, to `{ x, y, w, h, shown, by }`. `by` is `"classic"`, `"player"` or `"pack"`; for `"pack"`, `pack` is the owner's id, and for a slot in the table `draw` is its `how.draw`. `row` is `true` on a turned column, and `frame` is on a panel with a frame. A panel's `by` is `"pack"` unless the player pinned it. |
+| `slots` | Every slot in the table, in its order, then every panel, in input order, to `{ x, y, w, h, shown, by }`. `by` is `"classic"`, `"player"` or `"pack"`. A slot in the table owned by a pack has `pack`, the owner's id, and `draw`, its `how.draw`. A panel always has `pack`, its pack's id, whatever its `by`: a pinned panel is still its pack's. `row` is `true` on a turned column, and `frame` is on a panel with a frame. A panel's `by` is `"pack"` unless the player pinned it. |
 | `claims` | Each claim, in input order: `{ pack, name, got }`, with `why` when `got` is `false`. |
 | `events` | From the second state on: the `on_hud_slot` calls the change makes, in claim order, `{ pack, name, kind, why? }`, for each claim in both states whose `got` changed. |
 | `refs` | With `refs` in the input: each name to `[x, y]`. |

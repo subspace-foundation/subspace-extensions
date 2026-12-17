@@ -2580,6 +2580,22 @@
       ]
     },
     {
+      "id": "decode-hud-policy-version-short",
+      "description": "A 3-byte body with version 1: the version is checked as it is read, so malformed, not truncated.",
+      "section": "hud_policy-s2c-0x1e",
+      "op": "decode",
+      "input": {
+        "bytes_hex": "40011e00ffff030001bf03",
+        "via": "datagram"
+      },
+      "expect": {
+        "error": "malformed"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
       "id": "decode-hud-policy-on-pack-idx",
       "description": "HUD_POLICY is a control message: pack_idx 0 is refused.",
       "section": "hud_policy-s2c-0x1e",
