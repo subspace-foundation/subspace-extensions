@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.6.0
+version: 0.6.1
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: []
@@ -1844,7 +1844,10 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     pixels.
   - `world`: the world flags that are set.
   - `scripts`: function name → its answers, as in
-    [Script hooks at run time](#script-hooks-at-run-time).
+    [Script hooks at run time](#script-hooks-at-run-time). Since 0.6.0, an
+    answer `{ "error": "failed" }` or `{ "error": "timeout" }` makes a call
+    fail: as a condition's answer, as one call's entry in a pattern's list,
+    or as a move `{ "tick", "error" }` in a behaviour's list.
   - `zone`: `{ "MaxPerArena"?, "MaxPerZone"?, "EmitsPerArena"?,
     "EmitsPerNpc"? }`, the zone limits; defaults as in
     [Zone limits](#zone-limits).
@@ -1982,6 +1985,11 @@ goes through the zone's usual chat and name rules. Hooks run in the
 server's Lua sandbox, under its budgets.
 
 ## Changes
+
+- **0.6.1**: The `run_npc` input's `scripts` names the failing answer
+  `{ "error": "failed" | "timeout" }` and where it may appear. No change in
+  behaviour: [Script hooks at run time](#script-hooks-at-run-time) already
+  defined it.
 
 - **0.6.0**: What a server's host calls and failing scripts do.
   [Damage](#damage): a hit with negative damage is refused, damage above
