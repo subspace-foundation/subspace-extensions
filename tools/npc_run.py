@@ -167,6 +167,48 @@ QUEST_SCRIPT_NEEDS = {
     "npc_move": ("npc", "x", "y"), "signal": ("name",), "world": ("flag",)}
 
 
+# since 0.10.0: the most ticks a run covers, one day at 100 Hz
+MAX_RUN_TICKS = 8_640_000
+
+
+def _text(v):
+    return isinstance(v, str)
+
+
+def _whole(v):
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+def _count(v):
+    return _whole(v) and v >= 0
+
+
+def _texts(v):
+    return isinstance(v, list) and all(isinstance(x, str) for x in v)
+
+
+def _object_of(test):
+    return lambda v: isinstance(v, dict) and all(test(x) for x in v.values())
+
+
+# since 0.10.0: the forms of a player's members, when given
+PLAYER_FORMS = {
+    "name": _text, "level": lambda v: _whole(v) and v >= 1, "ship": lambda v: _whole(v) and 1 <= v <= 8,
+    "freq": _whole, "flags": _texts, "items": _object_of(_whole), "standing": _object_of(_whole),
+    "titles": _texts, "quests": _object_of(_text)}
+QUEST_PLAYER_FORMS = PLAYER_FORMS | {
+    "xp": _count, "credits": _count, "looks": _texts, "banners": _texts, "wearing": _text}
+# since 0.10.0: the forms of a script entry's members, when given (not null), by member
+SCRIPT_FORMS = {
+    "part": _text, "weapon": _text, "damage": _whole, "amount": _whole, "name": _text, "node": _count,
+    "option": _count}
+QUEST_SCRIPT_FORMS = {
+    "npc": lambda v: _count(v) or _text(v), "node": _text, "option": _count, "quest": _text, "kind": _text,
+    "ship": PLAYER_FORMS["ship"], "ball": _count, "at": _text,
+    "hp": lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v <= 1, "phase": _text, "state": _text,
+    "x": _whole, "y": _whole, "name": _text}
+
+
 def check_run_input(inp, quest=False):
     """Since 0.9.0: the run inputs' types and shapes, checked before the pack.
     A wrong one is a ValueError, so the run answers bad_input. The pack's own
@@ -198,9 +240,17 @@ def check_run_input(inp, quest=False):
     if quest and not all(isinstance(v, bool) for v in scripts.values()):
         bad("a run_quest script answer must be true or false")
     list_of("world", lambda f: isinstance(f, str))
+    pids = set()
+    forms = QUEST_PLAYER_FORMS if quest else PLAYER_FORMS
     for p in list_of("players", lambda p: isinstance(p, dict)):
         if not whole(p.get("pid")):
             bad("a player needs a whole-number pid")
+        if p["pid"] in pids:
+            bad("a pid is given to one player only")
+        pids.add(p["pid"])
+        for m, test in forms.items():
+            if m in p and not test(p[m]):
+                bad(f"a player's {m} has the wrong form")
         if "track" in p:
             tr = p["track"]
             if not isinstance(tr, list) or not tr or not all(
@@ -221,9 +271,18 @@ def check_run_input(inp, quest=False):
         if quest and kind == "world" and (not isinstance(e["flag"], str)
                                           or (e.get("set") is not None and not isinstance(e["set"], bool))):
             bad("a world entry's flag is text and its set, default true, true or false")
+        # since 0.10.0: every member the entry's list names has a form; a flag
+        # is text in a world entry and a ball's index in a flag entry
+        mforms = QUEST_SCRIPT_FORMS | {"flag": _text if kind == "world" else _count} if quest else SCRIPT_FORMS
+        for m, test in mforms.items():
+            if e.get(m) is not None and not test(e[m]):
+                bad(f"a {kind} entry's {m} has the wrong form")
+        # since 0.10.0: a pid names one of the run's players
+        if e.get("pid") is not None and e["pid"] not in pids:
+            bad("a script entry's pid names no player")
     ticks = inp.get("ticks")
-    if not whole(ticks) or ticks < 0:
-        bad("ticks must be a whole number, 0 or more")
+    if not whole(ticks) or not 0 <= ticks <= MAX_RUN_TICKS:
+        bad(f"ticks must be a whole number from 0 to {MAX_RUN_TICKS}")
     if quest:
         if not whole(inp.get("clock", 0)):
             bad("clock must be a whole number")
@@ -233,6 +292,9 @@ def check_run_input(inp, quest=False):
         if (not isinstance(s.get("npc"), str) or not isinstance(at, list) or len(at) != 2
                 or not all(whole(c) for c in at) or not whole(s.get("tick", 0))):
             bad("a spawn needs an npc id, an at [x, y] of whole numbers and a whole-number tick")
+        # since 0.10.0: params, when given, an object; group, when given, text
+        if ("params" in s and not _object_of(_text)(s["params"])) or ("group" in s and not _text(s["group"])):
+            bad("a spawn's params is an object of text and its group text")
     sample = inp.get("sample_every", 0)
     if not whole(sample) or sample < 0:
         bad("sample_every must be a whole number, 0 or more")
@@ -409,7 +471,7 @@ class Player:
         self.track = sorted(({"tick": k["tick"], "x": on_map(k["x"]), "y": on_map(k["y"])}
                              for k in d.get("track", [{"tick": 0, "x": 0, "y": 0}])), key=lambda k: k["tick"])
         self.alive = True
-        self.present = d.get("present", True)
+        self.present = True  # leave and enter change it
 
     def pos(self, t):
         tr = self.track
@@ -455,6 +517,9 @@ class World:
         self.world_flags = set(inp.get("world", []))
         self.scripts = dict(inp.get("scripts", {}))
         self.players = {p["pid"]: Player(p) for p in inp.get("players", [])}
+        # since 0.10.0: a spawn names an NPC of the pack
+        if any(s["npc"] not in pack.npc_data for s in inp.get("spawns", [])):
+            raise ValueError("a spawn names an NPC the pack does not have")
         self.npcs = []
         self.events = []
         self.t = 0
@@ -934,6 +999,9 @@ def respawns(w):
 
 def script_entry(w, s):
     do = s["do"]
+    # since 0.10.0: an entry whose do lists npc, naming an index the run has not made yet, does nothing
+    if "npc" in SCRIPT_NEEDS.get(do, ()) and s["npc"] >= len(w.npcs):
+        return
     if do == "hit":
         n = w.npcs[s["npc"]]
         # negative damage is refused; more than the most one hit may do is clamped

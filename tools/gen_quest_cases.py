@@ -350,6 +350,16 @@ goals = [ { id = "back", on = "enter", region = "ell" } ]
 '''
 
 
+HUNT = '''format = 1
+id = "hunt"
+name = "The Hunt"
+start = { on = "kill" }
+[[stage]]
+id = "one"
+goals = [ { id = "wait", on = "elapsed", seconds = 60 } ]
+'''
+
+
 def build_quests(case, run_case, dock_files, bad_run_case):
     """case(file, id, description, section, input, codes) and run_case(file, id, description, section, input,
     check) add one case each."""
@@ -567,6 +577,60 @@ def build_quests(case, run_case, dock_files, bad_run_case):
              lambda o: o == absent)
     bad_run_case(R, "input-ticks-missing", "an input without ticks is refused (since 0.9.0).", "errors",
                  {k: v for k, v in corner.items() if k != "ticks"})
+    # 0.10.0: one player per pid, pids that name players, the ticks bound, and a form for every member
+    for cid, what, change in (
+            ("input-players-duplicate-pid", "two players with one pid",
+             {"players": [bad_player, bad_player | {"name": "Twin"}]}),
+            ("input-script-pid-unknown", "a script entry whose pid names no player",
+             {"script": [{"tick": 5, "ev": "death", "pid": 9}]}),
+            ("input-ticks-above-bound", "ticks above 8,640,000, one day of ticks", {"ticks": 8_640_001}),
+            ("input-world-set-not-a-boolean", "a world entry whose set is 1",
+             {"script": [{"tick": 5, "ev": "world", "flag": "dusk", "set": 1}]})) + tuple(
+            (f"input-player-{m}-wrong-form", f"a player whose {m} is {v!r}", {"players": [bad_player | {m: v}]})
+            for m, v in (("level", 0), ("xp", -1), ("credits", 2.5), ("looks", "shiny"), ("banners", [1]),
+                         ("wearing", 1))) + tuple(
+            (f"input-script-{e['ev'].replace('_', '-')}-{m}-wrong-form", f"a {e['ev']} entry whose {m} is {e[m]!r}",
+             {"script": [e]}) for m, e in (
+                ("npc", {"tick": 5, "ev": "kill", "pid": 1, "npc": 1.5}),
+                ("node", {"tick": 5, "ev": "talk", "pid": 1, "npc": "warden", "node": 1}),
+                ("option", {"tick": 5, "ev": "choice", "pid": 1, "npc": "warden", "node": "hi", "option": -1}),
+                ("quest", {"tick": 5, "ev": "start_quest", "pid": 1, "quest": 1}),
+                ("kind", {"tick": 5, "ev": "prize", "pid": 1, "kind": 1}),
+                ("ship", {"tick": 5, "ev": "ship_change", "pid": 1, "ship": 9}),
+                ("ball", {"tick": 5, "ev": "ball_carry", "pid": 1, "ball": "0"}),
+                ("flag", {"tick": 5, "ev": "flag_pickup", "pid": 1, "flag": "red"}),
+                ("at", {"tick": 5, "ev": "npc_arrive", "npc": 0, "at": 1}),
+                ("hp", {"tick": 5, "ev": "npc_hp", "npc": 0, "hp": "half"}),
+                ("phase", {"tick": 5, "ev": "npc_phase", "npc": 0, "phase": 1}),
+                ("state", {"tick": 5, "ev": "npc_state", "npc": 0, "state": 1}),
+                ("x", {"tick": 5, "ev": "npc_move", "npc": 0, "x": 1.5, "y": 0}),
+                ("name", {"tick": 5, "ev": "signal", "name": 1}))):
+        bad_run_case(R, cid, f"{what} is refused (since 0.10.0).", "errors", corner | change)
+    bad_run_case(R, "input-script-npc-hp-hp-above-one", "an npc_hp entry whose hp is 1.5, above the whole of the "
+                 "NPC's health, is refused (since 0.10.0).", "errors",
+                 corner | {"script": [{"tick": 5, "ev": "npc_hp", "npc": 0, "hp": 1.5}]})
+    # the same members, each of the right form, run
+    assert "error" not in run_quest(corner | {"players": [bad_player | {
+        "level": 2, "xp": 0, "credits": 5, "looks": ["shiny"], "banners": [], "wearing": "still"}], "script": [
+        {"tick": 5, "ev": "kill", "pid": 1, "npc": "warden"}, {"tick": 5, "ev": "ship_change", "pid": 1, "ship": 8},
+        {"tick": 5, "ev": "npc_hp", "npc": 0, "hp": 0.5}, {"tick": 5, "ev": "flag_pickup", "pid": 1, "flag": 0}]})
+    # 0.10.0: an entry naming an NPC index the run has not made does nothing, though a rule with no npc
+    # filter would take it; the same kill naming an NPC by its id starts the quest
+    hunt = {"files": quest_only(HUNT, path="server/quests/hunt.quest.toml"), "ticks": 20,
+            "players": [track(1, [(0, 900, 1100)])]}
+    assert evs(run_quest(hunt | {"script": [{"tick": 5, "ev": "kill", "pid": 1, "npc": "drone"}]}), "start")
+    run_case(R, "input-script-npc-never-made", "A kill naming an NPC index the run has not made does nothing, "
+             "though the quest starts on any kill: the run is as without it (since 0.10.0).", "running-quests",
+             hunt | {"script": [{"tick": 5, "ev": "kill", "pid": 1, "npc": 7}]},
+             lambda o, a=run_quest(hunt | {"script": []}): o == a)
+    # an entry whose ev does not list npc runs whatever its npc; a kill naming an id the pack does not have
+    # matches a trigger with no npc filter
+    ghost = [{"tick": 5, "ev": "kill", "pid": 1, "npc": "ghost"}, {"tick": 8, "ev": "leave_arena", "pid": 1}]
+    run_case(R, "input-script-npc-not-listed", "A kill naming an NPC id the pack does not have starts a quest "
+             "that starts on any kill; a leave_arena with an npc member its ev does not list drops the player as "
+             "one without it (since 0.10.0).", "running-quests",
+             hunt | {"script": [ghost[0], ghost[1] | {"npc": 7}]},
+             lambda o, a=run_quest(hunt | {"script": ghost}): o == a and evs(o, "start") and evs(o, "leave", why="left"))
     dance = {"files": QUEST_FILES, "clock": 0}
     run_case(R, "dance-with-the-warden", "Vesper enters its Lantern phase: every pilot present is enrolled; one is "
              "hit and fails silently, the other reaches the Frenzy phase untouched and earns the title.",

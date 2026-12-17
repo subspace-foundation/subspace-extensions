@@ -9,7 +9,7 @@ as in run_npc, and all arithmetic is whole numbers.
 from npc_check import COND_MAX_DEPTH, CondError
 from npc_check import PACK_ID_RE, OPS, TOK_RE, check_pack
 import npc_run
-from npc_run import PPM, Places, Player, Rng, check_run_input, num, ppm
+from npc_run import PPM, QUEST_SCRIPT_NEEDS, Places, Player, Rng, check_run_input, num, ppm
 from quest_check import SIZE_RE
 
 DAY = 8640000  # ticks
@@ -304,6 +304,9 @@ class World:
     def script_entry(self, s):
         do = s["ev"]
         p = self.players.get(s.get("pid"))
+        # since 0.10.0: an entry whose ev lists npc, naming an index the run has not made yet, does nothing
+        if "npc" in QUEST_SCRIPT_NEEDS.get(do, ()) and isinstance(s["npc"], int) and s["npc"] >= len(self.npcs):
+            return []
         if do == "death" and p:
             p.alive = False
         elif do == "respawn" and p:
@@ -324,7 +327,7 @@ class World:
             i = s["npc"]
             if isinstance(i, int) and 0 <= i < len(self.npcs):
                 old = self.npcs[i]["hp"]
-                self.npcs[i]["hp"] = num(str(s["hp"]))
+                self.npcs[i]["hp"] = ppm(s["hp"])  # to the nearest millionth, halves away from zero (since 0.10.0)
                 return [dict(s, on="npc_hp", old=old, new=self.npcs[i]["hp"])]
             return []
         elif do == "npc_move":

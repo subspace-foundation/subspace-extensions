@@ -21,7 +21,7 @@ from gen_quest_cases import build_quests  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
 OUT = REPO / "conformance" / "vectors" / "npc"
-SPEC_VERSION = "0.9.0"
+SPEC_VERSION = "0.10.0"
 
 # ---------------------------------------------------------------- example packs
 
@@ -905,6 +905,16 @@ def build():
             ("banner-pack-key-not-text", "A banner pack key given as a number is reported (since 0.9.0).",
              {"banner_packs": {"example.dock": ["anchor", 2]}}, ["wrong_type"])):
         neg(E, cid, description, "operations", {"files": {MINI_PATH: MINI}} | change, codes)
+    # 0.10.0 (a vector for 0.9.0's order): every input group at once, in the order of the check's input
+    mixed = {"files": {MINI_PATH: MINI, "server/places.toml": 5}, "settings": [{"key": "Difficulty", "type": "int"},
+             7], "regions": 5, "reserved_ships": [3, "2"], "npc_emit_budget": None,
+             "banner_packs": {"example.dock": ["anchor", 2]}}
+    neg(E, "input-groups-in-order", "Problems in every input group are reported in one order: the settings' form, "
+        "any setting_clash, then regions, files, reserved_ships, npc_emit_budget and banner_packs, and the pack's "
+        "files after (since 0.9.0).", "operations", mixed, ["wrong_type", "setting_clash"] + ["wrong_type"] * 5)
+    assert [(p["file"], p["where"]) for p in check_npc_pack(mixed)["problems"]] == [
+        (None, "settings[1]"), (None, "settings"), (None, "regions"), ("server/places.toml", None),
+        (None, "reserved_ships[1]"), (None, "npc_emit_budget"), (None, "banner_packs.example.dock[1]")]
     neg(E, "settings-bad-min-not-declared", "A settings entry whose min is not a number is reported and "
         "declares nothing (since 0.9.0): a reference to its key is to an unknown setting.", "operations",
         one(mini(replace={"hp = 500": 'hp = { setting = "DroneHp", default = 500 }'}),
@@ -1759,6 +1769,57 @@ def build_run():
                  "operations", rbase | {"script": [entry | {member: None}]}, lambda o, a=absent: o == a)
     bomb = run_npc(rbase | {"script": [{"tick": 5, "do": "hit", "pid": 1, "npc": 0, "damage": 40, "weapon": "bomb"}]})
     assert [e["amount"] for e in evs(bomb, "hit")] == [40], bomb
+    # 0.10.0: references, one player per pid, the ticks bound, and a form for every member the input lists
+    for cid, what, change in (
+            ("input-spawn-npc-unknown", "a spawn of an NPC the pack does not have",
+             {"spawns": [s1 | {"npc": "ghost"}]}),
+            ("input-script-pid-unknown", "a script entry whose pid names no player",
+             {"script": [{"tick": 5, "do": "leave", "pid": 2}]}),
+            ("input-players-duplicate-pid", "two players with one pid", {"players": [p1, p1 | {"name": "Twin"}]}),
+            ("input-ticks-above-bound", "ticks above 8,640,000, one day of ticks", {"ticks": 8_640_001}),
+            ("input-zone-limit-fractional", "a zone limit that is not a whole number", {"zone": {"MaxPerArena": 2.5}}),
+            ("input-spawn-params-not-an-object", "a spawn whose params is a list", {"spawns": [s1 | {"params": []}]}),
+            ("input-spawn-param-not-text", "a spawn whose param is a number", {"spawns": [s1 | {"params": {"at": 5}}]}),
+            ("input-spawn-group-not-text", "a spawn whose group is a number", {"spawns": [s1 | {"group": 1}]})) + tuple(
+            (f"input-player-{m.replace('_', '-')}-wrong-form", f"a player whose {m} is {v!r}",
+             {"players": [p1 | {m: v}]}) for m, v in (
+                ("name", 5), ("level", 0), ("ship", 9), ("freq", 1.5), ("flags", "won"), ("items", {"gem": "1"}),
+                ("standing", {"example.pack/rift": 1.5}), ("titles", [1]), ("quests", {"first-light": 1}))) + tuple(
+            (f"input-script-{e['do']}-{m}-wrong-form", f"a {e['do']} entry whose {m} is {e[m]!r}", {"script": [e]})
+            for m, e in (
+                ("part", {"tick": 5, "do": "hit", "pid": 1, "npc": 0, "damage": 40, "part": 1}),
+                ("weapon", {"tick": 5, "do": "hit", "pid": 1, "npc": 0, "damage": 40, "weapon": 1}),
+                ("damage", {"tick": 5, "do": "hit", "pid": 1, "npc": 0, "damage": 40.5}),
+                ("amount", {"tick": 5, "do": "heal", "npc": 0, "amount": "40"}),
+                ("name", {"tick": 5, "do": "signal", "name": 1}),
+                ("node", {"tick": 5, "do": "close", "pid": 1, "npc": 0, "node": -1}),
+                ("option", {"tick": 5, "do": "pick", "pid": 1, "npc": 0, "node": 0, "option": "0"}))):
+        bad_run_case(N, cid, f"{what} is refused (since 0.10.0).", "errors", base | change)
+    # the members above, each of the right form, run
+    assert "error" not in run_npc(base | {"players": [p1 | {
+        "name": "Ace", "level": 3, "ship": 8, "freq": -1, "flags": ["won"], "items": {"gem": 1},
+        "standing": {"example.pack/rift": -5}, "titles": ["Champ"], "quests": {"first-light": "active"}}],
+        "spawns": [s1 | {"params": {}, "group": "g"}]})
+    # 0.10.0: an entry naming an NPC index the run never made does nothing: the run is as without it
+    absent = run_npc(rbase | {"script": []})
+    run_case(N, "input-script-npc-never-made", "A hit on an NPC index the run never made does nothing: the run is "
+             "as without it (since 0.10.0).", "operations",
+             rbase | {"script": [{"tick": 5, "do": "hit", "pid": 1, "npc": 3, "damage": 40}]},
+             lambda o, a=absent: o == a)
+    # 0.10.0: the script runs before the spawns in a tick, so a hit at the spawn's own tick finds no NPC yet;
+    # an entry whose do does not list npc runs whatever its npc
+    run_case(N, "input-script-npc-not-yet-made", "A hit at the tick an NPC spawns comes before the spawn, so it "
+             "names an NPC the run has not made yet and does nothing (since 0.10.0).", "operations",
+             rbase | {"script": [{"tick": 0, "do": "hit", "pid": 1, "npc": 0, "damage": 40}]},
+             lambda o, a=run_npc(rbase | {"script": []}): o == a)
+    run_case(N, "input-script-npc-not-listed", "A death entry with an npc member its do does not list kills the "
+             "player as one without it (since 0.10.0).", "operations",
+             rbase | {"script": [{"tick": 5, "do": "death", "pid": 1, "npc": 9}]},
+             lambda o, a=run_npc(rbase | {"script": [{"tick": 5, "do": "death", "pid": 1}]}): o == a)
+    # 0.10.0: values, zone and banner_packs given as null are as if absent
+    for m in ("values", "zone", "banner_packs"):
+        run_case(N, f"input-{m.replace('_', '-')}-null", f"{m} given as null runs as without it (since 0.9.0).",
+                 "operations", base | {m: None}, lambda o, a=run_npc(base): o == a)
     bad_run_case(N, "settings-min-not-a-number", "A setting whose min is not a number, with an arena value for "
                  "it and a reference to it, is refused: the pack does not check valid (since 0.9.0).", "errors",
                  {"files": {MINI_PATH: mini(replace={"hp = 500": 'hp = { setting = "DroneHp", default = 500 }'})},
