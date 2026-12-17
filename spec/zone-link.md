@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.22.0
+version: 0.23.0
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link]
 errors: [malformed, oversize, unknown_type]
@@ -404,7 +404,7 @@ applies:
 9. For feature ops: `blocked`, when the op changes features and the zone
    is [blocked](#rollback) after a failed rollback; then the state the op
    needs: `not_installed`, `already_installed`, `not_newer`, `not_placed`,
-   `in_use` (each op says which). For arena ops: the state the op needs:
+   `in_use`, since 0.23.0 `no_such_pack` (each op says which). For arena ops: the state the op needs:
    `name_refused`, `name_taken`, `limit_reached`, `wrong_state`,
    `unknown_player`, `occupied` (each op says which, in its order). For owner
    writes: as [Carrying out a write](#carrying-out-a-write) says; for owner
@@ -440,7 +440,7 @@ read, features`).
 The player of a binding may use a feature op when their **global** group has
 `zonelink_features`. A zone SHOULD give it only to sysops, and MUST NOT give
 it to any group by default except the sysop group. The read-only feature ops,
-`list_features` and `feature_log`, are also allowed when the player's
+`list_features`, `feature_log` and since 0.23.0 `list_zone_packs`, are also allowed when the player's
 **global** group has `zonelink_zone`. A group's capabilities in one arena
 (`zonelink_arena`, and `zonelink_zone` or `zonelink_features` given in an
 arena, included) never allow a feature op: a feature puts code on the zone's
@@ -623,7 +623,10 @@ missing.
 
 Since 0.2.0. Seven operations work on features. `install_feature`,
 `update_feature`, `configure_feature` (without `preview`) and
-`remove_feature` **change features**; the others change nothing.
+`remove_feature` **change features**; the others change nothing. Since
+0.23.0 two more, in the same scope, work on the [zone's own
+packs](#zone-packs), and `configure_zone_pack` (without `preview`) changes
+features too.
 
 The zone does every step itself: the site names a bundle and its hash, and
 the zone fetches it, checks it and applies it. The site never writes a file
@@ -1097,6 +1100,94 @@ zone's log and its load errors, oldest first, each `{"arena", "level",
 Since 0.9.0 they include the lines the zone writes for the feature itself,
 such as the [update fallback](#update_feature) of a pack choice. A feature
 without a module has only those.
+
+### Zone packs
+
+Since 0.23.0. The packs on the zone's [own pack list](#one-pack-per-id),
+the ones its configuration offers to every player (in `oss-server`, global
+`[Packs]`), are not features, so the feature ops never set their
+[look](pack-format.md#look). Two ops in scope `features` do:
+`list_zone_packs` reports those packs and their look, and
+`configure_zone_pack` sets their look values for the zone or one arena.
+[Who may change features](#who-may-change-features) applies to them as to
+the feature ops, with one difference: a player whose global group does not
+allow them is `forbidden`, never `owner_route_removed`, because no owner
+route exists for zone packs.
+
+**Owners.** This version defines no way for an arena's owner to set a zone
+pack's look. The owner feature ops and the owner writes never set one:
+`set_arena_settings` ignores section `Packs`, and players cannot write
+`look.` keys ([zone keys](pack-settings.md#zone-keys)). Whether owners may,
+and how a zone would say which packs and settings, is not defined yet.
+
+A zone pack's **look values** are kept as a feature's look settings are,
+and written the same way:
+
+- A value is a setting's [text form](pack-format.md#look-values), named
+  `look.<key>` (`look.credits`), and kept as it was given. Its key matches a
+  look setting without regard to case.
+- For each arena that exists, and each look setting of the pack that the
+  zone's value or the arena's own sets (the arena's on top), the zone writes
+  the key `look.<key>`, the key as the pack spells it, in that arena's store
+  for the pack's `pack_id`, in the form a writer writes ([Look in the
+  store](#look-in-the-store)). It deletes the key when neither sets it.
+- A value that the listed version's pack does not read (the setting is
+  gone, or the value is not valid for it) is not written to the store, and
+  the zone tells its operator. `list_zone_packs` leaves it out, and
+  `configure_zone_pack` removes it from the target it writes. So when the
+  operator lists another version of a pack, its values carry over where the
+  new pack reads them.
+
+#### `list_zone_packs`
+
+No arguments. Read-only, and also allowed when the player's **global**
+group has `zonelink_zone`, as `list_features` is. Result `{"packs": [...]}`,
+the zone's own packs sorted by `pack_id`, each:
+
+| Member | Meaning |
+|---|---|
+| `pack_id`, `version`, `sha256` | The pack the zone serves. |
+| `required` | `true` when the zone's own list has it as Required, `false` for Optional. |
+| `settings` | `{target: {key: text}}`: `"zone"` and arena names, each with the look values set there that the pack reads, sorted, as they were given. A target with none is left out. |
+| `look` | Only when the pack declares one: its [look](#look-settings), `{"settings", "variants"}`, as pack-format's `load_look` gives them. |
+
+The packs the zone lists for installed features are not zone packs, and
+neither are the packs owner arenas list: `list_features` and
+[`arena_content`](#arena_content) report those.
+
+#### `configure_zone_pack`
+
+Arguments: `pack_id`, a pack id as in [pack-format](pack-format.md);
+`target`, `"zone"` or an arena name; `settings`, as for the [feature
+ops](#arguments); and `preview`. The pack MUST be on the zone's own pack
+list (`no_such_pack`). Without `preview` it **changes features**: it is
+refused with `busy` or `blocked` as they are, and goes in the [audit
+log](#audit-log) with `id` the pack id, `from` and `to` its version and
+`sha256` its archive's.
+
+The new values are the target's values with `settings` applied, a `null`
+removing the key, and without the values the pack does not read. They are
+checked against the pack's look settings, the problems listed as
+[Settings](#settings) lists them, each with `arena` the target arena, or
+`null` for `"zone"`:
+
+1. each key that does not start with `look.`, or names none of the pack's
+   look settings, in byte order (`unknown`);
+2. each look setting in the order of the pack's `[[setting]]`, whose value
+   pack-format's `read_look_value` reads nothing from (`invalid`).
+
+Any problem is `bad_settings`, at stage `checking`. A pack without a look
+takes no values: every key is `unknown`.
+
+Result `{"changes": [...]}`, each `{"key", "old", "new"}` with text or
+`null`, for every key whose text would change, in byte order of the keys,
+a removed value the pack does not read included. With `preview`, nothing
+changes and nothing is logged. Without it, the zone writes the values and
+the stores in one config transaction, with its [journal](#journal) and
+[rollback](#rollback); the store writes are made and sent as [Pack choices
+in the store](#pack-choices-in-the-store) says. A pack has no module, so
+nothing reloads, and the op sends no `progress`. The result then also has
+`"pack"`, the new entry as `list_zone_packs` shows it.
 
 ## Arena ownership
 
@@ -2745,6 +2836,7 @@ Errors in `res` and the handshake, carried in [error objects](#error-objects):
 | `unknown_code` | No such code. |
 | `expired_code` | The code was used or has expired. |
 | `not_installed` | No such feature is installed. Since 0.2.0. |
+| `no_such_pack` | The pack is not on the zone's own pack list. Since 0.23.0. |
 | `already_installed` | The feature is already installed; use `update_feature`. |
 | `not_newer` | The update's version is not newer than the installed one. |
 | `not_placed` | The feature does not run in that arena, or `"zone"` for a feature with scope `"arena"`. |
@@ -2840,9 +2932,10 @@ The vectors drive seven pure functions, so a harness needs no network.
   - `in_flight`: requests already in progress (0 when absent);
   - `request`: a `req` frame.
 
-  Result: the `res` frame. `ops` in `zone_info` is the forty-three ops of
+  Result: the `res` frame. `ops` in `zone_info` is the forty-five ops of
   this page other than the [bot ops](#bots), in the order of their
-  headings, followed by `list_bots` and `set_bots` when the input has
+  headings (since 0.23.0 `list_zone_packs` and `configure_zone_pack` after
+  `feature_log`), followed by `list_bots` and `set_bots` when the input has
   `bots` (below). After `transfer_arena` come `adopt_arena` (since 0.20.0),
   `create_arena`, `set_arena_limit` and `list_arena_limits` (since 0.21.0),
   then `add_arena_comod` and `remove_arena_comod` (since 0.10.0).
@@ -2897,7 +2990,15 @@ The vectors drive seven pure functions, so a harness needs no network.
   0.17.0 it may also have `zone_packs`, the zone's [own pack
   list](#one-pack-per-id): `{"required": [...], "optional": [...]}`, each
   entry `"<pack_id> <version>"` (both `[]` when absent). The zone serves
-  those packs; they are not features.
+  those packs; they are not features. Since 0.23.0 it may also have
+  `zone_pack_files`, `"<pack_id> <version>"` → `{"archive_file"}`, the
+  archive of each pack on `zone_packs` (a [zone pack op](#zone-packs) case
+  gives one for every entry), and `zone_pack_settings`, `{pack_id: {target:
+  {key: text}}}`, the look values the zone keeps for its packs (default
+  `{}`). Before the op, the stores also hold the `look.` keys those values
+  give. A zone pack op case's `after` also has `zone_packs`, what
+  `list_zone_packs` would answer afterwards, and `stores` whenever a zone
+  pack has a `look.` key before or after the op.
 
   For an [arena op](#arena-ownership), and for `zone_info` when `scopes`
   include `arenas`, the input also has:
@@ -3154,6 +3255,20 @@ it can check for itself.
   configuration, or denies those keys too.
 
 ## Changes
+
+- **0.23.0** — [Zone packs](#zone-packs): the look of the packs on the
+  zone's own pack list, which are not features. `list_zone_packs` reports
+  them, each with its `look` and the values set zone-wide and per arena;
+  `configure_zone_pack` lets staff with `zonelink_features` set those values
+  for the zone or one arena, with `preview`, checked as a feature's look
+  settings are (`bad_settings`: `unknown`, `invalid`) and written to each
+  arena's store in the writer's form, in a config transaction with journal,
+  rollback and audit log. A value the listed version's pack does not read is
+  not written and is not reported. New error `no_such_pack`. Owner access to
+  a zone pack's look is not defined in this version. `zone_info`'s `ops`
+  gains the two ops after `feature_log`; the harness takes
+  `zone_pack_files` and `zone_pack_settings`, and `after` has `zone_packs`.
+  Vectors in `zone-packs.json`.
 
 - **0.22.0** — [`adopt_arena`](#adopt_arena) adds `adopted: true` to its
   [`transferred` event](#log-and-events) to distinguish it from a transfer.
