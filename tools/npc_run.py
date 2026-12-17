@@ -107,6 +107,8 @@ class Rng:
 def tile_region(r):
     """A map region in the tile form: a union of tile rectangles, kept as the
     rectangles and the inclusive pixel box around their tiles."""
+    if set(r) != {"tiles"}:
+        raise ValueError("a region in the tile form has no members but tiles")
     rects = r["tiles"]
     if not isinstance(rects, list) or not 1 <= len(rects) <= MAX_TILE_RECTS:
         raise ValueError(f"a region's tiles must list 1 to {MAX_TILE_RECTS} rectangles")

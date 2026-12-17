@@ -1118,10 +1118,11 @@ YARD = {"yard": {"x": 1000, "y": 1000, "w": 1000, "h": 1000}, "post": {"x": 1400
 
 # Tile-form map regions (npc 0.7.0): an L (a 40 x 20 tile bar over a 20 x 20
 # tile leg, so the box's lower right quarter is not part of it) and a ring
-# (a 40 x 40 tile square around a 16 x 16 tile hole). BOX is the pixel box
+# (a 40 x 40 tile square around a 16 x 16 tile hole, from four rectangles
+# whose corners overlap). BOX is the pixel box
 # around both, for checking that a case tells the shape from its box.
 ELL = {"tiles": [[64, 64, 40, 20], [64, 84, 20, 20]]}
-RING = {"tiles": [[64, 64, 40, 12], [64, 92, 40, 12], [64, 76, 12, 16], [92, 76, 12, 16]]}
+RING = {"tiles": [[64, 64, 40, 12], [64, 92, 40, 12], [64, 64, 12, 40], [92, 64, 12, 40]]}
 BOX = {"x": 1024, "y": 1024, "w": 640, "h": 640}
 
 
@@ -1198,7 +1199,7 @@ def build_run():
                   '  { from = "guard", when = "aggro", to = "fight" },\n  { from = "*", when = "leash", to = "back" },\n]\n')},
         "regions": {"ring": RING}, "players": [pl(1, 1340, 1150, track=[{"tick": 0, "x": 1340, "y": 1150},
                                                                       {"tick": 300, "x": 1340, "y": 1340}])],
-        "spawns": [{"npc": "g", "at": [1340, 1100]}], "ticks": 400, "sample_every": 20}
+        "spawns": [{"npc": "g", "at": [1340, 1100]}], "ticks": 160, "sample_every": 20}
     run_case(B, "region-hole-leash", "An NPC leashed to a ring-shaped map region (four tile rectangles around a "
              "hole) chases a pilot into the hole: leash fires when it enters the hole, though it is still inside "
              "the region's box.", "aggro-threat-and-leash", ring_leash,

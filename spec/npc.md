@@ -1145,8 +1145,9 @@ and `loot:<i>`, where `<i>` is the NPC's index and `<s>` the spawner's.
 An area's **bounding box** is inclusive, from `(x0, y0)` to `(x1, y1)`:
 for a circle `x ± r` and `y ± r`, so it is `2r + 1` wide; for a rect `x` to
 `x + w − 1` and `y` to `y + h − 1`; for a map region the box around its
-tiles, `x0 = 16 × tx_min`, `x1 = 16 × (tx_max + 1) − 1` and the same for
-`y`, where `tx_min` and `tx_max` are its least and greatest tile columns;
+tiles, `x0 = 16 × tx_min` and `x1 = 16 × (tx_max + 1) − 1`, where `tx_min`
+and `tx_max` are its least and greatest tile columns, and `y0` and `y1`
+likewise from its least and greatest tile rows;
 for a polygon the least and greatest of its vertices' coordinates. Its
 width `w` is `x1 − x0 + 1` and its height `h` is `y1 − y0 + 1`. An area's
 **centre** is a circle's `(x, y)`, a rect's `(x + w ÷ 2, y + h ÷ 2)`, a map
@@ -1863,6 +1864,9 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
       inside when `x ≤ px < x + w` and `y ≤ py < y + h`, with the bounding
       box and centre of a rect. It is kept so that inputs written before
       0.7.0 run as they did.
+
+    Any other value, such as a tile form with another member or a
+    rectangle outside those limits, is not valid input.
   - `world`: the world flags that are set.
   - `scripts`: function name → its answers, as in
     [Script hooks at run time](#script-hooks-at-run-time). Since 0.6.0, an
