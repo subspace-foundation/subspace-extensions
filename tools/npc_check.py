@@ -1693,7 +1693,9 @@ def input_problem(code, where, **kw):
 
 def check_settings(settings):
     """Since 0.9.0: the problems with the input's settings, and the entries
-    that are well formed (an object with text key and type), in order."""
+    that are well formed (an object with text key and type, and min and max
+    numbers when given), in order. Every entry's form comes before any
+    setting_clash, and within an entry key, type, min, max, each reported."""
     if not isinstance(settings, list):
         return [input_problem("wrong_type", "settings", t="a list")], []
     problems, good = [], []
@@ -1709,6 +1711,10 @@ def check_settings(settings):
                 ok = False
             elif not isinstance(s[m], str):
                 problems.append(input_problem("wrong_type", f"{w}.{m}", t="text"))
+                ok = False
+        for m in ("min", "max"):
+            if m in s and not is_num(s[m]):
+                problems.append(input_problem("wrong_type", f"{w}.{m}", t="a number"))
                 ok = False
         if ok:
             good.append(s)

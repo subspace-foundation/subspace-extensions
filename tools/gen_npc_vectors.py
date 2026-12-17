@@ -877,7 +877,15 @@ def build():
             ("settings-entry-missing-members", "A settings entry without key and type is reported, each member "
              "in turn (since 0.9.0).", [{"default": 1}], ["missing_field", "missing_field"]),
             ("settings-key-not-text", "A settings entry whose key is not text is reported (since 0.9.0).",
-             [{"key": 7, "type": "int"}], ["wrong_type"])):
+             [{"key": 7, "type": "int"}], ["wrong_type"]),
+            ("settings-null", "settings given as null is not a list, and is reported (since 0.9.0).", None,
+             ["wrong_type"]),
+            ("settings-min-max-not-numbers", "A settings entry whose min and max are not numbers is reported, "
+             "min then max (since 0.9.0).", [{"key": "Waves", "type": "int", "min": "1", "max": None}],
+             ["wrong_type", "wrong_type"]),
+            ("settings-form-before-clash", "Every entry's form is checked before any setting_clash: the clash "
+             "in the first entry is reported after the second entry's wrong_type (since 0.9.0).",
+             [{"key": "Difficulty", "type": "int"}, 5], ["wrong_type", "setting_clash"])):
         neg(E, cid, description, "operations", {"files": {MINI_PATH: MINI}, "settings": settings}, codes)
     neg(E, "settings-bad-entry-not-declared", "A settings entry without a type is reported and declares "
         "nothing (since 0.9.0): a reference to its key is to an unknown setting.", "operations",

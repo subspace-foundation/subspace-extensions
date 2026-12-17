@@ -1624,9 +1624,11 @@ arena leaves the attempt; a quest with nobody left fails.
 
 The pack is checked in this order:
 
-1. The input's `settings`, in order: since 0.9.0 each entry's form
-   (`wrong_type`, `missing_field`), then `setting_clash`; then, since
-   0.9.0, the input's `regions`, for `wrong_type`.
+1. The input's `settings`. Since 0.9.0, first each entry in order for its
+   form (`wrong_type`, `missing_field`): its `key`, `type`, `min` and
+   `max` in that order, each reported. Then each well-formed entry in
+   order for `setting_clash`. Then, since 0.9.0, the input's `regions`,
+   for `wrong_type`.
 2. `server/places.toml`.
 3. `server/rewards.toml`.
 4. The loot tables, in byte order of path.
@@ -1824,12 +1826,14 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
   - `files`: path → text, for the pack's files under `server/`.
   - `settings`: the pack's own settings, as the module manifest declares
     them, each `{ "key", "type", ... }` with the manifest's other members;
-    only `key` and `type` are read. Default `[]`. Since 0.9.0 the check
-    reports, with `file` `null`, a `settings` that is not a list
-    (`wrong_type`, `where` `settings`), an entry that is not an object
-    (`wrong_type`, `settings[i]`), and an entry without `key` or `type`
-    (`missing_field`) or with one that is not text (`wrong_type`), at
-    `settings[i].key` or `settings[i].type`. Such an entry declares no
+    only `key`, `type`, `min` and `max` are read. Default `[]`. Since
+    0.9.0 the check reports, with `file` `null`, a `settings` that is not
+    a list, `null` included (`wrong_type`, `where` `settings`); an entry
+    that is not an object (`wrong_type`, `settings[i]`); an entry without
+    `key` or `type` (`missing_field`) or with one that is not text
+    (`wrong_type`), at `settings[i].key` or `settings[i].type`; and a
+    `min` or `max` that is given and is not a number (`wrong_type`, at
+    `settings[i].min` or `settings[i].max`). Such an entry declares no
     setting.
   - `regions`: the names of the arena map's regions, or `null` (the
     default) when the check has no map. Since 0.7.0 it may also be the
@@ -2060,8 +2064,9 @@ server's Lua sandbox, under its budgets.
   name. It reports a `regions` that is neither a list nor an object as
   `wrong_type`, where before a number or a boolean crashed it and text
   matched names by substring; and a `settings` that is not a list, or an
-  entry that is not an object or lacks a text `key` or `type`, as
-  `wrong_type` or `missing_field`, where before it crashed. No earlier
+  entry that is not an object, lacks a text `key` or `type`, or has a
+  `min` or `max` that is not a number, as `wrong_type` or `missing_field`,
+  where before the check or a run crashed. No earlier
   vector changes. New vectors in `run-numbers`: each pixel-form refusal, a
   region and a `regions` that are not objects, the whole map as one pixel
   rectangle, and a null region hidden by a pack place; in `run-quests`,
