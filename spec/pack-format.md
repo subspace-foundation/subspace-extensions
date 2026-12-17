@@ -1,7 +1,7 @@
 ---
 id: pack-format
 title: Pack format, zone declaration, download and cache
-version: 0.5.0
+version: 0.6.0
 status: draft
 ops: [validate_manifest, validate_archive, content_hash, parse_packs_setting, personal_packs, load_layouts, load_look, read_look_value]
 errors: []
@@ -84,7 +84,7 @@ not bytes.
 
 | Field | Required | Type | Rule |
 |---|---|---|---|
-| `pack_id` | yes | text | 1–64 of `a`–`z`, `0`–`9`, `.`, `_`, `-`. Unique per pack. |
+| `pack_id` | yes | text | 1–64 of `a`–`z`, `0`–`9`, `.`, `_`, `-`. Must not start with `.`. Unique per pack. |
 | `version` | yes | text | `major.minor.patch`, decimal, no leading zeros, each part ≤ 65535. |
 | `api_version` | yes | integer | 1–255: the script API major the pack is written for. |
 | `name` | yes | text | 1–64 characters, shown to players. |
@@ -459,7 +459,7 @@ beside them.
 | `toml_syntax` | manifest.toml is not valid TOML. |
 | `missing_field` | manifest.toml is missing the required field "{f}". |
 | `wrong_type` | {f} must be {t}. |
-| `invalid_pack_id` | {f} "{v}" is not a valid pack id: use lowercase letters, digits, ".", "_" or "-" (at most 64). |
+| `invalid_pack_id` | {f} "{v}" is not a valid pack id: use lowercase letters, digits, ".", "_" or "-" (at most 64). The id must not start with ".". |
 | `invalid_version` | {f} "{v}" is not a version like "1.0.0" (each part at most 65535). |
 | `out_of_range` | {f} must be a whole number from {lo} to {hi}. |
 | `bad_length` | {f} must be {lo} to {hi} characters long. |
@@ -891,6 +891,9 @@ result that says it is invalid. So this page defines no error codes.
   them.
 
 ## Changes
+
+- **0.6.0** — Rejects a leading `.` in `pack_id` (`invalid_pack_id`),
+  including `.` and `..`, so ids can be used as path components.
 
 - **0.5.0** — Adds the optional `[[variant]]` and `[[setting]]` manifest
   tables and a pack's [look](#look): variants of its art, sound and fonts,
