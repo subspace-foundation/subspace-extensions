@@ -21,7 +21,7 @@ from gen_quest_cases import build_quests  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
 OUT = REPO / "conformance" / "vectors" / "npc"
-SPEC_VERSION = "0.5.0"
+SPEC_VERSION = "0.6.0"
 
 # ---------------------------------------------------------------- example packs
 
@@ -1497,6 +1497,122 @@ def build_run():
                   "server/places.toml": '[circle]\ndot = { x = 1000, y = 1000, r = 1 }\n'},
         "seed": 1, "spawns": [{"npc": "drift", "at": [1000, 1000]}], "ticks": 12, "sample_every": 1})
 
+    build_host()
+
+
+def build_host():
+    """run-host: what a server's host calls and script failures do, and the clamps on their numbers."""
+    H = "run-host"
+    idle = '[behaviour]\ninitial = "f"\nstates = [ { id = "f", kind = "idle" } ]\n'
+    run_case(H, "spawner-refusal-once", "A spawner at the NPC limit logs spawn_refused once, not at each respawn "
+             "period it tries again; after one of its spawns succeeds, its next refusal is logged again. A direct "
+             "spawn at the limit is logged every time.", "spawners-at-run-time", {
+        "files": {"server/npcs/m.npc.toml": npc("m", idle, hp=100),
+                  "server/spawners.toml": '[[spawner]]\nnpc = "m"\nregion = "yard"\ngroup_size = 1\nmax_alive = 2\n'
+                                          'respawn_s = 1\n'},
+        "regions": YARD, "seed": 2, "zone": {"MaxPerArena": 2}, "players": [pl(1, 1500, 1500)],
+        "spawns": [{"npc": "m", "at": [1200, 1200]}, {"npc": "m", "at": [1300, 1200], "tick": 150},
+                   {"npc": "m", "at": [1400, 1200], "tick": 160}, {"npc": "m", "at": [1500, 1200], "tick": 330}],
+        "script": [{"tick": 250, "do": "hit", "pid": 1, "npc": 0, "damage": 100},
+                   {"tick": 320, "do": "hit", "pid": 1, "npc": 1, "damage": 100}],
+        "ticks": 450},
+        lambda o: [e["tick"] for e in evs(o, "spawn_refused")] == [0, 150, 160, 420])
+    run_case(H, "hit-clamped-and-negative", "A hit with negative damage is refused: no hit event, no threat. A hit "
+             "for more than 1,000,000 deals 1,000,000.", "damage", {
+        "files": {"server/npcs/m.npc.toml": npc("m", idle, hp=1000000)},
+        "players": [pl(1, 1300, 1000)], "spawns": [{"npc": "m", "at": [1000, 1000]}],
+        "script": [{"tick": 5, "do": "hit", "pid": 1, "npc": 0, "damage": -50},
+                   {"tick": 10, "do": "hit", "pid": 1, "npc": 0, "damage": 2000000}], "ticks": 12},
+        lambda o: [(e["tick"], e["amount"], e["kind"]) for e in evs(o, "hit")] == [(10, 1000000, "kill")]
+        and not evs(o, "aggro"))
+    run_case(H, "heal-capped", "A host heal restores health up to full and logs the amount gained: 0 at full, and "
+             "for a negative amount; nothing for a dead NPC.", "damage", {
+        "files": {"server/npcs/m.npc.toml": npc("m", idle, hp=1000)},
+        "players": [pl(1, 1300, 1000)], "spawns": [{"npc": "m", "at": [1000, 1000]}],
+        "script": [{"tick": 2, "do": "hit", "pid": 1, "npc": 0, "damage": 300},
+                   {"tick": 3, "do": "heal", "npc": 0, "amount": 100},
+                   {"tick": 4, "do": "heal", "npc": 0, "amount": 5000},
+                   {"tick": 5, "do": "heal", "npc": 0, "amount": 10},
+                   {"tick": 6, "do": "heal", "npc": 0, "amount": -10},
+                   {"tick": 7, "do": "hit", "pid": 1, "npc": 0, "damage": 1000},
+                   {"tick": 8, "do": "heal", "npc": 0, "amount": 100}], "ticks": 10},
+        lambda o: [e["amount"] for e in evs(o, "heal")] == [100, 200, 0, 0] and not o["npcs"][0]["alive"])
+    walker = ('[behaviour]\ninitial = "walk"\nstates = [ { id = "walk", kind = "patrol", path = [[1000, 1000], '
+              '[1400, 1000]], speed = 400 }, { id = "rest", kind = "idle" } ]\n'
+              'on = [ { from = "walk", when = "attacked", to = "rest" } ]\n')
+    boss = ('[behaviour]\ninitial = "wait"\nstates = [ { id = "wait", kind = "idle" } ]\n'
+            '[encounter]\ntrigger = "command"\nreset_after = 30\n'
+            'announce = { engage = "It wakes.", reset = "It sleeps.", defeat = "It falls." }\n')
+    run_case(H, "reset", "A reset puts an NPC without an encounter back at its home, at full health, in its "
+             "initial state, and logs reset; an encounter NPC resets as on a wipe; a dead NPC is not reset.",
+             "encounters-at-run-time", {
+        "files": {"server/npcs/w.npc.toml": npc("w", walker), "server/npcs/k.npc.toml": npc("k", boss),
+                  "server/npcs/d.npc.toml": npc("d", idle, hp=10)},
+        "regions": YARD, "players": [pl(1, 1500, 1500)],
+        "spawns": [{"npc": "w", "at": [1000, 1000]}, {"npc": "k", "at": [1500, 1500]}, {"npc": "d", "at": [500, 500]}],
+        "script": [{"tick": 50, "do": "hit", "pid": 1, "npc": 0, "damage": 300},
+                   {"tick": 50, "do": "hit", "pid": 1, "npc": 2, "damage": 10},
+                   {"tick": 55, "do": "engage", "npc": 1},
+                   {"tick": 60, "do": "reset", "npc": 0}, {"tick": 60, "do": "reset", "npc": 1},
+                   {"tick": 60, "do": "reset", "npc": 2}], "ticks": 62},
+        lambda o: [(e["npc"], e["x"], e["y"], e["hp"]) for e in evs(o, "reset")] == [(0, 1000, 1000, 1000)]
+        and [e["state"] for e in evs(o, "encounter")] == ["engaged", "resetting", "idle"]
+        and o["npcs"][0]["state"] == "walk")
+    hooks = {"server/scripts/warden.lua": "-- hooks\n"}
+    mover = ('[behaviour]\ninitial = "go"\nstates = [ { id = "go", kind = "script", fn = "edge" } ]\n')
+    run_case(H, "waypoint-off-map", "A script behaviour's point off the map is clamped to it, 0 to 16383.",
+             "script-hooks-at-run-time", {
+        "files": {"server/npcs/g.npc.toml": npc("g", mover, top='hooks = "scripts/warden.lua"')} | hooks,
+        "spawns": [{"npc": "g", "at": [16200, 300]}],
+        "scripts": {"edge": [{"tick": 0, "to": [20000, -500], "speed": 2000}]}, "ticks": 100},
+        lambda o: (o["npcs"][0]["x"], o["npcs"][0]["y"]) == (16383, 0))
+    gun = ('[behaviour]\ninitial = "f"\naggro_radius = 2000\nstates = [ { id = "f", kind = "idle" } ]\n'
+           '[[skill]]\nid = "fan"\ncooldown_ms = 60000\nunfair_ok = true\n'
+           'steps = [ { do = "emit", pattern = "script:petals", shots = 3, every_ms = 100 } ]\n')
+    run_case(H, "script-shot-clamped", "A script pattern's shot offset is clamped to ±4096 pixels and its rotation "
+             "wraps into 0–39; a failed call fires nothing, reports no emit, and logs script_error.",
+             "script-hooks-at-run-time", {
+        "files": {"server/npcs/s.npc.toml": npc("s", gun, top='hooks = "scripts/warden.lua"')} | hooks,
+        "players": [pl(1, 6000, 5000)], "spawns": [{"npc": "s", "at": [5000, 5000]}],
+        "scripts": {"petals": [[{"rot": 45, "dx": 9000, "dy": -5000}, {"rot": -1}], {"error": "failed"},
+                               [{"rot": 40, "dx": -4096}]]}, "ticks": 30},
+        lambda o: [(e["at"], e["rot"]) for e in evs(o, "emit")] == [([[9096, 904], [5000, 5000]], [5, 39]),
+                                                                     ([[904, 5000]], [0])]
+        and [(e["name"], e["error"]) for e in evs(o, "script_error")] == [("petals", "failed")])
+    picky = ('[behaviour]\ninitial = "go"\naggro_radius = 2000\nstates = [ { id = "go", kind = "script", '
+             'fn = "drift" } ]\n'
+             '[[skill]]\nid = "zap"\ncooldown_ms = 60000\nunfair_ok = true\nwhen = "script:angry"\n'
+             'steps = [ { do = "emit", pattern = "aimed" } ]\n')
+    run_case(H, "script-errors", "A script condition that times out is false; a behaviour call that fails leaves "
+             "the NPC where it is for each tick it fails; each logs script_error with the NPC.",
+             "script-hooks-at-run-time", {
+        "files": {"server/npcs/p.npc.toml": npc("p", picky, top='hooks = "scripts/warden.lua"', speed=1000)} | hooks,
+        "players": [pl(1, 3000, 1000)], "spawns": [{"npc": "p", "at": [1000, 1000]}],
+        "scripts": {"angry": {"error": "timeout"},
+                    "drift": [{"tick": 0, "to": [1000, 2000]}, {"tick": 3, "error": "failed"},
+                              {"tick": 6, "to": [1000, 2000]}]}, "ticks": 8},
+        lambda o: not evs(o, "skill") and {e["npc"] for e in evs(o, "script_error")} == {0}
+        and sorted({e["tick"] for e in evs(o, "script_error", name="drift")}) == [3, 4, 5]
+        and evs(o, "script_error", name="angry", error="timeout"))
+    keeper = ('[behaviour]\ninitial = "f"\nstates = [ { id = "f", kind = "idle" } ]\n'
+              '[dialogue]\nstart = "hi"\n[[dialogue.node]]\nid = "hi"\ntext = "Well met."\n'
+              'options = [ { text = "Secret", do = "end", if = "script:trusted", else_text = "Not yet" },\n'
+              '  { text = "Bye", do = "end" } ]\n')
+    run_case(H, "dialogue-script-error", "A dialogue option's script condition that fails is false, and its "
+             "script_error has npc null.", "script-hooks-at-run-time", {
+        "files": {"server/npcs/k.npc.toml": npc("k", keeper, hostile=False, top='hooks = "scripts/warden.lua"')} | hooks,
+        "players": [pl(1, 1050, 1000)], "spawns": [{"npc": "k", "at": [1000, 1000]}],
+        "scripts": {"trusted": {"error": "failed"}},
+        "script": [{"tick": 1, "do": "open", "pid": 1, "npc": 0}], "ticks": 2},
+        lambda o: evs(o, "script_error", npc=None, name="trusted", error="failed")
+        and evs(o, "dialog")[0]["options"][0]["enabled"] is False)
+    run_case(H, "track-clamped", "A player's positions are clamped to the map: a keyframe at x = -300 is at 0, "
+             "inside the aggro radius of an NPC at 100.", "time-and-numbers", {
+        "files": {"server/npcs/a.npc.toml": npc("a", '[behaviour]\ninitial = "f"\naggro_radius = 150\n'
+                                                 'states = [ { id = "f", kind = "idle" } ]\n')},
+        "players": [pl(1, -300, 100)], "spawns": [{"npc": "a", "at": [100, 100]}], "ticks": 5},
+        lambda o: evs(o, "aggro", pid=1))
+
 
 RIFT_MAP = {"rift": {"x": 2000, "y": 2000, "w": 2000, "h": 2000},
             "rift_centre": {"x": 2900, "y": 2900, "w": 200, "h": 200},
@@ -1521,6 +1637,8 @@ DESCRIPTIONS = {
                       "through the ledger, and the cap on stage changes in one tick.",
     "run-quest-parts": "run_quest: triggers, goal modifiers, timers, world flags and lasting results one by one.",
     "run-numbers": "run_npc: exact rounding, the seed's range and inclusive bounds.",
+    "run-host": "run_npc: host calls (reset, heal), script failures, spawner refusals and the clamps on hits, "
+                "positions and script shots.",
     "run-encounters": "run_npc: encounters (engage, wipe, reset, defeat, respawn, late join), spawners and the "
                       "example boss.",
 }
