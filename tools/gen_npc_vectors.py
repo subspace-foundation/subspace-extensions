@@ -21,7 +21,7 @@ from gen_quest_cases import build_quests  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
 OUT = REPO / "conformance" / "vectors" / "npc"
-SPEC_VERSION = "0.7.0"
+SPEC_VERSION = "0.8.0"
 
 # ---------------------------------------------------------------- example packs
 
@@ -911,6 +911,14 @@ def build():
          "place-references", one(mini(replace={'{ id = "idle", kind = "idle" }':
                                                '{ id = "idle", kind = "guard", at = "nowhere" }'}), regions=["yard"]),
          ["unknown_place"])
+    case(W, "regions-object-form", "regions in the object form run_npc takes: its keys are the region names, so a "
+         "reference to one of them is known, and one that is not warns.", "place-references",
+         one(mini(replace={'initial = "idle"': 'initial = "a"',
+                           '{ id = "idle", kind = "idle" }':
+                               '{ id = "a", kind = "guard", at = "yard" }, '
+                               '{ id = "b", kind = "guard", at = "nowhere" }'}),
+             regions={"yard": {"tiles": [[64, 64, 40, 20]]}, "post": {"x": 1400, "y": 1400, "w": 200, "h": 200}}),
+         ["unknown_place"])
     case(W, "unknown-item", "A drop of an item that rewards.toml does not list.", "loot-tables",
          {"files": {"server/rewards.toml": 'items = [ { id = "scrap", name = "Scrap" } ]\n',
                     "server/loot/drone.toml": 'drops = [ { item = "gear" } ]\n'}}, ["unknown_item"])
@@ -1146,6 +1154,15 @@ def run_case(file, cid, description, section, inp, check=None):
         assert check(out), f"{cid}: check failed: {json.dumps(out)[:3000]}"
     FILES.setdefault(file, []).append({"id": cid, "description": description, "section": section,
                                        "op": "run_npc", "input": inp, "expect": {"ok": out}})
+
+
+def bad_run_case(file, cid, description, section, inp):
+    """An input the run refuses: the result is the bad_input error, and the case is negative."""
+    out = run_npc(inp)
+    assert out == {"error": "bad_input"}, f"{cid}: wanted bad_input, got {json.dumps(out)[:500]}"
+    FILES.setdefault(file, []).append({"id": cid, "description": description, "section": section,
+                                       "op": "run_npc", "input": inp, "expect": {"error": "bad_input"},
+                                       "tags": ["negative"]})
 
 
 def quest_run_case(file, cid, description, section, inp, check=None):
@@ -1555,6 +1572,34 @@ def build_run():
                   "server/places.toml": '[circle]\ndot = { x = 1000, y = 1000, r = 1 }\n'},
         "seed": 1, "spawns": [{"npc": "drift", "at": [1000, 1000]}], "ticks": 12, "sample_every": 1})
 
+    # 0.8.0: the tile form's limits are input rules; a region outside them is bad_input
+    drift = {"server/npcs/drift.npc.toml": npc("drift", '[behaviour]\ninitial = "w"\nstates = [ { id = "w", '
+                                                 'kind = "wander", region = "yard", speed = 300, pause_ms = 500 } ]\n')}
+
+    def bad_region(cid, description, value):
+        bad_run_case(N, cid, description, "errors", {"files": drift, "regions": {"yard": value}})
+
+    bad_region("region-zero-rects", "A tile form with no rectangles is refused.", {"tiles": []})
+    bad_region("region-too-many-rects", "A tile form with 1025 rectangles is refused: the limit is 1024.",
+               {"tiles": [[0, 0, 1, 1]] * 1025})
+    bad_region("region-tile-with-pixel-members", "A tile form with pixel-form members as well is refused: the form "
+               "has no members but tiles.", {"tiles": [[0, 0, 1, 1]], "x": 0, "y": 0, "w": 16, "h": 16})
+    bad_region("region-zero-width", "A tile rectangle 0 tiles wide is refused.", {"tiles": [[0, 0, 0, 1]]})
+    bad_region("region-zero-height", "A tile rectangle 0 tiles high is refused.", {"tiles": [[0, 0, 1, 0]]})
+    bad_region("region-negative-tx", "A tile rectangle at column -1 is refused.", {"tiles": [[-1, 0, 1, 1]]})
+    bad_region("region-past-map-edge", "A tile rectangle reaching past the map's last tile is refused.",
+               {"tiles": [[1000, 0, 25, 1]]})
+    bad_region("region-non-integer", "A tile rectangle with a fractional tile count is refused.",
+               {"tiles": [[0, 0, 1.5, 1]]})
+    bad_region("region-boolean", "A tile rectangle with true for a width is refused: a boolean is not a count.",
+               {"tiles": [[0, 0, True, 1]]})
+    bad_region("region-rect-short", "A tile rectangle with three members is refused.", {"tiles": [[0, 0, 1]]})
+    run_case(N, "region-max-rects", "A tile form at the limit runs: 1024 rectangles of one tile each cover the "
+             "map's first row of tiles, and the NPC wanders it.", "operations", {
+        "files": drift, "regions": {"yard": {"tiles": [[t, 0, 1, 1] for t in range(1024)]}},
+        "spawns": [{"npc": "drift", "at": [8192, 8]}], "ticks": 120, "sample_every": 60},
+        lambda o: len(evs(o, "spawn")) == 1 and o["npcs"][0]["alive"])
+
     build_host()
 
 
@@ -1703,7 +1748,7 @@ DESCRIPTIONS = {
     "run-quest-zone": "run_quest: zone-wide standing by pack, one XP total, levels without perks, personal loot "
                       "through the ledger, and the cap on stage changes in one tick.",
     "run-quest-parts": "run_quest: triggers, goal modifiers, timers, world flags and lasting results one by one.",
-    "run-numbers": "run_npc: exact rounding, the seed's range and inclusive bounds.",
+    "run-numbers": "run_npc: exact rounding, the seed's range and inclusive bounds, and input the run refuses.",
     "run-host": "run_npc: host calls (reset, heal), script failures, spawner refusals and the clamps on hits, "
                 "positions and script shots.",
     "run-encounters": "run_npc: encounters (engage, wipe, reset, defeat, respawn, late join), spawners and the "
