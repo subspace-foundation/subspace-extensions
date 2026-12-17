@@ -10,8 +10,8 @@ from npc_check import (AREA_KINDS, CondError, CondParser, STANDING_ARG_RE, COORD
                        conflict, is_int, item_ref, join, keyed, needs_hooks, needs_one, place_name, ref,
                        resolve_place, run_file, table, walk, c_ref)
 
-REF_RE = re.compile(r"^@[a-z0-9_-]{1,32}$")
-SIZE_RE = re.compile(r"^party(\s*([+*-])\s*([0-9]+))?$")
+REF_RE = re.compile(r"^@[a-z0-9_-]{1,32}\Z")
+SIZE_RE = re.compile(r"^party(\s*([+*-])\s*([0-9]+))?\Z")
 
 # ---------------------------------------------------------------- conditions
 
@@ -390,7 +390,7 @@ def banner_ref(fl, v, f):
     if not isinstance(v, str):
         fl.err("wrong_type", f=f, t="text")
     pack_part, slash, key = v.rpartition("/")
-    if not re.match(r"^[a-z0-9_-]{1,32}$", key) or (slash and not PACK_ID_RE.match(pack_part)):
+    if not re.fullmatch(r"[a-z0-9_-]{1,32}", key) or (slash and not PACK_ID_RE.match(pack_part)):
         fl.err("bad_banner", f=f, v=v)
 
     def resolve():

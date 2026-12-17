@@ -21,7 +21,7 @@ from gen_quest_cases import build_quests  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
 OUT = REPO / "conformance" / "vectors" / "npc"
-SPEC_VERSION = "0.3.0"
+SPEC_VERSION = "0.4.0"
 
 # ---------------------------------------------------------------- example packs
 
@@ -740,6 +740,8 @@ def build():
         one(mini(replace={'states = [ { id = "idle", kind = "idle" } ]': "states = []"})), ["too_few"])
     neg(E, "bad-id", "An id with capitals.", "values",
         one(mini(replace={'id = "drone"': 'id = "Drone"'})), ["bad_id"])
+    neg(E, "bad-id-trailing-newline", "An id whose text ends in a newline is not an id.", "values",
+        one(mini(replace={'id = "drone"': 'id = "drone\\n"'})), ["bad_id"])
     neg(E, "bad-value", "attitude must be one of its words.", "identity",
         one(mini(top='attitude = "angry"')), ["bad_value"])
     neg(E, "duplicate-id", "Two states with one id.", "behaviour",
@@ -760,6 +762,11 @@ def build():
         {"files": {"server/rewards.toml": 'uses_banners = ["Bad Pack"]\n'}}, ["bad_pack_id"])
     neg(E, "bad-param", "A parameter name with capitals.", "spawn-parameters",
         one(mini(replace={'{ id = "idle", kind = "idle" }': '{ id = "idle", kind = "patrol", path = "$Route" }'})),
+        ["bad_param"])
+    neg(E, "bad-param-trailing-newline", "A parameter whose name ends in a newline is not a parameter.",
+        "spawn-parameters",
+        one(mini(replace={'{ id = "idle", kind = "idle" }':
+                          '{ id = "idle", kind = "patrol", path = "$route\\n" }'})),
         ["bad_param"])
     neg(E, "bad-fn", "A script function name that starts with a digit.", "script-extension-points",
         hooked(mini(top='hooks = "scripts/drone.lua"',
@@ -808,6 +815,14 @@ def build():
     neg(E, "bad-condition-quest-state", "A quest state must be none, active, done or failed.", "conditions",
         one(mini(top='attitude = "friendly"', extra='\n[dialogue]\nstart = "a"\n[[dialogue.node]]\nid = "a"\n'
                  'text = "Hello."\noptions = [ { text = "Bye.", do = "end", if = "quest:run = started" } ]\n')),
+        ["bad_condition"])
+    neg(E, "bad-condition-too-deep", "A skill condition nested more than 64 levels deep in ( and not.",
+        "conditions",
+        one(mini(extra=SKILL_FAIR.replace('id = "zap"', 'id = "zap"\nwhen = "' + "("*65 + "shielded" + ")"*65 +
+                                    '"'))),
+        ["bad_condition"])
+    neg(E, "bad-condition-too-many-not", "Sixty-five nots is deeper than 64 levels.", "conditions",
+        one(mini(extra=SKILL_FAIR.replace('id = "zap"', 'id = "zap"\nwhen = "' + "not "*65 + "shielded" + '"'))),
         ["bad_condition"])
     neg(E, "bad-event", "hp in an event is a fraction from 0 to 1.", "events",
         one(mini(replace={'states = [ { id = "idle", kind = "idle" } ]':
@@ -939,6 +954,9 @@ def build():
          one(mini(extra='\n[[part]]\nid = "core"\nradius = 10\n' +
                   SKILL_FAIR.replace('id = "zap"', 'id = "zap"\nwhen = "hp <= 0.5 and phase = 2 and players > 3 and '
                                      'part:core and not shielded"'))))
+    case(V, "condition-depth-64", "A skill condition nested exactly 64 levels deep is allowed.", "conditions",
+         one(mini(extra=SKILL_FAIR.replace('id = "zap"', 'id = "zap"\nwhen = "' + "("*64 + "shielded" + ")"*64 +
+                                     '"'))))
     case(V, "events-all", "Every event form.", "events",
          one(mini(replace={'states = [ { id = "idle", kind = "idle" } ]':
                            'states = [ { id = "idle", kind = "idle" } ]\non = [' + ", ".join(

@@ -15,12 +15,12 @@ import tomllib
 
 # ---------------------------------------------------------------- constants
 
-ID_RE = re.compile(r"^[a-z0-9_-]{1,32}$")
-PARAM_RE = re.compile(r"^\$[a-z0-9_]{1,32}$")
-FN_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")
-PACK_ID_RE = re.compile(r"^[a-z0-9._-]{1,64}$")
-PATH_COMPONENT_RE = re.compile(r"^[a-z0-9._-]+$")
-NUM_RE = re.compile(r"^-?[0-9]+(\.[0-9]+)?$")
+ID_RE = re.compile(r"^[a-z0-9_-]{1,32}\Z")
+PARAM_RE = re.compile(r"^\$[a-z0-9_]{1,32}\Z")
+FN_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}\Z")
+PACK_ID_RE = re.compile(r"^[a-z0-9._-]{1,64}\Z")
+PATH_COMPONENT_RE = re.compile(r"^[a-z0-9._-]+\Z")
+NUM_RE = re.compile(r"^-?[0-9]+(\.[0-9]+)?\Z")
 TOKEN_RE = re.compile(r"\$[a-z_]+")
 TEXT_TOKENS = ("$player", "$level", "$name", "$greeting")
 
@@ -521,13 +521,14 @@ PLAYER_NUMERIC = ("level", "ship")
 PLAYER_PREFIX_NUMERIC = ("items", "standing")
 PLAYER_PREFIX_BOOL = ("flag", "title", "world")
 QUEST_STATES = ("none", "active", "done", "failed")
+COND_MAX_DEPTH = 64
 
 
 class CondError(ValueError):
     """Why a text is not a condition; the message completes "is not a valid condition: ..."."""
 
 
-STANDING_ARG_RE = re.compile(r"^(?:[a-z0-9]+(?:[.-][a-z0-9]+)*/)?[a-z0-9_-]{1,32}$")
+STANDING_ARG_RE = re.compile(r"^(?:[a-z0-9]+(?:[.-][a-z0-9]+)*/)?[a-z0-9_-]{1,32}\Z")
 CONTEXT_NAMES = {"npc": "an NPC condition", "player": "a dialogue condition", "quest": "a quest condition"}
 
 
@@ -548,6 +549,7 @@ class CondParser:
         self.toks = cond_tokens(text)
         self.pos = 0
         self.refs = []
+        self.depth = 0
 
     def peek(self):
         return self.toks[self.pos] if self.pos < len(self.toks) else None
@@ -587,19 +589,28 @@ class CondParser:
             raise CondError(f'"{t}" is where a name should be')
         return self.take()
 
+    def nest(self):
+        self.depth += 1
+        if self.depth > COND_MAX_DEPTH:
+            raise CondError(f"it nests not and ( more than {COND_MAX_DEPTH} deep")
+
     def factor(self):
         t = self.peek()
         if t is None:
             raise CondError("it ends where a name should be")
         if t == "not":
             self.take()
+            self.nest()
             self.factor()
+            self.depth -= 1
         elif t == "(":
             self.take()
+            self.nest()
             self.expr()
             if self.peek() != ")":
                 raise CondError('a "(" is not closed')
             self.take()
+            self.depth -= 1
         else:
             self.atom()
 
@@ -935,7 +946,7 @@ def c_params(fl, v, f):
     if not isinstance(v, dict):
         fl.err("wrong_type", f=f, t="a table")
     for k in sorted(v):
-        if not re.match(r"^[a-z0-9_]{1,32}$", k):
+        if not re.fullmatch(r"[a-z0-9_]{1,32}", k):
             fl.err("bad_param", f=join(f, k), v=k)
         c_text(1, 64)(fl, v[k], join(f, k))
     return v
