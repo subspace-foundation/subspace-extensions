@@ -964,13 +964,15 @@ and end with it.
 **A quest's NPCs** (since 0.11.0). An NPC a quest spawned outlives the
 attempt that spawned it while it is alive: it keeps its index, id and
 health, and an event naming it, such as a kill, counts toward any quest's
-triggers. Once it is despawned or dead (in `run_quest`, once a `despawn`
-action, or an `npc_death` or `kill` entry, names it) and its attempt has
-ended, it is forgotten at the end of that tick, so the NPCs an arena keeps
-are those alive and those of attempts still running. While its attempt
-runs, a despawned or dead NPC is still known, so `@<ref>` names it and
-`npc_hp:@<ref>` reads its last health. A forgotten NPC's index is never
-given to another NPC.
+triggers. Once it is despawned or dead and its attempt has ended, it is
+forgotten at the end of the tick in which both first hold, so the NPCs an
+arena keeps are those alive and those of attempts still running. While its
+attempt runs, a despawned or dead NPC is still known, so `@<ref>` names it
+and `npc_hp:@<ref>` reads its last health. A forgotten NPC's index is never
+given to another NPC. In `run_quest`, an NPC is despawned by a `despawn`
+action naming it by `@<ref>` (a `despawn` naming an NPC id despawns no
+quest NPC), and dead once an `npc_death` or `kill` entry names its index;
+an `npc_hp` of 0 is not a death.
 
 ### Banner references
 
@@ -2174,9 +2176,13 @@ server's Lua sandbox, under its budgets.
   model kept every NPC a quest spawned for the run, and an engine had no rule
   for when it could forget one. No earlier vector changes. New vectors in
   `run-quests`: `leftover-npc-kill-counts` (a kill on a raider still alive
-  after its escort completed counts toward another quest's goal) and
+  after its escort completed counts toward another quest's goal),
   `forgotten-npc-hp-does-nothing` (an `npc_hp` on that raider once it is dead
-  does nothing).
+  does nothing), `despawned-npc-forgotten` (nor does a kill once escort
+  despawned it by `@ref`), `dead-npc-known-while-attempt-runs` (`npc_hp:@ref`
+  reads a dead NPC's last health while its attempt runs) and
+  `forgotten-at-end-of-tick` (an `npc_hp` in the tick of the kill still
+  applies).
 - **0.10.0**: The run inputs' remaining members have forms, and references are
   defined. `run_npc` and `run_quest` refuse with `bad_input` a `ticks` above
   8,640,000 (one day of ticks), two players with one `pid`, a script entry

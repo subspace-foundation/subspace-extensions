@@ -650,6 +650,34 @@ def build_quests(case, run_case, dock_files, bad_run_case):
              "running-quests", hp_goal | {"script": [attach_hp[0], {"tick": 150, "ev": "npc_death", "npc": 0},
                                                      attach_hp[1]]},
              lambda o: done(o, "escort") == [100] and done(o, "cull") == [])
+    # a despawn naming the raider by @ref makes it gone: once escort completes, it is forgotten, and a kill
+    # on it counts toward nothing
+    despawning = leftover('on = "kill", npc = "rift-spawn"')
+    despawning["files"] = dict(despawning["files"])
+    despawning["files"]["server/quests/escort.quest.toml"] = ESCORT.replace(
+        'goals = [', 'rules = [ { on = "signal", name = "gone", do = [ { do = "despawn", npc = "@raider" } ] } ]\ngoals = [')
+    run_case(R, "despawned-npc-forgotten", "A raider its escort despawns by @ref is forgotten once escort completes: "
+             "a later kill on it counts toward no goal (since 0.11.0).", "running-quests", despawning | {"script": [
+                 {"tick": 0, "ev": "attach", "pid": 1}, {"tick": 50, "ev": "signal", "name": "gone"},
+                 {"tick": 200, "ev": "kill", "pid": 1, "npc": 0}]},
+             lambda o: done(o, "escort") == [100] and done(o, "cull") == []
+             and [e["index"] for e in evs(o, "action") if e["do"] == "despawn"] == [0])
+    # while escort runs, its dead raider is still known: npc_hp:@raider reads its last health
+    reading = leftover('on = "kill", npc = "rift-spawn"')
+    reading["files"] = dict(reading["files"])
+    reading["files"]["server/quests/escort.quest.toml"] = ESCORT.replace('goals = [', 'rules = [ { on = "signal", '
+        'name = "check", if = "npc_hp:@raider < 0.6", do = [ { do = "signal", name = "low" } ] } ]\ngoals = [')
+    run_case(R, "dead-npc-known-while-attempt-runs", "While escort runs, the raider it spawned is still known after it "
+             "dies: npc_hp:@raider reads its last health, 0.5 (since 0.11.0).", "running-quests", reading | {"script": [
+                 {"tick": 0, "ev": "attach", "pid": 1}, {"tick": 40, "ev": "npc_hp", "npc": 0, "hp": 0.5},
+                 {"tick": 50, "ev": "npc_death", "npc": 0}, {"tick": 80, "ev": "signal", "name": "check"}]},
+             lambda o: [e["tick"] for e in evs(o, "action") if e.get("name") == "low"] == [80])
+    # forgetting comes at the end of the tick: an npc_hp in the tick of the kill still applies
+    run_case(R, "forgotten-at-end-of-tick", "A kill on the leftover raider and an npc_hp on it in the same tick: the "
+             "raider is forgotten only at the end of that tick, so the npc_hp still meets cull's goal (since 0.11.0).",
+             "running-quests", hp_goal | {"script": [attach_hp[0], {"tick": 200, "ev": "kill", "pid": 1, "npc": 0},
+                                                     attach_hp[1]]},
+             lambda o: done(o, "cull") == [200])
     # the same members, each of the right form, run
     assert "error" not in run_quest(corner | {"players": [bad_player | {
         "level": 2, "xp": 0, "credits": 5, "looks": ["shiny"], "banners": [], "wearing": "still"}], "script": [
