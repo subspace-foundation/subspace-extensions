@@ -1,7 +1,7 @@
 ---
 id: pack-format
 title: Pack format, zone declaration, download and cache
-version: 0.7.0
+version: 0.8.0
 status: draft
 ops: [check_image, validate_manifest, validate_archive, content_hash, parse_packs_setting, personal_packs, load_layouts, load_look, read_look_value]
 errors: []
@@ -30,7 +30,17 @@ original ones included, would try to load its entries.
 
 An arena that requires no packs is open to every client. An arena that requires
 a pack is entered only by clients that hold it; the server refuses the others
-with its usual refusal for an arena they may not enter.
+with its usual refusal for an arena they may not enter. Neither the original
+protocol nor the extension packet has a message that refuses arena entry, so
+the usual refusal is to send the player to another running arena that admits
+them, with a chat message saying why.
+
+When no running arena admits the player, the server SHOULD send them an arena
+message (chat type 0) saying why and MUST then disconnect them. A client kept
+connected outside any arena would otherwise wait for an arena that never comes.
+When the zone closes the connection before the player has entered an arena, a
+client SHOULD show the last arena or server-error message (chat types 0 and 8)
+it received on that connection.
 
 ## Archive layout
 
@@ -720,7 +730,8 @@ refused compatibility gate leaves that pack **inactive**: it is not loaded,
 and the player keeps flying. The client discards the bad archive, tells the
 player which pack failed and why (the message above, where there is one), and
 does not request the same hash again in that session. If the pack was required,
-the server keeps the player out of that arena; the connection stays up.
+the server keeps the player out of that arena, as [Compatibility](#compatibility)
+says.
 
 ## Personal packs
 
@@ -903,6 +914,13 @@ result that says it is invalid. So this page defines no error codes.
   them.
 
 ## Changes
+
+- **0.8.0** — Says what the usual refusal is: the protocol has no message
+  for it, so the server sends the player to another running arena that admits
+  them, with a chat message saying why. When there is none, the server tells
+  them why and disconnects them, instead of leaving them connected outside
+  any arena, and a client should show the zone's last arena or server-error
+  message.
 
 - **0.7.0** — Adds `check_image`. Clients applying the 2048-pixel limit to
   all images must skip that limit for ship sheets and roll images. Clients
