@@ -1,7 +1,7 @@
 ---
 id: lua-sandbox
 title: Lua sandbox
-version: 0.3.0
+version: 0.4.0
 status: draft
 ops: [run]
 errors: []
@@ -76,8 +76,8 @@ tables run during garbage collection, outside any call and its budget.
 
 - `string.rep(s, n)` takes two arguments; a third is ignored.
 - String methods reach the guarded functions, as described under Isolation.
-- `print` does not write to a console: it records a line for the host's
-  script log or error overlay ([Print](#print)).
+- `print` does not write to standard output: it records a line for the
+  script's author, in a console the author opens or a log ([Print](#print)).
 - `math.random` is seeded by the host.
 
 ## Require
@@ -230,8 +230,11 @@ now; `timer.every(ms, fn)` calls it every `ms`. Both return an id;
 ## Print
 
 `print(...)` converts each argument with `tostring`, joins them with tabs,
-and hands the line to the host. Hosts SHOULD show these lines in a script
-console or error overlay and MAY rate-limit them.
+and hands the line to the host. Printed lines are for the script's author:
+hosts SHOULD make them available to the author, for example in a console the
+author opens or in a log, and SHOULD NOT show them to players unasked. Hosts
+MAY rate-limit them. A script error is not a printed line: a host MAY show it
+at once.
 
 ## Overruns and disabling
 
@@ -324,6 +327,10 @@ pattern, timer and API limits are exact.
 
 ## Changes
 
+- **0.4.0**: [Print](#print): printed lines are for the script's author, in
+  a console the author opens or a log, and hosts SHOULD NOT show them to
+  players unasked. This reverses the earlier recommendation to show them in a
+  console or error overlay.
 - **0.3.0**: The per-second budget counts instructions (about 1 000 000 a
   second) instead of 20 ms of CPU time, which hosts measured in wall-clock
   time, so busy hosts stopped healthy scripts. Wall-clock time is kept only as
