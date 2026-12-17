@@ -300,11 +300,12 @@ restart during a transfer loses one too.
   in which neither its answer (`PACK_BLOB` or `PACK_UNAVAILABLE` for that
   hash) nor any progress of a sized transfer from the server arrives. The
   period counts from the request, and again from each slice of a sized
-  transfer (the core protocol's `00 0A`) the client receives, of any pack.
+  transfer (the original protocol's `00 0A`) the client receives, whatever
+  that transfer carries (a pack, a map or anything else).
   A `PACK_BLOB` is one frame that the client sees only once its whole
   transfer has arrived, so slices are the progress it can see; and counting
-  every transfer's slices means a pack queued behind another pack's transfer
-  is not failed while the server is still sending.
+  every transfer's slices means a pack queued behind another transfer is not
+  failed while the server is still sending.
 - The quiet period MUST be at least **30 seconds**. The exact value is the
   client's.
 - A client that gives up reports it as it reports `PACK_UNAVAILABLE`: the pack
