@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.23.1
+version: 0.23.2
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link]
 errors: [malformed, oversize, unknown_type]
@@ -3311,6 +3311,9 @@ it can check for itself.
 
 ## Changes
 
+- **0.23.2** — [Zone packs](#zone-packs): the vector `zone-packs-preview-bad`
+  no longer expects `stage` and `rolled_back` on a preview's error, which the
+  spec gives only to ops that change features. No behaviour changes.
 - **0.23.1** — [Zone packs](#zone-packs): vectors for `configure_zone_pack`'s
   failure paths: a failed store write rolled back (`internal`, stage
   `installing`, `rolled_back` true) and a failed rollback (`rollback_failed`,
