@@ -151,6 +151,73 @@ def check_regions_object(regions):
         raise ValueError("regions must be an object, name to region")
 
 
+def check_run_input(inp, quest=False):
+    """Since 0.9.0: the run inputs' types and shapes, checked before the pack.
+    A wrong one is a ValueError, so the run answers bad_input. The pack's own
+    inputs (files, settings, reserved_ships, npc_emit_budget, banner_packs)
+    are reported by the check, which then does not check valid."""
+    def bad(what):
+        raise ValueError(what)
+
+    def whole(v):
+        return isinstance(v, int) and not isinstance(v, bool)
+
+    def num(v):
+        return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+    def list_of(k, test):
+        v = inp.get(k, [])
+        if not isinstance(v, list) or not all(test(e) for e in v):
+            bad(f"{k} has the wrong form")
+        return v
+
+    if not isinstance(inp, dict):
+        bad("the input must be an object")
+    check_regions_object(inp.get("regions"))
+    if inp.get("values") is not None and not isinstance(inp["values"], dict):
+        bad("values must be an object")
+    scripts = inp.get("scripts", {})
+    if not isinstance(scripts, dict):
+        bad("scripts must be an object")
+    if quest and not all(isinstance(v, bool) for v in scripts.values()):
+        bad("a run_quest script answer must be true or false")
+    list_of("world", lambda f: isinstance(f, str))
+    for p in list_of("players", lambda p: isinstance(p, dict)):
+        if not whole(p.get("pid")):
+            bad("a player needs a whole-number pid")
+        if "track" in p:
+            tr = p["track"]
+            if not isinstance(tr, list) or not tr or not all(
+                    isinstance(k, dict) and all(whole(k.get(m)) for m in ("tick", "x", "y")) for k in tr):
+                bad("a track is a non-empty list of { tick, x, y } whole numbers")
+    for e in list_of("script", lambda e: isinstance(e, dict)):
+        if not whole(e.get("tick")) or not isinstance(e.get("ev" if quest else "do"), str):
+            bad("a script entry needs a whole-number tick and its " + ("ev" if quest else "do"))
+        if "pid" in e and not whole(e["pid"]):
+            bad("a script entry's pid is a whole number")
+        if not quest and "npc" in e and not whole(e["npc"]):
+            bad("a run_npc script entry's npc is an index, a whole number")
+    ticks = inp.get("ticks", 0) if quest else inp.get("ticks")
+    if not whole(ticks) or ticks < 0:
+        bad("ticks must be a whole number, 0 or more")
+    if quest:
+        if not whole(inp.get("clock", 0)):
+            bad("clock must be a whole number")
+        return
+    for s in list_of("spawns", lambda s: isinstance(s, dict)):
+        at = s.get("at")
+        if (not isinstance(s.get("npc"), str) or not isinstance(at, list) or len(at) != 2
+                or not all(num(c) for c in at) or not whole(s.get("tick", 0))):
+            bad("a spawn needs an npc id, an at [x, y] and a whole-number tick")
+    if not whole(inp.get("sample_every", 0)):
+        bad("sample_every must be a whole number")
+    zone = inp.get("zone")
+    if zone is not None and (not isinstance(zone, dict) or not all(
+            whole(zone[m]) and zone[m] >= 0
+            for m in ("MaxPerArena", "MaxPerZone", "EmitsPerArena", "EmitsPerNpc") if m in zone)):
+        bad("zone must be an object of whole numbers, 0 or more")
+
+
 class Places:
     def __init__(self, pack, regions):
         self.geo = dict(pack.place_geo)
@@ -339,7 +406,7 @@ class Npc:
 
 class World:
     def __init__(self, inp):
-        check_regions_object(inp.get("regions"))
+        check_run_input(inp)
         result, pack = check_pack(inp)
         if not result["valid"]:
             raise ValueError("invalid pack")

@@ -887,6 +887,24 @@ def build():
              "in the first entry is reported after the second entry's wrong_type (since 0.9.0).",
              [{"key": "Difficulty", "type": "int"}, 5], ["wrong_type", "setting_clash"])):
         neg(E, cid, description, "operations", {"files": {MINI_PATH: MINI}, "settings": settings}, codes)
+    for cid, description, change, codes in (
+            ("files-not-an-object", "files given as a list is reported (since 0.9.0), and the check goes on with "
+             "no files.", {"files": []}, ["wrong_type"]),
+            ("file-not-text", "A file given as a number is reported, with the file's path and no where (since "
+             "0.9.0), and is not checked.", {"files": {MINI_PATH: MINI, "server/places.toml": 5}}, ["wrong_type"]),
+            ("reserved-ships-not-a-list", "reserved_ships given as a number is reported (since 0.9.0).",
+             {"reserved_ships": 3}, ["wrong_type"]),
+            ("reserved-ship-not-a-whole-number", "A reserved ship given as text is reported (since 0.9.0).",
+             {"reserved_ships": [3, "2"]}, ["wrong_type"]),
+            ("npc-emit-budget-not-a-whole-number", "npc_emit_budget given as text is reported, and the check "
+             "uses the default (since 0.9.0).", {"npc_emit_budget": "lots"}, ["wrong_type"]),
+            ("banner-packs-not-an-object", "banner_packs given as a list is reported, and the check goes on as "
+             "if it were absent (since 0.9.0).", {"banner_packs": []}, ["wrong_type"]),
+            ("banner-pack-keys-not-a-list", "A banner pack's keys given as text are reported (since 0.9.0).",
+             {"banner_packs": {"example.dock": "anchor"}}, ["wrong_type"]),
+            ("banner-pack-key-not-text", "A banner pack key given as a number is reported (since 0.9.0).",
+             {"banner_packs": {"example.dock": ["anchor", 2]}}, ["wrong_type"])):
+        neg(E, cid, description, "operations", {"files": {MINI_PATH: MINI}} | change, codes)
     neg(E, "settings-bad-min-not-declared", "A settings entry whose min is not a number is reported and "
         "declares nothing (since 0.9.0): a reference to its key is to an unknown setting.", "operations",
         one(mini(replace={"hp = 500": 'hp = { setting = "DroneHp", default = 500 }'}),
@@ -1667,6 +1685,51 @@ def build_run():
                  "in it.", "errors", {"files": drift, "regions": 5})
     bad_run_case(N, "regions-a-boolean", "regions given as true is refused.", "errors",
                  {"files": drift, "regions": True})
+    # 0.9.0: each run_npc input of the wrong type or shape is refused (the sweep), one change to a run that runs
+    base = {"files": drift, "players": [{"pid": 1, "track": [{"tick": 0, "x": 1200, "y": 1200}]}],
+            "spawns": [{"npc": "drift", "at": [1500, 1500]}], "script": [{"tick": 5, "do": "signal", "name": "go"}],
+            "ticks": 20}
+    assert "error" not in run_npc(base)
+    p1, s1 = base["players"][0], base["spawns"][0]
+    for cid, what, change in (
+            ("input-files-not-an-object", "files given as a list", {"files": []}),
+            ("input-file-not-text", "a file given as a number", {"files": drift | {"server/places.toml": 5}}),
+            ("input-reserved-ships-not-a-list", "reserved_ships given as a number", {"reserved_ships": 3}),
+            ("input-npc-emit-budget-not-a-whole-number", "npc_emit_budget given as text",
+             {"npc_emit_budget": "lots"}),
+            ("input-banner-packs-not-an-object", "banner_packs given as a list", {"banner_packs": []}),
+            ("input-values-not-an-object", "values given as a list", {"values": []}),
+            ("input-scripts-not-an-object", "scripts given as a list", {"scripts": []}),
+            ("input-world-not-a-list", "world given as text", {"world": "dawn"}),
+            ("input-world-flag-not-text", "a world flag given as a number", {"world": [1]}),
+            ("input-zone-not-an-object", "zone given as a number", {"zone": 24}),
+            ("input-zone-limit-negative", "a zone limit below 0", {"zone": {"MaxPerArena": -1}}),
+            ("input-players-not-a-list", "players given as an object", {"players": {"1": p1}}),
+            ("input-player-not-an-object", "a player given as a number", {"players": [1]}),
+            ("input-player-pid-not-a-whole-number", "a player whose pid is text", {"players": [p1 | {"pid": "1"}]}),
+            ("input-player-track-empty", "a player whose track is empty", {"players": [p1 | {"track": []}]}),
+            ("input-player-keyframe-not-whole", "a keyframe whose x is not a whole number",
+             {"players": [p1 | {"track": [{"tick": 0, "x": "1200", "y": 1200}]}]}),
+            ("input-spawns-not-a-list", "spawns given as an object", {"spawns": {}}),
+            ("input-spawn-not-an-object", "a spawn given as text", {"spawns": ["drift"]}),
+            ("input-spawn-npc-not-text", "a spawn whose npc is a number", {"spawns": [s1 | {"npc": 1}]}),
+            ("input-spawn-at-not-a-point", "a spawn whose at is a number", {"spawns": [s1 | {"at": 1500}]}),
+            ("input-spawn-tick-not-a-whole-number", "a spawn whose tick is text", {"spawns": [s1 | {"tick": "0"}]}),
+            ("input-script-not-a-list", "script given as an object", {"script": {}}),
+            ("input-script-entry-not-an-object", "a script entry given as a number", {"script": [0]}),
+            ("input-script-tick-not-a-whole-number", "a script entry whose tick is text",
+             {"script": [{"tick": "5", "do": "signal", "name": "go"}]}),
+            ("input-script-no-do", "a script entry without do", {"script": [{"tick": 5, "name": "go"}]}),
+            ("input-script-pid-not-a-whole-number", "a script entry whose pid is text",
+             {"script": [{"tick": 5, "do": "leave", "pid": "1"}]}),
+            ("input-script-npc-not-an-index", "a script entry whose npc is text",
+             {"script": [{"tick": 5, "do": "engage", "npc": "drift"}]}),
+            ("input-ticks-not-a-whole-number", "ticks given as text", {"ticks": "20"}),
+            ("input-ticks-negative", "ticks below 0", {"ticks": -1}),
+            ("input-ticks-missing", "an input without ticks", {"ticks": None}),
+            ("input-sample-every-not-a-whole-number", "sample_every given as 2.5", {"sample_every": 2.5})):
+        inp = {k: v for k, v in (base | change).items() if v is not None}
+        bad_run_case(N, cid, f"{what} is refused (since 0.9.0).", "errors", inp)
     bad_run_case(N, "settings-min-not-a-number", "A setting whose min is not a number, with an arena value for "
                  "it and a reference to it, is refused: the pack does not check valid (since 0.9.0).", "errors",
                  {"files": {MINI_PATH: mini(replace={"hp = 500": 'hp = { setting = "DroneHp", default = 500 }'})},

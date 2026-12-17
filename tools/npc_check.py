@@ -1721,10 +1721,59 @@ def check_settings(settings):
     return problems, good
 
 
+def check_pack_inputs(inp):
+    """Since 0.9.0: the problems with the check's other inputs, and the
+    values the check goes on with (a bad one is left out, as if absent)."""
+    problems, use = [], {}
+    files = inp.get("files", {})
+    if not isinstance(files, dict):
+        problems.append(input_problem("wrong_type", "files", t="an object"))
+        files = {}
+    good = {}
+    for path, text in files.items():
+        if isinstance(text, str):
+            good[path] = text
+        else:
+            problems.append({"code": "wrong_type", "severity": "error", "file": path, "where": None,
+                             "message": MESSAGES["wrong_type"].format(f=path, t="text")})
+    use["files"] = good
+    ships = inp.get("reserved_ships", [])
+    if not isinstance(ships, list):
+        problems.append(input_problem("wrong_type", "reserved_ships", t="a list"))
+        ships = []
+    for i, v in enumerate(ships):
+        if not is_int(v):
+            problems.append(input_problem("wrong_type", f"reserved_ships[{i}]", t="a whole number"))
+    use["reserved_ships"] = [v for v in ships if is_int(v)]
+    budget = inp.get("npc_emit_budget", 60)
+    if not is_int(budget):
+        problems.append(input_problem("wrong_type", "npc_emit_budget", t="a whole number"))
+        budget = 60
+    use["npc_emit_budget"] = budget
+    bp = inp.get("banner_packs")
+    if bp is not None and not isinstance(bp, dict):
+        problems.append(input_problem("wrong_type", "banner_packs", t="an object"))
+        bp = None
+    if bp is not None:
+        clean = {}
+        for pid, keys in bp.items():
+            if not isinstance(keys, list):
+                problems.append(input_problem("wrong_type", f"banner_packs.{pid}", t="a list"))
+                continue
+            for i, k in enumerate(keys):
+                if not isinstance(k, str):
+                    problems.append(input_problem("wrong_type", f"banner_packs.{pid}[{i}]", t="text"))
+            clean[pid] = [k for k in keys if isinstance(k, str)]
+        bp = clean
+    use["banner_packs"] = bp
+    return problems, use
+
+
 def check_pack(inp: dict):
     """The check's result, and the Pack with the valid files' contents."""
     problems, settings = check_settings(inp.get("settings", []))
-    pack = Pack(inp | {"settings": settings})
+    more, use = check_pack_inputs(inp)
+    pack = Pack(inp | use | {"settings": settings})
     standard = {s["key"].lower() for s in STANDARD_SETTINGS}
     for s in settings:
         k = s["key"].lower()
@@ -1735,6 +1784,7 @@ def check_pack(inp: dict):
         # since 0.9.0: reported, and the check goes on as if it had no map
         problems.append(input_problem("wrong_type", "regions", t="a list of names or an object"))
         pack.regions = None
+    problems += more
     files = pack.files
     if "server/places.toml" in files:
         problems += check_places(pack, "server/places.toml")

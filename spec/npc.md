@@ -1628,7 +1628,9 @@ The pack is checked in this order:
    form (`wrong_type`, `missing_field`): its `key`, `type`, `min` and
    `max` in that order, each reported. Then each well-formed entry in
    order for `setting_clash`. Then, since 0.9.0, the input's `regions`,
-   for `wrong_type`.
+   `files` (the object, then each file in order), `reserved_ships` (the
+   list, then each entry), `npc_emit_budget` and `banner_packs` (the
+   object, then each pack's keys and each key), for `wrong_type`.
 2. `server/places.toml`.
 3. `server/rewards.toml`.
 4. The loot tables, in byte order of path.
@@ -1678,12 +1680,12 @@ nodes only against valid NPC files.
 ### Problems
 
 A problem has a `code`, a `severity` (`error` or `warning`), the `file` it
-is in (`null` for the input's `settings` and `regions`), `where` it is,
-and a one-sentence `message`. `where` is the key's path, written with
+is in (`null` for a problem with the input other than a file), `where` it
+is, and a one-sentence `message`. `where` is the key's path, written with
 `.` between keys and `[i]` for the entry of a list, counting from 0:
-`skill[2].steps[0].ms`. It is `null` for `toml_syntax`, `settings` for
-`setting_clash`, and the input member's path for a problem with the
-input's `settings` or `regions`.
+`skill[2].steps[0].ms`. It is `null` for `toml_syntax` and for a file
+that is not text, `settings` for `setting_clash`, and the input member's
+path, such as `reserved_ships[1]`, for another problem with the input.
 
 The message is the template below with its placeholders filled in. An
 implementation MUST produce these English messages exactly, so authors see
@@ -1763,10 +1765,13 @@ Placeholders:
   name, a point [x, y] or a setting reference` (a point) or `a place name, a
   list of points or a setting reference` (a path); in a quest file, `a place
   name`, `a place name or a point [x, y]` and `a whole number or a size such
-  as "party + 1"`; for the input's `regions` (since 0.9.0), `a list of names
-  or an object`; for its `settings`, `a list`, and for an entry `an
-  object`, for its `key` and `type` `text`, and for its `min` and `max` `a
-  number`. For `setting_type`, the setting's type.
+  as "party + 1"`. For the input's members (since 0.9.0): `regions`, `a
+  list of names or an object`; `settings` and `reserved_ships`, `a list`;
+  a settings entry, `files` and `banner_packs`, `an object`; a settings
+  entry's `key` and `type`, a file and a banner key, `text`; a settings
+  entry's `min` and `max`, `a number`; a reserved ship and
+  `npc_emit_budget`, `a whole number`; a banner pack's keys, `a list`. For
+  `setting_type`, the setting's type.
 - `{list}`: the allowed words in the order the page gives them, joined by
   `, `. For an emit's `pattern` the list ends with `script:<function>`.
 - `{k}`: for `unknown_ref`, `state`, `skill`, `part`, `emitter`, `node`,
@@ -1824,7 +1829,11 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
 
 - **`check_npc_pack`**: input `{ "files", "settings"?, "regions"?,
   "reserved_ships"?, "npc_emit_budget"?, "banner_packs"? }`.
-  - `files`: path → text, for the pack's files under `server/`.
+  - `files`: path → text, for the pack's files under `server/`. Since
+    0.9.0 a `files` that is not an object is `wrong_type` (`where`
+    `files`), and the check goes on with no files; a file that is not text
+    is `wrong_type` with the file's path as `file` and `where` `null`, and
+    is not checked.
   - `settings`: the pack's own settings, as the module manifest declares
     them, each `{ "key", "type", ... }` with the manifest's other members;
     only `key`, `type`, `min` and `max` are read. Default `[]`. Since
@@ -1848,6 +1857,15 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
   - `npc_emit_budget`: default 60.
   - `banner_packs` (since 0.3.0): the zone's banner packs, pack id → their
     keys, or absent; see [banner references](#banner-references).
+
+  Since 0.9.0, a `reserved_ships` that is not a list, an entry of it that
+  is not a whole number, an `npc_emit_budget` that is not a whole number, a
+  `banner_packs` that is not an object, a pack's keys that are not a list
+  and a key that is not text are each `wrong_type`, with `file` `null` and
+  `where` the member's path (`banner_packs.<pack id>[i]` for a key). The
+  check goes on without the bad value: as if `reserved_ships` or
+  `banner_packs` were absent, without that entry, pack or key, or with
+  `npc_emit_budget` 60.
 
   Result `{ "valid", "problems", "npcs", "quests", "settings" }`:
   - `valid` is `true` exactly when no problem is an error;
@@ -1922,6 +1940,31 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
   - `ticks`: the run covers ticks 0 to `ticks`.
   - `sample_every`: when above 0, a `pos` event for each living NPC every
     that many ticks.
+
+  Since 0.9.0, the input's members have these forms, or the run refuses it
+  with `bad_input` (see [Errors](#errors)); `run_quest` takes the same, as
+  its own members allow:
+  - `values` and `zone`: an object, or absent or `null`; `zone`'s four
+    limits, when given, whole numbers, 0 or more.
+  - `scripts`: an object; for `run_quest`, each answer `true` or `false`.
+  - `world`: a list of text.
+  - `players`: a list of objects, each with a whole-number `pid`; a
+    `track`, when given, a list of at least one `{ "tick", "x", "y" }`,
+    each a whole number.
+  - `spawns`: a list of objects, each with an `npc` id as text, `at` a
+    list of two numbers, and a `tick`, when given, a whole number.
+  - `script`: a list of objects, each with a whole-number `tick` and its
+    `do` (`ev` for `run_quest`) as text; a `pid`, when given, a whole
+    number, and for `run_npc` an `npc`, when given, a whole number.
+  - `ticks`: a whole number, 0 or more; `run_npc` needs it. `sample_every`
+    and `run_quest`'s `clock`: whole numbers.
+
+  The pack's own inputs (`files`, `settings`, `regions`'s names,
+  `reserved_ships`, `npc_emit_budget`, `banner_packs`) are checked as
+  `check_npc_pack` checks them: a problem there leaves the pack invalid.
+  Other members, and references to what the run does not have (a `pid`
+  with no player, an NPC index or id the run never made), are not
+  defined here.
 
   Result `{ "events", "npcs" }`. `events` is in the order they happened,
   each with `tick` and `ev`:
@@ -2034,7 +2077,10 @@ that says it is invalid, so it defines no error codes. `run_npc` and
   the `run_npc` input's `regions`);
 - a `seed` outside its range;
 - a `pack_id` that is not a pack id;
-- a pack that does not check valid.
+- since 0.9.0, an input member of the wrong form (see the `run_npc`
+  input), including the input not being an object;
+- a pack that does not check valid, which since 0.9.0 includes a pack
+  input of the wrong form (see the `check_npc_pack` input).
 
 The refusal is the error `bad_input`, reported as the result
 `{ "error": "bad_input" }`. What a run does with other malformed input is
@@ -2067,12 +2113,20 @@ server's Lua sandbox, under its budgets.
   matched names by substring; and a `settings` that is not a list, or an
   entry that is not an object, lacks a text `key` or `type`, or has a
   `min` or `max` that is not a number, as `wrong_type` or `missing_field`,
-  where before the check or a run crashed. No earlier
+  where before the check or a run crashed. Since 0.9.0, too, every other
+  input member of the wrong form is reported or refused rather than
+  crashing: `check_npc_pack` reports a bad `files`, file, `reserved_ships`,
+  `npc_emit_budget` or `banner_packs` as `wrong_type`, and `run_npc` and
+  `run_quest` refuse with `bad_input` a bad `values`, `scripts`, `world`,
+  `zone`, `players`, `spawns`, `script`, `ticks`, `sample_every` or
+  `clock`. No earlier
   vector changes. New vectors in `run-numbers`: each pixel-form refusal, a
   region and a `regions` that are not objects, the whole map as one pixel
   rectangle, and a null region hidden by a pack place; in `run-quests`,
   `run_quest` refusals; in `errors`, `regions` as a number, a boolean and
-  text, and malformed `settings`, for `check_npc_pack`.
+  text, malformed `settings`, and each other input of the wrong form, for
+  `check_npc_pack`; one `run_npc` refusal per input in `run-numbers`, and
+  one `run_quest` refusal per input in `run-quests`.
 - **0.8.0**: [Errors](#errors): `run_npc` and `run_quest` refuse a tile-form
   region that breaks its rules, a `seed` out of range, a bad `pack_id` and a
   pack that does not check valid, with the error `bad_input`, reported as the

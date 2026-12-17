@@ -9,7 +9,7 @@ as in run_npc, and all arithmetic is whole numbers.
 from npc_check import COND_MAX_DEPTH, CondError
 from npc_check import PACK_ID_RE, OPS, TOK_RE, check_pack
 import npc_run
-from npc_run import PPM, Places, Player, Rng, check_regions_object, num, ppm
+from npc_run import PPM, Places, Player, Rng, check_run_input, num, ppm
 from quest_check import SIZE_RE
 
 DAY = 8640000  # ticks
@@ -39,7 +39,7 @@ class Inst:
 
 class World:
     def __init__(self, inp):
-        check_regions_object(inp.get("regions"))
+        check_run_input(inp, quest=True)
         result, pack = check_pack(inp)
         if not result["valid"]:
             raise ValueError("invalid pack")

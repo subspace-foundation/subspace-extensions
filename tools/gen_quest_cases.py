@@ -532,6 +532,29 @@ def build_quests(case, run_case, dock_files, bad_run_case):
         bad_run_case(R, cid, description, "errors", dict(corner, regions={"ell": value}))
     bad_run_case(R, "regions-a-number", "regions given as a number is refused, though the quest names a region "
                  "in it.", "errors", dict(corner, regions=7))
+    # 0.9.0: each run_quest input of the wrong type or shape is refused (the sweep), one change to corner each
+    assert "error" not in run_quest(corner)
+    bad_player = dict(corner["players"][0])
+    for cid, what, change in (
+            ("input-files-not-an-object", "files given as a list", {"files": []}),
+            ("input-values-not-an-object", "values given as a number", {"values": 5}),
+            ("input-banner-packs-not-an-object", "banner_packs given as a list", {"banner_packs": []}),
+            ("input-scripts-not-an-object", "scripts given as a list", {"scripts": []}),
+            ("input-scripts-answer-not-a-boolean", "a script answer that is not true or false",
+             {"scripts": {"lucky": 1}}),
+            ("input-clock-not-a-whole-number", "clock given as text", {"clock": "noon"}),
+            ("input-world-not-a-list", "world given as text", {"world": "dawn"}),
+            ("input-players-not-a-list", "players given as an object", {"players": {"1": bad_player}}),
+            ("input-player-not-an-object", "a player given as a number", {"players": [1]}),
+            ("input-player-pid-not-a-whole-number", "a player whose pid is text",
+             {"players": [bad_player | {"pid": "1"}]}),
+            ("input-script-not-a-list", "script given as an object", {"script": {}}),
+            ("input-script-entry-not-an-object", "a script entry given as a number", {"script": [0]}),
+            ("input-script-entry-no-ev", "a script entry without ev", {"script": [{"tick": 5, "pid": 1}]}),
+            ("input-script-pid-not-a-whole-number", "a script entry whose pid is a list",
+             {"script": [{"tick": 5, "ev": "death", "pid": [1]}]}),
+            ("input-ticks-not-a-whole-number", "ticks given as 400.5", {"ticks": 400.5})):
+        bad_run_case(R, cid, f"{what} is refused (since 0.9.0).", "errors", corner | change)
     dance = {"files": QUEST_FILES, "clock": 0}
     run_case(R, "dance-with-the-warden", "Vesper enters its Lantern phase: every pilot present is enrolled; one is "
              "hit and fails silently, the other reaches the Frenzy phase untouched and earns the title.",

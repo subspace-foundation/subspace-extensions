@@ -92,6 +92,28 @@ class NpcVectorsTest(unittest.TestCase):
         hidden = type("P", (), {"place_geo": {"yard": ("circle", {"x": 0, "y": 0, "r": 5})}})()
         self.assertEqual(Places(hidden, {"yard": None}).geo["yard"][0], "circle")
 
+    def test_run_input_forms(self):
+        from npc_run import check_run_input
+
+        good = {"players": [{"pid": 1, "track": [{"tick": 0, "x": 1, "y": 2}]}],
+                "spawns": [{"npc": "a", "at": [1, 2.5]}], "script": [{"tick": 0, "do": "leave", "pid": 1}],
+                "ticks": 0, "zone": {"MaxPerArena": 0}, "values": None, "scripts": {}, "world": ["w"]}
+        check_run_input(good)
+        check_run_input({"ticks": 3, "clock": 5, "scripts": {"f": True}}, quest=True)
+        check_run_input({}, quest=True)
+        bad = [[], {}, good | {"ticks": -1}, good | {"ticks": True}, good | {"values": []},
+               good | {"zone": {"EmitsPerNpc": 1.5}}, good | {"world": [1]}, good | {"players": [{"pid": "1"}]},
+               good | {"players": [{"pid": 1, "track": []}]}, good | {"spawns": [{"npc": "a", "at": [1]}]},
+               good | {"spawns": [{"npc": "a", "at": [1, True]}]}, good | {"script": [{"tick": 0}]},
+               good | {"script": [{"tick": 0, "do": "engage", "npc": "a"}]}, good | {"sample_every": "1"}]
+        for inp in bad:
+            with self.subTest(inp=inp), self.assertRaises(ValueError):
+                check_run_input(inp)
+        for inp in ({"scripts": {"f": 1}}, {"clock": 1.5}, {"script": [{"tick": 0, "do": "talk"}]},
+                    {"ticks": "1"}):
+            with self.subTest(quest=inp), self.assertRaises(ValueError):
+                check_run_input(inp, quest=True)
+
     def test_runtime_condition_depth(self):
         from npc_check import CondError
         from npc_run import evaluate
