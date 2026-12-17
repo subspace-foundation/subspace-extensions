@@ -1,7 +1,7 @@
 ---
 id: ship-visual
 title: Ship visuals (SHIP_VISUAL) and ship sheets
-version: 0.4.0
+version: 0.4.1
 status: draft
 ops: [resolve, fanout, load_sheets, choose_sprite]
 errors: [malformed]
@@ -208,8 +208,10 @@ roll step; a client MAY draw every ship level instead.
   thrusting. It then holds that estimate until the next report.
 - **Which image.** A ship drawn with a pack sheet uses that sheet's roll
   image, and a ship drawn with a stock sprite uses the stock roll file for its
-  ship if the client has one. With no usable roll image, the ship is drawn
-  level, whatever its roll step.
+  ship if the client has one. Where a [stock sheet](pack-format.md#stock-sheets)
+  replaces the ship, the client draws the ship's replacement instead, which
+  has no roll image, so it is drawn level. With no usable roll image, the ship
+  is drawn level, whatever its roll step.
 
 For example, take a ship travelling up the screen while it thrusts. With its
 nose turned 90° clockwise (pointing right) the target is step 5, right 45°;
@@ -260,6 +262,10 @@ A client chooses what to draw for a player's sprite as follows (operation
 3. Otherwise the visual is a skin. Draw the sheet only if it is a valid skin
    sheet whose `skin_ships` lists the player's ship, and the viewer has not
    asked to see stock ships. Otherwise draw the stock sprite.
+
+Where a [stock sheet](pack-format.md#stock-sheets) replaces the ship, the
+client draws the ship's replacement instead of the stock sprite, and asking
+to see stock ships shows the viewer's own replacement, not the original art.
 
 A skin replaces the ship's frames and nothing else. The client MUST draw
 everything else about a skinned ship as it would for the stock ship: its name
@@ -339,6 +345,12 @@ to draw every skin as the stock ship.
   can always turn skins off for themselves.
 
 ## Changes
+
+- **0.4.1** — Points at [stock sheets](pack-format.md#stock-sheets) where the
+  page says to draw the stock sprite and the stock roll file: where a stock
+  sheet replaces the ship, the client draws the ship's replacement, which has
+  no roll image and is drawn level, and asking to see stock ships shows the
+  viewer's own replacement, not the original art. No change to behaviour.
 
 - **0.4.0** — Clients that capped sheets and roll images at 2048 pixels
   must use the frame rules here instead. Clients checking only frame sizes

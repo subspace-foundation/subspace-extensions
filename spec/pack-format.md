@@ -1,7 +1,7 @@
 ---
 id: pack-format
 title: Pack format, zone declaration, download and cache
-version: 0.11.0
+version: 0.11.1
 status: draft
 ops: [check_image, validate_manifest, validate_archive, content_hash, parse_packs_setting, personal_packs, load_layouts, load_look, read_look_value, stock_sheets]
 errors: []
@@ -555,6 +555,13 @@ A replacement from a [cosmetic pack](#cosmetic-packs) is drawn only while
 "Show cosmetics" is on. A pack whose only purpose is to replace stock sheets
 SHOULD set `cosmetic = true`, so that the player can see the plain game.
 
+The client checks three rules here itself, because the `stock_sheets`
+operation takes image sizes as given and models no drawing, so its result
+does not show them: falling through to the next source when the client
+refuses an image under [Image limits](#image-limits), drawing a replaced ship
+level with no roll image, and drawing a cosmetic pack's replacements only
+while "Show cosmetics" is on.
+
 ### Compatibility gates
 
 After every field is valid, two checks compare the pack with the client:
@@ -1073,6 +1080,12 @@ result that says it is invalid. So this page defines no error codes.
 
 ## Changes
 
+- **0.11.1** — Says a client checks three rules of [Stock sheets](#stock-sheets)
+  itself, because the `stock_sheets` operation's result does not show them:
+  falling through to the next source when the client refuses an image under
+  [Image limits](#image-limits), drawing a replaced ship level with no roll
+  image, and drawing a cosmetic pack's replacements only while "Show
+  cosmetics" is on. No change to behaviour.
 - **0.11.0** — Adds the optional `[stock_sheets]` manifest table and
   [stock sheets](#stock-sheets): a pack, a personal pack included, replaces
   the game's standard images on the screen of the player who runs it, at
