@@ -365,6 +365,12 @@ def build_quests(case, run_case, dock_files):
          ["bad_value"], "who-takes-part"),
         ("quest-bad-condition", "A quest condition uses the quest atoms.",
          MINIQ.replace('region = "fence" }', 'region = "fence", if = "hp < 0.5" }'), ["bad_condition"], "conditions-in-quests"),
+        ("quest-condition-depth-65", "A quest condition nests 65 levels deep.",
+         MINIQ.replace('region = "fence" }', 'region = "fence", if = "' + "(" * 65 + "alive" + ")" * 65 + '" }'),
+         ["bad_condition"], "conditions-in-quests"),
+        ("quest-ref-trailing-newline", "An NPC reference ends in a newline.",
+         MINIQ.replace('on = "enter", region = "fence"', 'on = "npc_death", npc = "@barge\\n"'),
+         ["bad_id"], "references-in-quests"),
         ("quest-condition-paren", "bad_condition names what is wrong: a parenthesis left open.",
          MINIQ.replace('region = "fence" }', 'region = "fence", if = "(level > 2 and alive" }'), ["bad_condition"],
          "conditions-in-quests"),
@@ -449,6 +455,8 @@ def build_quests(case, run_case, dock_files):
     case(B, "banner-key-not-in-pack", "A full id whose key the named pack does not have.", "banner-references",
          banner_pack('{ do = "title", id = "threader", banner = "example.banners-dock/gull" }',
                      ["example.banners-dock"]), ["unknown_banner_key"])
+    case(B, "banner-ref-trailing-newline", "A banner key ends in a newline.", "banner-references",
+         banner_pack('{ do = "grant_banner", banner = "anchor\\n" }', ["example.banners-dock"]), ["bad_banner"])
     case(B, "banner-bad-id", "A banner id with an upper-case key.", "banner-references",
          banner_pack('{ do = "grant_banner", banner = "Anchor" }', ["example.banners-dock"]), ["bad_banner"])
     V = "values"

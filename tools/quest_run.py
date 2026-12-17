@@ -6,6 +6,7 @@ signals). It reports stage changes, goals, actions, grants and the end of every 
 as in run_npc, and all arithmetic is whole numbers.
 """
 
+from npc_check import COND_MAX_DEPTH, CondError
 from npc_check import PACK_ID_RE, OPS, TOK_RE, check_pack
 import npc_run
 from npc_run import PPM, Places, Player, Rng, num, ppm
@@ -154,34 +155,36 @@ class World:
                 return cmp(self.number(name, arg, inst, p), op, num(rhs))
             return self.boolean(name, arg, inst, p)
 
-        def factor():
+        def factor(depth):
+            if depth == COND_MAX_DEPTH and peek() in ("not", "("):
+                raise CondError(f"it nests not and ( more than {COND_MAX_DEPTH} deep")
             if peek() == "not":
                 take()
-                return not factor()
+                return not factor(depth + 1)
             if peek() == "(":
                 take()
-                v = expr()
+                v = expr(depth + 1)
                 take()
                 return v
             return atom()
 
-        def term():
-            v = factor()
+        def term(depth):
+            v = factor(depth)
             while peek() == "and":
                 take()
-                w = factor()
+                w = factor(depth)
                 v = v and w
             return v
 
-        def expr():
-            v = term()
+        def expr(depth):
+            v = term(depth)
             while peek() == "or":
                 take()
-                w = term()
+                w = term(depth)
                 v = v or w
             return v
 
-        return expr()
+        return expr(0)
 
     def number(self, name, arg, inst, p):
         """A numeric atom in millionths."""

@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 
 from decimal import ROUND_HALF_UP, Decimal  # noqa: E402
+from npc_check import COND_MAX_DEPTH, CondError
 from npc_check import (PACK_ID_RE, FN_RE, ID_RE, NUM_RE, OPS, QUEST_STATES, STANDARD_SETTINGS, TOK_RE, check_pack)
 
 MASK = (1 << 64) - 1
@@ -196,32 +197,34 @@ def evaluate(text, ctx):
             return compare(lhs, op, num(rhs))
         return bool(ctx(name, arg))
 
-    def factor():
+    def factor(depth):
+        if depth == COND_MAX_DEPTH and peek() in ("not", "("):
+            raise CondError(f"it nests not and ( more than {COND_MAX_DEPTH} deep")
         if peek() == "not":
             take()
-            return not factor()
+            return not factor(depth + 1)
         if peek() == "(":
             take()
-            v = expr()
+            v = expr(depth + 1)
             take()
             return v
         return atom()
 
-    def term():
-        v = factor()
+    def term(depth):
+        v = factor(depth)
         while peek() == "and":
             take()
-            v = factor() and v
+            v = factor(depth) and v
         return v
 
-    def expr():
-        v = term()
+    def expr(depth):
+        v = term(depth)
         while peek() == "or":
             take()
-            v = term() or v
+            v = term(depth) or v
         return v
 
-    return expr()
+    return expr(0)
 
 
 def num(text):
