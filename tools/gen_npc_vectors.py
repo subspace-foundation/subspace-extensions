@@ -1691,6 +1691,10 @@ def build_run():
             "ticks": 20}
     assert "error" not in run_npc(base)
     p1, s1 = base["players"][0], base["spawns"][0]
+    # the changed script entries below are valid with a whole number where the case puts the wrong form
+    for entry in ({"tick": 5, "do": "leave", "pid": 1}, {"tick": 5, "do": "engage", "npc": 0},
+                  {"tick": 5, "do": "signal", "name": "go", "npc": None}):
+        assert "error" not in run_npc(base | {"script": [entry]}), entry
     for cid, what, change in (
             ("input-files-not-an-object", "files given as a list", {"files": []}),
             ("input-file-not-text", "a file given as a number", {"files": drift | {"server/places.toml": 5}}),
@@ -1724,12 +1728,22 @@ def build_run():
              {"script": [{"tick": 5, "do": "leave", "pid": "1"}]}),
             ("input-script-npc-not-an-index", "a script entry whose npc is text",
              {"script": [{"tick": 5, "do": "engage", "npc": "drift"}]}),
+            ("input-script-npc-negative", "a script entry whose npc index is below 0",
+             {"script": [{"tick": 5, "do": "engage", "npc": -1}]}),
+            ("input-script-member-missing", "a signal entry without its name",
+             {"script": [{"tick": 5, "do": "signal"}]}),
+            ("input-spawn-at-not-whole", "a spawn whose at is not whole numbers",
+             {"spawns": [s1 | {"at": [1500.5, 1500]}]}),
+            ("input-sample-every-negative", "sample_every below 0", {"sample_every": -5}),
             ("input-ticks-not-a-whole-number", "ticks given as text", {"ticks": "20"}),
             ("input-ticks-negative", "ticks below 0", {"ticks": -1}),
             ("input-ticks-missing", "an input without ticks", {"ticks": None}),
             ("input-sample-every-not-a-whole-number", "sample_every given as 2.5", {"sample_every": 2.5})):
         inp = {k: v for k, v in (base | change).items() if v is not None}
         bad_run_case(N, cid, f"{what} is refused (since 0.9.0).", "errors", inp)
+    run_case(N, "input-optional-member-null", "An optional script member given as null is as if absent "
+             "(since 0.9.0): a signal entry with npc null runs.", "operations",
+             base | {"script": [{"tick": 5, "do": "signal", "name": "go", "npc": None}]}, lambda o: "events" in o)
     bad_run_case(N, "settings-min-not-a-number", "A setting whose min is not a number, with an arena value for "
                  "it and a reference to it, is refused: the pack does not check valid (since 0.9.0).", "errors",
                  {"files": {MINI_PATH: mini(replace={"hp = 500": 'hp = { setting = "DroneHp", default = 500 }'})},

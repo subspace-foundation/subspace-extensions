@@ -96,21 +96,28 @@ class NpcVectorsTest(unittest.TestCase):
         from npc_run import check_run_input
 
         good = {"players": [{"pid": 1, "track": [{"tick": 0, "x": 1, "y": 2}]}],
-                "spawns": [{"npc": "a", "at": [1, 2.5]}], "script": [{"tick": 0, "do": "leave", "pid": 1}],
+                "spawns": [{"npc": "a", "at": [1, 2]}], "script": [{"tick": 0, "do": "leave", "pid": 1}],
                 "ticks": 0, "zone": {"MaxPerArena": 0}, "values": None, "scripts": {}, "world": ["w"]}
         check_run_input(good)
         check_run_input({"ticks": 3, "clock": 5, "scripts": {"f": True}}, quest=True)
-        check_run_input({}, quest=True)
+        check_run_input(good | {"script": [{"tick": 0, "do": "signal", "name": "go", "npc": None}]})
+        check_run_input({"ticks": 0, "script": [{"tick": 0, "ev": "world", "flag": "f"}]}, quest=True)
         bad = [[], {}, good | {"ticks": -1}, good | {"ticks": True}, good | {"values": []},
                good | {"zone": {"EmitsPerNpc": 1.5}}, good | {"world": [1]}, good | {"players": [{"pid": "1"}]},
                good | {"players": [{"pid": 1, "track": []}]}, good | {"spawns": [{"npc": "a", "at": [1]}]},
                good | {"spawns": [{"npc": "a", "at": [1, True]}]}, good | {"script": [{"tick": 0}]},
-               good | {"script": [{"tick": 0, "do": "engage", "npc": "a"}]}, good | {"sample_every": "1"}]
+               good | {"script": [{"tick": 0, "do": "engage", "npc": "a"}]}, good | {"sample_every": "1"},
+               good | {"sample_every": -1}, good | {"spawns": [{"npc": "a", "at": [1, 2.5]}]},
+               good | {"script": [{"tick": 0, "do": "engage", "npc": -1}]},
+               good | {"script": [{"tick": 0, "do": "hit", "pid": 1, "npc": 0}]},
+               good | {"script": [{"tick": 0, "do": "leave", "pid": None}]}]
         for inp in bad:
             with self.subTest(inp=inp), self.assertRaises(ValueError):
                 check_run_input(inp)
-        for inp in ({"scripts": {"f": 1}}, {"clock": 1.5}, {"script": [{"tick": 0, "do": "talk"}]},
-                    {"ticks": "1"}):
+        for inp in ({"ticks": 0, "scripts": {"f": 1}}, {"ticks": 0, "clock": 1.5},
+                    {"ticks": 0, "script": [{"tick": 0, "do": "talk"}]}, {"ticks": "1"}, {},
+                    {"ticks": 0, "script": [{"tick": 0, "ev": "talk", "pid": 1, "npc": 0}]},
+                    {"ticks": 0, "script": [{"tick": 0, "ev": "world", "flag": "f", "set": 1}]}):
             with self.subTest(quest=inp), self.assertRaises(ValueError):
                 check_run_input(inp, quest=True)
 

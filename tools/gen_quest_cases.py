@@ -553,8 +553,14 @@ def build_quests(case, run_case, dock_files, bad_run_case):
             ("input-script-entry-no-ev", "a script entry without ev", {"script": [{"tick": 5, "pid": 1}]}),
             ("input-script-pid-not-a-whole-number", "a script entry whose pid is a list",
              {"script": [{"tick": 5, "ev": "death", "pid": [1]}]}),
+            ("input-script-member-missing", "a ship_change entry without its ship",
+             {"script": [{"tick": 5, "ev": "ship_change", "pid": 1}]}),
             ("input-ticks-not-a-whole-number", "ticks given as 400.5", {"ticks": 400.5})):
         bad_run_case(R, cid, f"{what} is refused (since 0.9.0).", "errors", corner | change)
+    for entry in ({"tick": 5, "ev": "death", "pid": 1}, {"tick": 5, "ev": "ship_change", "pid": 1, "ship": 2}):
+        assert "error" not in run_quest(corner | {"script": [entry]}), entry
+    bad_run_case(R, "input-ticks-missing", "an input without ticks is refused (since 0.9.0).", "errors",
+                 {k: v for k, v in corner.items() if k != "ticks"})
     dance = {"files": QUEST_FILES, "clock": 0}
     run_case(R, "dance-with-the-warden", "Vesper enters its Lantern phase: every pilot present is enrolled; one is "
              "hit and fails silently, the other reaches the Frenzy phase untouched and earns the title.",
@@ -582,7 +588,7 @@ def build_quests(case, run_case, dock_files, bad_run_case):
     surge = {"files": QUEST_FILES, "clock": 0, "seed": 4}
     four = [pl(1, 9000, 3000), pl(2, 10000, 4000), pl(3, 11000, 3000), pl(4, 400, 400)]
     from quest_run import World
-    t0 = World(dict(surge, players=four)).schedule["rift-surge"]
+    t0 = World(dict(surge, players=four, ticks=0)).schedule["rift-surge"]
     run_case(R, "rift-surge-sealed", "The surge starts on its schedule in a region drawn from the seed, nearby "
              "pilots join, waves come every 20 s, and 90 s of holding seal it: the vault flag is set for 10 "
              "minutes, then clears.", "running-quests",

@@ -1730,7 +1730,7 @@ def check_pack_inputs(inp):
         problems.append(input_problem("wrong_type", "files", t="an object"))
         files = {}
     good = {}
-    for path, text in files.items():
+    for path, text in sorted(files.items()):  # byte order of path
         if isinstance(text, str):
             good[path] = text
         else:
@@ -1756,7 +1756,7 @@ def check_pack_inputs(inp):
         bp = None
     if bp is not None:
         clean = {}
-        for pid, keys in bp.items():
+        for pid, keys in sorted(bp.items()):  # byte order of pack id
             if not isinstance(keys, list):
                 problems.append(input_problem("wrong_type", f"banner_packs.{pid}", t="a list"))
                 continue

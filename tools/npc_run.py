@@ -151,6 +151,22 @@ def check_regions_object(regions):
         raise ValueError("regions must be an object, name to region")
 
 
+# since 0.9.0: the members each script entry needs, by its do (run_npc) or ev (run_quest), as the spec lists them
+SCRIPT_NEEDS = {
+    "hit": ("pid", "npc", "damage"), "death": ("pid",), "respawn": ("pid",), "leave": ("pid",),
+    "enter": ("pid",), "signal": ("name",), "engage": ("npc",), "open": ("pid", "npc"),
+    "pick": ("pid", "npc", "node", "option"), "close": ("pid", "npc", "node"), "heal": ("npc", "amount"),
+    "reset": ("npc",)}
+QUEST_SCRIPT_NEEDS = {
+    "talk": ("pid", "npc", "node"), "choice": ("pid", "npc", "node", "option"), "start_quest": ("pid", "quest"),
+    "prize": ("pid", "kind"), "attach": ("pid",), "hit_taken": ("pid",), "death": ("pid",), "respawn": ("pid",),
+    "leave_arena": ("pid",), "enter_arena": ("pid",), "kill": ("pid", "npc"), "ship_change": ("pid", "ship"),
+    "ball_carry": ("pid", "ball"), "ball_drop": ("pid", "ball"), "ball_goal": ("ball",),
+    "flag_pickup": ("pid", "flag"), "flag_drop": ("pid", "flag"), "npc_arrive": ("npc", "at"),
+    "npc_hp": ("npc", "hp"), "npc_death": ("npc",), "npc_phase": ("npc", "phase"), "npc_state": ("npc", "state"),
+    "npc_move": ("npc", "x", "y"), "signal": ("name",), "world": ("flag",)}
+
+
 def check_run_input(inp, quest=False):
     """Since 0.9.0: the run inputs' types and shapes, checked before the pack.
     A wrong one is a ValueError, so the run answers bad_input. The pack's own
@@ -190,14 +206,22 @@ def check_run_input(inp, quest=False):
             if not isinstance(tr, list) or not tr or not all(
                     isinstance(k, dict) and all(whole(k.get(m)) for m in ("tick", "x", "y")) for k in tr):
                 bad("a track is a non-empty list of { tick, x, y } whole numbers")
+    needs = QUEST_SCRIPT_NEEDS if quest else SCRIPT_NEEDS
     for e in list_of("script", lambda e: isinstance(e, dict)):
-        if not whole(e.get("tick")) or not isinstance(e.get("ev" if quest else "do"), str):
+        kind = e.get("ev" if quest else "do")
+        if not whole(e.get("tick")) or not isinstance(kind, str):
             bad("a script entry needs a whole-number tick and its " + ("ev" if quest else "do"))
-        if "pid" in e and not whole(e["pid"]):
+        if any(e.get(m) is None for m in needs.get(kind, ())):
+            bad(f"a {kind} entry needs " + ", ".join(needs[kind]))
+        # an optional member given as null is as if absent
+        if e.get("pid") is not None and not whole(e["pid"]):
             bad("a script entry's pid is a whole number")
-        if not quest and "npc" in e and not whole(e["npc"]):
-            bad("a run_npc script entry's npc is an index, a whole number")
-    ticks = inp.get("ticks", 0) if quest else inp.get("ticks")
+        if not quest and e.get("npc") is not None and not (whole(e["npc"]) and e["npc"] >= 0):
+            bad("a run_npc script entry's npc is an index, a whole number, 0 or more")
+        if quest and kind == "world" and (not isinstance(e["flag"], str)
+                                          or not isinstance(e.get("set", True), bool)):
+            bad("a world entry's flag is text and its set, default true, true or false")
+    ticks = inp.get("ticks")
     if not whole(ticks) or ticks < 0:
         bad("ticks must be a whole number, 0 or more")
     if quest:
@@ -207,10 +231,11 @@ def check_run_input(inp, quest=False):
     for s in list_of("spawns", lambda s: isinstance(s, dict)):
         at = s.get("at")
         if (not isinstance(s.get("npc"), str) or not isinstance(at, list) or len(at) != 2
-                or not all(num(c) for c in at) or not whole(s.get("tick", 0))):
-            bad("a spawn needs an npc id, an at [x, y] and a whole-number tick")
-    if not whole(inp.get("sample_every", 0)):
-        bad("sample_every must be a whole number")
+                or not all(whole(c) for c in at) or not whole(s.get("tick", 0))):
+            bad("a spawn needs an npc id, an at [x, y] of whole numbers and a whole-number tick")
+    sample = inp.get("sample_every", 0)
+    if not whole(sample) or sample < 0:
+        bad("sample_every must be a whole number, 0 or more")
     zone = inp.get("zone")
     if zone is not None and (not isinstance(zone, dict) or not all(
             whole(zone[m]) and zone[m] >= 0
