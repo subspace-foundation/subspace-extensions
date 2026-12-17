@@ -63,7 +63,9 @@ class World:
         self.events = []
         self.t = 0
         self.insts = []
-        self.npcs = []  # spawned by quests: {id, ref, inst, hp, x, y}
+        # spawned by quests: {id, ref, inst, hp, x, y, gone, forgotten}; since 0.11.0 one despawned or dead
+        # ("gone") is forgotten at the end of a tick in which its attempt is not running
+        self.npcs = []
         self.balls = []  # {ref, inst, carrier}
         self.signals_next = []
         self.world_next = []  # world flag changes, seen by triggers on the next tick
@@ -279,6 +281,11 @@ class World:
             if not inst.done:
                 self.step(inst, evs)
         self.insts = [i for i in self.insts if not i.done]
+        # 6. since 0.11.0: a quest NPC despawned or dead, whose attempt is not running, is forgotten
+        running = {i.i for i in self.insts}
+        for n in self.npcs:
+            if n["gone"] and n["inst"] not in running:
+                n["forgotten"] = True
 
     def area_events(self):
         names = set()
@@ -304,9 +311,13 @@ class World:
     def script_entry(self, s):
         do = s["ev"]
         p = self.players.get(s.get("pid"))
-        # since 0.10.0: an entry whose ev lists npc, naming an index the run has not made yet, does nothing
-        if "npc" in QUEST_SCRIPT_NEEDS.get(do, ()) and isinstance(s["npc"], int) and s["npc"] >= len(self.npcs):
-            return []
+        # since 0.10.0: an entry whose ev lists npc, naming an index the run has not made yet, does nothing;
+        # since 0.11.0 nor does one naming an index it has forgotten
+        if "npc" in QUEST_SCRIPT_NEEDS.get(do, ()) and isinstance(s["npc"], int):
+            if s["npc"] >= len(self.npcs) or self.npcs[s["npc"]]["forgotten"]:
+                return []
+            if do in ("npc_death", "kill"):
+                self.npcs[s["npc"]]["gone"] = True
         if do == "death" and p:
             p.alive = False
         elif do == "respawn" and p:
@@ -824,6 +835,8 @@ class World:
         elif do in ("despawn", "npc_path", "npc_state", "bark", "npc_attitude"):
             if isinstance(a.get("npc"), str) and a["npc"].startswith("@"):
                 kw["index"] = self.npc_index(inst, a["npc"])
+                if do == "despawn" and kw["index"] is not None:
+                    self.npcs[kw["index"]]["gone"] = True
         elif do in ("spawn_ball", "spawn_flag"):
             self.balls.append({"ref": a.get("ref"), "inst": inst.i, "carrier": None})
             idx = len(self.balls) - 1
@@ -874,7 +887,8 @@ class World:
 
     def spawn_npc(self, inst, nid, at, ref):
         pt = self.point(inst, at) or (0, 0)
-        self.npcs.append({"id": nid, "ref": ref, "inst": inst.i, "hp": PPM, "x": pt[0], "y": pt[1]})
+        self.npcs.append({"id": nid, "ref": ref, "inst": inst.i, "hp": PPM, "x": pt[0], "y": pt[1], "gone": False,
+                          "forgotten": False})
         idx = len(self.npcs) - 1
         if ref:
             inst.npcs["@" + ref] = idx

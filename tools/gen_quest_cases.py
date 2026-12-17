@@ -360,6 +360,27 @@ goals = [ { id = "wait", on = "elapsed", seconds = 60 } ]
 '''
 
 
+# since 0.11.0: a quest NPC outlives its attempt while it is alive
+ESCORT = '''format = 1
+id = "escort"
+name = "The Escort"
+start = { on = "attach" }
+[[stage]]
+id = "one"
+on_enter = [ { do = "spawn", npc = "rift-spawn", at = "vault", ref = "raider" } ]
+goals = [ { id = "wait", on = "elapsed", seconds = 1 } ]
+'''
+
+CULL = '''format = 1
+id = "cull"
+name = "The Cull"
+start = { on = "attach" }
+[[stage]]
+id = "one"
+goals = [ { id = "g", GOAL } ]
+'''
+
+
 def build_quests(case, run_case, dock_files, bad_run_case):
     """case(file, id, description, section, input, codes) and run_case(file, id, description, section, input,
     check) add one case each."""
@@ -609,6 +630,26 @@ def build_quests(case, run_case, dock_files, bad_run_case):
     bad_run_case(R, "input-script-npc-hp-hp-above-one", "an npc_hp entry whose hp is 1.5, above the whole of the "
                  "NPC's health, is refused (since 0.10.0).", "errors",
                  corner | {"script": [{"tick": 5, "ev": "npc_hp", "npc": 0, "hp": 1.5}]})
+    # 0.11.0: escort spawns a raider and completes at tick 100; the raider lives on. A kill on it then counts
+    # toward cull's goal; once it is dead and its attempt over, it is forgotten, and an npc_hp on it does nothing
+    def leftover(goal):
+        return {"files": quest_only(ESCORT, {"server/quests/cull.quest.toml": CULL.replace("GOAL", goal)},
+                                    path="server/quests/escort.quest.toml"),
+                "players": [track(1, [(0, 1000, 1000)])], "ticks": 300}
+    done = lambda o, q: [e["tick"] for e in evs(o, "complete") if e["quest"] == q]
+    run_case(R, "leftover-npc-kill-counts", "A raider escort spawned lives on after escort completes; a kill on it "
+             "then counts toward another quest's kill goal (since 0.11.0: a quest NPC is kept while alive).",
+             "running-quests", leftover('on = "kill", npc = "rift-spawn"') | {"script": [
+                 {"tick": 0, "ev": "attach", "pid": 1}, {"tick": 200, "ev": "kill", "pid": 1, "npc": 0}]},
+             lambda o: done(o, "escort") == [100] and done(o, "cull") == [200])
+    hp_goal = leftover('on = "npc_hp", npc = "rift-spawn", below = 0.9')
+    attach_hp = [{"tick": 0, "ev": "attach", "pid": 1}, {"tick": 200, "ev": "npc_hp", "npc": 0, "hp": 0.5}]
+    assert done(run_quest(hp_goal | {"script": attach_hp}), "cull") == [200]
+    run_case(R, "forgotten-npc-hp-does-nothing", "A raider that dies after its escort completed is forgotten at the "
+             "end of that tick: a later npc_hp on it does nothing, so a goal it would meet is not met (since 0.11.0).",
+             "running-quests", hp_goal | {"script": [attach_hp[0], {"tick": 150, "ev": "npc_death", "npc": 0},
+                                                     attach_hp[1]]},
+             lambda o: done(o, "escort") == [100] and done(o, "cull") == [])
     # the same members, each of the right form, run
     assert "error" not in run_quest(corner | {"players": [bad_player | {
         "level": 2, "xp": 0, "credits": 5, "looks": ["shiny"], "banners": [], "wearing": "still"}], "script": [

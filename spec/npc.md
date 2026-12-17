@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.10.0
+version: 0.11.0
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: [bad_input]
@@ -960,6 +960,17 @@ quest states with their last completion day and last end, last between
 sessions and are the same in every arena of the zone. World flags,
 running attempts, their timers and what they spawned belong to one arena
 and end with it.
+
+**A quest's NPCs** (since 0.11.0). An NPC a quest spawned outlives the
+attempt that spawned it while it is alive: it keeps its index, id and
+health, and an event naming it, such as a kill, counts toward any quest's
+triggers. Once it is despawned or dead (in `run_quest`, once a `despawn`
+action, or an `npc_death` or `kill` entry, names it) and its attempt has
+ended, it is forgotten at the end of that tick, so the NPCs an arena keeps
+are those alive and those of attempts still running. While its attempt
+runs, a despawned or dead NPC is still known, so `@<ref>` names it and
+`npc_hp:@<ref>` reads its last health. A forgotten NPC's index is never
+given to another NPC.
 
 ### Banner references
 
@@ -1995,12 +2006,14 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
   a script entry's `pid` one of the run's players; either one that does not is
   `bad_input`. An NPC's index is known only once the run makes that NPC, and a
   tick's script runs before its spawns. So an entry whose `do` or `ev` lists
-  `npc`, naming an index the run has not made when the entry runs, does
-  nothing, as an entry for an NPC that is dead does what its host call does
-  for one. Any other entry runs whatever its `npc`, and a `run_npc` `signal`
-  for one NPC reaches no NPC that does not exist when it arrives. A
-  `run_quest` `npc` given as text is an NPC id, checked against nothing: an id
-  the pack does not have matches only a trigger with no `npc` filter.
+  `npc`, naming an index the run has not made when the entry runs, or
+  (`run_quest`, since 0.11.0) one it has forgotten (see [Lasting
+  results](#lasting-results)), does nothing, as an entry for an NPC that is
+  dead does what its host call does for one. Any other entry runs whatever its
+  `npc`, and a `run_npc` `signal` for one NPC reaches no NPC that does not
+  exist when it arrives. A `run_quest` `npc` given as text is an NPC id,
+  checked against nothing: an id the pack does not have matches only a trigger
+  with no `npc` filter.
 
   A whole number on this page is a JSON number written without a fraction or
   an exponent. One written `-0`, or one below −2⁶³ or above 2⁶⁴ − 1, is not
@@ -2153,6 +2166,17 @@ server's Lua sandbox, under its budgets.
 
 ## Changes
 
+- **0.11.0**: A quest's NPC is kept while it is alive, whether or not its
+  attempt has ended, and forgotten once it is despawned or dead and its
+  attempt has ended ([Lasting results](#lasting-results)). `run_quest` forgets
+  it at the end of that tick, and an entry naming a forgotten index does
+  nothing, as one naming an index not yet made does. Before, the reference
+  model kept every NPC a quest spawned for the run, and an engine had no rule
+  for when it could forget one. No earlier vector changes. New vectors in
+  `run-quests`: `leftover-npc-kill-counts` (a kill on a raider still alive
+  after its escort completed counts toward another quest's goal) and
+  `forgotten-npc-hp-does-nothing` (an `npc_hp` on that raider once it is dead
+  does nothing).
 - **0.10.0**: The run inputs' remaining members have forms, and references are
   defined. `run_npc` and `run_quest` refuse with `bad_input` a `ticks` above
   8,640,000 (one day of ticks), two players with one `pid`, a script entry
