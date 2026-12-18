@@ -1515,6 +1515,103 @@
           "ignored": []
         }
       }
+    },
+    {
+      "id": "all-hud-sheets",
+      "description": "A personal pack replaces all seven HUD sheets, each at its size: hlthbar 232×28, engyfont 160×24, icons 234×144, icondoor 132×26, led 70×10, radarh 75×7, radarv 7×62.",
+      "section": "stock-sheets",
+      "op": "stock_sheets",
+      "input": {
+        "zone_files": [],
+        "zone_packs": [],
+        "personal": [
+          {
+            "source": "neon-hud.zip",
+            "stock_sheets": {
+              "engyfont": "assets/hud/engyfont.png",
+              "hlthbar": "assets/hud/hlthbar.png",
+              "icondoor": "assets/hud/icondoor.png",
+              "icons": "assets/hud/icons.png",
+              "led": "assets/hud/led.png",
+              "radarh": "assets/hud/radarh.png",
+              "radarv": "assets/hud/radarv.png"
+            },
+            "images": {
+              "assets/hud/hlthbar.png": {
+                "width": 232,
+                "height": 28
+              },
+              "assets/hud/engyfont.png": {
+                "width": 160,
+                "height": 24
+              },
+              "assets/hud/icons.png": {
+                "width": 234,
+                "height": 144
+              },
+              "assets/hud/icondoor.png": {
+                "width": 132,
+                "height": 26
+              },
+              "assets/hud/led.png": {
+                "width": 70,
+                "height": 10
+              },
+              "assets/hud/radarh.png": {
+                "width": 75,
+                "height": 7
+              },
+              "assets/hud/radarv.png": {
+                "width": 7,
+                "height": 62
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "ok": {
+          "sheets": {
+            "hlthbar": {
+              "from": "personal",
+              "source": "neon-hud.zip",
+              "path": "assets/hud/hlthbar.png"
+            },
+            "engyfont": {
+              "from": "personal",
+              "source": "neon-hud.zip",
+              "path": "assets/hud/engyfont.png"
+            },
+            "icons": {
+              "from": "personal",
+              "source": "neon-hud.zip",
+              "path": "assets/hud/icons.png"
+            },
+            "icondoor": {
+              "from": "personal",
+              "source": "neon-hud.zip",
+              "path": "assets/hud/icondoor.png"
+            },
+            "led": {
+              "from": "personal",
+              "source": "neon-hud.zip",
+              "path": "assets/hud/led.png"
+            },
+            "radarh": {
+              "from": "personal",
+              "source": "neon-hud.zip",
+              "path": "assets/hud/radarh.png"
+            },
+            "radarv": {
+              "from": "personal",
+              "source": "neon-hud.zip",
+              "path": "assets/hud/radarv.png"
+            }
+          },
+          "ship_art": {},
+          "ignored": []
+        }
+      }
     }
   ]
 }
