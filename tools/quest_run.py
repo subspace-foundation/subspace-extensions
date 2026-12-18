@@ -63,7 +63,7 @@ class World:
         self.events = []
         self.t = 0
         self.insts = []
-        # spawned by quests: {id, ref, inst, hp, x, y, gone, forgotten}; since 0.11.0 one despawned or dead
+        # spawned by quests: {id, ref, inst, hp, x, y, gone, dead, forgotten}; since 0.11.0 one despawned or dead
         # ("gone") is forgotten at the end of a tick in which its attempt is not running
         self.npcs = []
         self.balls = []  # {ref, inst, carrier}
@@ -317,7 +317,10 @@ class World:
             if s["npc"] >= len(self.npcs) or self.npcs[s["npc"]]["forgotten"]:
                 return []
             if do in ("npc_death", "kill"):
-                self.npcs[s["npc"]]["gone"] = True
+                # since 0.11.0: a second death of an NPC already dead, not yet forgotten, does nothing
+                if self.npcs[s["npc"]]["dead"]:
+                    return []
+                self.npcs[s["npc"]]["gone"] = self.npcs[s["npc"]]["dead"] = True
         if do == "death" and p:
             p.alive = False
         elif do == "respawn" and p:
@@ -888,7 +891,7 @@ class World:
     def spawn_npc(self, inst, nid, at, ref):
         pt = self.point(inst, at) or (0, 0)
         self.npcs.append({"id": nid, "ref": ref, "inst": inst.i, "hp": PPM, "x": pt[0], "y": pt[1], "gone": False,
-                          "forgotten": False})
+                          "dead": False, "forgotten": False})
         idx = len(self.npcs) - 1
         if ref:
             inst.npcs["@" + ref] = idx

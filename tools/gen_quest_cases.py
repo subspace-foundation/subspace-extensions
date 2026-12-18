@@ -678,6 +678,15 @@ def build_quests(case, run_case, dock_files, bad_run_case):
              "running-quests", hp_goal | {"script": [attach_hp[0], {"tick": 200, "ev": "kill", "pid": 1, "npc": 0},
                                                      attach_hp[1]]},
              lambda o: done(o, "cull") == [200])
+    # a second death of a raider already dead, while escort still runs, does nothing: no event, no count
+    twice = leftover('on = "kill", npc = "rift-spawn", count = 2')
+    run_case(R, "second-death-does-nothing", "While escort runs, its raider is killed twice: the second kill does "
+             "nothing, so a goal of two kills is not met: its progress is one kill, at the first (since 0.11.0).",
+             "running-quests", twice | {"script": [
+                 {"tick": 0, "ev": "attach", "pid": 1}, {"tick": 40, "ev": "kill", "pid": 1, "npc": 0},
+                 {"tick": 60, "ev": "kill", "pid": 1, "npc": 0}, {"tick": 70, "ev": "npc_death", "npc": 0}]},
+             lambda o: done(o, "cull") == []
+             and [(e["tick"], e["count"]) for e in evs(o, "goal") if e["goal"] == "g"] == [(40, 1)])
     # the same members, each of the right form, run
     assert "error" not in run_quest(corner | {"players": [bad_player | {
         "level": 2, "xp": 0, "credits": 5, "looks": ["shiny"], "banners": [], "wearing": "still"}], "script": [

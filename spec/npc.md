@@ -968,11 +968,15 @@ triggers. Once it is despawned or dead and its attempt has ended, it is
 forgotten at the end of the tick in which both first hold, so the NPCs an
 arena keeps are those alive and those of attempts still running. While its
 attempt runs, a despawned or dead NPC is still known, so `@<ref>` names it
-and `npc_hp:@<ref>` reads its last health. A forgotten NPC's index is never
-given to another NPC. In `run_quest`, an NPC is despawned by a `despawn`
-action naming it by `@<ref>` (a `despawn` naming an NPC id despawns no
-quest NPC), and dead once an `npc_death` or `kill` entry names its index;
-an `npc_hp` of 0 is not a death.
+and `npc_hp:@<ref>` reads its last health. Indices count up from 0 and are
+never reused, so a forgotten NPC's index is never given to another NPC; a
+64-bit unsigned counter is enough. In `run_quest`, an NPC is despawned by a
+`despawn` action naming it by `@<ref>` (a `despawn` naming an NPC id
+despawns no quest NPC), and dead once an `npc_death` or `kill` entry names
+its index. A second `npc_death` or `kill` naming an NPC already dead,
+before it is forgotten, does nothing: it emits no event and counts toward
+no trigger. An `npc_hp` of 0 is not a death: the NPC stays alive and kept,
+so a host sends `npc_death` when an NPC's health reaches 0.
 
 ### Banner references
 
@@ -2172,17 +2176,20 @@ server's Lua sandbox, under its budgets.
   attempt has ended, and forgotten once it is despawned or dead and its
   attempt has ended ([Lasting results](#lasting-results)). `run_quest` forgets
   it at the end of the tick in which both first hold, and an entry naming a
-  forgotten index does nothing, as one naming an index not yet made does.
-  Before, the reference model kept every NPC a quest spawned for the run, and
-  an engine had no rule for when it could forget one. No earlier vector
-  changes. New vectors in `run-quests`: `leftover-npc-kill-counts` (a kill on
-  a raider still alive after its escort completed counts toward another
-  quest's goal), `forgotten-npc-hp-does-nothing` (an `npc_hp` on that raider
-  once it is dead does nothing), `despawned-npc-forgotten` (nor does a kill
-  once escort despawned it by `@ref` and completed),
-  `dead-npc-known-while-attempt-runs` (`npc_hp:@ref` reads a dead NPC's last
-  health, 0.5, not 0, while its attempt runs) and `forgotten-at-end-of-tick`
-  (an `npc_hp` in the tick of the kill still applies).
+  forgotten index does nothing, as one naming an index not yet made does. A
+  second `npc_death` or `kill` on an NPC already dead does nothing, and a host
+  sends `npc_death` when an NPC's health reaches 0. Before, the reference
+  model kept every NPC a quest spawned for the run, and an engine had no rule
+  for when it could forget one. No earlier vector changes. New vectors in
+  `run-quests`: `leftover-npc-kill-counts` (a kill on a raider still alive
+  after its escort completed counts toward another quest's goal),
+  `forgotten-npc-hp-does-nothing` (an `npc_hp` on that raider once it is dead
+  does nothing), `despawned-npc-forgotten` (nor does a kill once escort
+  despawned it by `@ref` and completed), `dead-npc-known-while-attempt-runs`
+  (`npc_hp:@ref` reads a dead NPC's last health, 0.5, not 0, while its attempt
+  runs) `forgotten-at-end-of-tick` (an `npc_hp` in the tick of the kill still
+  applies) and `second-death-does-nothing` (a second kill on a dead NPC whose
+  attempt runs counts toward nothing).
 - **0.10.0**: The run inputs' remaining members have forms, and references are
   defined. `run_npc` and `run_quest` refuse with `bad_input` a `ticks` above
   8,640,000 (one day of ticks), two players with one `pid`, a script entry
