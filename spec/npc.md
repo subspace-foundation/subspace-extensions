@@ -946,8 +946,10 @@ An action is a table with `do`:
 | `script` | `fn`; the file needs `hooks` |
 
 `to` is `participants` (the default) or `arena`. A missing field the table
-requires is `missing_field`; a bad `size` is `bad_size`. Actions run in
-order; `stage`, `complete` and `fail` end the list they are in.
+requires is `missing_field`; a bad `size` is `bad_size`. A size's number
+may have leading zeros, however many, and is read without them:
+`party + 01` is `party + 1`. Actions run in order; `stage`, `complete` and
+`fail` end the list they are in.
 
 **Numbers written as text** (since 0.14.0). An LVZ object number and a
 sound number are text holding a whole number in decimal: the ASCII digits
