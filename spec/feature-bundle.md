@@ -1,7 +1,7 @@
 ---
 id: feature-bundle
 title: Feature bundles
-version: 0.10.0
+version: 0.11.0
 status: draft
 ops: [parse_feature, check_feature, resolve, migrate, verify_signature]
 errors: []
@@ -92,11 +92,11 @@ to install (`no_server_half`).
 |---|---|
 | `server/` (`module.toml`, `main.lua`) and `server/scripts/` | `toml` (only `server/module.toml`), `lua` |
 | `pack/` | `zip` |
-| `server/npcs/` (since 0.9.0) | `toml`, each name ending `.npc.toml` |
-| `server/loot/` (since 0.9.0) | `toml` |
-| `server/quests/` (since 0.9.0) | `toml`, each name ending `.quest.toml` |
+| Directly in `server/npcs/` (since 0.9.0) | `toml`, each name ending `.npc.toml` |
+| Directly in `server/loot/` (since 0.9.0) | `toml` |
+| Directly in `server/quests/` (since 0.9.0) | `toml`, each name ending `.quest.toml` |
 | `server/places.toml`, `server/rewards.toml`, `server/spawners.toml` (since 0.9.0) | `toml` |
-| `arena/` (since 0.9.0) | `lvl`, `lvz` |
+| Directly in `arena/` (since 0.9.0) | `lvl`, `lvz` |
 | `media/` | `png`, `jpg` |
 | root | `toml` (only `feature.toml`), `md` (only `README.md` and `CHANGELOG.md`) |
 
@@ -397,10 +397,12 @@ label.
 | `scope` | list of text | Where it may be installed: one or both of `"zone"` (every arena, including new ones) and `"arena"` (chosen arenas), no repeats. Default `["zone", "arena"]`. |
 
 A value of the wrong type is `wrong_type`, as for every field. A value of the
-right type that breaks a rule is `bad_uses`, and so is a key `[uses]` or
-`ledger` does not define: an unknown use is refused, because a zone cannot
-enforce a limit it does not know. Values are checked in the order of the
-table, then unknown keys in byte order; `scope` may not be empty.
+right type that breaks a rule is `bad_uses`, except for two list limits.
+Report `too_many` for more than 32 entries in `ledger.items` or more than
+16 in `banners`. An unknown key in `[uses]` or `ledger` is `bad_uses` because
+a zone cannot enforce a limit it does not know. Check values in the order of the
+table, then unknown keys in byte order. Check `banners` after `store` and
+before `scope`, even without `kind = "npcs"`. `scope` may not be empty.
 
 An **hour** here is any 60 minutes: a cap holds over every window of 3600
 seconds, not per clock hour, so a module cannot pay twice across the turn of
@@ -616,8 +618,11 @@ Publishers' tools, catalogues and zones all apply the same checks.
    (`file_type`), and the [limits](#limits) for one file (`script_too_large`,
    `file_too_large`). A directory entry is checked for the first five only,
    with its trailing `/` removed for the path rules.
+   An NPC file in the wrong folder or with the wrong ending, or a file
+   nested in a subfolder of `arena/`, is `file_type`.
    The pack format's [zip rules](pack-format.md#zip-rules) apply unchanged.
-5. More than 16 files in `media/`: `too_many_files`.
+5. Count files in `media/`, then in `arena/`. Report `too_many_files` for
+   the first folder with more than 16 files.
 6. The declared uncompressed sizes add up to more than 16 MiB:
    `too_large_unpacked`.
 7. No `feature.toml`: `missing_manifest`.
@@ -727,7 +732,8 @@ The zip-level codes and messages are the pack format's, with "bundle" for
 the other archive codes report no `where` (`null`). `{m}` is the limit for
 that file in bytes. `too_many_files` for `media/` reads "The bundle has {n}
 files in media/; bundles may have at most 16 there." and reports `where` as
-`media/`.
+`media/`. For `arena/`, report `where` as `arena/` and "The bundle has {n}
+files in arena/; bundles may have at most 16 there."
 
 ### Layout problems
 
@@ -761,7 +767,10 @@ files in media/; bundles may have at most 16 there." and reports `where` as
 | `too_many_maps` | `{p}` | {p} is a second map; arena/ may hold one. |
 | `arena_file_invalid` | `{p}` | {p} does not pass the zone link's check for a {t}. |
 
-`{p}` is the pack's path, `pack/<id>-<version>.zip`: for `pack_missing` the
+For `npc_pack_invalid`, `{p}` is the first error's `file`, or `server/` if
+it has no file, both for `where` and in the message. `{d}` is its message.
+
+For pack errors, `{p}` is the pack's path, `pack/<id>-<version>.zip`: for `pack_missing` the
 path `pack` names, for the other pack codes the path in the archive. For
 `pack_missing`, `{v}` is `<id> <version>`. `{d}` is the inner problem: for
 `module_invalid`, the [Lua server module API](lua-server-api.md#errors)'s
@@ -803,9 +812,9 @@ in the order of the [table](#manifest-fields), and within `pack`,
 then of their entries. `[migrate]` entries are checked in byte order of their
 keys, and within one entry its keys before its `rename` pairs and `drop`
 keys. `[owner]` is checked as [Owner](#owner) orders it. Since 0.9.0,
-`[uses] banners` without `kind = "npcs"` is `bad_uses` as an unknown key
-would be, and an entry that is not a pack id, or repeats one, is
-`bad_uses` with that entry; after `[uses]`, `kind = "npcs"` without `npc`
+`[uses] banners` without `kind = "npcs"` is `bad_uses` at `uses.banners`
+with `{f}` = `uses` and `{v}` = `banners`. An entry that is not a pack id, or
+repeats one, is `bad_uses` with that entry. After `[uses]`, `kind = "npcs"` without `npc`
 in `[requires] server` is `npc_not_required`.
 
 | Code | Message |
@@ -1100,6 +1109,14 @@ result that says it is invalid. So this page defines no error codes.
   `feature.toml` and the embedded pack included.
 
 ## Changes
+
+- **0.11.0** — Step 5 checks the `arena/` count after `media/`
+  (`arena-too-many-files`). Step 4 gives `file_type` for misplaced or
+  wrongly named NPC files and nested arena files (`npc-bad-ending`,
+  `npc-nested`, `arena-nested`). More than 16 banners gives `too_many`
+  (`banners-too-many`). An NPC error without a file uses `server/`
+  (`npc-setting-clash`). Check banners without NPC kind after `store`
+  and before `scope` (`banners-before-scope`).
 
 - **0.10.0** — Rejects a leading `.` in `id` and `pack.id` (`invalid_id`),
   including `.` and `..`, so ids can be used as path components.

@@ -1,4 +1,4 @@
-"""Fixtures and vectors for feature-bundle 0.9.0: NPC packs in bundles, mode bundles and their arena/ files.
+"""Fixtures and vectors for feature-bundle 0.11.0: NPC packs in bundles, mode bundles and their arena/ files.
 
 Writes conformance/fixtures/feature-bundle/npc-*.feature.zip and conformance/vectors/feature-bundle/npc.json.
 The zips are built byte for byte the same each run (fixed times, stored entries, and a fixed zlib stream in the
@@ -305,6 +305,40 @@ def build():
                bad("arena_file_invalid", "arena/rift.v2.lvz",
                    "arena/rift.v2.lvz does not pass the zone link's check for a level file."), ["negative"])
 
+    check_case("arena-too-many-files", "The map and 16 level files exceed the arena/ limit.", "limits",
+               dict(mode, **{f"arena/rift{i}.lvz": lvz_bytes() for i in range(15)}),
+               bad("too_many_files", "arena/",
+                   "The bundle has 17 files in arena/; bundles may have at most 16 there."), ["negative"])
+    for cid, source, path, content in (
+        ("npc-bad-ending", data, "server/npcs/a.toml", DRONE),
+        ("npc-nested", data, "server/npcs/sub/a.npc.toml", DRONE),
+        ("arena-nested", mode, "arena/sub/a.lvz", lvz_bytes()),
+    ):
+        check_case(cid, f"{path} fails the file type check at step 4.", "file-types",
+                   dict(source, **{path: content}),
+                   bad("file_type", path, f"{path} has a file type bundles may not contain there."), ["negative"])
+
+    banners = [f"example.banners-{i}" for i in range(17)]
+    check_case("banners-too-many", "[uses] banners may list at most 16 packs.", M,
+               dict(data, **{"feature.toml": feature_toml(module=False, banners=banners)}),
+               bad("too_many", "uses.banners", "uses.banners may list at most 16 entries."), ["negative"])
+
+    clash = dict(base, **npc_files())
+    clash["server/module.toml"] += ('\n[[setting]]\nkey = "PlayerScaling"\ntype = "bool"\n'
+                                    'label = "Player scaling"\ndefault = true\n')
+    res = check_npc_pack({"files": {k: v for k, v in clash.items() if k.startswith("server/")},
+                          "settings": [{"key": "PlayerScaling", "type": "bool", "default": True}]})
+    first = next(p for p in res["problems"] if p["severity"] == "error")
+    assert first["code"] == "setting_clash" and first["file"] is None, first
+    check_case("npc-setting-clash", "An NPC error without a file reports server/.", L, clash,
+               dict(bad("npc_pack_invalid", "server/", f'server/ is not a valid NPC pack file: {first["message"]}'),
+                    inner=first["code"]), ["negative"])
+
+    manifest = feature_toml(fid=MODE_ID, kind=None, features=(f"{PACK_ID}>=1.0",), banners=["example.banners-rift"])
+    check_case("banners-before-scope", "Without kind, banners is refused before an empty scope.", M,
+               dict(mode, **{"feature.toml": manifest + "scope = []\n"}),
+               bad("bad_uses", "uses.banners", 'uses "banners" is not allowed in [uses].'), ["negative"])
+
 
 OWNER_ID = "owner.skyhall.rift-npcs"
 
@@ -324,9 +358,9 @@ def render():
     ZIPS.clear()
     build()
     ZIPS.update(owner_zips())
-    doc = {"$schema": "../../schema/vectors.schema.json", "spec": "feature-bundle", "spec_version": "0.9.0",
+    doc = {"$schema": "../../schema/vectors.schema.json", "spec": "feature-bundle", "spec_version": "0.11.0",
            "description": "NPC packs in bundles (kind = \"npcs\"), mode bundles that require them, and arena/ "
-                          "files (0.9.0).", "cases": CASES}
+                          "files (0.11.0).", "cases": CASES}
     return json.dumps(doc, indent=2, ensure_ascii=False) + "\n", dict(ZIPS)
 
 
