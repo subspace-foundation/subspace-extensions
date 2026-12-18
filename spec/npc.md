@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.14.0
+version: 0.15.0
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: [bad_input]
@@ -948,7 +948,9 @@ An action is a table with `do`:
 `to` is `participants` (the default) or `arena`. A missing field the table
 requires is `missing_field`; a bad `size` is `bad_size`. A size's number
 may have leading zeros, however many, and is read without them:
-`party + 01` is `party + 1`. Actions run in order; `stage`, `complete` and
+`party + 01` is `party + 1`. The whitespace around the operator, and before
+and after the whole value, is ASCII space and tab only (since 0.15.0);
+anything else is `bad_size`. Actions run in order; `stage`, `complete` and
 `fail` end the list they are in.
 
 **Numbers written as text** (since 0.14.0). An LVZ object number and a
@@ -2251,6 +2253,11 @@ server's Lua sandbox, under its budgets.
 
 ## Changes
 
+- **0.15.0**: The whitespace around the [size](#actions) operator is ASCII
+  space and tab only, and so is before and after the whole value: anything
+  else is `bad_size`. Before, any whitespace was allowed, so a size with,
+  say, a no-break space around the `+` was accepted. New vector in
+  `errors`: `quest-size-non-ascii-whitespace`.
 - **0.14.0**: [Actions](#actions) say what the world actions name and do.
   `bricks` and `clear_bricks` name a path place, checked as `npc_path`'s
   `path` is (`place_kind`, `unknown_place`). Bricks belong to the attempt that
