@@ -997,12 +997,15 @@ never reused, so a forgotten NPC's index is never given to another NPC; a
 despawns no quest NPC), and dead once an `npc_death` or `kill` entry names
 its index. Since 0.12.0 a `kill` entry is also the NPC's death, in the same
 tick: it counts toward `kill` triggers, crediting its `pid`, and toward
-`npc_death` triggers, as an `npc_death` entry would; a `kill` naming an NPC
-id is likewise a death of that id. An `npc_death` entry is a death with no
-killer, and credits no one. A second `npc_death` or `kill` naming an NPC
-already dead, before it is forgotten, does nothing: it emits no event and
-counts toward no trigger. An `npc_hp` of 0 is not a death: the NPC stays
-alive and kept, so a host sends `npc_death` when an NPC's health reaches 0.
+`npc_death` triggers, as an `npc_death` entry would. The entry is two
+events, the death first and then the kill, so a rule on the death runs even
+when the kill meets the stage's last goal, and a kill goal is not counted
+when the death itself ends the stage; a `kill` naming an NPC id is likewise
+a death of that id. An `npc_death` entry is a death with no killer, and
+credits no one. A second `npc_death` or `kill` naming an NPC already dead,
+before it is forgotten, does nothing: it emits no event and counts toward
+no trigger. An `npc_hp` of 0 is not a death: the NPC stays alive and kept,
+so a host sends `npc_death` when an NPC's health reaches 0.
 
 ### Banner references
 
@@ -2204,21 +2207,23 @@ server's Lua sandbox, under its budgets.
   names only by `@<ref>`. An `npc_hp` naming an id sets that id's kept health
   (from 1, apart from a spawn's) and reaches `npc_hp` triggers; it gives no
   position, and a `kill` or `npc_death` by id changes neither. A [`kill` is
-  also the NPC's death](#lasting-results) in the same tick, so `npc_death`
-  triggers fire on it; a later `npc_death` or `kill` on it does nothing, and
-  an `npc_death` credits no one. [When an NPC arrives](#triggers) at a point
-  is said: exactly, when moved as in [Moving](#time-and-numbers), and
-  otherwise as the host decides, within 32 pixels recommended. Before, the
-  spec said nothing of a `near` by id or of an arrival's distance, the
-  reference model ignored `npc_move` and `npc_hp` entries naming an id, and a
-  `kill` reached no `npc_death` trigger. No earlier vector changes. New
-  vectors in `run-quests`: `near-by-id-no-report`, `near-by-id-after-report`,
-  `near-by-id-re-centres`, `near-by-id-not-a-quest-spawn`,
-  `near-by-id-hp-gives-no-position`, `near-by-id-after-death`,
-  `npc-hp-by-id-crosses-below`, `npc-hp-by-id-is-kept`,
-  `npc-hp-by-id-kept-through-death`, `npc-hp-by-id-not-reset-by-death`
-  `npc-hp-by-id-apart-from-a-spawn`, `kill-is-also-a-death`,
-  `kill-then-death-is-one-death` and `death-then-kill-gives-no-credit`.
+  also the NPC's death](#lasting-results) in the same tick, the death before
+  the kill, so `npc_death` triggers fire on it even when the kill ends the
+  stage; a later `npc_death` or `kill` on it does nothing, and an `npc_death`
+  credits no one. [When an NPC arrives](#triggers) at a point is said:
+  exactly, when moved as in [Moving](#time-and-numbers), and otherwise as the
+  host decides, within 32 pixels recommended. Before, the spec said nothing of
+  a `near` by id or of an arrival's distance, the reference model ignored
+  `npc_move` and `npc_hp` entries naming an id, and a `kill` reached no
+  `npc_death` trigger. No earlier vector changes. New vectors in `run-quests`:
+  `near-by-id-no-report`, `near-by-id-after-report`, `near-by-id-re-centres`,
+  `near-by-id-not-a-quest-spawn`, `near-by-id-hp-gives-no-position`,
+  `near-by-id-after-death`, `npc-hp-by-id-crosses-below`,
+  `npc-hp-by-id-is-kept`, `npc-hp-by-id-kept-through-death`,
+  `npc-hp-by-id-not-reset-by-death`, `npc-hp-by-id-apart-from-a-spawn`,
+  `kill-is-also-a-death`, `kill-then-death-is-one-death`,
+  `kill-ending-a-stage-still-fires-death-rule` and
+  `death-then-kill-gives-no-credit`.
 - **0.11.0**: A quest's NPC is kept while it is alive, whether or not its
   attempt has ended, and forgotten once it is despawned or dead and its
   attempt has ended ([Lasting results](#lasting-results)). `run_quest` forgets

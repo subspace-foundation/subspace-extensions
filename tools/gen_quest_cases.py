@@ -788,8 +788,14 @@ def build_quests(case, run_case, dock_files, bad_run_case):
              meet('on = "kill", npc = "@b", count = 2',
                   [{"tick": 40, "ev": "kill", "pid": 1, "npc": 0}, {"tick": 50, "ev": "npc_death", "npc": 0}], boss),
              lambda o: [e["tick"] for e in evs(o, "action") if e["do"] == "signal"] == [40])
+    run_case(R, "kill-ending-a-stage-still-fires-death-rule", "A kill that meets the stage's only goal: the "
+             "spawn's death comes first in that entry, so the npc_death rule signals before the kill ends the "
+             "stage (since 0.12.0).", "running-quests",
+             meet('on = "kill", npc = "@b"', [{"tick": 40, "ev": "kill", "pid": 1, "npc": 0}], boss),
+             lambda o: [e["tick"] for e in evs(o, "action") if e["do"] == "signal"] == [40]
+             and trail(o) == [(40, "g", 1)] and [e["tick"] for e in evs(o, "complete")] == [40])
     run_case(R, "death-then-kill-gives-no-credit", "The spawn dies with no killer, then a kill names it: the death "
-             "signals, and the later kill is a second death and credits no one (since 0.12.0).", "running-quests",
+             "signals, and the later kill is a second death and credits no one (as since 0.11.0).", "running-quests",
              meet(both, [{"tick": 40, "ev": "npc_death", "npc": 0}, {"tick": 50, "ev": "kill", "pid": 1, "npc": 0}],
                   boss),
              lambda o: trail(o) == [(41, "h", None)] and evs(o, "complete") == [])
