@@ -693,7 +693,7 @@ def build_quests(case, run_case, dock_files, bad_run_case):
     # a second death of a raider already dead, while escort still runs, does nothing: no event, no count
     twice = leftover('on = "kill", npc = "rift-spawn", count = 2')
     run_case(R, "second-death-does-nothing", "While escort runs, its raider is killed twice: the second kill does "
-             "nothing, so a goal of two kills is not met: its progress is one kill, at the first (since 0.11.0).",
+             "nothing, so a goal of two kills is not met: the goal records one kill, at tick 40 (since 0.11.0).",
              "running-quests", twice | {"script": [
                  {"tick": 0, "ev": "attach", "pid": 1}, {"tick": 40, "ev": "kill", "pid": 1, "npc": 0},
                  {"tick": 60, "ev": "kill", "pid": 1, "npc": 0}, {"tick": 70, "ev": "npc_death", "npc": 0}]},
@@ -853,6 +853,72 @@ goals = [ { id = "t", on = "signal", name = "never" } ]
              meet(both, [{"tick": 40, "ev": "npc_death", "npc": 0}, {"tick": 50, "ev": "kill", "pid": 1, "npc": 0}],
                   boss),
              lambda o: trail(o) == [(41, "h", None)] and evs(o, "complete") == [])
+    # 0.13.0: an NPC id is dead after a death, and a second one does nothing until a report brings it back
+    fell = 'rules = [ { on = "npc_death", npc = "smuggler", do = [ { do = "signal", name = "fell" } ] } ]'
+    deaths = lambda o: [e["tick"] for e in evs(o, "action") if e["do"] == "signal"]
+    never = 'on = "signal", name = "never"'
+    run_case(R, "id-kill-then-death-is-one-death", "A kill on the smuggler by id, then an npc_death for it: the "
+             "kill was its death, so the npc_death does nothing and the death rule signals once (since 0.13.0).",
+             "running-quests", meet(never, [{"tick": 40, "ev": "kill", "pid": 1, "npc": "smuggler"},
+                                            {"tick": 50, "ev": "npc_death", "npc": "smuggler"}], fell),
+             lambda o: deaths(o) == [40])
+    run_case(R, "id-hp-0-does-not-bring-it-back", "A kill on the smuggler by id, an npc_hp of 0 for it and an "
+             "npc_death, in one tick: health 0 leaves it dead, so the npc_death does nothing (since 0.13.0).",
+             "running-quests", meet(never, [{"tick": 40, "ev": "kill", "pid": 1, "npc": "smuggler"},
+                                            {"tick": 40, "ev": "npc_hp", "npc": "smuggler", "hp": 0},
+                                            {"tick": 40, "ev": "npc_death", "npc": "smuggler"}], fell),
+             lambda o: deaths(o) == [40])
+    run_case(R, "id-move-brings-it-back", "The smuggler dies by id, the host moves it, then a player kills it: the "
+             "move brought it back, so the kill is a second death (since 0.13.0).", "running-quests",
+             meet(never, [{"tick": 40, "ev": "npc_death", "npc": "smuggler"},
+                          {"tick": 50, "ev": "npc_move", "npc": "smuggler", "x": 0, "y": 0},
+                          {"tick": 60, "ev": "kill", "pid": 1, "npc": "smuggler"}], fell),
+             lambda o: deaths(o) == [40, 60])
+    run_case(R, "id-hp-brings-it-back", "The smuggler dies by id, the host reports its health as 0.5, then a "
+             "player kills it: health above 0 brought it back, so the kill is a second death (since 0.13.0).",
+             "running-quests",
+             meet(never, [{"tick": 40, "ev": "npc_death", "npc": "smuggler"},
+                          {"tick": 50, "ev": "npc_hp", "npc": "smuggler", "hp": 0.5},
+                          {"tick": 60, "ev": "kill", "pid": 1, "npc": "smuggler"}], fell),
+             lambda o: deaths(o) == [40, 60])
+    run_case(R, "id-revival-then-kill-in-one-tick", "The smuggler dies by id; later, in one tick, the host "
+             "reports its health as 0.5 and a player kills it: entries apply in input order, so the report brings "
+             "it back and the kill is a second death (since 0.13.0).", "running-quests",
+             meet(never, [{"tick": 40, "ev": "npc_death", "npc": "smuggler"},
+                          {"tick": 50, "ev": "npc_hp", "npc": "smuggler", "hp": 0.5},
+                          {"tick": 50, "ev": "kill", "pid": 1, "npc": "smuggler"}], fell),
+             lambda o: deaths(o) == [40, 50])
+    run_case(R, "id-death-then-revival-in-one-tick", "In one tick a player kills the smuggler by id and the host "
+             "then reports its health as 0.5: entries apply in input order, so it ends the tick alive and a later "
+             "npc_death is a second death (since 0.13.0).", "running-quests",
+             meet(never, [{"tick": 40, "ev": "kill", "pid": 1, "npc": "smuggler"},
+                          {"tick": 40, "ev": "npc_hp", "npc": "smuggler", "hp": 0.5},
+                          {"tick": 50, "ev": "npc_death", "npc": "smuggler"}], fell),
+             lambda o: deaths(o) == [40, 50])
+    run_case(R, "id-hp-0-is-not-a-death", "The host reports the smuggler's health as 0 by id, with no report "
+             "before, then an npc_death: health 0 is not a death, so the npc_death is its first and the death "
+             "rule signals (since 0.13.0).", "running-quests",
+             meet(never, [{"tick": 40, "ev": "npc_hp", "npc": "smuggler", "hp": 0},
+                          {"tick": 50, "ev": "npc_death", "npc": "smuggler"}], fell),
+             lambda o: deaths(o) == [50])
+    run_case(R, "other-id-death-is-never-a-second-death", "Two kills name an NPC id the pack does not have: the "
+             "run keeps no state for it, so the second kill still counts toward a kill goal of two (since 0.13.0).",
+             "running-quests",
+             meet('on = "kill", count = 2', [{"tick": 40, "ev": "kill", "pid": 1, "npc": "ghost"},
+                                             {"tick": 50, "ev": "kill", "pid": 1, "npc": "ghost"}]),
+             lambda o: [(e["tick"], e["count"]) for e in evs(o, "goal") if e["goal"] == "g"] == [(40, 1), (50, 2)])
+    run_case(R, "id-kill-leaves-the-position", "The smuggler is reported far away, then a player kills it by id, "
+             "then the player is moved next to the report: a kill, its first death, leaves the position, so the "
+             "near fires (since 0.13.0).", "running-quests",
+             {**meet(near, [{"tick": 10, "ev": "npc_move", "npc": "smuggler", "x": 3000, "y": 3000},
+                            {"tick": 20, "ev": "kill", "pid": 1, "npc": "smuggler"}]),
+              "players": [track(1, [(0, 1000, 1000), (89, 1000, 1000), (90, 3000, 3050)])]},
+             lambda o: met(o) == [90])
+    run_case(R, "only-a-kill-is-a-death", "An attach entry carrying npc and a _death member: only a kill is also "
+             "a death, whatever members an entry carries, so the death rule does not signal (since 0.13.0).",
+             "running-quests",
+             meet(never, [{"tick": 40, "ev": "attach", "pid": 1, "npc": "smuggler", "_death": True}], fell),
+             lambda o: deaths(o) == [])
     # the same members, each of the right form, run
     assert "error" not in run_quest(corner | {"players": [bad_player | {
         "level": 2, "xp": 0, "credits": 5, "looks": ["shiny"], "banners": [], "wearing": "still"}], "script": [

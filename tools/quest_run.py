@@ -325,6 +325,13 @@ class World:
                 if self.npcs[s["npc"]]["dead"]:
                     return []
                 self.npcs[s["npc"]]["gone"] = self.npcs[s["npc"]]["dead"] = True
+        if do in ("npc_death", "kill") and isinstance(s.get("npc"), str) and s["npc"] in self.known_ids:
+            # since 0.13.0: an NPC id the run keeps is dead after a death, and a second one does nothing until
+            # an npc_move or an npc_hp above 0 naming it brings it back
+            r = self.reported.setdefault(s["npc"], {"hp": PPM, "pos": None, "dead": False})
+            if r["dead"]:
+                return []
+            r["dead"] = True
         if do == "death" and p:
             p.alive = False
         elif do == "respawn" and p:
@@ -349,8 +356,11 @@ class World:
                 return [dict(s, on="npc_hp", old=old, new=self.npcs[i]["hp"])]
             if isinstance(i, str):
                 # since 0.12.0: an NPC the host reports by id; an id not kept reads full health each time
-                r = self.reported.setdefault(i, {"hp": PPM, "pos": None}) if i in self.known_ids else {"hp": PPM}
+                r = self.reported.setdefault(i, {"hp": PPM, "pos": None, "dead": False}) \
+                    if i in self.known_ids else {"hp": PPM}
                 old, r["hp"] = r["hp"], ppm(s["hp"])
+                if r["hp"] > 0:
+                    r["dead"] = False  # since 0.13.0: health above 0 brings a dead id back; 0 leaves it dead
                 return [dict(s, on="npc_hp", old=old, new=r["hp"])]
             return []
         elif do == "npc_move":
@@ -359,7 +369,8 @@ class World:
                 self.npcs[i]["x"], self.npcs[i]["y"] = s["x"], s["y"]
             elif isinstance(i, str) and i in self.known_ids:
                 # since 0.12.0: the position a plain-id `near` centres on
-                self.reported.setdefault(i, {"hp": PPM, "pos": None})["pos"] = (s["x"], s["y"])
+                r = self.reported.setdefault(i, {"hp": PPM, "pos": None, "dead": False})
+                r["pos"], r["dead"] = (s["x"], s["y"]), False  # since 0.13.0: a move brings a dead id back
             return []
         elif do in ("ball_carry", "flag_pickup"):
             b = s.get("ball", s.get("flag"))
@@ -378,9 +389,6 @@ class World:
             else:
                 self.clear_world(f)
             return []
-        elif do == "kill" and s.get("npc") is not None:
-            # since 0.12.0: a kill is also the NPC's death: one event, which npc_death triggers match too
-            return [dict(s, on="kill", _death=True)]
         return [dict(s, on=do)]
 
     def set_world(self, f, until):
@@ -687,7 +695,9 @@ class World:
     def matches(self, inst, trig, e, start=False):
         """Whether one event fires a trigger with no state of its own; the player it is for is e's pid."""
         on = trig["on"]
-        if e["on"] != on and not (on == "npc_death" and e.get("_death")):
+        # since 0.12.0: a kill is also the NPC's death, one event that npc_death triggers match too; by its `on`
+        # (0.13.0), so no member of another entry can pose as one
+        if e["on"] != on and not (on == "npc_death" and e["on"] == "kill"):
             return False
         if on in ("enter", "leave"):
             return e["region"] == self.area_name(inst, trig["region"])
