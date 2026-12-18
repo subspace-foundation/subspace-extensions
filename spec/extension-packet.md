@@ -1,7 +1,7 @@
 ---
 id: extension-packet
 title: Extension packet and capability handshake
-version: 0.14.0
+version: 0.15.0
 status: draft
 ops: [decode, encode, check_ack, transport_limits, assemble_pack_list, hud_policy]
 errors: [truncated, wrong_type, unknown_proto, unknown_msg, length_mismatch, oversize, bad_pack_idx, malformed, not_offered]
@@ -547,7 +547,7 @@ Capabilities are a list of entries, each:
 | `0x07` | `login_token` | none | The login password field may be empty, with a token sent over the extension frame. | Classic password login. |
 | `0x08` | `position_rate` | u8 `delay`, 1–100 ticks | The client sends positions every `delay` ticks; the server limits who receives the extra ones ([position-rate](position-rate.md)). | The arena's `Misc:SendPositionDelay`. |
 | `0x09` | `commands` | none | The client may ask for the commands the player may use, with their help ([commands](commands.md)). | Chat commands and `?help` only. |
-| `0x0A` | `personal_packs` | list of u8 scope ids, in preference order: `0x01` all | The client may run the player's own packs in this zone, within the granted scope ([personal packs](pack-format.md#personal-packs)). | The player's own packs stay off in this zone. |
+| `0x0A` | `personal_packs` | list of u8 scope ids, in preference order: `0x01` all, `0x02` hud_style (since 0.15.0) | The client may run the player's own packs in this zone, within the granted scope ([personal packs](pack-format.md#personal-packs)). | The player's own packs stay off in this zone. |
 | `0x0B` | `pack_list` | none | `CAPS_ACK` lists no packs; the whole list follows in [`PACK_LIST`](#pack_list-s2c-0x17) frames, so a zone may offer any number of packs. | `CAPS_ACK` lists the packs that fit in one frame. |
 | `0x0C` | `pack_settings` | none | The zone sends each pack's settings for the player's arena, and the player's packs may ask to change them ([pack settings](pack-settings.md)). | Packs run on their own defaults. |
 | `0x0D` | `own_graphics` | none | The client may draw the pilot's own Armory graphics for the pilot alone ([own graphics](own-graphics.md)). | Own graphics stay off in this zone. |
@@ -716,8 +716,8 @@ Vectors use these operations. Bytes are hex, as in
 
   `caps` is an object holding only the known capabilities that were present:
   flag capabilities as `true`, `compress`, `transport` and `personal_packs` as
-  lists of names (`"zstd"`, `"quic"`, `"all"`) in the order received, `max_datagram` and
-  `position_rate` as numbers.
+  lists of names (`"zstd"`, `"quic"`, `"all"`, `"hud_style"`) in the order
+  received, `max_datagram` and `position_rate` as numbers.
   A pack is `{ "id", "version": "major.minor.patch", "sha256_hex" }`.
 - **`encode`** — input `{ "via", "frame" }`, where `frame` has the shape
   `decode` returns. The result is `{ "bytes_hex" }`. Capabilities are written
@@ -746,13 +746,14 @@ Vectors use these operations. Bytes are hex, as in
   the `PACK_LIST` frames brought the list to `total` entries, that total,
   and every entry in arrival order, those of `PACK_LIST_ADD` included, each
   as in `caps_ack`.
-- **`hud_policy`** — input `{ "granted", "frames" }`: whether `hud_layout`
-  was granted, and the frames a client received in one arena, in order, each
-  as a datagram. The result is the [`HUD_POLICY`](#hud_policy-s2c-0x1e) in
-  force after them, `{ "pack_slots", "personal_styles" }` as `decode` gives
-  them, or `null` when there is none. Without the grant every frame is
-  ignored. With it, each `HUD_POLICY` replaces the one before, and a frame
-  that does not decode, or is not a `HUD_POLICY`, changes nothing.
+- **`hud_policy`** — input `{ "granted", "frames" }`: whether `hud_layout` was
+  granted, and the frames a client received in one arena, in order, each as a
+  datagram. The result is the [`HUD_POLICY`](#hud_policy-s2c-0x1e) in force
+  after them, `{ "pack_slots", "personal_styles" }` as `decode` gives them,
+  without `decode`'s `version`, or `null` when there is none. Without the
+  grant every frame is ignored. With it, each `HUD_POLICY` replaces the one
+  before, and a frame that does not decode, or is not a `HUD_POLICY`, changes
+  nothing.
 
 ## Errors
 
@@ -788,6 +789,15 @@ Vectors use these operations. Bytes are hex, as in
 
 ## Changes
 
+- **0.15.0** — Registers the `personal_packs` scope `0x02` `hud_style`
+  ([personal packs](pack-format.md#personal-packs), pack-format 0.13.0): only
+  personal packs that are HUD styles may run. `decode` and `encode` name it
+  `"hud_style"`. It fails closed with older peers: an older server drops it
+  from a `CAPS` list, as any unknown scope id, and an older client never
+  offers it, so it is never granted it. Says that the
+  [`hud_policy`](#operations) operation's result leaves out the `version` that
+  `decode` gives a `HUD_POLICY`. The `decode` and `encode` vectors for the new
+  scope follow in a later change; the earlier vectors are unchanged.
 - **0.14.0** — Says what a client does when a `PACK_WANT` gets no answer
   ([A `PACK_WANT` with no answer](#a-pack_want-with-no-answer)): it MAY give
   up after a quiet period of at least 30 seconds, counted from the request and
