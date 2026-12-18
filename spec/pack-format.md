@@ -1,7 +1,7 @@
 ---
 id: pack-format
 title: Pack format, zone declaration, download and cache
-version: 0.13.1
+version: 0.14.0
 status: draft
 ops: [check_image, validate_manifest, validate_archive, content_hash, parse_packs_setting, personal_packs, load_layouts, load_hud, load_look, read_look_value, stock_sheets]
 errors: []
@@ -742,9 +742,9 @@ pack lists it sends that client
 [`PACK_LIST`](extension-packet.md#pack_list-s2c-0x17) and
 [`PACK_LIST_ADD`](extension-packet.md#pack_list_add-s2c-0x1b)) as it would
 for a client that passes the gates; it MUST NOT leave it out because of the
-gates. A client can only ask for a pack it was offered, so the answer above
-needs the pack in the list, and the listing lets the client tell the player
-which pack it could not get.
+gates. The client learns a pack's hash from the list, so it needs the pack
+listed to ask for it and get the answer above, and the listing lets the
+client tell the player which pack it could not get.
 
 ### Validation messages
 
@@ -1276,11 +1276,11 @@ result that says it is invalid. So this page defines no error codes.
 
 ## Changes
 
-- **0.13.1** — [Compatibility gates](#compatibility-gates) now say that a
+- **0.14.0** — [Compatibility gates](#compatibility-gates) now say that a
   server lists a pack that fails a client's gates in that client's `CAPS_ACK`,
-  `PACK_LIST` and `PACK_LIST_ADD` like any other pack, and does not leave it
-  out. The `PACK_WANT` answer for such a pack already required it to be
-  offered; this states it. No change to the vectors.
+  `PACK_LIST` and `PACK_LIST_ADD` like any other pack: it MUST NOT leave it
+  out. A server that left such a pack out is now non-conformant. No change to
+  the vectors.
 
 - **0.13.0** — Adds the manifest side of the [HUD
   slots](lua-client-api.md#hud-slots-api-2) of lua-client-api 0.18.0. [HUD
