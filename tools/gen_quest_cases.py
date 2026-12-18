@@ -381,6 +381,18 @@ goals = [ { id = "g", GOAL } ]
 '''
 
 
+# since 0.12.0: a plain-id near centres on the host's npc_move reports for that id
+MEET = '''format = 1
+id = "meet"
+name = "The Meeting"
+start = { on = "attach" }
+[[stage]]
+id = "one"
+SPAWN
+goals = [ { id = "g", GOAL } ]
+'''
+
+
 def build_quests(case, run_case, dock_files, bad_run_case):
     """case(file, id, description, section, input, codes) and run_case(file, id, description, section, input,
     check) add one case each."""
@@ -687,6 +699,38 @@ def build_quests(case, run_case, dock_files, bad_run_case):
                  {"tick": 60, "ev": "kill", "pid": 1, "npc": 0}, {"tick": 70, "ev": "npc_death", "npc": 0}]},
              lambda o: done(o, "cull") == []
              and [(e["tick"], e["count"]) for e in evs(o, "goal") if e["goal"] == "g"] == [(40, 1)])
+    # 0.12.0: near and npc_hp by a plain NPC id follow the host's reports for that id
+    def meet(goal, script, spawn=""):
+        return {"files": quest_only(MEET.replace("GOAL", goal).replace("SPAWN", spawn),
+                                    path="server/quests/meet.quest.toml"),
+                "players": [track(1, [(0, 1000, 1000)])], "ticks": 200,
+                "script": [{"tick": 0, "ev": "attach", "pid": 1}] + script}
+    near = 'on = "near", npc = "smuggler", radius = 100'
+    met = lambda o: [e["tick"] for e in evs(o, "goal") if e["goal"] == "g"]
+    run_case(R, "near-by-id-no-report", "A near on the smuggler, whose position the host never reports: there "
+             "is no centre, so it never fires (since 0.12.0).", "running-quests", meet(near, []),
+             lambda o: met(o) == [])
+    run_case(R, "near-by-id-after-report", "The host reports the smuggler beside the player at tick 50: the near "
+             "on it fires that tick (since 0.12.0).", "running-quests",
+             meet(near, [{"tick": 50, "ev": "npc_move", "npc": "smuggler", "x": 1000, "y": 1050}]),
+             lambda o: met(o) == [50])
+    run_case(R, "near-by-id-re-centres", "The smuggler is reported far away, then beside the player at tick 80: "
+             "the near follows the latest report and fires at 80 (since 0.12.0).", "running-quests",
+             meet(near, [{"tick": 10, "ev": "npc_move", "npc": "smuggler", "x": 5000, "y": 5000},
+                         {"tick": 80, "ev": "npc_move", "npc": "smuggler", "x": 1050, "y": 1000}]),
+             lambda o: met(o) == [80])
+    run_case(R, "near-by-id-not-a-quest-spawn", "The quest spawns a smuggler on the player and moves it there: a "
+             "near naming the id smuggler does not match the spawn, which only @ref names (since 0.12.0).",
+             "running-quests",
+             meet(near, [{"tick": 50, "ev": "npc_move", "npc": 0, "x": 1000, "y": 1000}],
+                  'on_enter = [ { do = "spawn", npc = "smuggler", at = [1000, 1000], ref = "s" } ]'),
+             lambda o: met(o) == [] and [e["index"] for e in evs(o, "action")] == [0])
+    run_case(R, "npc-hp-by-id-crosses-below", "The host reports the smuggler's health by id, 0.6 then 0.4: the "
+             "second crosses an npc_hp below 0.5 on the smuggler (since 0.12.0).", "running-quests",
+             meet('on = "npc_hp", npc = "smuggler", below = 0.5',
+                  [{"tick": 50, "ev": "npc_hp", "npc": "smuggler", "hp": 0.6},
+                   {"tick": 60, "ev": "npc_hp", "npc": "smuggler", "hp": 0.4}]),
+             lambda o: met(o) == [60])
     # the same members, each of the right form, run
     assert "error" not in run_quest(corner | {"players": [bad_player | {
         "level": 2, "xp": 0, "credits": 5, "looks": ["shiny"], "banners": [], "wearing": "still"}], "script": [

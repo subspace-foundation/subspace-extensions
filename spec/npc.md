@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.11.0
+version: 0.12.0
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: [bad_input]
@@ -863,6 +863,17 @@ are `recharge`, `energy`, `rotation`, `stealth`, `cloak`, `xradar`, `warp`,
 `repel`, `burst`, `decoy`, `thor`, `multiprize`, `brick`, `rocket` and
 `portal`. Every trigger is built on what a server already knows, so
 classic players can do every quest.
+
+**An NPC named by its id** (since 0.12.0). An NPC id names an NPC the host
+reports by that id, such as a pack NPC standing in the zone; a quest's own
+spawns are named only by `@<ref>`, never by their id. A `near` with such an
+`npc` centres on the position the host last reported for that id with an
+`npc_move`. Before any report there is no centre, and the trigger does not
+fire. An `npc_hp` naming an id changes that id's health, which starts at 1,
+and reaches `npc_hp` triggers like one naming a spawn. A run keeps a
+reported position and health only for the pack's NPC ids, the only ids a
+trigger may name; an `npc_move` naming any other id does nothing, and an
+`npc_hp` naming one reads its old health as 1 each time.
 
 ### Conditions in quests
 
@@ -2172,6 +2183,15 @@ server's Lua sandbox, under its budgets.
 
 ## Changes
 
+- **0.12.0**: [An NPC named by its id](#triggers) is the NPC the host reports
+  by that id. A `near` naming an id centres on its last `npc_move` report, and
+  has no centre before one; an `npc_hp` naming an id changes that id's health
+  and reaches `npc_hp` triggers. A quest spawn is matched only by `@<ref>`.
+  Before, the spec said nothing of a `near` by id, and the reference model
+  ignored `npc_move` and `npc_hp` entries naming an id. No earlier vector
+  changes. New vectors in `run-quests`: `near-by-id-no-report`,
+  `near-by-id-after-report`, `near-by-id-re-centres`,
+  `near-by-id-not-a-quest-spawn` and `npc-hp-by-id-crosses-below`.
 - **0.11.0**: A quest's NPC is kept while it is alive, whether or not its
   attempt has ended, and forgotten once it is despawned or dead and its
   attempt has ended ([Lasting results](#lasting-results)). `run_quest` forgets
