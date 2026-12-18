@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.12.0
+version: 0.13.0
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: [bad_input]
@@ -874,10 +874,15 @@ match a spawn of that id. An `npc_hp` entry naming an id sets that id's
 health, which starts at 1, is kept between reports and is apart from any
 spawn's health, and reaches `npc_hp` triggers like one naming a spawn; it
 reports no position. A `kill` or `npc_death` naming an id changes neither
-the position nor the health. A run keeps a reported position and health
-only for the pack's NPC ids, the only ids a trigger may name; an `npc_move`
-naming any other id does nothing, and an `npc_hp` naming one reads its old
-health as 1 each time.
+the position nor the health, but the id is then dead (since 0.13.0): a
+later `kill` or `npc_death` naming it does nothing, as for a spawn already
+dead, until an `npc_move` or an `npc_hp` above 0 naming it brings it back.
+An `npc_hp` of 0 sets its health and leaves it dead, so a host may send a
+`kill`, an `npc_hp` of 0 and an `npc_death` for one death. A run keeps a
+reported position and health only for the pack's NPC ids, the only ids a
+trigger may name; an `npc_move` naming any other id does nothing, an
+`npc_hp` naming one reads its old health as 1 each time, and a death naming
+one is never a second death.
 
 **When an NPC arrives** (since 0.12.0). An NPC arrives at an area when it
 enters it. At a point, an NPC moved as in [Moving](#time-and-numbers)
@@ -1006,10 +1011,11 @@ stage. A rule's stage change, on either, keeps the rules after it and every
 goal from seeing the event, so a goal it would meet on the other is not
 met. Otherwise, after every goal has seen it, the stage ends, if its goals
 are met, by the first goal that is not optional and was met on it. A `kill`
-naming an NPC id is likewise a death of that id. An `npc_death` entry is a
-death with no killer, and credits no one. A second `npc_death` or `kill`
-naming an NPC already dead, before it is forgotten, does nothing: it emits
-no event and counts toward no trigger. An `npc_hp` of 0 is not a death: the
+naming an NPC id is likewise a death of that id; a second death of an id is
+[as for an NPC named by its id](#triggers). An `npc_death` entry is a death
+with no killer, and credits no one. A second `npc_death` or `kill` naming
+an NPC already dead, before it is forgotten, does nothing: it emits no
+event and counts toward no trigger. An `npc_hp` of 0 is not a death: the
 NPC stays alive and kept, so a host sends `npc_death` when an NPC's health
 reaches 0.
 
@@ -2207,6 +2213,17 @@ server's Lua sandbox, under its budgets.
 
 ## Changes
 
+- **0.13.0**: [An NPC named by its id](#triggers) is dead after a `kill` or
+  `npc_death` naming it: a second one does nothing, as for a spawn already
+  dead, until an `npc_move` or an `npc_hp` above 0 naming it brings it back;
+  an `npc_hp` of 0 leaves it dead. Before, every death of an id counted, so a
+  host that sent an `npc_death` after a `kill` fired the id's `npc_death`
+  triggers twice. Only a `kill` entry is also a death, by its `ev`, whatever
+  other members an entry carries; before, the reference model also took an
+  entry with a `_death` member as one. No earlier vector changes. New vectors
+  in `run-quests`: `id-kill-then-death-is-one-death`,
+  `id-hp-0-does-not-bring-it-back`, `id-move-brings-it-back`,
+  `id-hp-brings-it-back` and `only-a-kill-is-a-death`.
 - **0.12.0**: [An NPC named by its id](#triggers) is the NPC the host reports
   by that id. A `near` naming an id centres on its last `npc_move` report, has
   no centre before one, and never centres on a quest spawn, which a `near`
@@ -2251,7 +2268,7 @@ server's Lua sandbox, under its budgets.
   does nothing), `despawned-npc-forgotten` (nor does a kill once escort
   despawned it by `@ref` and completed), `dead-npc-known-while-attempt-runs`
   (`npc_hp:@ref` reads a dead NPC's last health, 0.5, not 0, while its attempt
-  runs) `forgotten-at-end-of-tick` (an `npc_hp` in the tick of the kill still
+  runs), `forgotten-at-end-of-tick` (an `npc_hp` in the tick of the kill still
   applies) and `second-death-does-nothing` (a second kill on a dead NPC whose
   attempt runs counts toward nothing).
 - **0.10.0**: The run inputs' remaining members have forms, and references are
