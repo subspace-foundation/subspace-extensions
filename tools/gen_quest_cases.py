@@ -381,6 +381,18 @@ goals = [ { id = "g", GOAL } ]
 '''
 
 
+# since 0.12.0: a plain-id near centres on the host's npc_move reports for that id
+MEET = '''format = 1
+id = "meet"
+name = "The Meeting"
+start = { on = "attach" }
+[[stage]]
+id = "one"
+SPAWN
+goals = [ { id = "g", GOAL } ]
+'''
+
+
 def build_quests(case, run_case, dock_files, bad_run_case):
     """case(file, id, description, section, input, codes) and run_case(file, id, description, section, input,
     check) add one case each."""
@@ -687,6 +699,160 @@ def build_quests(case, run_case, dock_files, bad_run_case):
                  {"tick": 60, "ev": "kill", "pid": 1, "npc": 0}, {"tick": 70, "ev": "npc_death", "npc": 0}]},
              lambda o: done(o, "cull") == []
              and [(e["tick"], e["count"]) for e in evs(o, "goal") if e["goal"] == "g"] == [(40, 1)])
+    # 0.12.0: near and npc_hp by a plain NPC id follow the host's reports for that id
+    def meet(goal, script, spawn="", at=(1000, 1000)):
+        return {"files": quest_only(MEET.replace("GOAL", goal).replace("SPAWN", spawn),
+                                    path="server/quests/meet.quest.toml"),
+                "players": [track(1, [(0, *at)])], "ticks": 200,
+                "script": [{"tick": 0, "ev": "attach", "pid": 1}] + script}
+    near = 'on = "near", npc = "smuggler", radius = 100'
+    met = lambda o: [e["tick"] for e in evs(o, "goal") if e["goal"] == "g"]
+    run_case(R, "near-by-id-no-report", "A near on the smuggler, whose position the host never reports: there "
+             "is no centre, so it never fires (since 0.12.0).", "running-quests", meet(near, []),
+             lambda o: met(o) == [])
+    run_case(R, "near-by-id-after-report", "The host reports the smuggler beside the player at tick 50: the near "
+             "on it fires that tick (since 0.12.0).", "running-quests",
+             meet(near, [{"tick": 50, "ev": "npc_move", "npc": "smuggler", "x": 1000, "y": 1050}]),
+             lambda o: met(o) == [50])
+    run_case(R, "near-by-id-re-centres", "The smuggler is reported far away, then beside the player at tick 80: "
+             "the near follows the latest report and fires at 80 (since 0.12.0).", "running-quests",
+             meet(near, [{"tick": 10, "ev": "npc_move", "npc": "smuggler", "x": 5000, "y": 5000},
+                         {"tick": 80, "ev": "npc_move", "npc": "smuggler", "x": 1050, "y": 1000}]),
+             lambda o: met(o) == [80])
+    run_case(R, "near-by-id-not-a-quest-spawn", "The quest spawns a smuggler on the player and moves it there: a "
+             "near naming the id smuggler does not match the spawn, which only @ref names (since 0.12.0).",
+             "running-quests",
+             meet(near, [{"tick": 50, "ev": "npc_move", "npc": 0, "x": 1000, "y": 1000}],
+                  'on_enter = [ { do = "spawn", npc = "smuggler", at = [1000, 1000], ref = "s" } ]'),
+             lambda o: met(o) == [] and [e["index"] for e in evs(o, "action")] == [0])
+    run_case(R, "near-by-id-hp-gives-no-position", "The host reports only the smuggler's health, with the "
+             "player at 0,0: an npc_hp gives no position, so the near on it never fires (since 0.12.0).",
+             "running-quests", meet(near, [{"tick": 50, "ev": "npc_hp", "npc": "smuggler", "hp": 0.5}], at=(0, 0)),
+             lambda o: met(o) == [])
+    run_case(R, "near-by-id-after-death", "The smuggler is reported far away, then dies by id, then the player "
+             "is moved next to the last report: a death by id leaves the position, so the near fires (since 0.12.0).",
+             "running-quests",
+             {**meet(near, [{"tick": 10, "ev": "npc_move", "npc": "smuggler", "x": 3000, "y": 3000},
+                            {"tick": 20, "ev": "npc_death", "npc": "smuggler"},
+                            {"tick": 30, "ev": "kill", "pid": 1, "npc": "smuggler"}]),
+              "players": [track(1, [(0, 1000, 1000), (89, 1000, 1000), (90, 3000, 3050)])]},
+             lambda o: met(o) == [90])
+    run_case(R, "npc-hp-by-id-crosses-below", "The host reports the smuggler's health by id, 0.6 then 0.4: the "
+             "second crosses an npc_hp below 0.5 on the smuggler (since 0.12.0).", "running-quests",
+             meet('on = "npc_hp", npc = "smuggler", below = 0.5',
+                  [{"tick": 50, "ev": "npc_hp", "npc": "smuggler", "hp": 0.6},
+                   {"tick": 60, "ev": "npc_hp", "npc": "smuggler", "hp": 0.4}]),
+             lambda o: met(o) == [60])
+    run_case(R, "npc-hp-by-id-is-kept", "The smuggler's health by id is reported as 0.4, then 0.3, against an "
+             "npc_hp below 0.5 counted twice: health starts at 1 and is kept, so only the first report crosses "
+             "(since 0.12.0).", "running-quests",
+             meet('on = "npc_hp", npc = "smuggler", below = 0.5, count = 2',
+                  [{"tick": 50, "ev": "npc_hp", "npc": "smuggler", "hp": 0.4},
+                   {"tick": 60, "ev": "npc_hp", "npc": "smuggler", "hp": 0.3}]),
+             lambda o: [(e["tick"], e["count"]) for e in evs(o, "goal") if e["goal"] == "g"] == [(50, 1)])
+    above = 'on = "npc_hp", npc = "smuggler", above = 0.25'
+    run_case(R, "npc-hp-by-id-kept-through-death", "The smuggler's health by id is reported as 0.4, then it dies "
+             "by id, then 0.3: a death by id leaves the kept 0.4, so nothing rises above 0.25 (since 0.12.0).",
+             "running-quests",
+             meet(above, [{"tick": 50, "ev": "npc_hp", "npc": "smuggler", "hp": 0.4},
+                          {"tick": 55, "ev": "npc_death", "npc": "smuggler"},
+                          {"tick": 60, "ev": "npc_hp", "npc": "smuggler", "hp": 0.3}]),
+             lambda o: met(o) == [])
+    run_case(R, "npc-hp-by-id-not-reset-by-death", "The smuggler's health by id is reported as 0.2, then it dies "
+             "by id, then 0.1, against an npc_hp below 0.25 counted twice: a death by id does not reset the kept "
+             "0.2 to 1, so only the first report crosses (since 0.12.0).", "running-quests",
+             meet('on = "npc_hp", npc = "smuggler", below = 0.25, count = 2',
+                  [{"tick": 50, "ev": "npc_hp", "npc": "smuggler", "hp": 0.2},
+                   {"tick": 55, "ev": "npc_death", "npc": "smuggler"},
+                   {"tick": 60, "ev": "npc_hp", "npc": "smuggler", "hp": 0.1}]),
+             lambda o: [(e["tick"], e["count"]) for e in evs(o, "goal") if e["goal"] == "g"] == [(50, 1)])
+    run_case(R, "npc-hp-by-id-apart-from-a-spawn", "A quest's smuggler spawn drops to 0.1, then the smuggler's "
+             "health by id is reported as 0.4: the id's kept health is apart from the spawn's, 1 before, so "
+             "nothing rises above 0.25 (since 0.12.0).", "running-quests",
+             meet(above, [{"tick": 50, "ev": "npc_hp", "npc": 0, "hp": 0.1},
+                          {"tick": 60, "ev": "npc_hp", "npc": "smuggler", "hp": 0.4}],
+                  'on_enter = [ { do = "spawn", npc = "smuggler", at = [3000, 3000], ref = "s" } ]'),
+             lambda o: met(o) == [] and [e["index"] for e in evs(o, "action")] == [0])
+    # 0.12.0: a kill is also the NPC's death, in the same tick
+    boss = ('on_enter = [ { do = "spawn", npc = "smuggler", at = [3000, 3000], ref = "b" } ]\n'
+            'rules = [ { on = "npc_death", npc = "@b", do = [ { do = "signal", name = "fell" } ] } ]')
+    both = 'on = "kill", npc = "@b" }, { id = "h", on = "signal", name = "fell"'
+    trail = lambda o: [(e["tick"], e["goal"], e["pid"]) for e in evs(o, "goal")]
+    run_case(R, "kill-is-also-a-death", "A player kills the quest's spawn: the kill credits them toward the kill "
+             "goal, and is the spawn's death in the same tick, so the npc_death rule signals too (since 0.12.0).",
+             "running-quests", meet(both, [{"tick": 40, "ev": "kill", "pid": 1, "npc": 0}], boss),
+             lambda o: trail(o) == [(40, "g", 1), (41, "h", None)] and [e["tick"] for e in evs(o, "complete")] == [41])
+    run_case(R, "kill-then-death-is-one-death", "A kill, then an npc_death on the same spawn: the kill was its death, "
+             "so the npc_death does nothing and the rule signals once; a goal of two kills keeps the attempt "
+             "running (since 0.12.0).", "running-quests",
+             meet('on = "kill", npc = "@b", count = 2',
+                  [{"tick": 40, "ev": "kill", "pid": 1, "npc": 0}, {"tick": 50, "ev": "npc_death", "npc": 0}], boss),
+             lambda o: [e["tick"] for e in evs(o, "action") if e["do"] == "signal"] == [40])
+    run_case(R, "kill-ending-a-stage-still-fires-death-rule", "A kill that meets the stage's only goal: the "
+             "entry is one event, and rules see it before goals, so the npc_death rule signals before the kill "
+             "goal ends the stage (since 0.12.0).", "running-quests",
+             meet('on = "kill", npc = "@b"', [{"tick": 40, "ev": "kill", "pid": 1, "npc": 0}], boss),
+             lambda o: [e["tick"] for e in evs(o, "action") if e["do"] == "signal"] == [40]
+             and trail(o) == [(40, "g", 1)] and [e["tick"] for e in evs(o, "complete")] == [40])
+    run_case(R, "death-goal-ending-a-stage-still-credits-the-kill", "A kill on the spawn meets the npc_death goal "
+             "that ends the stage: the entry is one event, so the kill rule's XP and the kill goal still credit the "
+             "killer, and the death credits no one (since 0.12.0).", "running-quests",
+             meet('on = "npc_death", npc = "@b" }, { id = "k", on = "kill", npc = "@b"',
+                  [{"tick": 40, "ev": "kill", "pid": 1, "npc": 0}],
+                  'need = "any"\n'
+                  'on_enter = [ { do = "spawn", npc = "smuggler", at = [3000, 3000], ref = "b" } ]\n'
+                  'rules = [ { on = "kill", npc = "@b", do = [ { do = "give_xp", amount = 50 } ] } ]'),
+             lambda o: trail(o) == [(40, "g", None), (40, "k", 1)] and [e["tick"] for e in evs(o, "complete")] == [40]
+             and [p["xp"] for p in o["players"]] == [50])
+    goto = MEET.replace("SPAWN", 'on_enter = [ { do = "spawn", npc = "smuggler", at = [3000, 3000], ref = "b" } ]\n'
+                        'rules = [ { on = "npc_death", npc = "@b", do = [ { do = "stage", to = "two" } ] } ]'
+                        ).replace("GOAL", 'on = "kill", npc = "@b"') + '''
+[[stage]]
+id = "two"
+goals = [ { id = "t", on = "signal", name = "never" } ]
+'''
+    run_case(R, "death-rule-stage-change-skips-the-kill-goal", "A kill on the spawn meets a rule on its death that "
+             "changes the stage: the rule comes before the goals, so the kill goal in that stage never sees the "
+             "event and is not met (since 0.12.0).", "running-quests",
+             meet("", [{"tick": 40, "ev": "kill", "pid": 1, "npc": 0}]) | {
+                 "files": quest_only(goto, path="server/quests/meet.quest.toml")},
+             lambda o: trail(o) == [] and [(e["tick"], e["stage"]) for e in evs(o, "stage")] == [(0, "one"), (40, "two")])
+    order = MEET.replace("SPAWN", 'on_enter = [ { do = "spawn", npc = "smuggler", at = [3000, 3000], ref = "b" } ]\n'
+                         'rules = [ { on = "kill", npc = "@b", do = [ { do = "stage", to = "two" } ] }, '
+                         '{ on = "npc_death", npc = "@b", do = [ { do = "give_xp", amount = 50 } ] } ]'
+                         ).replace("GOAL", 'on = "signal", name = "never"') + '''
+[[stage]]
+id = "two"
+goals = [ { id = "t", on = "signal", name = "never" } ]
+'''
+    run_case(R, "kill-rule-stage-change-skips-a-later-death-rule", "A kill on the spawn: the stage's first rule, "
+             "on the kill, changes the stage, so the second, on the death, never sees the one event and gives no "
+             "XP (since 0.12.0).", "running-quests",
+             meet("", [{"tick": 40, "ev": "kill", "pid": 1, "npc": 0}]) | {
+                 "files": quest_only(order, path="server/quests/meet.quest.toml")},
+             lambda o: [(e["tick"], e["stage"]) for e in evs(o, "stage")] == [(0, "one"), (40, "two")]
+             and [p["xp"] for p in o["players"]] == [0])
+    hunt = '''format = 1
+id = "hunt"
+name = "The Hunt"
+auto_join = true
+start = { on = "npc_death", npc = "smuggler" }
+[[stage]]
+id = "one"
+goals = [ { id = "t", on = "signal", name = "never" } ]
+'''
+    run_case(R, "kill-starts-a-death-quest-for-everyone", "Player 1 kills the smuggler by id: as a death, it has "
+             "no player, so an auto_join quest started by the smuggler's death starts for both present players "
+             "(since 0.12.0).", "running-quests",
+             {"files": quest_only(hunt, path="server/quests/hunt.quest.toml"),
+              "players": [track(1, [(0, 1000, 1000)]), track(2, [(0, 2000, 2000)])], "ticks": 100,
+              "script": [{"tick": 40, "ev": "kill", "pid": 1, "npc": "smuggler"}]},
+             lambda o: sorted(e["pids"][0] for e in evs(o, "start")) == [1, 2])
+    run_case(R, "death-then-kill-gives-no-credit", "The spawn dies with no killer, then a kill names it: the death "
+             "signals, and the later kill is a second death and credits no one (as since 0.11.0).", "running-quests",
+             meet(both, [{"tick": 40, "ev": "npc_death", "npc": 0}, {"tick": 50, "ev": "kill", "pid": 1, "npc": 0}],
+                  boss),
+             lambda o: trail(o) == [(41, "h", None)] and evs(o, "complete") == [])
     # the same members, each of the right form, run
     assert "error" not in run_quest(corner | {"players": [bad_player | {
         "level": 2, "xp": 0, "credits": 5, "looks": ["shiny"], "banners": [], "wearing": "still"}], "script": [

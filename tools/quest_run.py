@@ -67,6 +67,10 @@ class World:
         # ("gone") is forgotten at the end of a tick in which its attempt is not running
         self.npcs = []
         self.balls = []  # {ref, inst, carrier}
+        # since 0.12.0: NPCs the host reports by id (not quest spawns), kept for the pack's NPC ids, the only
+        # plain ids a trigger may name: {id: {"hp": millionths, "pos": (x, y) once an npc_move reported one}}
+        self.known_ids = set(pack.npcs)
+        self.reported = {}
         self.signals_next = []
         self.world_next = []  # world flag changes, seen by triggers on the next tick
         self.inside_prev = {}
@@ -343,11 +347,19 @@ class World:
                 old = self.npcs[i]["hp"]
                 self.npcs[i]["hp"] = ppm(s["hp"])  # to the nearest millionth, halves away from zero (since 0.10.0)
                 return [dict(s, on="npc_hp", old=old, new=self.npcs[i]["hp"])]
+            if isinstance(i, str):
+                # since 0.12.0: an NPC the host reports by id; an id not kept reads full health each time
+                r = self.reported.setdefault(i, {"hp": PPM, "pos": None}) if i in self.known_ids else {"hp": PPM}
+                old, r["hp"] = r["hp"], ppm(s["hp"])
+                return [dict(s, on="npc_hp", old=old, new=r["hp"])]
             return []
         elif do == "npc_move":
             i = s["npc"]
             if isinstance(i, int) and 0 <= i < len(self.npcs):
                 self.npcs[i]["x"], self.npcs[i]["y"] = s["x"], s["y"]
+            elif isinstance(i, str) and i in self.known_ids:
+                # since 0.12.0: the position a plain-id `near` centres on
+                self.reported.setdefault(i, {"hp": PPM, "pos": None})["pos"] = (s["x"], s["y"])
             return []
         elif do in ("ball_carry", "flag_pickup"):
             b = s.get("ball", s.get("flag"))
@@ -366,6 +378,9 @@ class World:
             else:
                 self.clear_world(f)
             return []
+        elif do == "kill" and s.get("npc") is not None:
+            # since 0.12.0: a kill is also the NPC's death: one event, which npc_death triggers match too
+            return [dict(s, on="kill", _death=True)]
         return [dict(s, on=do)]
 
     def set_world(self, f, until):
@@ -401,7 +416,8 @@ class World:
                 continue
             for e in evs:
                 if self.matches(None, s, e, start=True):
-                    p = self.players.get(e.get("pid"))
+                    # since 0.12.0: a kill's death, like an npc_death entry, has no player
+                    p = self.players.get(e.get("pid")) if s["on"] != "npc_death" else None
                     if q["auto_join"] and p is None:
                         for each in self.present():
                             if each.alive:
@@ -671,7 +687,7 @@ class World:
     def matches(self, inst, trig, e, start=False):
         """Whether one event fires a trigger with no state of its own; the player it is for is e's pid."""
         on = trig["on"]
-        if e["on"] != on:
+        if e["on"] != on and not (on == "npc_death" and e.get("_death")):
             return False
         if on in ("enter", "leave"):
             return e["region"] == self.area_name(inst, trig["region"])
@@ -758,7 +774,12 @@ class World:
                 return []
             if trig.get("npc") is not None:
                 i = self.npc_index(inst, trig["npc"])
-                c = (self.npcs[i]["x"], self.npcs[i]["y"]) if i is not None else None
+                if i is not None:
+                    c = (self.npcs[i]["x"], self.npcs[i]["y"])
+                else:
+                    # since 0.12.0: a plain id centres on the host's last npc_move for it; a quest spawn is
+                    # named only by @ref
+                    c = self.reported.get(trig["npc"], {}).get("pos")
             else:
                 c = self.point(inst, trig["at"])
             out = []
@@ -795,7 +816,8 @@ class World:
             return out
         if e["on"] == "_tick" or not self.matches(inst, trig, e):
             return []
-        pid = e.get("pid")
+        # since 0.12.0: a kill's death credits no one, like an npc_death entry
+        pid = e.get("pid") if trig["on"] != "npc_death" else None
         if pid is not None:
             return [pid] if pid in inst.members else []
         return [None]
