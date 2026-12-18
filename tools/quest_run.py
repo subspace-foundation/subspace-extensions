@@ -379,9 +379,8 @@ class World:
                 self.clear_world(f)
             return []
         elif do == "kill" and s.get("npc") is not None:
-            # since 0.12.0: a kill is also the NPC's death, in the same tick: the death first, then the kill, so a
-            # rule on the death runs even when the kill ends the stage
-            return [{"on": "npc_death", "npc": s["npc"]}, dict(s, on="kill")]
+            # since 0.12.0: a kill is also the NPC's death: one event, which npc_death triggers match too
+            return [dict(s, on="kill", death=True)]
         return [dict(s, on=do)]
 
     def set_world(self, f, until):
@@ -687,7 +686,7 @@ class World:
     def matches(self, inst, trig, e, start=False):
         """Whether one event fires a trigger with no state of its own; the player it is for is e's pid."""
         on = trig["on"]
-        if e["on"] != on:
+        if e["on"] != on and not (on == "npc_death" and e.get("death")):
             return False
         if on in ("enter", "leave"):
             return e["region"] == self.area_name(inst, trig["region"])
@@ -816,7 +815,8 @@ class World:
             return out
         if e["on"] == "_tick" or not self.matches(inst, trig, e):
             return []
-        pid = e.get("pid")
+        # since 0.12.0: a kill's death credits no one, as an npc_death entry would not
+        pid = e.get("pid") if trig["on"] != "npc_death" else None
         if pid is not None:
             return [pid] if pid in inst.members else []
         return [None]

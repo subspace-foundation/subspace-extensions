@@ -995,17 +995,21 @@ never reused, so a forgotten NPC's index is never given to another NPC; a
 64-bit unsigned counter is enough. In `run_quest`, an NPC is despawned by a
 `despawn` action naming it by `@<ref>` (a `despawn` naming an NPC id
 despawns no quest NPC), and dead once an `npc_death` or `kill` entry names
-its index. Since 0.12.0 a `kill` entry is also the NPC's death, in the same
-tick: it counts toward `kill` triggers, crediting its `pid`, and toward
-`npc_death` triggers, as an `npc_death` entry would. The entry is two
-events, the death first and then the kill, so a rule on the death runs even
-when the kill meets the stage's last goal, and a kill goal is not counted
-when the death itself ends the stage; a `kill` naming an NPC id is likewise
-a death of that id. An `npc_death` entry is a death with no killer, and
-credits no one. A second `npc_death` or `kill` naming an NPC already dead,
-before it is forgotten, does nothing: it emits no event and counts toward
-no trigger. An `npc_hp` of 0 is not a death: the NPC stays alive and kept,
-so a host sends `npc_death` when an NPC's health reaches 0.
+its index. Since 0.12.0 a `kill` entry is also the NPC's death: it is one
+event, which `kill` triggers match, crediting its `pid`, and `npc_death`
+triggers match too, crediting no one, as an `npc_death` entry would. Being
+one event, it goes through the stage's rules and goals once, as any event
+does: each rule and goal it matches sees it, whichever of the two it is on,
+unless a rule before it has changed the stage. A rule's stage change, on
+either, keeps the rules after it and every goal from seeing the event, so a
+goal it would meet on the other is not met. Otherwise, after every goal has
+seen it, the stage ends by the first goal that is not optional and was met
+on it. A `kill` naming an NPC id is likewise a death of that id. An
+`npc_death` entry is a death with no killer, and credits no one. A second
+`npc_death` or `kill` naming an NPC already dead, before it is forgotten,
+does nothing: it emits no event and counts toward no trigger. An `npc_hp`
+of 0 is not a death: the NPC stays alive and kept, so a host sends
+`npc_death` when an NPC's health reaches 0.
 
 ### Banner references
 
@@ -2207,22 +2211,25 @@ server's Lua sandbox, under its budgets.
   names only by `@<ref>`. An `npc_hp` naming an id sets that id's kept health
   (from 1, apart from a spawn's) and reaches `npc_hp` triggers; it gives no
   position, and a `kill` or `npc_death` by id changes neither. A [`kill` is
-  also the NPC's death](#lasting-results) in the same tick, the death before
-  the kill, so `npc_death` triggers fire on it even when the kill ends the
-  stage; a later `npc_death` or `kill` on it does nothing, and an `npc_death`
-  credits no one. [When an NPC arrives](#triggers) at a point is said:
-  exactly, when moved as in [Moving](#time-and-numbers), and otherwise as the
-  host decides, within 32 pixels recommended. Before, the spec said nothing of
-  a `near` by id or of an arrival's distance, the reference model ignored
-  `npc_move` and `npc_hp` entries naming an id, and a `kill` reached no
-  `npc_death` trigger. No earlier vector changes. New vectors in `run-quests`:
-  `near-by-id-no-report`, `near-by-id-after-report`, `near-by-id-re-centres`,
+  also the NPC's death](#lasting-results) as one event that `npc_death`
+  triggers match too, so a stage's rules and goals on the death and on the
+  kill all see it, whichever ends the stage; a later `npc_death` or `kill` on
+  it does nothing, and an `npc_death` credits no one. [When an NPC
+  arrives](#triggers) at a point is said: exactly, when moved as in
+  [Moving](#time-and-numbers), and otherwise as the host decides, within 32
+  pixels recommended. Before, the spec said nothing of a `near` by id or of an
+  arrival's distance, the reference model ignored `npc_move` and `npc_hp`
+  entries naming an id, and a `kill` reached no `npc_death` trigger. No
+  earlier vector changes. New vectors in `run-quests`: `near-by-id-no-report`,
+  `near-by-id-after-report`, `near-by-id-re-centres`,
   `near-by-id-not-a-quest-spawn`, `near-by-id-hp-gives-no-position`,
   `near-by-id-after-death`, `npc-hp-by-id-crosses-below`,
   `npc-hp-by-id-is-kept`, `npc-hp-by-id-kept-through-death`,
   `npc-hp-by-id-not-reset-by-death`, `npc-hp-by-id-apart-from-a-spawn`,
   `kill-is-also-a-death`, `kill-then-death-is-one-death`,
-  `kill-ending-a-stage-still-fires-death-rule` and
+  `kill-ending-a-stage-still-fires-death-rule`,
+  `death-goal-ending-a-stage-still-credits-the-kill`,
+  `death-rule-stage-change-skips-the-kill-goal` and
   `death-then-kill-gives-no-credit`.
 - **0.11.0**: A quest's NPC is kept while it is alive, whether or not its
   attempt has ended, and forgotten once it is despawned or dead and its

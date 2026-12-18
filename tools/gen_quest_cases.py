@@ -794,6 +794,29 @@ def build_quests(case, run_case, dock_files, bad_run_case):
              meet('on = "kill", npc = "@b"', [{"tick": 40, "ev": "kill", "pid": 1, "npc": 0}], boss),
              lambda o: [e["tick"] for e in evs(o, "action") if e["do"] == "signal"] == [40]
              and trail(o) == [(40, "g", 1)] and [e["tick"] for e in evs(o, "complete")] == [40])
+    run_case(R, "death-goal-ending-a-stage-still-credits-the-kill", "A kill on the spawn meets the npc_death goal "
+             "that ends the stage: the entry is one event, so the kill rule's XP and the kill goal still credit the "
+             "killer, and the death credits no one (since 0.12.0).", "running-quests",
+             meet('on = "npc_death", npc = "@b" }, { id = "k", on = "kill", npc = "@b"',
+                  [{"tick": 40, "ev": "kill", "pid": 1, "npc": 0}],
+                  'need = "any"\n'
+                  'on_enter = [ { do = "spawn", npc = "smuggler", at = [3000, 3000], ref = "b" } ]\n'
+                  'rules = [ { on = "kill", npc = "@b", do = [ { do = "give_xp", amount = 50 } ] } ]'),
+             lambda o: trail(o) == [(40, "g", None), (40, "k", 1)] and [e["tick"] for e in evs(o, "complete")] == [40]
+             and [p["xp"] for p in o["players"]] == [50])
+    goto = MEET.replace("SPAWN", 'on_enter = [ { do = "spawn", npc = "smuggler", at = [3000, 3000], ref = "b" } ]\n'
+                        'rules = [ { on = "npc_death", npc = "@b", do = [ { do = "stage", to = "two" } ] } ]'
+                        ).replace("GOAL", 'on = "kill", npc = "@b"') + '''
+[[stage]]
+id = "two"
+goals = [ { id = "t", on = "signal", name = "never" } ]
+'''
+    run_case(R, "death-rule-stage-change-skips-the-kill-goal", "A kill on the spawn meets a rule on its death that "
+             "changes the stage: the rule comes before the goals, so the kill goal in that stage never sees the "
+             "event and is not met (since 0.12.0).", "running-quests",
+             meet("", [{"tick": 40, "ev": "kill", "pid": 1, "npc": 0}]) | {
+                 "files": quest_only(goto, path="server/quests/meet.quest.toml")},
+             lambda o: trail(o) == [] and [(e["tick"], e["stage"]) for e in evs(o, "stage")] == [(0, "one"), (40, "two")])
     run_case(R, "death-then-kill-gives-no-credit", "The spawn dies with no killer, then a kill names it: the death "
              "signals, and the later kill is a second death and credits no one (as since 0.11.0).", "running-quests",
              meet(both, [{"tick": 40, "ev": "npc_death", "npc": 0}, {"tick": 50, "ev": "kill", "pid": 1, "npc": 0}],
