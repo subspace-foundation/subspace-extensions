@@ -792,12 +792,12 @@ Vectors use these operations. Bytes are hex, as in
 - **0.15.0** — Registers the `personal_packs` scope `0x02` `hud_style`
   ([personal packs](pack-format.md#personal-packs), pack-format 0.13.0): only
   personal packs that are HUD styles may run. `decode` and `encode` name it
-  `"hud_style"`. A decoder that does not know it drops it, as any unknown
-  scope id, so an older peer fails closed: it never offers or is granted the
-  scope. Says that the [`hud_policy`](#operations) operation's result leaves
-  out the `version` that `decode` gives a `HUD_POLICY`. The `decode` and
-  `encode` vectors for the new scope follow in a later change; the earlier
-  vectors are unchanged.
+  `"hud_style"`. It fails closed with older peers: an older server drops it
+  from a `CAPS` list, as any unknown scope id, and an older client never
+  offers it, so it is never granted it. Says that the
+  [`hud_policy`](#operations) operation's result leaves out the `version` that
+  `decode` gives a `HUD_POLICY`. The `decode` and `encode` vectors for the new
+  scope follow in a later change; the earlier vectors are unchanged.
 - **0.14.0** — Says what a client does when a `PACK_WANT` gets no answer
   ([A `PACK_WANT` with no answer](#a-pack_want-with-no-answer)): it MAY give
   up after a quiet period of at least 30 seconds, counted from the request and
