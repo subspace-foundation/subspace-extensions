@@ -1,7 +1,7 @@
 ---
 id: feature-bundle
 title: Feature bundles
-version: 0.11.0
+version: 0.11.1
 status: draft
 ops: [parse_feature, check_feature, resolve, migrate, verify_signature]
 errors: []
@@ -676,10 +676,12 @@ Publishers' tools, catalogues and zones all apply the same checks.
        layouts (`no_layouts`);
     5. since 0.5.0, the `[owner] settings` entries that name a pack choice
        fit it, as [Owner](#owner) says (`owner_mismatch`);
-    6. since 0.8.0, the `[owner] settings` entries whose key starts with
-       `look.` fit the pack's look settings, as [Owner](#owner) says
-       (`owner_mismatch`). A pack whose `[[setting]]` the pack format
-       refused has failed step 2.
+     6. since 0.8.0, the `[owner] settings` entries whose key starts with
+        `look.` fit the pack's look settings, as [Owner](#owner) says
+        (`owner_mismatch`). A pack whose `[[setting]]` or `[[variant]]` the
+        pack format refused still passes step 13.2, but it then has no look
+        settings ([Look](pack-format.md#look)), so each `look.` key is
+        `owner_mismatch`, with the reason `the pack has no such look setting.`
 
 14. Since 0.9.0, in an NPC pack:
     1. without a module, the embedded pack, if any, has no file under
@@ -1109,6 +1111,13 @@ result that says it is invalid. So this page defines no error codes.
   `feature.toml` and the embedded pack included.
 
 ## Changes
+
+- **0.11.1** — Step 13.6 says what happens when the pack's `[[setting]]` or
+  `[[variant]]` was refused by the pack format: the pack still passes step
+  13.2, but it then has no look settings ([Look](pack-format.md#look)), so
+  each `look.` key in `[owner]` is `owner_mismatch`, with the reason `the
+  pack has no such look setting.` It had said such a pack had failed step 2.
+  New vector `look-owner-setting-refused`.
 
 - **0.11.0** — Step 5 checks the `arena/` count after `media/`
   (`arena-too-many-files`). Step 4 gives `file_type` for misplaced or
