@@ -916,7 +916,7 @@ class World:
         m = SIZE_RE.match(v.strip())
         n = len(inst.members)
         if m.group(2):
-            k = int(m.group(3))
+            k = int(m.group(3).lstrip("0") or "0")  # leading zeros, however many, before int()
             n = {"+": n + k, "-": n - k, "*": n * k}[m.group(2)]
         return max(1, min(16, n))
 
