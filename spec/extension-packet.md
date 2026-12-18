@@ -1,7 +1,7 @@
 ---
 id: extension-packet
 title: Extension packet and capability handshake
-version: 0.15.0
+version: 0.15.1
 status: draft
 ops: [decode, encode, check_ack, transport_limits, assemble_pack_list, hud_policy]
 errors: [truncated, wrong_type, unknown_proto, unknown_msg, length_mismatch, oversize, bad_pack_idx, malformed, not_offered]
@@ -789,6 +789,11 @@ Vectors use these operations. Bytes are hex, as in
 
 ## Changes
 
+- **0.15.1** — Adds the `decode` and `encode` vectors for the `personal_packs`
+  scope `0x02` `hud_style` that 0.15.0 registered: a `CAPS` offering
+  `hud_style` then `all`, a `CAPS_ACK` granting `hud_style`, and an unknown
+  scope id dropped beside it. No change to behaviour; the earlier vectors are
+  unchanged.
 - **0.15.0** — Registers the `personal_packs` scope `0x02` `hud_style`
   ([personal packs](pack-format.md#personal-packs), pack-format 0.13.0): only
   personal packs that are HUD styles may run. `decode` and `encode` name it
