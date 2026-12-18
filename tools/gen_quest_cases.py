@@ -881,6 +881,25 @@ goals = [ { id = "t", on = "signal", name = "never" } ]
                           {"tick": 50, "ev": "npc_hp", "npc": "smuggler", "hp": 0.5},
                           {"tick": 60, "ev": "kill", "pid": 1, "npc": "smuggler"}], fell),
              lambda o: deaths(o) == [40, 60])
+    run_case(R, "id-hp-0-is-not-a-death", "The host reports the smuggler's health as 0 by id, with no report "
+             "before, then an npc_death: health 0 is not a death, so the npc_death is its first and the death "
+             "rule signals (since 0.13.0).", "running-quests",
+             meet(never, [{"tick": 40, "ev": "npc_hp", "npc": "smuggler", "hp": 0},
+                          {"tick": 50, "ev": "npc_death", "npc": "smuggler"}], fell),
+             lambda o: deaths(o) == [50])
+    run_case(R, "other-id-death-is-never-a-second-death", "Two kills name an NPC id the pack does not have: the "
+             "run keeps no state for it, so the second kill still counts toward a kill goal of two (since 0.13.0).",
+             "running-quests",
+             meet('on = "kill", count = 2', [{"tick": 40, "ev": "kill", "pid": 1, "npc": "ghost"},
+                                             {"tick": 50, "ev": "kill", "pid": 1, "npc": "ghost"}]),
+             lambda o: [(e["tick"], e["count"]) for e in evs(o, "goal") if e["goal"] == "g"] == [(40, 1), (50, 2)])
+    run_case(R, "id-kill-leaves-the-position", "The smuggler is reported far away, then a player kills it by id, "
+             "then the player is moved next to the report: a kill, its first death, leaves the position, so the "
+             "near fires (since 0.13.0).", "running-quests",
+             {**meet(near, [{"tick": 10, "ev": "npc_move", "npc": "smuggler", "x": 3000, "y": 3000},
+                            {"tick": 20, "ev": "kill", "pid": 1, "npc": "smuggler"}]),
+              "players": [track(1, [(0, 1000, 1000), (89, 1000, 1000), (90, 3000, 3050)])]},
+             lambda o: met(o) == [90])
     run_case(R, "only-a-kill-is-a-death", "An attach entry carrying npc and a _death member: only a kill is also "
              "a death, whatever members an entry carries, so the death rule does not signal (since 0.13.0).",
              "running-quests",

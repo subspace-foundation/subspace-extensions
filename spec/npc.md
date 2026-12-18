@@ -2220,10 +2220,12 @@ server's Lua sandbox, under its budgets.
   host that sent an `npc_death` after a `kill` fired the id's `npc_death`
   triggers twice. Only a `kill` entry is also a death, by its `ev`, whatever
   other members an entry carries; before, the reference model also took an
-  entry with a `_death` member as one. No earlier vector changes. New vectors
-  in `run-quests`: `id-kill-then-death-is-one-death`,
+  entry with a `_death` member as one. No earlier vector's expected output
+  changes. New vectors in `run-quests`: `id-kill-then-death-is-one-death`,
   `id-hp-0-does-not-bring-it-back`, `id-move-brings-it-back`,
-  `id-hp-brings-it-back` and `only-a-kill-is-a-death`.
+  `id-hp-brings-it-back`, `id-hp-0-is-not-a-death`,
+  `other-id-death-is-never-a-second-death`, `id-kill-leaves-the-position` and
+  `only-a-kill-is-a-death`.
 - **0.12.0**: [An NPC named by its id](#triggers) is the NPC the host reports
   by that id. A `near` naming an id centres on its last `npc_move` report, has
   no centre before one, and never centres on a quest spawn, which a `near`
