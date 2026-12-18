@@ -740,12 +740,11 @@ enters the arena without that pack.
 pack lists it sends that client
 ([`CAPS_ACK`](extension-packet.md#caps_ack-s2c-0x02),
 [`PACK_LIST`](extension-packet.md#pack_list-s2c-0x17) and
-[`PACK_LIST_ADD`](extension-packet.md#pack_list_add-s2c-0x1b)), required or
-optional as the zone has it, exactly as it lists it for any other client;
-it MUST NOT leave it out because of the gates. A client can only ask for a
-pack it was offered, so the answer above needs the pack in the list, and
-the listing lets the client tell the player which pack needs a newer
-client.
+[`PACK_LIST_ADD`](extension-packet.md#pack_list_add-s2c-0x1b)) as it would
+for a client that passes the gates; it MUST NOT leave it out because of the
+gates. A client can only ask for a pack it was offered, so the answer above
+needs the pack in the list, and the listing lets the client tell the player
+which pack it could not get.
 
 ### Validation messages
 

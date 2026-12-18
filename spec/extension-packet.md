@@ -233,7 +233,7 @@ packs first and leave out the ones that do not fit. A client that offered
 `CAPS_ACK` MUST list no packs (`pack_count` 0, otherwise `malformed`) and the
 whole list follows in [`PACK_LIST`](#pack_list-s2c-0x17) frames. A pack that
 fails the client's [compatibility gates](pack-format.md#compatibility-gates)
-is listed like any other pack, here, in `PACK_LIST` and in `PACK_LIST_ADD`.
+is listed like any other pack: in `CAPS_ACK`, `PACK_LIST` and `PACK_LIST_ADD`.
 
 A client fetches required packs it lacks with `PACK_WANT` before entering an
 arena that requires them. The server holds arena entry until they are ready,
