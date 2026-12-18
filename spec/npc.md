@@ -2199,7 +2199,8 @@ server's Lua sandbox, under its budgets.
   `near-by-id-re-centres`, `near-by-id-not-a-quest-spawn`,
   `near-by-id-hp-gives-no-position`, `near-by-id-after-death`,
   `npc-hp-by-id-crosses-below`, `npc-hp-by-id-is-kept`,
-  `npc-hp-by-id-kept-through-death` and `npc-hp-by-id-apart-from-a-spawn`.
+  `npc-hp-by-id-kept-through-death`, `npc-hp-by-id-not-reset-by-death` and
+  `npc-hp-by-id-apart-from-a-spawn`.
 - **0.11.0**: A quest's NPC is kept while it is alive, whether or not its
   attempt has ended, and forgotten once it is despawned or dead and its
   attempt has ended ([Lasting results](#lasting-results)). `run_quest` forgets

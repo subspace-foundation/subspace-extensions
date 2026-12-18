@@ -758,6 +758,14 @@ def build_quests(case, run_case, dock_files, bad_run_case):
                           {"tick": 55, "ev": "npc_death", "npc": "smuggler"},
                           {"tick": 60, "ev": "npc_hp", "npc": "smuggler", "hp": 0.3}]),
              lambda o: met(o) == [])
+    run_case(R, "npc-hp-by-id-not-reset-by-death", "The smuggler's health by id is reported as 0.2, then it dies "
+             "by id, then 0.1, against an npc_hp below 0.25 counted twice: a death by id does not reset the kept "
+             "0.2 to 1, so only the first report crosses (since 0.12.0).", "running-quests",
+             meet('on = "npc_hp", npc = "smuggler", below = 0.25, count = 2',
+                  [{"tick": 50, "ev": "npc_hp", "npc": "smuggler", "hp": 0.2},
+                   {"tick": 55, "ev": "npc_death", "npc": "smuggler"},
+                   {"tick": 60, "ev": "npc_hp", "npc": "smuggler", "hp": 0.1}]),
+             lambda o: [(e["tick"], e["count"]) for e in evs(o, "goal") if e["goal"] == "g"] == [(50, 1)])
     run_case(R, "npc-hp-by-id-apart-from-a-spawn", "A quest's smuggler spawn drops to 0.1, then the smuggler's "
              "health by id is reported as 0.4: the id's kept health is apart from the spawn's, 1 before, so "
              "nothing rises above 0.25 (since 0.12.0).", "running-quests",
