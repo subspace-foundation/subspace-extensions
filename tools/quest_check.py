@@ -5,7 +5,7 @@ check_pack in npc_check.py calls check_quest_file for each quest file, after the
 
 import re
 
-from npc_check import (AREA_KINDS, CondError, CondParser, STANDING_ARG_RE, COORD, raw_point, c_packpath, FN_RE, ID_RE, NUM_RE, OPS, PACK_ID_RE, POINT_KINDS, QUEST_STATES, TOK_RE, F,
+from npc_check import (AREA_KINDS, CondError, CondParser, STANDING_ARG_RE, COORD, raw_point, c_packpath, FN_RE, ID_RE, NUM_RE, NUMBER_TEXT_RE, OPS, PACK_ID_RE, POINT_KINDS, QUEST_STATES, TOK_RE, F,
                        File, array_of, c_bool, c_enum, c_fn, c_id, c_int, c_list, c_num, c_text, c_unique_ids,
                        conflict, is_int, item_ref, join, keyed, needs_hooks, needs_one, place_name, ref,
                        resolve_place, run_file, table, walk, c_ref)
@@ -277,6 +277,27 @@ ATTITUDES = ["hostile", "neutral", "friendly"]
 BANNER_STYLES = ["info", "quest", "boss"]
 
 
+def c_number(lo, hi):
+    """Since 0.14.0: an LVZ object or sound number, written as decimal text with no sign or leading zero."""
+    def check(fl, v, f):
+        if not isinstance(v, str):
+            fl.err("wrong_type", f=f, t="text")
+        if not NUMBER_TEXT_RE.match(v) or not lo <= int(v) <= hi:
+            fl.err("bad_number", f=f, v=v, lo=lo, hi=hi)
+        return v
+    return check
+
+
+LVZ = c_number(0, 32767)
+SOUND = c_number(1, 255)
+
+
+def path_place(fl, v, f):
+    if not isinstance(v, str):
+        fl.err("wrong_type", f=f, t="a place name")
+    return place_name(fl, v, f, ("path",), "a path")
+
+
 def action_fields(q, do):
     region, spot, npc = c_region(q), c_spot(q), c_npc(q)
     item = lambda fl, v, f: (c_id(fl, v, f), item_ref(fl, v, f))[0]  # noqa: E731
@@ -295,21 +316,19 @@ def action_fields(q, do):
         "spawn_group": [F("npc", c_ref("NPC", lambda: q.pack_npcs), True), F("at", spot, True),
                         F("size", c_size, default=1)],
         "despawn": [F("npc", npc, True)],
-        "npc_path": [F("npc", npc, True), F("path", lambda fl, v, f: place_name(fl, v, f, ("path",), "a path")
-                                                if isinstance(v, str) else fl.err("wrong_type", f=f, t="a place name"),
-                                                True)],
+        "npc_path": [F("npc", npc, True), F("path", path_place, True)],
         "npc_state": [F("npc", npc, True), F("state", c_id, True)],
         "npc_attitude": [F("npc", npc), F("faction", c_id), F("attitude", c_enum(ATTITUDES), True),
                          F("to", c_enum(["player", "team", "everyone"]), default="player"),
                          F("for", c_int(1, 86400, ref=False))],
         "bark": [F("npc", npc, True), F("text", c_text(1, 200, tokens=True), True)],
         # the world
-        "bricks": [F("id", c_id, True)],
-        "clear_bricks": [F("id", c_id, True)],
-        "lvz": [F("show", c_id), F("hide", c_id), F("at", spot), F("to", c_enum(TELL_TO), default="participants")],
+        "bricks": [F("id", path_place, True)],
+        "clear_bricks": [F("id", path_place, True)],
+        "lvz": [F("show", LVZ), F("hide", LVZ), F("at", spot), F("to", c_enum(TELL_TO), default="participants")],
         "world_flag": [F("flag", c_id, True), F("set", c_bool, default=True), F("for", c_int(1, 604800, ref=False)),
                        F("until", c_enum(["next_event"]))],
-        "spawn_ball": [F("at", spot, True), F("ref", c_def_ref(q.ball_refs, "ball ref", q)), F("lvz", c_id)],
+        "spawn_ball": [F("at", spot, True), F("ref", c_def_ref(q.ball_refs, "ball ref", q)), F("lvz", LVZ)],
         "spawn_flag": [F("at", spot, True), F("ref", c_def_ref(q.ball_refs, "ball ref", q))],
         "prize": [F("kind", c_enum(PRIZES), True)],
         "warp": [F("to", region, True)],
@@ -325,7 +344,7 @@ def action_fields(q, do):
         "banner": [F("text", c_text(1, 64, tokens=True), True), F("style", c_enum(BANNER_STYLES), default="quest"),
                    F("to", c_enum(TELL_TO), default="participants")],
         "message": [F("text", c_text(1, 200, tokens=True), True), F("to", c_enum(TELL_TO), default="participants")],
-        "sound": [F("id", c_id, True), F("to", c_enum(TELL_TO), default="participants")],
+        "sound": [F("id", SOUND, True), F("to", c_enum(TELL_TO), default="participants")],
         "music": [F("id", c_id, True), F("to", c_enum(TELL_TO), default="participants")],
         # lasting results
         "standing": [F("faction", c_id, True), F("amount", c_int(-1000, 1000, ref=False), True)],

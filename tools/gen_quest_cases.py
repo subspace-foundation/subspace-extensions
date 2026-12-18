@@ -81,7 +81,7 @@ cooldown_s = 20
 [[stage]]
 id = "run"
 text = "Thread all eight gates in order."
-on_enter = [ { do = "sound", id = "start_horn" } ]
+on_enter = [ { do = "sound", id = "2" } ]
 rules = [
   { on = "death", do = [{ do = "fail", text = "Crashed out." }] },
   { on = "elapsed", seconds = 60, do = [{ do = "fail", text = "Too slow. Try again." }] },
@@ -129,7 +129,7 @@ repeat = "never"
 [[stage]]
 id = "pickup"
 text = "Take the sealed crate from the wreck."
-on_enter = [ { do = "spawn_ball", at = "wreck_hold", ref = "crate", lvz = "crate_skin" } ]
+on_enter = [ { do = "spawn_ball", at = "wreck_hold", ref = "crate", lvz = "400" } ]
 goals = [ { id = "got", on = "ball_carry", ball = "@crate", text = "Pick up the crate" } ]
 next = "run"
 
@@ -190,8 +190,8 @@ id = "surge"
 text = "The rift is open. Hold it shut together."
 on_enter = [
   { do = "banner", text = "RIFT SURGE", style = "boss", to = "arena" },
-  { do = "sound", id = "rift_open", to = "arena" },
-  { do = "lvz", show = "rift_tear", at = "@zone", to = "arena" },
+  { do = "sound", id = "7", to = "arena" },
+  { do = "lvz", show = "512", at = "@zone", to = "arena" },
   { do = "timer", name = "wave", s = 20, repeat = true },
 ]
 rules = [
@@ -204,7 +204,7 @@ next = "sealed"
 [[stage]]
 id = "sealed"
 on_enter = [
-  { do = "lvz", hide = "rift_tear", at = "@zone", to = "arena" },
+  { do = "lvz", hide = "512", at = "@zone", to = "arena" },
   { do = "clear_bricks", id = "vault_door" },
   { do = "world_flag", flag = "vault_open", for = 600 },
   { do = "spawn", npc = "rift-sentinel", at = "vault", ref = "keeper" },
@@ -264,6 +264,7 @@ n8 = { x = 6500, y = 5000, r = 60 }
 
 [path]
 loop = [[9800, 2000], [10200, 2000], [10000, 2300]]
+vault_door = [[9900, 1880], [10100, 1880]]
 
 [rect]
 needle_start = { x = 4800, y = 4900, w = 150, h = 200 }
@@ -478,6 +479,34 @@ def build_quests(case, run_case, dock_files, bad_run_case):
         ("quest-timer-needs-s", "A timer that is not stopped needs s.",
          MINIQ.replace('id = "one"', 'id = "one"\non_enter = [ { do = "timer", name = "t" } ]'), ["missing_field"],
          "actions"),
+    ]
+
+    def act(action):
+        return MINIQ.replace('id = "one"', 'id = "one"\non_enter = [ ' + action + ' ]')
+    # since 0.14.0: LVZ object and sound numbers are decimal text; bricks name a path place
+    bad += [
+        ("quest-lvz-name", "An LVZ object is a number written as text, not a name.",
+         act('{ do = "lvz", show = "rift_tear" }'), ["bad_number"], "actions"),
+        ("quest-lvz-over", "An LVZ object number is at most 32767.",
+         act('{ do = "lvz", show = "32768" }'), ["bad_number"], "actions"),
+        ("quest-lvz-sign", "An LVZ object number has no sign.",
+         act('{ do = "lvz", hide = "-1" }'), ["bad_number"], "actions"),
+        ("quest-lvz-leading-zero", "An LVZ object number has no leading zero.",
+         act('{ do = "lvz", show = "012" }'), ["bad_number"], "actions"),
+        ("quest-lvz-integer", "An LVZ object number is text, not a TOML integer.",
+         act('{ do = "lvz", show = 12 }'), ["wrong_type"], "actions"),
+        ("quest-ball-lvz-name", "spawn_ball's lvz is an LVZ object number, as the lvz action's is.",
+         act('{ do = "spawn_ball", at = "wreck_hold", ref = "b", lvz = "crate_skin" }'), ["bad_number"], "actions"),
+        ("quest-sound-name", "A sound is a number written as text, not a name.",
+         act('{ do = "sound", id = "start_horn" }'), ["bad_number"], "actions"),
+        ("quest-sound-zero", "A sound number is at least 1.",
+         act('{ do = "sound", id = "0" }'), ["bad_number"], "actions"),
+        ("quest-sound-over", "A sound number is at most 255.",
+         act('{ do = "sound", id = "256" }'), ["bad_number"], "actions"),
+        ("quest-bricks-circle", "bricks names a path place, not a circle.",
+         act('{ do = "bricks", id = "fence" }'), ["place_kind"], "actions"),
+        ("quest-clear-bricks-circle", "clear_bricks names a path place, not a circle.",
+         act('{ do = "clear_bricks", id = "wreck_hold" }'), ["place_kind"], "actions"),
     ]
     for cid, desc, text, codes, sec in bad:
         case(E, cid, desc, sec, {"files": quest_only(text)}, codes)
@@ -1171,8 +1200,8 @@ on_enter = [
   { do = "bark", npc = "@boss", text = "Hello." },
 ]
 rules = [
-  { on = "enter", region = "fence", do = [{ do = "bricks", id = "door" }, { do = "clear_bricks", id = "door" }] },
-  { on = "leave", region = "fence", do = [{ do = "lvz", show = "x", at = "vault" }, { do = "lvz", hide = "x" }] },
+  { on = "enter", region = "fence", do = [{ do = "bricks", id = "vault_door" }, { do = "clear_bricks", id = "vault_door" }] },
+  { on = "leave", region = "fence", do = [{ do = "lvz", show = "0", at = "vault" }, { do = "lvz", hide = "32767" }] },
   { on = "near", at = "vault", radius = 100, do = [{ do = "world_flag", flag = "w", for = 5 }] },
   { on = "near", npc = "@boss", do = [{ do = "world_flag", flag = "w", set = false }] },
   { on = "hold", region = "vault", seconds = 5, total = true, do = [{ do = "world_flag", flag = "v", until = "next_event" }] },
@@ -1200,7 +1229,7 @@ next = "two"
 id = "two"
 rules = [
   { on = "ship_change", ship = 2, do = [{ do = "music", id = "m" }] },
-  { on = "npc_hp", npc = "@boss", above = 0.9, if = "npc_hp:@boss > 0.9", do = [{ do = "sound", id = "s1" }] },
+  { on = "npc_hp", npc = "@boss", above = 0.9, if = "npc_hp:@boss > 0.9", do = [{ do = "sound", id = "255" }] },
   { on = "timer", name = "t", do = [{ do = "standing", faction = "dock", amount = 5 }] },
   { on = "elapsed", seconds = 10, do = [{ do = "title", id = "threader" }, { do = "look", id = "needle" },
                                          { do = "grant_banner", banner = "example.banners-dock/anchor" }] },

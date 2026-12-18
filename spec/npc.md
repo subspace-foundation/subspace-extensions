@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.13.0
+version: 0.14.0
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: [bad_input]
@@ -923,10 +923,10 @@ An action is a table with `do`:
 | `spawn_group` | `npc`, `at`, `size` (1–16, or `party`, `party + n`, `party - n` or `party * n`, n 0–16; default 1) |
 | `despawn`, `npc_state`, `npc_path`, `bark` | `npc`; and `state` (an id), `path` (a path place) or `text` (1–200) |
 | `npc_attitude` | `npc` or `faction`, one of them; `attitude` (`hostile`, `neutral`, `friendly`); `to` (`player`, `team`, `everyone`; default `player`); `for` (seconds) |
-| `bricks`, `clear_bricks` | `id` |
-| `lvz` | `show` or `hide` (an object id), one of them; `at`; `to` |
+| `bricks`, `clear_bricks` | `id` (a path place) |
+| `lvz` | `show` or `hide` (an LVZ object number, 0–32767), one of them; `at`; `to` |
 | `world_flag` | `flag`, `set` (default true), and `for` (seconds) or `until = "next_event"`, not both |
-| `spawn_ball`, `spawn_flag` | `at`, `ref`; `lvz` for a ball |
+| `spawn_ball`, `spawn_flag` | `at`, `ref`; `lvz` (an LVZ object number, 0–32767) for a ball |
 | `prize` | `kind` |
 | `warp` | `to` (an area) |
 | `stage` | `to` (a stage id) |
@@ -936,7 +936,8 @@ An action is a table with `do`:
 | `fail` | `text` (0–200, default `""`), `silent` (default false) |
 | `banner` | `text` (1–64), `style` (`info`, `quest`, `boss`; default `quest`), `to` |
 | `message` | `text` (1–200), `to` |
-| `sound`, `music` | `id`, `to` |
+| `sound` | `id` (a sound number, 1–255), `to` |
+| `music` | `id` (a track of the pack's client half), `to` |
 | `title` | `id` (a title of `rewards.toml`), `banner` (a [banner](#banner-references)) |
 | `look` | `id` (a look of `rewards.toml`) |
 | `grant_banner` | `banner` |
@@ -947,6 +948,33 @@ An action is a table with `do`:
 `to` is `participants` (the default) or `arena`. A missing field the table
 requires is `missing_field`; a bad `size` is `bad_size`. Actions run in
 order; `stage`, `complete` and `fail` end the list they are in.
+
+**Numbers written as text** (since 0.14.0). An LVZ object number and a
+sound number are text holding a whole number in decimal: digits only, with
+no sign and no leading zero, so `"0"` and `"12"` but not `"012"`, `"+5"` or
+`"-1"`. Anything else, or a number outside the range, is `bad_number`; a
+value that is not text is `wrong_type`.
+
+**What the world actions do** (since 0.14.0). The engine reports each
+action to the host, which carries it out:
+
+- `bricks` drops bricks along the path place `id`, and they are kept until
+  a `clear_bricks` with the same `id` or the end of the attempt. A `bricks`
+  for an `id` whose bricks are still kept does nothing. A `bricks` or
+  `clear_bricks` `id` is checked as `npc_path`'s `path` is ([Place
+  references](#place-references): `place_kind`, `unknown_place`).
+- `lvz` shows or hides the LVZ object with that number, for the players
+  `to` names.
+- `sound` plays the sound with that number, sent as the sound byte of a
+  chat message, to the players `to` names. Sounds are not named in this
+  version.
+- `music` names a track of the pack's client half, as [`[music]`](#music)
+  does. A host that has no message to send a cue logs it and does nothing
+  else.
+- `spawn_flag` in an arena with no flag game does nothing and reports no
+  event, and the host warns once. Its `ref` then names no flag: no
+  `flag_pickup` or `flag_drop` comes for it, so a trigger naming it never
+  fires.
 
 ### Lasting results
 
@@ -1786,6 +1814,7 @@ translation beside them.
 | `setting_type` | {f} refers to the {t} setting "{v}", but it must be {w}. |
 | `setting_clash` | The pack setting "{v}" has the name of a standard NPC setting. |
 | `needs_hooks` | {f} uses a script function, but its file names no hooks file. |
+| `bad_number` | {f} "{v}" must be a whole number from {lo} to {hi}, written as text. |
 | `bad_size` | {f} "{v}" is not a size: use a whole number, or "party" with +, - or * and a whole number. |
 | `bad_banner` | {f} "{v}" is not a banner id: use <pack_id>/<key> or a bare key. |
 | `unknown_banner` | {f} "{v}" is a key in none of the banner packs the pack uses that the zone has ({list}). |
@@ -2216,6 +2245,22 @@ server's Lua sandbox, under its budgets.
 
 ## Changes
 
+- **0.14.0**: [Actions](#actions) say what the world actions name and do.
+  `bricks` and `clear_bricks` name a path place, checked as `npc_path`'s
+  `path` is (`place_kind`, `unknown_place`); a repeated `bricks` while its
+  bricks are kept does nothing; they go at `clear_bricks` or the end of the
+  attempt. An `lvz` action's `show` and `hide` and a `spawn_ball`'s `lvz` are
+  LVZ object numbers, 0–32767, and a `sound` `id` is a sound number, 1–255,
+  sent as a chat sound byte: each is decimal text with no sign or leading
+  zero, and anything else is the new code `bad_number`. `music` names a track
+  of the client half; a host with no cue message logs it. A `spawn_flag` in an
+  arena with no flag game does nothing, and its `ref` names no flag. Packs
+  that named LVZ objects or sounds, or bricks that are not a path place, are
+  now refused. The example quests use numbers, and the place `vault_door`. New
+  vectors in `errors`: `quest-lvz-name`, `quest-lvz-over`, `quest-lvz-sign`,
+  `quest-lvz-leading-zero`, `quest-lvz-integer`, `quest-ball-lvz-name`,
+  `quest-sound-name`, `quest-sound-zero`, `quest-sound-over`,
+  `quest-bricks-circle` and `quest-clear-bricks-circle`.
 - **0.13.0**: [An NPC named by its id](#triggers) is dead after a `kill` or
   `npc_death` naming it: a second one does nothing, as for a spawn already
   dead, until an `npc_move` or an `npc_hp` above 0 naming it brings it back;

@@ -21,6 +21,7 @@ FN_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}\Z")
 PACK_ID_RE = re.compile(r"^[a-z0-9._-]{1,64}\Z")
 PATH_COMPONENT_RE = re.compile(r"^[a-z0-9._-]+\Z")
 NUM_RE = re.compile(r"^-?[0-9]+(\.[0-9]+)?\Z")
+NUMBER_TEXT_RE = re.compile(r"(0|[1-9][0-9]*)\Z")  # since 0.14.0: lvz and sound numbers
 TOKEN_RE = re.compile(r"\$[a-z_]+")
 TEXT_TOKENS = ("$player", "$level", "$name", "$greeting")
 
@@ -78,6 +79,7 @@ MESSAGES = {
     "bad_weapon": '{f} "{v}" cannot be used with the pattern "{s}".',
     "missing_param": '{f} spawns "{v}" without its parameter "{s}".',
     "phase_no_end": "{f} needs until_hp, until_parts or until_ms: only the last phase may run to the end.",
+    "bad_number": '{f} "{v}" must be a whole number from {lo} to {hi}, written as text.',
     "bad_size": '{f} "{v}" is not a size: use a whole number, or "party" with +, - or * and a whole number.',
     "bad_banner": '{f} "{v}" is not a banner id: use <pack_id>/<key> or a bare key.',
     "unknown_banner": '{f} "{v}" is a key in none of the banner packs the pack uses that the zone has ({list}).',
