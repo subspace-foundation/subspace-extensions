@@ -485,6 +485,9 @@ def build_quests(case, run_case, dock_files, bad_run_case):
         return MINIQ.replace('id = "one"', 'id = "one"\non_enter = [ ' + action + ' ]')
     # since 0.14.0: LVZ object and sound numbers are decimal text; bricks name a path place
     bad += [
+        ("quest-size-long", "A size whose number is thousands of digits long is bad_size, not a failure of the "
+         "checker.", act('{ do = "spawn_group", npc = "rift-spawn", at = "vault", size = "party + 1' + "0" * 5000
+                         + '" }'), ["bad_size"], "actions"),
         ("quest-lvz-name", "An LVZ object is a number written as text, not a name.",
          act('{ do = "lvz", show = "rift_tear" }'), ["bad_number"], "actions"),
         ("quest-lvz-over", "An LVZ object number is at most 32767.",
@@ -503,6 +506,18 @@ def build_quests(case, run_case, dock_files, bad_run_case):
          act('{ do = "sound", id = "0" }'), ["bad_number"], "actions"),
         ("quest-sound-over", "A sound number is at most 255.",
          act('{ do = "sound", id = "256" }'), ["bad_number"], "actions"),
+        ("quest-lvz-plus", "An LVZ object number has no plus sign.",
+         act('{ do = "lvz", show = "+5" }'), ["bad_number"], "actions"),
+        ("quest-lvz-space", "An LVZ object number has no space around it.",
+         act('{ do = "lvz", show = " 5" }'), ["bad_number"], "actions"),
+        ("quest-lvz-non-ascii", "An LVZ object number uses the ASCII digits 0 to 9 only.",
+         act('{ do = "lvz", show = "\uff15" }'), ["bad_number"], "actions"),
+        ("quest-lvz-long", "A number thousands of digits long is bad_number, not a failure of the checker.",
+         act('{ do = "lvz", show = "1' + "0" * 5000 + '" }'), ["bad_number"], "actions"),
+        ("quest-sound-newline", "A sound number has no trailing newline.",
+         act('{ do = "sound", id = "5\\n" }'), ["bad_number"], "actions"),
+        ("quest-sound-empty", "An empty sound number is bad_number.",
+         act('{ do = "sound", id = "" }'), ["bad_number"], "actions"),
         ("quest-bricks-circle", "bricks names a path place, not a circle.",
          act('{ do = "bricks", id = "fence" }'), ["place_kind"], "actions"),
         ("quest-clear-bricks-circle", "clear_bricks names a path place, not a circle.",

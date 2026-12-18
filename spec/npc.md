@@ -950,18 +950,23 @@ requires is `missing_field`; a bad `size` is `bad_size`. Actions run in
 order; `stage`, `complete` and `fail` end the list they are in.
 
 **Numbers written as text** (since 0.14.0). An LVZ object number and a
-sound number are text holding a whole number in decimal: digits only, with
-no sign and no leading zero, so `"0"` and `"12"` but not `"012"`, `"+5"` or
-`"-1"`. Anything else, or a number outside the range, is `bad_number`; a
-value that is not text is `wrong_type`.
+sound number are text holding a whole number in decimal: the ASCII digits
+`0`–`9` only, with no sign, space or leading zero, so `"0"` and `"12"` but
+not `"012"`, `"+5"`, `" 5"` or `"-1"`. Anything else, or a number outside
+the range, is `bad_number`; a value that is not text is `wrong_type`.
 
 **What the world actions do** (since 0.14.0). The engine reports each
-action to the host, which carries it out:
+action to the host as an `action` event, which the host carries out. These
+rules are the host's: the engine reports the action, with its `index` for a
+`spawn_flag`, whether or not the host then does anything.
 
-- `bricks` drops bricks along the path place `id`, and they are kept until
-  a `clear_bricks` with the same `id` or the end of the attempt. A `bricks`
-  for an `id` whose bricks are still kept does nothing. A `bricks` or
-  `clear_bricks` `id` is checked as `npc_path`'s `path` is ([Place
+- `bricks` drops bricks along the path place `id`. The bricks belong to the
+  attempt that dropped them: they are kept until that attempt's
+  `clear_bricks` with the same `id`, or until that attempt ends. A `bricks`
+  for an `id` whose bricks that attempt still keeps does nothing; another
+  attempt's bricks on the same `id` are its own, and neither attempt's
+  `clear_bricks` or end removes the other's. A `bricks` or `clear_bricks`
+  `id` is checked as `npc_path`'s `path` is ([Place
   references](#place-references): `place_kind`, `unknown_place`).
 - `lvz` shows or hides the LVZ object with that number, for the players
   `to` names.
@@ -971,10 +976,9 @@ action to the host, which carries it out:
 - `music` names a track of the pack's client half, as [`[music]`](#music)
   does. A host that has no message to send a cue logs it and does nothing
   else.
-- `spawn_flag` in an arena with no flag game does nothing and reports no
-  event, and the host warns once. Its `ref` then names no flag: no
-  `flag_pickup` or `flag_drop` comes for it, so a trigger naming it never
-  fires.
+- `spawn_flag` in an arena with no flag game places nothing, and the host
+  warns once. Its `ref` then names no flag: no `flag_pickup` or `flag_drop`
+  comes for it, so a trigger naming it never fires.
 
 ### Lasting results
 
@@ -2247,20 +2251,27 @@ server's Lua sandbox, under its budgets.
 
 - **0.14.0**: [Actions](#actions) say what the world actions name and do.
   `bricks` and `clear_bricks` name a path place, checked as `npc_path`'s
-  `path` is (`place_kind`, `unknown_place`); a repeated `bricks` while its
-  bricks are kept does nothing; they go at `clear_bricks` or the end of the
-  attempt. An `lvz` action's `show` and `hide` and a `spawn_ball`'s `lvz` are
-  LVZ object numbers, 0–32767, and a `sound` `id` is a sound number, 1–255,
-  sent as a chat sound byte: each is decimal text with no sign or leading
-  zero, and anything else is the new code `bad_number`. `music` names a track
-  of the client half; a host with no cue message logs it. A `spawn_flag` in an
-  arena with no flag game does nothing, and its `ref` names no flag. Packs
-  that named LVZ objects or sounds, or bricks that are not a path place, are
-  now refused. The example quests use numbers, and the place `vault_door`. New
+  `path` is (`place_kind`, `unknown_place`). Bricks belong to the attempt that
+  dropped them: a repeated `bricks` while that attempt keeps them does
+  nothing, and they go at its `clear_bricks` or its end, never another
+  attempt's. An `lvz` action's `show` and `hide` and a `spawn_ball`'s `lvz`
+  are LVZ object numbers, 0–32767, and a `sound` `id` is a sound number,
+  1–255, sent as a chat sound byte: each is decimal text in ASCII digits with
+  no sign, space or leading zero, and anything else is the new code
+  `bad_number`. `music` names a track of the client half; a host with no cue
+  message logs it. A `spawn_flag` in an arena with no flag game places
+  nothing, and its `ref` names no flag. The engine reports every action as an
+  `action` event whatever the host then does. Packs that named LVZ objects or
+  sounds, or whose bricks name a place of another kind, are now refused. A
+  `size` whose number is very long is now `bad_size`, as any size above 16
+  already was. The example quests use numbers, and the place `vault_door`. New
   vectors in `errors`: `quest-lvz-name`, `quest-lvz-over`, `quest-lvz-sign`,
-  `quest-lvz-leading-zero`, `quest-lvz-integer`, `quest-ball-lvz-name`,
-  `quest-sound-name`, `quest-sound-zero`, `quest-sound-over`,
-  `quest-bricks-circle` and `quest-clear-bricks-circle`.
+  `quest-lvz-leading-zero`, `quest-lvz-integer`, `quest-lvz-plus`,
+  `quest-lvz-space`, `quest-lvz-non-ascii`, `quest-lvz-long`,
+  `quest-ball-lvz-name`, `quest-sound-name`, `quest-sound-zero`,
+  `quest-sound-over`, `quest-sound-newline`, `quest-sound-empty`,
+  `quest-bricks-circle`, `quest-clear-bricks-circle` and `quest-size-long`.
+
 - **0.13.0**: [An NPC named by its id](#triggers) is dead after a `kill` or
   `npc_death` naming it: a second one does nothing, as for a spawn already
   dead, until an `npc_move` or an `npc_hp` above 0 naming it brings it back;

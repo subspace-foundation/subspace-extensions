@@ -174,7 +174,9 @@ def c_size(fl, v, f):
     if not isinstance(v, str):
         fl.err("wrong_type", f=f, t='a whole number or a size such as "party + 1"')
     m = SIZE_RE.match(v.strip())
-    if not m or (m.group(3) and not 0 <= int(m.group(3)) <= 16):
+    # the length check first: int() of a very long digit string is slow, and refused past 4300 digits
+    n = m.group(3) if m else None
+    if not m or (n and (len(n.lstrip("0")) > 2 or not 0 <= int(n) <= 16)):
         fl.err("bad_size", f=f, v=v)
     return v
 
@@ -282,7 +284,8 @@ def c_number(lo, hi):
     def check(fl, v, f):
         if not isinstance(v, str):
             fl.err("wrong_type", f=f, t="text")
-        if not NUMBER_TEXT_RE.match(v) or not lo <= int(v) <= hi:
+        # the length check first: int() of a very long digit string is slow, and refused past 4300 digits
+        if not NUMBER_TEXT_RE.match(v) or len(v) > len(str(hi)) or not lo <= int(v) <= hi:
             fl.err("bad_number", f=f, v=v, lo=lo, hi=hi)
         return v
     return check
