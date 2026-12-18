@@ -997,19 +997,21 @@ never reused, so a forgotten NPC's index is never given to another NPC; a
 despawns no quest NPC), and dead once an `npc_death` or `kill` entry names
 its index. Since 0.12.0 a `kill` entry is also the NPC's death: it is one
 event, which `kill` triggers match, crediting its `pid`, and `npc_death`
-triggers match too, crediting no one, as an `npc_death` entry would. Being
-one event, it goes through the stage's rules and goals once, as any event
-does: each rule and goal it matches sees it, whichever of the two it is on,
-unless a rule before it has changed the stage. A rule's stage change, on
-either, keeps the rules after it and every goal from seeing the event, so a
-goal it would meet on the other is not met. Otherwise, after every goal has
-seen it, the stage ends by the first goal that is not optional and was met
-on it. A `kill` naming an NPC id is likewise a death of that id. An
-`npc_death` entry is a death with no killer, and credits no one. A second
-`npc_death` or `kill` naming an NPC already dead, before it is forgotten,
-does nothing: it emits no event and counts toward no trigger. An `npc_hp`
-of 0 is not a death: the NPC stays alive and kept, so a host sends
-`npc_death` when an NPC's health reaches 0.
+triggers match too, crediting no one, as an `npc_death` entry would; as a
+start trigger's event it has no player, so it starts an `npc_death` quest
+as an `npc_death` entry does. Being one event, it goes through the stage's
+rules and goals once, as any event does: each rule and goal it matches sees
+it, whichever of the two it is on, unless a rule before it has changed the
+stage. A rule's stage change, on either, keeps the rules after it and every
+goal from seeing the event, so a goal it would meet on the other is not
+met. Otherwise, after every goal has seen it, the stage ends, if its goals
+are met, by the first goal that is not optional and was met on it. A `kill`
+naming an NPC id is likewise a death of that id. An `npc_death` entry is a
+death with no killer, and credits no one. A second `npc_death` or `kill`
+naming an NPC already dead, before it is forgotten, does nothing: it emits
+no event and counts toward no trigger. An `npc_hp` of 0 is not a death: the
+NPC stays alive and kept, so a host sends `npc_death` when an NPC's health
+reaches 0.
 
 ### Banner references
 
@@ -2213,8 +2215,9 @@ server's Lua sandbox, under its budgets.
   position, and a `kill` or `npc_death` by id changes neither. A [`kill` is
   also the NPC's death](#lasting-results) as one event that `npc_death`
   triggers match too, so a stage's rules and goals on the death and on the
-  kill all see it, whichever ends the stage; a later `npc_death` or `kill` on
-  it does nothing, and an `npc_death` credits no one. [When an NPC
+  kill all see it, unless a rule's stage change comes first, and the death
+  credits and starts as an `npc_death` entry would; a later `npc_death` or
+  `kill` on it does nothing, and an `npc_death` credits no one. [When an NPC
   arrives](#triggers) at a point is said: exactly, when moved as in
   [Moving](#time-and-numbers), and otherwise as the host decides, within 32
   pixels recommended. Before, the spec said nothing of a `near` by id or of an
@@ -2229,7 +2232,9 @@ server's Lua sandbox, under its budgets.
   `kill-is-also-a-death`, `kill-then-death-is-one-death`,
   `kill-ending-a-stage-still-fires-death-rule`,
   `death-goal-ending-a-stage-still-credits-the-kill`,
-  `death-rule-stage-change-skips-the-kill-goal` and
+  `death-rule-stage-change-skips-the-kill-goal`,
+  `kill-rule-stage-change-skips-a-later-death-rule`,
+  `kill-starts-a-death-quest-for-everyone` and
   `death-then-kill-gives-no-credit`.
 - **0.11.0**: A quest's NPC is kept while it is alive, whether or not its
   attempt has ended, and forgotten once it is despawned or dead and its

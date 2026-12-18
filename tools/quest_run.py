@@ -380,7 +380,7 @@ class World:
             return []
         elif do == "kill" and s.get("npc") is not None:
             # since 0.12.0: a kill is also the NPC's death: one event, which npc_death triggers match too
-            return [dict(s, on="kill", death=True)]
+            return [dict(s, on="kill", _death=True)]
         return [dict(s, on=do)]
 
     def set_world(self, f, until):
@@ -416,7 +416,8 @@ class World:
                 continue
             for e in evs:
                 if self.matches(None, s, e, start=True):
-                    p = self.players.get(e.get("pid"))
+                    # since 0.12.0: a kill's death, like an npc_death entry, has no player
+                    p = self.players.get(e.get("pid")) if s["on"] != "npc_death" else None
                     if q["auto_join"] and p is None:
                         for each in self.present():
                             if each.alive:
@@ -686,7 +687,7 @@ class World:
     def matches(self, inst, trig, e, start=False):
         """Whether one event fires a trigger with no state of its own; the player it is for is e's pid."""
         on = trig["on"]
-        if e["on"] != on and not (on == "npc_death" and e.get("death")):
+        if e["on"] != on and not (on == "npc_death" and e.get("_death")):
             return False
         if on in ("enter", "leave"):
             return e["region"] == self.area_name(inst, trig["region"])
@@ -815,7 +816,7 @@ class World:
             return out
         if e["on"] == "_tick" or not self.matches(inst, trig, e):
             return []
-        # since 0.12.0: a kill's death credits no one, as an npc_death entry would not
+        # since 0.12.0: a kill's death credits no one, like an npc_death entry
         pid = e.get("pid") if trig["on"] != "npc_death" else None
         if pid is not None:
             return [pid] if pid in inst.members else []

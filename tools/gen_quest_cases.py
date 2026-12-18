@@ -789,8 +789,8 @@ def build_quests(case, run_case, dock_files, bad_run_case):
                   [{"tick": 40, "ev": "kill", "pid": 1, "npc": 0}, {"tick": 50, "ev": "npc_death", "npc": 0}], boss),
              lambda o: [e["tick"] for e in evs(o, "action") if e["do"] == "signal"] == [40])
     run_case(R, "kill-ending-a-stage-still-fires-death-rule", "A kill that meets the stage's only goal: the "
-             "spawn's death comes first in that entry, so the npc_death rule signals before the kill ends the "
-             "stage (since 0.12.0).", "running-quests",
+             "entry is one event, and rules see it before goals, so the npc_death rule signals before the kill "
+             "goal ends the stage (since 0.12.0).", "running-quests",
              meet('on = "kill", npc = "@b"', [{"tick": 40, "ev": "kill", "pid": 1, "npc": 0}], boss),
              lambda o: [e["tick"] for e in evs(o, "action") if e["do"] == "signal"] == [40]
              and trail(o) == [(40, "g", 1)] and [e["tick"] for e in evs(o, "complete")] == [40])
@@ -817,6 +817,37 @@ goals = [ { id = "t", on = "signal", name = "never" } ]
              meet("", [{"tick": 40, "ev": "kill", "pid": 1, "npc": 0}]) | {
                  "files": quest_only(goto, path="server/quests/meet.quest.toml")},
              lambda o: trail(o) == [] and [(e["tick"], e["stage"]) for e in evs(o, "stage")] == [(0, "one"), (40, "two")])
+    order = MEET.replace("SPAWN", 'on_enter = [ { do = "spawn", npc = "smuggler", at = [3000, 3000], ref = "b" } ]\n'
+                         'rules = [ { on = "kill", npc = "@b", do = [ { do = "stage", to = "two" } ] }, '
+                         '{ on = "npc_death", npc = "@b", do = [ { do = "give_xp", amount = 50 } ] } ]'
+                         ).replace("GOAL", 'on = "signal", name = "never"') + '''
+[[stage]]
+id = "two"
+goals = [ { id = "t", on = "signal", name = "never" } ]
+'''
+    run_case(R, "kill-rule-stage-change-skips-a-later-death-rule", "A kill on the spawn: the stage's first rule, "
+             "on the kill, changes the stage, so the second, on the death, never sees the one event and gives no "
+             "XP (since 0.12.0).", "running-quests",
+             meet("", [{"tick": 40, "ev": "kill", "pid": 1, "npc": 0}]) | {
+                 "files": quest_only(order, path="server/quests/meet.quest.toml")},
+             lambda o: [(e["tick"], e["stage"]) for e in evs(o, "stage")] == [(0, "one"), (40, "two")]
+             and [p["xp"] for p in o["players"]] == [0])
+    hunt = '''format = 1
+id = "hunt"
+name = "The Hunt"
+auto_join = true
+start = { on = "npc_death", npc = "smuggler" }
+[[stage]]
+id = "one"
+goals = [ { id = "t", on = "signal", name = "never" } ]
+'''
+    run_case(R, "kill-starts-a-death-quest-for-everyone", "Player 1 kills the smuggler by id: as a death, it has "
+             "no player, so an auto_join quest started by the smuggler's death starts for both present players "
+             "(since 0.12.0).", "running-quests",
+             {"files": quest_only(hunt, path="server/quests/hunt.quest.toml"),
+              "players": [track(1, [(0, 1000, 1000)]), track(2, [(0, 2000, 2000)])], "ticks": 100,
+              "script": [{"tick": 40, "ev": "kill", "pid": 1, "npc": "smuggler"}]},
+             lambda o: sorted(e["pids"][0] for e in evs(o, "start")) == [1, 2])
     run_case(R, "death-then-kill-gives-no-credit", "The spawn dies with no killer, then a kill names it: the death "
              "signals, and the later kill is a second death and credits no one (as since 0.11.0).", "running-quests",
              meet(both, [{"tick": 40, "ev": "npc_death", "npc": 0}, {"tick": 50, "ev": "kill", "pid": 1, "npc": 0}],
