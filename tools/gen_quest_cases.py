@@ -360,6 +360,27 @@ goals = [ { id = "wait", on = "elapsed", seconds = 60 } ]
 '''
 
 
+# since 0.11.0: a quest NPC outlives its attempt while it is alive
+ESCORT = '''format = 1
+id = "escort"
+name = "The Escort"
+start = { on = "attach" }
+[[stage]]
+id = "one"
+on_enter = [ { do = "spawn", npc = "rift-spawn", at = "vault", ref = "raider" } ]
+goals = [ { id = "wait", on = "elapsed", seconds = 1 } ]
+'''
+
+CULL = '''format = 1
+id = "cull"
+name = "The Cull"
+start = { on = "attach" }
+[[stage]]
+id = "one"
+goals = [ { id = "g", GOAL } ]
+'''
+
+
 def build_quests(case, run_case, dock_files, bad_run_case):
     """case(file, id, description, section, input, codes) and run_case(file, id, description, section, input,
     check) add one case each."""
@@ -609,6 +630,63 @@ def build_quests(case, run_case, dock_files, bad_run_case):
     bad_run_case(R, "input-script-npc-hp-hp-above-one", "an npc_hp entry whose hp is 1.5, above the whole of the "
                  "NPC's health, is refused (since 0.10.0).", "errors",
                  corner | {"script": [{"tick": 5, "ev": "npc_hp", "npc": 0, "hp": 1.5}]})
+    # 0.11.0: escort spawns a raider and completes at tick 100; the raider lives on. A kill on it then counts
+    # toward cull's goal; once it is dead and its attempt over, it is forgotten, and an npc_hp on it does nothing
+    def leftover(goal):
+        return {"files": quest_only(ESCORT, {"server/quests/cull.quest.toml": CULL.replace("GOAL", goal)},
+                                    path="server/quests/escort.quest.toml"),
+                "players": [track(1, [(0, 1000, 1000)])], "ticks": 300}
+    done = lambda o, q: [e["tick"] for e in evs(o, "complete") if e["quest"] == q]
+    run_case(R, "leftover-npc-kill-counts", "A raider escort spawned lives on after escort completes; a kill on it "
+             "then counts toward another quest's kill goal (since 0.11.0: a quest NPC is kept while alive).",
+             "running-quests", leftover('on = "kill", npc = "rift-spawn"') | {"script": [
+                 {"tick": 0, "ev": "attach", "pid": 1}, {"tick": 200, "ev": "kill", "pid": 1, "npc": 0}]},
+             lambda o: done(o, "escort") == [100] and done(o, "cull") == [200])
+    hp_goal = leftover('on = "npc_hp", npc = "rift-spawn", below = 0.9')
+    attach_hp = [{"tick": 0, "ev": "attach", "pid": 1}, {"tick": 200, "ev": "npc_hp", "npc": 0, "hp": 0.5}]
+    assert done(run_quest(hp_goal | {"script": attach_hp}), "cull") == [200]
+    run_case(R, "forgotten-npc-hp-does-nothing", "A raider that dies after its escort completed is forgotten at the "
+             "end of that tick: a later npc_hp on it does nothing, so a goal it would meet is not met (since 0.11.0).",
+             "running-quests", hp_goal | {"script": [attach_hp[0], {"tick": 150, "ev": "npc_death", "npc": 0},
+                                                     attach_hp[1]]},
+             lambda o: done(o, "escort") == [100] and done(o, "cull") == [])
+    # a despawn naming the raider by @ref makes it gone: once escort completes, it is forgotten, and a kill
+    # on it counts toward nothing
+    despawning = leftover('on = "kill", npc = "rift-spawn"')
+    despawning["files"] = dict(despawning["files"])
+    despawning["files"]["server/quests/escort.quest.toml"] = ESCORT.replace(
+        'goals = [', 'rules = [ { on = "signal", name = "gone", do = [ { do = "despawn", npc = "@raider" } ] } ]\ngoals = [')
+    run_case(R, "despawned-npc-forgotten", "A raider its escort despawns by @ref is forgotten once escort completes: "
+             "a later kill on it counts toward no goal (since 0.11.0).", "running-quests", despawning | {"script": [
+                 {"tick": 0, "ev": "attach", "pid": 1}, {"tick": 50, "ev": "signal", "name": "gone"},
+                 {"tick": 200, "ev": "kill", "pid": 1, "npc": 0}]},
+             lambda o: done(o, "escort") == [100] and done(o, "cull") == []
+             and [e["index"] for e in evs(o, "action") if e["do"] == "despawn"] == [0])
+    # while escort runs, its dead raider is still known: npc_hp:@raider reads its last health
+    reading = leftover('on = "kill", npc = "rift-spawn"')
+    reading["files"] = dict(reading["files"])
+    reading["files"]["server/quests/escort.quest.toml"] = ESCORT.replace('goals = [', 'rules = [ { on = "signal", '
+        'name = "check", if = "npc_hp:@raider > 0.4 and npc_hp:@raider < 0.6", do = [ { do = "signal", name = "low" } ] } ]\ngoals = [')
+    run_case(R, "dead-npc-known-while-attempt-runs", "While escort runs, the raider it spawned is still known after it "
+             "dies: npc_hp:@raider reads its last health, 0.5 (since 0.11.0).", "running-quests", reading | {"script": [
+                 {"tick": 0, "ev": "attach", "pid": 1}, {"tick": 40, "ev": "npc_hp", "npc": 0, "hp": 0.5},
+                 {"tick": 50, "ev": "npc_death", "npc": 0}, {"tick": 80, "ev": "signal", "name": "check"}]},
+             lambda o: [e["tick"] for e in evs(o, "action") if e.get("name") == "low"] == [80])
+    # forgetting comes at the end of the tick: an npc_hp in the tick of the kill still applies
+    run_case(R, "forgotten-at-end-of-tick", "A kill on the leftover raider and an npc_hp on it in the same tick: the "
+             "raider is forgotten only at the end of that tick, so the npc_hp still meets cull's goal (since 0.11.0).",
+             "running-quests", hp_goal | {"script": [attach_hp[0], {"tick": 200, "ev": "kill", "pid": 1, "npc": 0},
+                                                     attach_hp[1]]},
+             lambda o: done(o, "cull") == [200])
+    # a second death of a raider already dead, while escort still runs, does nothing: no event, no count
+    twice = leftover('on = "kill", npc = "rift-spawn", count = 2')
+    run_case(R, "second-death-does-nothing", "While escort runs, its raider is killed twice: the second kill does "
+             "nothing, so a goal of two kills is not met: its progress is one kill, at the first (since 0.11.0).",
+             "running-quests", twice | {"script": [
+                 {"tick": 0, "ev": "attach", "pid": 1}, {"tick": 40, "ev": "kill", "pid": 1, "npc": 0},
+                 {"tick": 60, "ev": "kill", "pid": 1, "npc": 0}, {"tick": 70, "ev": "npc_death", "npc": 0}]},
+             lambda o: done(o, "cull") == []
+             and [(e["tick"], e["count"]) for e in evs(o, "goal") if e["goal"] == "g"] == [(40, 1)])
     # the same members, each of the right form, run
     assert "error" not in run_quest(corner | {"players": [bad_player | {
         "level": 2, "xp": 0, "credits": 5, "looks": ["shiny"], "banners": [], "wearing": "still"}], "script": [
