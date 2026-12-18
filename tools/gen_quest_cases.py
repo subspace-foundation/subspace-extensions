@@ -750,6 +750,21 @@ def build_quests(case, run_case, dock_files, bad_run_case):
                   [{"tick": 50, "ev": "npc_hp", "npc": "smuggler", "hp": 0.4},
                    {"tick": 60, "ev": "npc_hp", "npc": "smuggler", "hp": 0.3}]),
              lambda o: [(e["tick"], e["count"]) for e in evs(o, "goal") if e["goal"] == "g"] == [(50, 1)])
+    above = 'on = "npc_hp", npc = "smuggler", above = 0.25'
+    run_case(R, "npc-hp-by-id-kept-through-death", "The smuggler's health by id is reported as 0.4, then it dies "
+             "by id, then 0.3: a death by id leaves the kept 0.4, so nothing rises above 0.25 (since 0.12.0).",
+             "running-quests",
+             meet(above, [{"tick": 50, "ev": "npc_hp", "npc": "smuggler", "hp": 0.4},
+                          {"tick": 55, "ev": "npc_death", "npc": "smuggler"},
+                          {"tick": 60, "ev": "npc_hp", "npc": "smuggler", "hp": 0.3}]),
+             lambda o: met(o) == [])
+    run_case(R, "npc-hp-by-id-apart-from-a-spawn", "A quest's smuggler spawn drops to 0.1, then the smuggler's "
+             "health by id is reported as 0.4: the id's kept health is apart from the spawn's, 1 before, so "
+             "nothing rises above 0.25 (since 0.12.0).", "running-quests",
+             meet(above, [{"tick": 50, "ev": "npc_hp", "npc": 0, "hp": 0.1},
+                          {"tick": 60, "ev": "npc_hp", "npc": "smuggler", "hp": 0.4}],
+                  'on_enter = [ { do = "spawn", npc = "smuggler", at = [3000, 3000], ref = "s" } ]'),
+             lambda o: met(o) == [] and [e["index"] for e in evs(o, "action")] == [0])
     # the same members, each of the right form, run
     assert "error" not in run_quest(corner | {"players": [bad_player | {
         "level": 2, "xp": 0, "credits": 5, "looks": ["shiny"], "banners": [], "wearing": "still"}], "script": [

@@ -871,12 +871,13 @@ centres on the position the host last reported for that id with an
 never centres on a quest's own spawn, which a `near` names only by
 `@<ref>`; event triggers such as `kill` and `npc_hp` naming an id still
 match a spawn of that id. An `npc_hp` entry naming an id sets that id's
-health, which starts at 1 and is kept between reports, and reaches `npc_hp`
-triggers like one naming a spawn; it reports no position. A `kill` or
-`npc_death` naming an id changes neither the position nor the health. A run
-keeps a reported position and health only for the pack's NPC ids, the only
-ids a trigger may name; an `npc_move` naming any other id does nothing, and
-an `npc_hp` naming one reads its old health as 1 each time.
+health, which starts at 1, is kept between reports and is apart from any
+spawn's health, and reaches `npc_hp` triggers like one naming a spawn; it
+reports no position. A `kill` or `npc_death` naming an id changes neither
+the position nor the health. A run keeps a reported position and health
+only for the pack's NPC ids, the only ids a trigger may name; an `npc_move`
+naming any other id does nothing, and an `npc_hp` naming one reads its old
+health as 1 each time.
 
 ### Conditions in quests
 
@@ -2190,14 +2191,15 @@ server's Lua sandbox, under its budgets.
   by that id. A `near` naming an id centres on its last `npc_move` report, has
   no centre before one, and never centres on a quest spawn, which a `near`
   names only by `@<ref>`. An `npc_hp` naming an id sets that id's kept health
-  (from 1) and reaches `npc_hp` triggers; it gives no position, and a `kill`
-  or `npc_death` by id changes neither. Before, the spec said nothing of a
-  `near` by id, and the reference model ignored `npc_move` and `npc_hp`
-  entries naming an id. No earlier vector changes. New vectors in
-  `run-quests`: `near-by-id-no-report`, `near-by-id-after-report`,
+  (from 1, apart from a spawn's) and reaches `npc_hp` triggers; it gives no
+  position, and a `kill` or `npc_death` by id changes neither. Before, the
+  spec said nothing of a `near` by id, and the reference model ignored
+  `npc_move` and `npc_hp` entries naming an id. No earlier vector changes. New
+  vectors in `run-quests`: `near-by-id-no-report`, `near-by-id-after-report`,
   `near-by-id-re-centres`, `near-by-id-not-a-quest-spawn`,
   `near-by-id-hp-gives-no-position`, `near-by-id-after-death`,
-  `npc-hp-by-id-crosses-below` and `npc-hp-by-id-is-kept`.
+  `npc-hp-by-id-crosses-below`, `npc-hp-by-id-is-kept`,
+  `npc-hp-by-id-kept-through-death` and `npc-hp-by-id-apart-from-a-spawn`.
 - **0.11.0**: A quest's NPC is kept while it is alive, whether or not its
   attempt has ended, and forgotten once it is despawned or dead and its
   attempt has ended ([Lasting results](#lasting-results)). `run_quest` forgets
