@@ -913,7 +913,7 @@ class World:
     def size(self, inst, v):
         if isinstance(v, int):
             return v
-        m = SIZE_RE.match(v.strip())
+        m = SIZE_RE.match(v.strip(" \t"))
         n = len(inst.members)
         if m.group(2):
             k = int(m.group(3).lstrip("0") or "0")  # leading zeros, however many, before int()

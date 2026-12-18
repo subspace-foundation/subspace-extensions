@@ -11,7 +11,7 @@ from npc_check import (AREA_KINDS, CondError, CondParser, STANDING_ARG_RE, COORD
                        resolve_place, run_file, table, walk, c_ref)
 
 REF_RE = re.compile(r"^@[a-z0-9_-]{1,32}\Z")
-SIZE_RE = re.compile(r"^party(\s*([+*-])\s*([0-9]+))?\Z")
+SIZE_RE = re.compile(r"^party([ \t]*([+*-])[ \t]*([0-9]+))?\Z")
 
 # ---------------------------------------------------------------- conditions
 
@@ -173,7 +173,7 @@ def c_size(fl, v, f):
         return v
     if not isinstance(v, str):
         fl.err("wrong_type", f=f, t='a whole number or a size such as "party + 1"')
-    m = SIZE_RE.match(v.strip())
+    m = SIZE_RE.match(v.strip(" \t"))
     # the length check first: int() of a very long digit string is slow, and refused past 4300 digits
     d = (m.group(3).lstrip("0") or "0") if m and m.group(3) else None
     if not m or (d and (len(d) > 2 or int(d) > 16)):

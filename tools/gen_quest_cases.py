@@ -523,6 +523,12 @@ def build_quests(case, run_case, dock_files, bad_run_case):
         ("quest-clear-bricks-circle", "clear_bricks names a path place, not a circle.",
          act('{ do = "clear_bricks", id = "wreck_hold" }'), ["place_kind"], "actions"),
     ]
+    # since 0.15.0: the whitespace around the size operator is ASCII space and tab only
+    bad += [
+        ("quest-size-non-ascii-whitespace", "The whitespace around the size operator is ASCII space and tab only.",
+         act('{ do = "spawn_group", npc = "rift-spawn", at = "vault", size = "party\u00a0+ 1" }'),
+         ["bad_size"], "actions"),
+    ]
     for cid, desc, text, codes, sec in bad:
         case(E, cid, desc, sec, {"files": quest_only(text)}, codes)
 
