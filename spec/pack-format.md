@@ -586,7 +586,7 @@ answers `PACK_UNAVAILABLE` with reason 2 (refused), so the client still gets
 an answer, as [Download and cache](#download-and-cache) step 3 asks, and stops
 waiting for it.
 
-**An optional pack that fails either gate** is answered the same way. The
+**An optional pack that fails either gate** gets the same answer. The
 server SHOULD NOT send it, and to a `PACK_WANT` for one it answers
 `PACK_UNAVAILABLE` with reason 2 (refused). The failure has no effect on
 arena entry, as for any optional pack the client does not hold: the client
@@ -1091,11 +1091,12 @@ result that says it is invalid. So this page defines no error codes.
 ## Changes
 
 - **0.12.1** — [Compatibility gates](#compatibility-gates) now say what a
-  server does with an optional pack that fails either gate: it SHOULD NOT send
-  it, it answers a `PACK_WANT` for it with `PACK_UNAVAILABLE` reason 2, as for
-  a required pack, and the failure has no effect on arena entry. This states
-  for optional packs what the page already asked for required ones; the wire
-  format and the vectors are unchanged.
+  server does with an optional pack that fails either gate: as for a required
+  pack, it SHOULD NOT send it, and it answers a `PACK_WANT` for it with
+  `PACK_UNAVAILABLE` reason 2; the failure has no effect on arena entry. This
+  extends to optional packs what the page already asked for required ones, and
+  a client sees the same result, an inactive pack. The wire format and the
+  vectors are unchanged.
 
 - **0.12.0** — Brings Download and cache in line with
   [extension packet 0.14.0](extension-packet.md#a-pack_want-with-no-answer):
