@@ -878,11 +878,14 @@ the position nor the health, but the id is then dead (since 0.13.0): a
 later `kill` or `npc_death` naming it does nothing, as for a spawn already
 dead, until an `npc_move` or an `npc_hp` above 0 naming it brings it back.
 An `npc_hp` of 0 sets its health and leaves it dead, so a host may send a
-`kill`, an `npc_hp` of 0 and an `npc_death` for one death. A run keeps a
-reported position and health only for the pack's NPC ids, the only ids a
-trigger may name; an `npc_move` naming any other id does nothing, an
-`npc_hp` naming one reads its old health as 1 each time, and a death naming
-one is never a second death.
+`kill`, an `npc_hp` of 0 and an `npc_death` for one death. Deaths and
+revivals apply in the script's input order, within a tick too: an `npc_hp`
+above 0 or an `npc_move` followed by a `kill` or `npc_death` in the same
+tick is a second death, and a death followed by an `npc_hp` above 0 leaves
+the id alive. A run keeps a reported position and health only for the
+pack's NPC ids, the only ids a trigger may name; an `npc_move` naming any
+other id does nothing, an `npc_hp` naming one reads its old health as 1
+each time, and a death naming one is never a second death.
 
 **When an NPC arrives** (since 0.12.0). An NPC arrives at an area when it
 enters it. At a point, an NPC moved as in [Moving](#time-and-numbers)
@@ -2216,15 +2219,16 @@ server's Lua sandbox, under its budgets.
 - **0.13.0**: [An NPC named by its id](#triggers) is dead after a `kill` or
   `npc_death` naming it: a second one does nothing, as for a spawn already
   dead, until an `npc_move` or an `npc_hp` above 0 naming it brings it back;
-  an `npc_hp` of 0 leaves it dead. Before, every death of an id counted, so a
-  host that sent an `npc_death` after a `kill` fired the id's `npc_death`
-  triggers twice. Only a `kill` entry is also a death, by its `ev`, whatever
-  other members an entry carries; before, the reference model also took an
-  entry with a `_death` member as one. No earlier vector's expected output
-  changes. New vectors in `run-quests`: `id-kill-then-death-is-one-death`,
-  `id-hp-0-does-not-bring-it-back`, `id-move-brings-it-back`,
-  `id-hp-brings-it-back`, `id-hp-0-is-not-a-death`,
-  `other-id-death-is-never-a-second-death`, `id-kill-leaves-the-position` and
+  an `npc_hp` of 0 leaves it dead. Deaths and revivals apply in input order,
+  within a tick too. Before, every death of an id counted, so a host that sent
+  an `npc_death` after a `kill` fired the id's `npc_death` triggers twice.
+  Only a `kill` entry is also a death, whatever other members an entry
+  carries; the vector `only-a-kill-is-a-death` checks it. No earlier vector's
+  expected output changes. New vectors in `run-quests`:
+  `id-kill-then-death-is-one-death`, `id-hp-0-does-not-bring-it-back`,
+  `id-move-brings-it-back`, `id-hp-brings-it-back`, `id-hp-0-is-not-a-death`,
+  `other-id-death-is-never-a-second-death`, `id-kill-leaves-the-position`,
+  `id-revival-then-kill-in-one-tick`, `id-death-then-revival-in-one-tick` and
   `only-a-kill-is-a-death`.
 - **0.12.0**: [An NPC named by its id](#triggers) is the NPC the host reports
   by that id. A `near` naming an id centres on its last `npc_move` report, has

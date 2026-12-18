@@ -881,6 +881,20 @@ goals = [ { id = "t", on = "signal", name = "never" } ]
                           {"tick": 50, "ev": "npc_hp", "npc": "smuggler", "hp": 0.5},
                           {"tick": 60, "ev": "kill", "pid": 1, "npc": "smuggler"}], fell),
              lambda o: deaths(o) == [40, 60])
+    run_case(R, "id-revival-then-kill-in-one-tick", "The smuggler dies by id; later, in one tick, the host "
+             "reports its health as 0.5 and a player kills it: entries apply in input order, so the report brings "
+             "it back and the kill is a second death (since 0.13.0).", "running-quests",
+             meet(never, [{"tick": 40, "ev": "npc_death", "npc": "smuggler"},
+                          {"tick": 50, "ev": "npc_hp", "npc": "smuggler", "hp": 0.5},
+                          {"tick": 50, "ev": "kill", "pid": 1, "npc": "smuggler"}], fell),
+             lambda o: deaths(o) == [40, 50])
+    run_case(R, "id-death-then-revival-in-one-tick", "In one tick a player kills the smuggler by id and the host "
+             "then reports its health as 0.5: entries apply in input order, so it ends the tick alive and a later "
+             "npc_death is a second death (since 0.13.0).", "running-quests",
+             meet(never, [{"tick": 40, "ev": "kill", "pid": 1, "npc": "smuggler"},
+                          {"tick": 40, "ev": "npc_hp", "npc": "smuggler", "hp": 0.5},
+                          {"tick": 50, "ev": "npc_death", "npc": "smuggler"}], fell),
+             lambda o: deaths(o) == [40, 50])
     run_case(R, "id-hp-0-is-not-a-death", "The host reports the smuggler's health as 0 by id, with no report "
              "before, then an npc_death: health 0 is not a death, so the npc_death is its first and the death "
              "rule signals (since 0.13.0).", "running-quests",
