@@ -700,10 +700,10 @@ def build_quests(case, run_case, dock_files, bad_run_case):
              lambda o: done(o, "cull") == []
              and [(e["tick"], e["count"]) for e in evs(o, "goal") if e["goal"] == "g"] == [(40, 1)])
     # 0.12.0: near and npc_hp by a plain NPC id follow the host's reports for that id
-    def meet(goal, script, spawn=""):
+    def meet(goal, script, spawn="", at=(1000, 1000)):
         return {"files": quest_only(MEET.replace("GOAL", goal).replace("SPAWN", spawn),
                                     path="server/quests/meet.quest.toml"),
-                "players": [track(1, [(0, 1000, 1000)])], "ticks": 200,
+                "players": [track(1, [(0, *at)])], "ticks": 200,
                 "script": [{"tick": 0, "ev": "attach", "pid": 1}] + script}
     near = 'on = "near", npc = "smuggler", radius = 100'
     met = lambda o: [e["tick"] for e in evs(o, "goal") if e["goal"] == "g"]
@@ -725,12 +725,31 @@ def build_quests(case, run_case, dock_files, bad_run_case):
              meet(near, [{"tick": 50, "ev": "npc_move", "npc": 0, "x": 1000, "y": 1000}],
                   'on_enter = [ { do = "spawn", npc = "smuggler", at = [1000, 1000], ref = "s" } ]'),
              lambda o: met(o) == [] and [e["index"] for e in evs(o, "action")] == [0])
+    run_case(R, "near-by-id-hp-gives-no-position", "The host reports only the smuggler's health, with the "
+             "player at 0,0: an npc_hp gives no position, so the near on it never fires (since 0.12.0).",
+             "running-quests", meet(near, [{"tick": 50, "ev": "npc_hp", "npc": "smuggler", "hp": 0.5}], at=(0, 0)),
+             lambda o: met(o) == [])
+    run_case(R, "near-by-id-after-death", "The smuggler is reported far away, then dies by id, then the player "
+             "is moved next to the last report: a death by id leaves the position, so the near fires (since 0.12.0).",
+             "running-quests",
+             {**meet(near, [{"tick": 10, "ev": "npc_move", "npc": "smuggler", "x": 3000, "y": 3000},
+                            {"tick": 20, "ev": "npc_death", "npc": "smuggler"},
+                            {"tick": 30, "ev": "kill", "pid": 1, "npc": "smuggler"}]),
+              "players": [track(1, [(0, 1000, 1000), (89, 1000, 1000), (90, 3000, 3050)])]},
+             lambda o: met(o) == [90])
     run_case(R, "npc-hp-by-id-crosses-below", "The host reports the smuggler's health by id, 0.6 then 0.4: the "
              "second crosses an npc_hp below 0.5 on the smuggler (since 0.12.0).", "running-quests",
              meet('on = "npc_hp", npc = "smuggler", below = 0.5',
                   [{"tick": 50, "ev": "npc_hp", "npc": "smuggler", "hp": 0.6},
                    {"tick": 60, "ev": "npc_hp", "npc": "smuggler", "hp": 0.4}]),
              lambda o: met(o) == [60])
+    run_case(R, "npc-hp-by-id-is-kept", "The smuggler's health by id is reported as 0.4, then 0.3, against an "
+             "npc_hp below 0.5 counted twice: health starts at 1 and is kept, so only the first report crosses "
+             "(since 0.12.0).", "running-quests",
+             meet('on = "npc_hp", npc = "smuggler", below = 0.5, count = 2',
+                  [{"tick": 50, "ev": "npc_hp", "npc": "smuggler", "hp": 0.4},
+                   {"tick": 60, "ev": "npc_hp", "npc": "smuggler", "hp": 0.3}]),
+             lambda o: [(e["tick"], e["count"]) for e in evs(o, "goal") if e["goal"] == "g"] == [(50, 1)])
     # the same members, each of the right form, run
     assert "error" not in run_quest(corner | {"players": [bad_player | {
         "level": 2, "xp": 0, "credits": 5, "looks": ["shiny"], "banners": [], "wearing": "still"}], "script": [
