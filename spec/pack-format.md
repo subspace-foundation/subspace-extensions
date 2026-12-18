@@ -243,8 +243,8 @@ and to a pack with no entry script.
 |---|---|---|
 | `name` | text | A slot in the [slot table](lua-client-api.md#the-slots). Required. |
 | `draw` | text | `classic` (default), `own` or `hidden`, as for `oss.hud_take`. |
-| `place` | table | Optional: a look anchor `{ anchor, dx, dy }`, with `anchor` one of `tl`, `tc`, `tr`, `ml`, `mc`, `mr`, `bl`, `bc`, `br` and `dx` and `dy` integers from −1000 to 1000, each default 0. Absent, the slot stays at its home. |
-| `size` | table | Optional: the slot's size fields, each an integer. A field the slot does not have is ignored, and a value outside its range is kept within it, as for `oss.hud_take`. |
+| `place` | table | Optional: a look anchor `{ anchor, dx, dy }`, `anchor` required and one of `tl`, `tc`, `tr`, `ml`, `mc`, `mr`, `bl`, `bc`, `br` and `dx` and `dy` integers from −1000 to 1000, each default 0; other members are ignored. Absent, the slot stays at its home. |
+| `size` | table | Optional: the slot's size fields, each an integer: `half` for `energy_bar`, `side` for `radar`, and `lines` and `width` for `chat`. Every value must be an integer; then a field the slot does not have is ignored. A value outside its range is kept within it when the client applies the request, as for `oss.hud_take`. `row` is a field of its own, not a size field. |
 | `row` | boolean | Optional, default `false`: `true` draws the `items` or `weapons` column as a row. Ignored on any other slot. |
 
 | `[[hud_panel]]` field | Type | Rule |
@@ -257,21 +257,24 @@ and to a pack with no entry script.
 
 - **Each entry is checked on its own**, in order, and one that breaks a
   rule is skipped: it makes no call. First every required field must be
-  there, then each field is checked in the order of its table, and the
-  first problem is reported, with the codes below. **An entry that breaks a
-  rule does not make the pack invalid**, and the pack's other entries still
-  apply. A tool SHOULD show the problem to the pack's author.
-  `validate_manifest` and `validate_archive` do not report these tables.
+  there, then each field is checked in the order of its table, and last
+  whether the entry is a duplicate and, for a panel, whether the pack has
+  room for it; the first problem is reported, with the codes below. **An
+  entry that breaks a rule does not make the pack invalid**, and the pack's
+  other entries still apply. A tool SHOULD show the problem to the pack's
+  author. `validate_manifest` and `validate_archive` do not report these
+  tables.
 - A field of the wrong type, or a value outside its listed values, is
   `hud_slot_value` or `hud_panel_value`. A field these tables do not define
   is ignored.
 - A slot name that is not in the slot table is `hud_slot_unknown`, even one
   a later version of the slot table adds: a client that does not know a
   slot cannot hand it out.
-- A second entry for a slot, or for a panel name an earlier entry used, is
-  `hud_slot_duplicate` or `hud_panel_duplicate`, and the later one is
-  skipped. In a script a second call replaces the first, but a manifest is
-  written at once, so a second entry is a mistake to report.
+- An entry for a slot, or with a panel name, that an earlier entry which
+  applied already has is `hud_slot_duplicate` or `hud_panel_duplicate`, and
+  is skipped; an entry that was skipped takes nothing. In a script a second
+  call replaces the first, but a manifest is written at once, so a second
+  entry is a mistake to report.
 - A pack has at most 16 panels, those its scripts add included. A
   `[[hud_panel]]` entry after the 16th that applied is `hud_panel_count`.
 - A `hud_slot` or `hud_panel` that is not a list of tables is
@@ -289,7 +292,7 @@ and to a pack with no entry script.
 | `hud_panel_name` | hud_panel {i} name "{v}" is not valid: use lowercase letters, digits or "_" (at most 32), and not the name of a HUD slot. |
 | `hud_panel_value` | hud_panel {i} {f} is not valid. |
 | `hud_panel_duplicate` | hud_panel {i} name "{v}" is already used by an earlier entry. |
-| `hud_panel_count` | hud_panel {i} is one more than the 16 panels a pack may have. |
+| `hud_panel_count` | hud_panel {i} would be more than the 16 panels a pack may have. |
 
 `{i}` is the entry's place in its list, from 1, `{f}` the field, and `{v}`
 the name. A field is named as the table names it, so a `place` whose
@@ -611,7 +614,7 @@ size, in pixels, so that every frame lands where the game expects it:
 | `wall` | 160 × 32 | `over5` | 320 × 480 |
 | `gradient` | 14 × 8 | | |
 
-Since 0.13.0, the HUD's own sheets too:
+Since 0.13.0, the **HUD sheets** too, these seven:
 
 | Sheet | Width × height | Sheet | Width × height |
 |---|---|---|---|
@@ -1159,7 +1162,9 @@ cannot add, require or remove one. A zone's own packs stay the zone's choice.
   - `slots`: the entries that apply, in the manifest's order, each `{
     "name", "draw", "place", "size", "row" }`: `place` is `{ "anchor",
     "dx", "dy" }` or `null` when absent, `size` has only the fields the
-    slot has, and `row` is `false` unless the slot is `items` or `weapons`;
+    slot has, with the values as written (the client keeps them in range
+    when it applies the request, which `hud_slots` models), and `row` is
+    `false` unless the slot is `items` or `weapons`;
   - `panels`: likewise, each `{ "name", "w", "h", "min_w", "min_h",
     "max_w", "max_h", "place", "frame" }`, with the defaults filled in;
   - `problems`: `{ "code", "where", "message" }` for each entry skipped,
@@ -1196,21 +1201,22 @@ cannot add, require or remove one. A zone's own packs stay the zone's choice.
   `personal_packs` decides), in any order. `style` is the player's [HUD
   style](#hud-styles) while it runs, or `null` or absent; it is not listed
   again in the other two. Each pack is `{ "source", "stock_sheets",
-  "images" }`: `source` is its `pack_id` for a zone pack and its entry name
-  for a personal pack, `stock_sheets` is the manifest's value as JSON or
-  `null` without one, and `images` maps each path in `[files]` to its `{
-  "width", "height" }`, or to `null` when it is not an image that decodes.
-  Result `{ "sheets": { sheet: { "from", "source", "path" } }, "ship_art":
-  { "ship1" … "ship8": { "sheet", "from", "source", "path" } }, "ignored":
-  [ { "source", "sheet", "code", "message" } ] }`. `from` is `style`,
-  `personal`, `zone_files` or `zone_pack`; for `zone_files`, `source` and
-  `path` are `null`. A sheet nothing replaces is absent. `ship_art` says
-  where each ship is drawn from, by the rule under [Ships](#stock-sheets):
-  `sheet` is `ship`*n* or `ships`, and a ship that neither replaces is
-  absent. `ignored` lists every entry that broke a rule, the style's first,
-  then personal packs in the byte order of their names, then zone packs in
-  order, each pack's entries in the byte order of their keys; `sheet` is
-  `null` for a `sheet_type` of the whole table.
+  "images" }`: `source` is its `pack_id` for a zone pack, and for the style
+  when the zone offered it, and its entry name for a personal pack,
+  `stock_sheets` is the manifest's value as JSON or `null` without one, and
+  `images` maps each path in `[files]` to its `{ "width", "height" }`, or
+  to `null` when it is not an image that decodes. Result `{ "sheets": {
+  sheet: { "from", "source", "path" } }, "ship_art": { "ship1" … "ship8": {
+  "sheet", "from", "source", "path" } }, "ignored": [ { "source", "sheet",
+  "code", "message" } ] }`. `from` is `style`, `personal`, `zone_files` or
+  `zone_pack`; for `zone_files`, `source` and `path` are `null`. A sheet
+  nothing replaces is absent. `ship_art` says where each ship is drawn
+  from, by the rule under [Ships](#stock-sheets): `sheet` is `ship`*n* or
+  `ships`, and a ship that neither replaces is absent. `ignored` lists
+  every entry that broke a rule, the style's first, then personal packs in
+  the byte order of their names, then zone packs in order, each pack's
+  entries in the byte order of their keys; `sheet` is `null` for a
+  `sheet_type` of the whole table.
 
 Validation never fails as an operation: a bad manifest or archive is a valid
 result that says it is invalid. So this page defines no error codes.
@@ -1273,9 +1279,12 @@ result that says it is invalid. So this page defines no error codes.
   whether a personal style runs in an arena. [Stock sheets](#stock-sheets)
   gain the HUD's seven sheets, and the running style comes first in the order.
   The `load_hud` operation is new, `personal_packs` takes the `hud_style`
-  scope and gives `not_style`, and `stock_sheets` takes a `style`. Every valid
-  `validate_manifest` and `validate_archive` result gains `"hud_style":
-  false`; no other earlier vector changes.
+  scope and gives `not_style`, and `stock_sheets` takes a `style`.
+  **Consumers.** `validate_manifest` and `validate_archive` results now
+  include `hud_style`. A harness MUST emit it. When comparing with results
+  written before 0.13.0, which lack the member, a missing `hud_style` compares
+  as `false`. Every earlier valid result gains `"hud_style": false`; no other
+  earlier vector changes.
 
 - **0.12.1** — [Compatibility gates](#compatibility-gates) now say what a
   server does with an optional pack that fails either gate: as for a required

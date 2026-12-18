@@ -1055,7 +1055,7 @@
             "requires": [],
             "conflicts": [],
             "cosmetic": false,
-            "hud_style": false,
+            "hud_style": true,
             "files": null
           }
         }

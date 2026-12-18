@@ -1514,12 +1514,947 @@
             {
               "code": "hud_panel_count",
               "where": "hud_panel.18",
-              "message": "hud_panel 18 is one more than the 16 panels a pack may have."
+              "message": "hud_panel 18 would be more than the 16 panels a pack may have."
             },
             {
               "code": "hud_panel_count",
               "where": "hud_panel.19",
-              "message": "hud_panel 19 is one more than the 16 panels a pack may have."
+              "message": "hud_panel 19 would be more than the 16 panels a pack may have."
+            }
+          ]
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "size-values-checked-first",
+      "description": "Every size value must be an integer, even one the slot does not have, before the fields the slot lacks are dropped; row is not a size field.",
+      "section": "hud-slots-and-panels",
+      "op": "load_hud",
+      "input": {
+        "hud_slot": [
+          {
+            "name": "status",
+            "size": {
+              "half": "wide"
+            }
+          },
+          {
+            "name": "items",
+            "size": {
+              "row": true
+            }
+          },
+          {
+            "name": "chat",
+            "size": {
+              "lines": 4,
+              "half": 2
+            }
+          }
+        ],
+        "hud_panel": null
+      },
+      "expect": {
+        "ok": {
+          "slots": [
+            {
+              "name": "chat",
+              "draw": "classic",
+              "place": null,
+              "size": {
+                "lines": 4
+              },
+              "row": false
+            }
+          ],
+          "panels": [],
+          "problems": [
+            {
+              "code": "hud_slot_value",
+              "where": "hud_slot.1.size",
+              "message": "hud_slot 1 size is not valid."
+            },
+            {
+              "code": "hud_slot_value",
+              "where": "hud_slot.2.size",
+              "message": "hud_slot 2 size is not valid."
+            }
+          ]
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "place-anchor-required",
+      "description": "A place needs its anchor; members a look anchor does not define are ignored.",
+      "section": "hud-slots-and-panels",
+      "op": "load_hud",
+      "input": {
+        "hud_slot": [
+          {
+            "name": "radar",
+            "place": {
+              "dx": 4
+            }
+          },
+          {
+            "name": "chat",
+            "place": {
+              "anchor": "bl",
+              "dy": -8,
+              "depth": 3
+            }
+          }
+        ],
+        "hud_panel": null
+      },
+      "expect": {
+        "ok": {
+          "slots": [
+            {
+              "name": "chat",
+              "draw": "classic",
+              "place": {
+                "anchor": "bl",
+                "dx": 0,
+                "dy": -8
+              },
+              "size": {},
+              "row": false
+            }
+          ],
+          "panels": [],
+          "problems": [
+            {
+              "code": "hud_slot_value",
+              "where": "hud_slot.1.place",
+              "message": "hud_slot 1 place is not valid."
+            }
+          ]
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "duplicate-before-count",
+      "description": "Past 16 panels, a duplicate name is hud_panel_duplicate, not hud_panel_count: the duplicate check comes first.",
+      "section": "hud-slots-and-panels",
+      "op": "load_hud",
+      "input": {
+        "hud_slot": null,
+        "hud_panel": [
+          {
+            "name": "p1",
+            "w": 16,
+            "h": 16,
+            "place": {
+              "anchor": "tc"
+            }
+          },
+          {
+            "name": "p2",
+            "w": 16,
+            "h": 16,
+            "place": {
+              "anchor": "tc"
+            }
+          },
+          {
+            "name": "p3",
+            "w": 16,
+            "h": 16,
+            "place": {
+              "anchor": "tc"
+            }
+          },
+          {
+            "name": "p4",
+            "w": 16,
+            "h": 16,
+            "place": {
+              "anchor": "tc"
+            }
+          },
+          {
+            "name": "p5",
+            "w": 16,
+            "h": 16,
+            "place": {
+              "anchor": "tc"
+            }
+          },
+          {
+            "name": "p6",
+            "w": 16,
+            "h": 16,
+            "place": {
+              "anchor": "tc"
+            }
+          },
+          {
+            "name": "p7",
+            "w": 16,
+            "h": 16,
+            "place": {
+              "anchor": "tc"
+            }
+          },
+          {
+            "name": "p8",
+            "w": 16,
+            "h": 16,
+            "place": {
+              "anchor": "tc"
+            }
+          },
+          {
+            "name": "p9",
+            "w": 16,
+            "h": 16,
+            "place": {
+              "anchor": "tc"
+            }
+          },
+          {
+            "name": "p10",
+            "w": 16,
+            "h": 16,
+            "place": {
+              "anchor": "tc"
+            }
+          },
+          {
+            "name": "p11",
+            "w": 16,
+            "h": 16,
+            "place": {
+              "anchor": "tc"
+            }
+          },
+          {
+            "name": "p12",
+            "w": 16,
+            "h": 16,
+            "place": {
+              "anchor": "tc"
+            }
+          },
+          {
+            "name": "p13",
+            "w": 16,
+            "h": 16,
+            "place": {
+              "anchor": "tc"
+            }
+          },
+          {
+            "name": "p14",
+            "w": 16,
+            "h": 16,
+            "place": {
+              "anchor": "tc"
+            }
+          },
+          {
+            "name": "p15",
+            "w": 16,
+            "h": 16,
+            "place": {
+              "anchor": "tc"
+            }
+          },
+          {
+            "name": "p16",
+            "w": 16,
+            "h": 16,
+            "place": {
+              "anchor": "tc"
+            }
+          },
+          {
+            "name": "p3",
+            "w": 16,
+            "h": 16,
+            "place": {
+              "anchor": "tc"
+            }
+          },
+          {
+            "name": "p17",
+            "w": 16,
+            "h": 16,
+            "place": {
+              "anchor": "tc"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "ok": {
+          "slots": [],
+          "panels": [
+            {
+              "name": "p1",
+              "w": 16,
+              "h": 16,
+              "min_w": 16,
+              "min_h": 16,
+              "max_w": 16,
+              "max_h": 16,
+              "place": {
+                "anchor": "tc",
+                "dx": 0,
+                "dy": 0
+              },
+              "frame": "none"
+            },
+            {
+              "name": "p2",
+              "w": 16,
+              "h": 16,
+              "min_w": 16,
+              "min_h": 16,
+              "max_w": 16,
+              "max_h": 16,
+              "place": {
+                "anchor": "tc",
+                "dx": 0,
+                "dy": 0
+              },
+              "frame": "none"
+            },
+            {
+              "name": "p3",
+              "w": 16,
+              "h": 16,
+              "min_w": 16,
+              "min_h": 16,
+              "max_w": 16,
+              "max_h": 16,
+              "place": {
+                "anchor": "tc",
+                "dx": 0,
+                "dy": 0
+              },
+              "frame": "none"
+            },
+            {
+              "name": "p4",
+              "w": 16,
+              "h": 16,
+              "min_w": 16,
+              "min_h": 16,
+              "max_w": 16,
+              "max_h": 16,
+              "place": {
+                "anchor": "tc",
+                "dx": 0,
+                "dy": 0
+              },
+              "frame": "none"
+            },
+            {
+              "name": "p5",
+              "w": 16,
+              "h": 16,
+              "min_w": 16,
+              "min_h": 16,
+              "max_w": 16,
+              "max_h": 16,
+              "place": {
+                "anchor": "tc",
+                "dx": 0,
+                "dy": 0
+              },
+              "frame": "none"
+            },
+            {
+              "name": "p6",
+              "w": 16,
+              "h": 16,
+              "min_w": 16,
+              "min_h": 16,
+              "max_w": 16,
+              "max_h": 16,
+              "place": {
+                "anchor": "tc",
+                "dx": 0,
+                "dy": 0
+              },
+              "frame": "none"
+            },
+            {
+              "name": "p7",
+              "w": 16,
+              "h": 16,
+              "min_w": 16,
+              "min_h": 16,
+              "max_w": 16,
+              "max_h": 16,
+              "place": {
+                "anchor": "tc",
+                "dx": 0,
+                "dy": 0
+              },
+              "frame": "none"
+            },
+            {
+              "name": "p8",
+              "w": 16,
+              "h": 16,
+              "min_w": 16,
+              "min_h": 16,
+              "max_w": 16,
+              "max_h": 16,
+              "place": {
+                "anchor": "tc",
+                "dx": 0,
+                "dy": 0
+              },
+              "frame": "none"
+            },
+            {
+              "name": "p9",
+              "w": 16,
+              "h": 16,
+              "min_w": 16,
+              "min_h": 16,
+              "max_w": 16,
+              "max_h": 16,
+              "place": {
+                "anchor": "tc",
+                "dx": 0,
+                "dy": 0
+              },
+              "frame": "none"
+            },
+            {
+              "name": "p10",
+              "w": 16,
+              "h": 16,
+              "min_w": 16,
+              "min_h": 16,
+              "max_w": 16,
+              "max_h": 16,
+              "place": {
+                "anchor": "tc",
+                "dx": 0,
+                "dy": 0
+              },
+              "frame": "none"
+            },
+            {
+              "name": "p11",
+              "w": 16,
+              "h": 16,
+              "min_w": 16,
+              "min_h": 16,
+              "max_w": 16,
+              "max_h": 16,
+              "place": {
+                "anchor": "tc",
+                "dx": 0,
+                "dy": 0
+              },
+              "frame": "none"
+            },
+            {
+              "name": "p12",
+              "w": 16,
+              "h": 16,
+              "min_w": 16,
+              "min_h": 16,
+              "max_w": 16,
+              "max_h": 16,
+              "place": {
+                "anchor": "tc",
+                "dx": 0,
+                "dy": 0
+              },
+              "frame": "none"
+            },
+            {
+              "name": "p13",
+              "w": 16,
+              "h": 16,
+              "min_w": 16,
+              "min_h": 16,
+              "max_w": 16,
+              "max_h": 16,
+              "place": {
+                "anchor": "tc",
+                "dx": 0,
+                "dy": 0
+              },
+              "frame": "none"
+            },
+            {
+              "name": "p14",
+              "w": 16,
+              "h": 16,
+              "min_w": 16,
+              "min_h": 16,
+              "max_w": 16,
+              "max_h": 16,
+              "place": {
+                "anchor": "tc",
+                "dx": 0,
+                "dy": 0
+              },
+              "frame": "none"
+            },
+            {
+              "name": "p15",
+              "w": 16,
+              "h": 16,
+              "min_w": 16,
+              "min_h": 16,
+              "max_w": 16,
+              "max_h": 16,
+              "place": {
+                "anchor": "tc",
+                "dx": 0,
+                "dy": 0
+              },
+              "frame": "none"
+            },
+            {
+              "name": "p16",
+              "w": 16,
+              "h": 16,
+              "min_w": 16,
+              "min_h": 16,
+              "max_w": 16,
+              "max_h": 16,
+              "place": {
+                "anchor": "tc",
+                "dx": 0,
+                "dy": 0
+              },
+              "frame": "none"
+            }
+          ],
+          "problems": [
+            {
+              "code": "hud_panel_duplicate",
+              "where": "hud_panel.17.name",
+              "message": "hud_panel 17 name \"p3\" is already used by an earlier entry."
+            },
+            {
+              "code": "hud_panel_count",
+              "where": "hud_panel.18",
+              "message": "hud_panel 18 would be more than the 16 panels a pack may have."
+            }
+          ]
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "count-after-other-rules",
+      "description": "Past 16 panels, an entry that breaks another rule is reported for that rule.",
+      "section": "hud-slots-and-panels",
+      "op": "load_hud",
+      "input": {
+        "hud_slot": null,
+        "hud_panel": [
+          {
+            "name": "p1",
+            "w": 16,
+            "h": 16,
+            "place": {
+              "anchor": "tc"
+            }
+          },
+          {
+            "name": "p2",
+            "w": 16,
+            "h": 16,
+            "place": {
+              "anchor": "tc"
+            }
+          },
+          {
+            "name": "p3",
+            "w": 16,
+            "h": 16,
+            "place": {
+              "anchor": "tc"
+            }
+          },
+          {
+            "name": "p4",
+            "w": 16,
+            "h": 16,
+            "place": {
+              "anchor": "tc"
+            }
+          },
+          {
+            "name": "p5",
+            "w": 16,
+            "h": 16,
+            "place": {
+              "anchor": "tc"
+            }
+          },
+          {
+            "name": "p6",
+            "w": 16,
+            "h": 16,
+            "place": {
+              "anchor": "tc"
+            }
+          },
+          {
+            "name": "p7",
+            "w": 16,
+            "h": 16,
+            "place": {
+              "anchor": "tc"
+            }
+          },
+          {
+            "name": "p8",
+            "w": 16,
+            "h": 16,
+            "place": {
+              "anchor": "tc"
+            }
+          },
+          {
+            "name": "p9",
+            "w": 16,
+            "h": 16,
+            "place": {
+              "anchor": "tc"
+            }
+          },
+          {
+            "name": "p10",
+            "w": 16,
+            "h": 16,
+            "place": {
+              "anchor": "tc"
+            }
+          },
+          {
+            "name": "p11",
+            "w": 16,
+            "h": 16,
+            "place": {
+              "anchor": "tc"
+            }
+          },
+          {
+            "name": "p12",
+            "w": 16,
+            "h": 16,
+            "place": {
+              "anchor": "tc"
+            }
+          },
+          {
+            "name": "p13",
+            "w": 16,
+            "h": 16,
+            "place": {
+              "anchor": "tc"
+            }
+          },
+          {
+            "name": "p14",
+            "w": 16,
+            "h": 16,
+            "place": {
+              "anchor": "tc"
+            }
+          },
+          {
+            "name": "p15",
+            "w": 16,
+            "h": 16,
+            "place": {
+              "anchor": "tc"
+            }
+          },
+          {
+            "name": "p16",
+            "w": 16,
+            "h": 16,
+            "place": {
+              "anchor": "tc"
+            }
+          },
+          {
+            "name": "p17",
+            "w": 2,
+            "h": 16,
+            "place": {
+              "anchor": "tc"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "ok": {
+          "slots": [],
+          "panels": [
+            {
+              "name": "p1",
+              "w": 16,
+              "h": 16,
+              "min_w": 16,
+              "min_h": 16,
+              "max_w": 16,
+              "max_h": 16,
+              "place": {
+                "anchor": "tc",
+                "dx": 0,
+                "dy": 0
+              },
+              "frame": "none"
+            },
+            {
+              "name": "p2",
+              "w": 16,
+              "h": 16,
+              "min_w": 16,
+              "min_h": 16,
+              "max_w": 16,
+              "max_h": 16,
+              "place": {
+                "anchor": "tc",
+                "dx": 0,
+                "dy": 0
+              },
+              "frame": "none"
+            },
+            {
+              "name": "p3",
+              "w": 16,
+              "h": 16,
+              "min_w": 16,
+              "min_h": 16,
+              "max_w": 16,
+              "max_h": 16,
+              "place": {
+                "anchor": "tc",
+                "dx": 0,
+                "dy": 0
+              },
+              "frame": "none"
+            },
+            {
+              "name": "p4",
+              "w": 16,
+              "h": 16,
+              "min_w": 16,
+              "min_h": 16,
+              "max_w": 16,
+              "max_h": 16,
+              "place": {
+                "anchor": "tc",
+                "dx": 0,
+                "dy": 0
+              },
+              "frame": "none"
+            },
+            {
+              "name": "p5",
+              "w": 16,
+              "h": 16,
+              "min_w": 16,
+              "min_h": 16,
+              "max_w": 16,
+              "max_h": 16,
+              "place": {
+                "anchor": "tc",
+                "dx": 0,
+                "dy": 0
+              },
+              "frame": "none"
+            },
+            {
+              "name": "p6",
+              "w": 16,
+              "h": 16,
+              "min_w": 16,
+              "min_h": 16,
+              "max_w": 16,
+              "max_h": 16,
+              "place": {
+                "anchor": "tc",
+                "dx": 0,
+                "dy": 0
+              },
+              "frame": "none"
+            },
+            {
+              "name": "p7",
+              "w": 16,
+              "h": 16,
+              "min_w": 16,
+              "min_h": 16,
+              "max_w": 16,
+              "max_h": 16,
+              "place": {
+                "anchor": "tc",
+                "dx": 0,
+                "dy": 0
+              },
+              "frame": "none"
+            },
+            {
+              "name": "p8",
+              "w": 16,
+              "h": 16,
+              "min_w": 16,
+              "min_h": 16,
+              "max_w": 16,
+              "max_h": 16,
+              "place": {
+                "anchor": "tc",
+                "dx": 0,
+                "dy": 0
+              },
+              "frame": "none"
+            },
+            {
+              "name": "p9",
+              "w": 16,
+              "h": 16,
+              "min_w": 16,
+              "min_h": 16,
+              "max_w": 16,
+              "max_h": 16,
+              "place": {
+                "anchor": "tc",
+                "dx": 0,
+                "dy": 0
+              },
+              "frame": "none"
+            },
+            {
+              "name": "p10",
+              "w": 16,
+              "h": 16,
+              "min_w": 16,
+              "min_h": 16,
+              "max_w": 16,
+              "max_h": 16,
+              "place": {
+                "anchor": "tc",
+                "dx": 0,
+                "dy": 0
+              },
+              "frame": "none"
+            },
+            {
+              "name": "p11",
+              "w": 16,
+              "h": 16,
+              "min_w": 16,
+              "min_h": 16,
+              "max_w": 16,
+              "max_h": 16,
+              "place": {
+                "anchor": "tc",
+                "dx": 0,
+                "dy": 0
+              },
+              "frame": "none"
+            },
+            {
+              "name": "p12",
+              "w": 16,
+              "h": 16,
+              "min_w": 16,
+              "min_h": 16,
+              "max_w": 16,
+              "max_h": 16,
+              "place": {
+                "anchor": "tc",
+                "dx": 0,
+                "dy": 0
+              },
+              "frame": "none"
+            },
+            {
+              "name": "p13",
+              "w": 16,
+              "h": 16,
+              "min_w": 16,
+              "min_h": 16,
+              "max_w": 16,
+              "max_h": 16,
+              "place": {
+                "anchor": "tc",
+                "dx": 0,
+                "dy": 0
+              },
+              "frame": "none"
+            },
+            {
+              "name": "p14",
+              "w": 16,
+              "h": 16,
+              "min_w": 16,
+              "min_h": 16,
+              "max_w": 16,
+              "max_h": 16,
+              "place": {
+                "anchor": "tc",
+                "dx": 0,
+                "dy": 0
+              },
+              "frame": "none"
+            },
+            {
+              "name": "p15",
+              "w": 16,
+              "h": 16,
+              "min_w": 16,
+              "min_h": 16,
+              "max_w": 16,
+              "max_h": 16,
+              "place": {
+                "anchor": "tc",
+                "dx": 0,
+                "dy": 0
+              },
+              "frame": "none"
+            },
+            {
+              "name": "p16",
+              "w": 16,
+              "h": 16,
+              "min_w": 16,
+              "min_h": 16,
+              "max_w": 16,
+              "max_h": 16,
+              "place": {
+                "anchor": "tc",
+                "dx": 0,
+                "dy": 0
+              },
+              "frame": "none"
+            }
+          ],
+          "problems": [
+            {
+              "code": "hud_panel_value",
+              "where": "hud_panel.17.w",
+              "message": "hud_panel 17 w is not valid."
             }
           ]
         }
