@@ -1,9 +1,9 @@
 ---
 id: pack-format
 title: Pack format, zone declaration, download and cache
-version: 0.12.1
+version: 0.13.0
 status: draft
-ops: [check_image, validate_manifest, validate_archive, content_hash, parse_packs_setting, personal_packs, load_layouts, load_look, read_look_value, stock_sheets]
+ops: [check_image, validate_manifest, validate_archive, content_hash, parse_packs_setting, personal_packs, load_layouts, load_hud, load_look, read_look_value, stock_sheets]
 errors: []
 ---
 
@@ -107,11 +107,14 @@ not bytes.
 | `requires` | no | list of text | Pack ids this pack needs. At most 32, not its own id. Default `[]`. |
 | `conflicts` | no | list of text | Pack ids it cannot run beside. At most 32, not its own id. Default `[]`. |
 | `cosmetic` | no | boolean | `true` if the pack only changes how players look; see [Cosmetic packs](#cosmetic-packs). Default `false`. |
+| `hud_style` | no | boolean | `true` if the pack is a HUD style; see [HUD styles](#hud-styles). Default `false`. Since 0.13.0. |
 | `[files]` | in archives | table | Pack path → lower-case hex SHA-256; see [Files and hashes](#files-and-hashes). |
 | `[[layout]]` | no | list of tables | The named layouts the pack offers; see [Layouts](#layouts). |
 | `[[variant]]` | no | list of tables | The pack's art, sound and font variants; see [Look](#look). |
 | `[[setting]]` | no | list of tables | The pack's look settings; see [Look](#look). |
 | `[stock_sheets]` | no | table | The game's standard images the pack replaces; see [Stock sheets](#stock-sheets). |
+| `[[hud_slot]]` | no | list of tables | The HUD slots the pack asks for; see [HUD slots and panels](#hud-slots-and-panels). |
+| `[[hud_panel]]` | no | list of tables | The pack's HUD panels; see [HUD slots and panels](#hud-slots-and-panels). |
 
 Fields this page does not define are ignored, so later versions can add them. Other pages define
 some: a HUD pack's `game_hud` field, for one, states the version of the
@@ -198,6 +201,103 @@ first two codes and `layout.{i}.{f}` otherwise (`layout.{i}.id` for
 `layout_duplicate`). A field of the wrong type, or a `layout` that is not a
 list of tables, is `layout_type`, with `where` `layout`. The list's length is
 checked before its entries.
+
+### HUD slots and panels
+
+Since 0.13.0. A pack can ask for [HUD
+slots](lua-client-api.md#hud-slots-api-2) and add
+[panels](lua-client-api.md#pack-panels) in its manifest, as well as from
+its scripts, so a pack of art and a manifest can move the radar or give a
+game mode's score a panel of its own:
+
+```toml
+[[hud_slot]]
+name = "radar"
+place = { anchor = "tl", dx = 4, dy = 40 }
+size = { side = 120 }
+
+[[hud_slot]]
+name = "items"
+row = true
+
+[[hud_panel]]
+name = "score"
+w = 160
+h = 24
+place = { anchor = "tc", dy = 32 }
+frame = "box"
+```
+
+Each `[[hud_slot]]` is an [`oss.hud_take(name,
+how)`](lua-client-api.md#reading-and-taking-a-slot) call, and each
+`[[hud_panel]]` an [`oss.hud_panel(name,
+spec)`](lua-client-api.md#pack-panels) call, made for the pack when it
+starts and before its `on_load`, the slots first and each table in the
+manifest's order. They are requests and panels like any others: they rank
+as the pack does in the [owner order](lua-client-api.md#who-owns-a-slot),
+the player's pins come first, and the pack's scripts, if it has any, can
+read, change or release them. They apply whatever the pack's `api_version`,
+and to a pack with no entry script.
+
+| `[[hud_slot]]` field | Type | Rule |
+|---|---|---|
+| `name` | text | A slot in the [slot table](lua-client-api.md#the-slots). Required. |
+| `draw` | text | `classic` (default), `own` or `hidden`, as for `oss.hud_take`. |
+| `place` | table | Optional: a look anchor `{ anchor, dx, dy }`, with `anchor` one of `tl`, `tc`, `tr`, `ml`, `mc`, `mr`, `bl`, `bc`, `br` and `dx` and `dy` integers from −1000 to 1000, each default 0. Absent, the slot stays at its home. |
+| `size` | table | Optional: the slot's size fields, each an integer. A field the slot does not have is ignored, and a value outside its range is kept within it, as for `oss.hud_take`. |
+| `row` | boolean | Optional, default `false`: `true` draws the `items` or `weapons` column as a row. Ignored on any other slot. |
+
+| `[[hud_panel]]` field | Type | Rule |
+|---|---|---|
+| `name` | text | 1–32 of `a`–`z`, `0`–`9` and `_`, and not the name of a slot in the slot table. Required. |
+| `w`, `h` | integer | 8–1000: the panel's size. Required. |
+| `min_w`, `min_h`, `max_w`, `max_h` | integer | Optional: the range the player can resize it within. Each min is at most the size and each max at least it; each defaults to the size. |
+| `place` | table | Its default place: a look anchor, as for `[[hud_slot]]`. Required. |
+| `frame` | text | `none` (default) or `box`. |
+
+- **Each entry is checked on its own**, in order, and one that breaks a
+  rule is skipped: it makes no call. First every required field must be
+  there, then each field is checked in the order of its table, and the
+  first problem is reported, with the codes below. **An entry that breaks a
+  rule does not make the pack invalid**, and the pack's other entries still
+  apply. A tool SHOULD show the problem to the pack's author.
+  `validate_manifest` and `validate_archive` do not report these tables.
+- A field of the wrong type, or a value outside its listed values, is
+  `hud_slot_value` or `hud_panel_value`. A field these tables do not define
+  is ignored.
+- A slot name that is not in the slot table is `hud_slot_unknown`, even one
+  a later version of the slot table adds: a client that does not know a
+  slot cannot hand it out.
+- A second entry for a slot, or for a panel name an earlier entry used, is
+  `hud_slot_duplicate` or `hud_panel_duplicate`, and the later one is
+  skipped. In a script a second call replaces the first, but a manifest is
+  written at once, so a second entry is a mistake to report.
+- A pack has at most 16 panels, those its scripts add included. A
+  `[[hud_panel]]` entry after the 16th that applied is `hud_panel_count`.
+- A `hud_slot` or `hud_panel` that is not a list of tables is
+  `hud_slot_type` or `hud_panel_type`, and none of its entries applies.
+
+| Code | Message |
+|---|---|
+| `hud_slot_type` | hud_slot must be a list of tables. |
+| `hud_slot_missing` | hud_slot {i} is missing the field "name". |
+| `hud_slot_unknown` | hud_slot {i} name "{v}" is not a HUD slot. |
+| `hud_slot_value` | hud_slot {i} {f} is not valid. |
+| `hud_slot_duplicate` | hud_slot {i} name "{v}" is already used by an earlier entry. |
+| `hud_panel_type` | hud_panel must be a list of tables. |
+| `hud_panel_missing` | hud_panel {i} is missing the field "{f}". |
+| `hud_panel_name` | hud_panel {i} name "{v}" is not valid: use lowercase letters, digits or "_" (at most 32), and not the name of a HUD slot. |
+| `hud_panel_value` | hud_panel {i} {f} is not valid. |
+| `hud_panel_duplicate` | hud_panel {i} name "{v}" is already used by an earlier entry. |
+| `hud_panel_count` | hud_panel {i} is one more than the 16 panels a pack may have. |
+
+`{i}` is the entry's place in its list, from 1, `{f}` the field, and `{v}`
+the name. A field is named as the table names it, so a `place` whose
+`anchor` is not valid is `place`. A `name` that is not text is
+`hud_slot_value` or `hud_panel_value`. `where` is `hud_slot` or `hud_panel`
+for the two `_type` codes, `hud_panel.{i}` for `hud_panel_count`, and
+`hud_slot.{i}.{f}` or `hud_panel.{i}.{f}` otherwise, with `{f}` `name` for
+the `_unknown`, `_name` and `_duplicate` codes.
 
 ### Look
 
@@ -442,6 +542,34 @@ pack decorates, so it may read them; [name effects](name-effects.md) do.
 
 A client that does not know the field ignores it, as any unknown field.
 
+### HUD styles
+
+Since 0.13.0. A pack with `hud_style = true` is a [HUD
+style](lua-client-api.md#hud-styles): a pack the player picks to draw their
+whole HUD, which runs the HUD part of the client API only.
+
+- **A style is always optional.** A zone that lists one under `Required` is
+  treated as listing it under `Optional`, as for a [cosmetic
+  pack](#cosmetic-packs).
+- **A style runs only as the player's style.** A client runs at most one,
+  the one the player picked for that zone, with the HUD part of the API
+  only. A style that is not picked does not run. The style's `[[hud_slot]]`
+  requests rank as a style's, third in the [owner
+  order](lua-client-api.md#who-owns-a-slot).
+- **Where a style may run.** A style the zone offers always may. A personal
+  style runs only when [personal packs](#personal-packs) let it load, under
+  the scope `all` or `hud_style`, and then, in an arena, only while the
+  zone's [`HUD_POLICY`](extension-packet.md#hud_policy-s2c-0x1e) allows
+  personal styles there, or the arena brought no `HUD_POLICY`.
+- **A style replaces only HUD sheets.** Its [stock sheets](#stock-sheets)
+  entries for any other sheet are `sheet_style`.
+
+Unlike `cosmetic`, the flag is enforced: the client gives a style the HUD
+part of the API only, so a pack that says it is a style can do no more than
+one. A client that does not know the field ignores it, as any unknown
+field, and offers no `hud_style` scope, so it never runs a personal pack
+under that scope.
+
 ### Stock sheets
 
 Since 0.11.0. A pack can replace the game's standard images, the **stock
@@ -483,6 +611,15 @@ size, in pixels, so that every frame lands where the game expects it:
 | `wall` | 160 × 32 | `over5` | 320 × 480 |
 | `gradient` | 14 × 8 | | |
 
+Since 0.13.0, the HUD's own sheets too:
+
+| Sheet | Width × height | Sheet | Width × height |
+|---|---|---|---|
+| `hlthbar` | 232 × 28 | `led` | 70 × 10 |
+| `engyfont` | 160 × 24 | `radarh` | 75 × 7 |
+| `icons` | 234 × 144 | `radarv` | 7 × 62 |
+| `icondoor` | 132 × 26 | | |
+
 Some sheets share a size, `flag` and `wall` for one. The key says which is
 meant, never the size.
 
@@ -499,14 +636,16 @@ make the pack invalid**, and the pack's other entries still apply.
 | `sheet_path` | stock_sheets.{k} must be a pack path under assets/ ending .png, .bmp or .bm2. |
 | `sheet_missing` | stock_sheets.{k} names {v}, which is not in the pack. |
 | `sheet_size` | stock_sheets.{k} must be a {w}×{h} image. |
+| `sheet_style` | stock_sheets.{k} is not a HUD sheet, and a HUD style replaces only HUD sheets. |
 
 `{k}` is the key and `{v}` the value. A `stock_sheets` that is not a table
 is `sheet_type` and replaces nothing. Each entry is checked in this order,
 and the first rule it breaks is reported: that the value is text
 (`sheet_type`, and then only that entry is ignored), then the key, then the
-path (as under [Paths](#paths), with one of the three extensions), then that
-the file is in `[files]`, then that it is an image of the sheet's size. An
-image that does not decode is `sheet_size`. An image the client refuses
+path (as under [Paths](#paths), with one of the three extensions), then
+that the file is in `[files]`, then that it is an image of the sheet's
+size, and, for a [HUD style](#hud-styles), that the sheet is a HUD sheet.
+An image that does not decode is `sheet_size`. An image the client refuses
 under [Image limits](#image-limits) replaces nothing either, and the next
 source that replaces the sheet is drawn, as for an entry that is ignored.
 
@@ -525,13 +664,15 @@ and its own replacements only.
 **Which replacement is drawn.** For each sheet, the first of these that
 replaces it:
 
-1. a running personal pack, the first in the byte order of entry names, as
+1. the player's [HUD style](#hud-styles), while it runs (since 0.13.0);
+2. a running personal pack, the first in the byte order of entry names, as
    [`personal_packs`](#operations) orders them;
-2. a running pack the zone offered, the first in `CAPS_ACK` order;
-3. the zone's level files;
-4. the stock sheet.
+3. a running pack the zone offered, the first in `CAPS_ACK` order;
+4. the zone's level files;
+5. the stock sheet.
 
-The player's choice wins on their own screen. A personal pack runs only
+The player's choice wins on their own screen. The style is the player's
+pick for the whole HUD, so it comes first. A personal pack runs only
 because the player added it, and a zone's pack runs either because the zone
 requires it or because the player chose to run an optional one, so each
 comes before the level files the zone gives everyone. Otherwise a cosmetic
@@ -841,7 +982,8 @@ arena, the server validates each listed archive with the
 `version` to match the entry, and computes its archive hash. A required pack
 that fails stops the arena from loading, with the message in the server log;
 an optional one is left out of the list. A required pack whose manifest says
-`cosmetic = true` is offered as optional ([cosmetic packs](#cosmetic-packs)).
+`cosmetic = true` or `hud_style = true` is offered as optional
+([cosmetic packs](#cosmetic-packs), [HUD styles](#hud-styles)).
 
 ## Download and cache
 
@@ -918,12 +1060,18 @@ the scopes it implements, and a server grants at most one of them.
 | Scope id | Name | Granted means |
 |---|---|---|
 | `0x01` | `all` | Every personal pack that passes its checks may run. |
+| `0x02` | `hud_style` | Since 0.13.0: only personal packs with `hud_style = true` may run, as [HUD styles](#hud-styles). |
 
-Ids `0x02`–`0xFF` are reserved for narrower scopes in later versions (for
+Ids `0x03`–`0xFF` are reserved for narrower scopes in later versions (for
 example, packs that only change how things look). A server MUST NOT grant a
 scope broader than its operator allows. A client offers only scopes it can
 enforce, so a scope it does not know is never granted to it, and its
 personal packs stay off: the setting fails closed.
+
+A client offers `hud_style` only if it gives a style the HUD part of the
+API only, as [HUD styles](#hud-styles) say. A zone that grants it lets each
+player restyle their own HUD and nothing else: a style cannot reach the
+zone or change the game's world.
 
 Worked example: a client offers `all`, and a zone that allows personal packs
 grants it.
@@ -982,16 +1130,21 @@ cannot add, require or remove one. A zone's own packs stay the zone's choice.
   invalid shape.
 
 - **`personal_packs`** — input `{ "zone", "granted", "zone_packs",
-  "personal" }`. `zone` is `false` offline and `true` in a zone. `granted` is
-  the granted scope name (`"all"`) or `null` when nothing was granted.
-  `zone_packs` lists the `pack_id`s the zone's `CAPS_ACK` offered, and
-  `personal` lists the personal packs that passed their checks as
-  `{ "name", "pack_id" }` (`name` is the folder entry's name), in any order.
-  Result `{ "run": [name, ...], "off": { name: reason } }`. `run` is in the
-  byte order of names, and every input name appears in exactly one of the
-  two. Each reason is `zone_off` (in a zone without a grant), `zone_pack`
-  (the zone offers a pack with that id) or `duplicate` (an earlier entry has
-  that id). When more than one applies, the first in that order is given.
+  "personal" }`. `zone` is `false` offline and `true` in a zone. `granted`
+  is the granted scope name (`"all"` or `"hud_style"`) or `null` when
+  nothing was granted. `zone_packs` lists the `pack_id`s the zone's
+  `CAPS_ACK` offered, and `personal` lists the personal packs that passed
+  their checks as `{ "name", "pack_id", "hud_style"? }` (`name` is the
+  folder entry's name, and `hud_style` the manifest's, default `false`), in
+  any order. Result `{ "run": [name, ...], "off": { name: reason } }`.
+  `run` is in the byte order of names, and every input name appears in
+  exactly one of the two. Each reason is `zone_off` (in a zone without a
+  grant), `not_style` (in a zone that granted `hud_style`, a pack that is
+  not a style), `zone_pack` (the zone offers a pack with that id) or
+  `duplicate` (an earlier entry has that id). When more than one applies,
+  the first in that order is given. A style in `run` may run; whether it
+  does is the player's pick and `HUD_POLICY`'s, as [HUD
+  styles](#hud-styles) say.
 
 - **`load_layouts`** — input `{ "layout" }`: the manifest's `layout` value
   as JSON (a list of objects for `[[layout]]`), or `null` for a manifest
@@ -999,6 +1152,18 @@ cannot add, require or remove one. A zone's own packs stay the zone's choice.
   "problem": null }` in the manifest's order, or `{ "layouts": [], "problem":
   { "code", "where", "message" } }` when the table breaks a rule. A manifest
   without `layout` gives no layouts and no problem.
+- **`load_hud`** — input `{ "hud_slot", "hud_panel" }`: the manifest's
+  `hud_slot` and `hud_panel` values as JSON (lists of objects for
+  `[[hud_slot]]` and `[[hud_panel]]`), each `null` for a manifest without
+  one. Result `{ "slots", "panels", "problems" }`:
+  - `slots`: the entries that apply, in the manifest's order, each `{
+    "name", "draw", "place", "size", "row" }`: `place` is `{ "anchor",
+    "dx", "dy" }` or `null` when absent, `size` has only the fields the
+    slot has, and `row` is `false` unless the slot is `items` or `weapons`;
+  - `panels`: likewise, each `{ "name", "w", "h", "min_w", "min_h",
+    "max_w", "max_h", "place", "frame" }`, with the defaults filled in;
+  - `problems`: `{ "code", "where", "message" }` for each entry skipped,
+    `hud_slot`'s in order, then `hud_panel`'s.
 - **`load_look`** — input `{ "variant", "setting", "files" }`: the
   manifest's `variant` and `setting` values as JSON (lists of objects for
   `[[variant]]` and `[[setting]]`), each `null` for a manifest without one,
@@ -1024,27 +1189,28 @@ cannot add, require or remove one. A zone's own packs stay the zone's choice.
   default, or `null` when the text is not a [value](#look-values) of the
   setting.
 
-- **`stock_sheets`** — input `{ "zone_files", "zone_packs", "personal" }`.
-  `zone_files` lists the stock sheets the zone's level files replace.
-  `zone_packs` lists the packs the zone's `CAPS_ACK` offered that run, in
-  `CAPS_ACK` order, and `personal` the personal packs that run (as
-  `personal_packs` decides), in any order. Each pack is `{ "source", "stock_sheets", "images" }`:
-  `source` is its `pack_id` for a zone pack and its entry name for a
-  personal pack, `stock_sheets` is the manifest's value as JSON or `null`
-  without one, and `images` maps each path in `[files]` to its
-  `{ "width", "height" }`, or to `null` when it is not an image that
-  decodes. Result `{ "sheets": { sheet: { "from", "source", "path" } },
-  "ship_art": { "ship1" … "ship8": { "sheet", "from", "source", "path" } },
-  "ignored": [ { "source", "sheet", "code", "message" } ] }`. `from` is
+- **`stock_sheets`** — input `{ "zone_files", "zone_packs", "personal",
+  "style"? }`. `zone_files` lists the stock sheets the zone's level files
+  replace. `zone_packs` lists the packs the zone's `CAPS_ACK` offered that
+  run, in `CAPS_ACK` order, and `personal` the personal packs that run (as
+  `personal_packs` decides), in any order. `style` is the player's [HUD
+  style](#hud-styles) while it runs, or `null` or absent; it is not listed
+  again in the other two. Each pack is `{ "source", "stock_sheets",
+  "images" }`: `source` is its `pack_id` for a zone pack and its entry name
+  for a personal pack, `stock_sheets` is the manifest's value as JSON or
+  `null` without one, and `images` maps each path in `[files]` to its `{
+  "width", "height" }`, or to `null` when it is not an image that decodes.
+  Result `{ "sheets": { sheet: { "from", "source", "path" } }, "ship_art":
+  { "ship1" … "ship8": { "sheet", "from", "source", "path" } }, "ignored":
+  [ { "source", "sheet", "code", "message" } ] }`. `from` is `style`,
   `personal`, `zone_files` or `zone_pack`; for `zone_files`, `source` and
   `path` are `null`. A sheet nothing replaces is absent. `ship_art` says
   where each ship is drawn from, by the rule under [Ships](#stock-sheets):
   `sheet` is `ship`*n* or `ships`, and a ship that neither replaces is
-  absent. `ignored` lists
-  every entry that broke a rule, personal packs first in the byte order of
-  their names, then zone packs in order, each pack's entries in the byte
-  order of their keys; `sheet` is `null` for a `sheet_type` of the whole
-  table.
+  absent. `ignored` lists every entry that broke a rule, the style's first,
+  then personal packs in the byte order of their names, then zone packs in
+  order, each pack's entries in the byte order of their keys; `sheet` is
+  `null` for a `sheet_type` of the whole table.
 
 Validation never fails as an operation: a bad manifest or archive is a valid
 result that says it is invalid. So this page defines no error codes.
@@ -1073,6 +1239,10 @@ result that says it is invalid. So this page defines no error codes.
 - Layouts are names in a manifest, and the code that draws them is the
   pack's, checked like the rest of it. Picking a layout chooses among what
   the pack's author wrote; it carries no code or format of its own.
+- A [HUD style](#hud-styles) runs with the HUD part of the client API only,
+  whatever its pack holds, so a zone that grants the `hud_style` scope, or
+  allows personal styles in `HUD_POLICY`, lets a player change only how
+  their own HUD is drawn.
 - Signing is not in this version. A later version may add a signature over the
   content hash.
 - Personal packs come from the player's own disk, but are checked and
@@ -1089,6 +1259,23 @@ result that says it is invalid. So this page defines no error codes.
   sheet's frames land anywhere the game does not expect.
 
 ## Changes
+
+- **0.13.0** — Adds the manifest side of the [HUD
+  slots](lua-client-api.md#hud-slots-api-2) of lua-client-api 0.18.0. [HUD
+  slots and panels](#hud-slots-and-panels): `[[hud_slot]]` and `[[hud_panel]]`
+  tables, applied as `oss.hud_take` and `oss.hud_panel` calls before
+  `on_load`, whatever the pack's `api_version`; each entry is checked on its
+  own, and one that breaks a rule is skipped with a `hud_slot_*` or
+  `hud_panel_*` code. [HUD styles](#hud-styles): the `hud_style` field; a
+  style is always optional, runs only as the player's pick with the HUD part
+  of the API, and replaces only HUD sheets (`sheet_style`). The personal-packs
+  scope `0x02` `hud_style` loads only styles, and the zone's `HUD_POLICY` says
+  whether a personal style runs in an arena. [Stock sheets](#stock-sheets)
+  gain the HUD's seven sheets, and the running style comes first in the order.
+  The `load_hud` operation is new, `personal_packs` takes the `hud_style`
+  scope and gives `not_style`, and `stock_sheets` takes a `style`. Every valid
+  `validate_manifest` and `validate_archive` result gains `"hud_style":
+  false`; no other earlier vector changes.
 
 - **0.12.1** — [Compatibility gates](#compatibility-gates) now say what a
   server does with an optional pack that fails either gate: as for a required

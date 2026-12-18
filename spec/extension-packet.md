@@ -1,7 +1,7 @@
 ---
 id: extension-packet
 title: Extension packet and capability handshake
-version: 0.14.0
+version: 0.14.1
 status: draft
 ops: [decode, encode, check_ack, transport_limits, assemble_pack_list, hud_policy]
 errors: [truncated, wrong_type, unknown_proto, unknown_msg, length_mismatch, oversize, bad_pack_idx, malformed, not_offered]
@@ -746,13 +746,14 @@ Vectors use these operations. Bytes are hex, as in
   the `PACK_LIST` frames brought the list to `total` entries, that total,
   and every entry in arrival order, those of `PACK_LIST_ADD` included, each
   as in `caps_ack`.
-- **`hud_policy`** — input `{ "granted", "frames" }`: whether `hud_layout`
-  was granted, and the frames a client received in one arena, in order, each
-  as a datagram. The result is the [`HUD_POLICY`](#hud_policy-s2c-0x1e) in
-  force after them, `{ "pack_slots", "personal_styles" }` as `decode` gives
-  them, or `null` when there is none. Without the grant every frame is
-  ignored. With it, each `HUD_POLICY` replaces the one before, and a frame
-  that does not decode, or is not a `HUD_POLICY`, changes nothing.
+- **`hud_policy`** — input `{ "granted", "frames" }`: whether `hud_layout` was
+  granted, and the frames a client received in one arena, in order, each as a
+  datagram. The result is the [`HUD_POLICY`](#hud_policy-s2c-0x1e) in force
+  after them, `{ "pack_slots", "personal_styles" }` as `decode` gives them,
+  without `decode`'s `version`, or `null` when there is none. Without the
+  grant every frame is ignored. With it, each `HUD_POLICY` replaces the one
+  before, and a frame that does not decode, or is not a `HUD_POLICY`, changes
+  nothing.
 
 ## Errors
 
@@ -788,6 +789,9 @@ Vectors use these operations. Bytes are hex, as in
 
 ## Changes
 
+- **0.14.1** — Says that the [`hud_policy`](#operations) operation's result
+  leaves out the `version` that `decode` gives a `HUD_POLICY`. No change to
+  behaviour or vectors.
 - **0.14.0** — Says what a client does when a `PACK_WANT` gets no answer
   ([A `PACK_WANT` with no answer](#a-pack_want-with-no-answer)): it MAY give
   up after a quiet period of at least 30 seconds, counted from the request and

@@ -1,7 +1,7 @@
 {
   "$schema": "../../schema/vectors.schema.json",
   "spec": "pack-format",
-  "spec_version": "0.11.0",
+  "spec_version": "0.13.0",
   "description": "Which stock sheets packs replace, and the entries they ignore.",
   "cases": [
     {
@@ -1156,6 +1156,365 @@
       "tags": [
         "negative"
       ]
+    },
+    {
+      "id": "hud-sheet-replaced",
+      "description": "A personal pack replaces hlthbar and radarv, two of the HUD sheets.",
+      "section": "stock-sheets",
+      "op": "stock_sheets",
+      "input": {
+        "zone_files": [],
+        "zone_packs": [],
+        "personal": [
+          {
+            "source": "neon-hud.zip",
+            "stock_sheets": {
+              "hlthbar": "assets/graphics/hlthbar.png",
+              "radarv": "assets/graphics/radarv.png"
+            },
+            "images": {
+              "assets/graphics/hlthbar.png": {
+                "width": 232,
+                "height": 28
+              },
+              "assets/graphics/radarv.png": {
+                "width": 7,
+                "height": 62
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "ok": {
+          "sheets": {
+            "hlthbar": {
+              "from": "personal",
+              "source": "neon-hud.zip",
+              "path": "assets/graphics/hlthbar.png"
+            },
+            "radarv": {
+              "from": "personal",
+              "source": "neon-hud.zip",
+              "path": "assets/graphics/radarv.png"
+            }
+          },
+          "ship_art": {},
+          "ignored": []
+        }
+      }
+    },
+    {
+      "id": "hud-sheet-wrong-size",
+      "description": "A hlthbar of the wrong size is sheet_size, and the zone's level files are used.",
+      "section": "stock-sheets",
+      "op": "stock_sheets",
+      "input": {
+        "zone_files": [
+          "hlthbar"
+        ],
+        "zone_packs": [],
+        "personal": [
+          {
+            "source": "neon-hud.zip",
+            "stock_sheets": {
+              "hlthbar": "assets/graphics/hlthbar.png"
+            },
+            "images": {
+              "assets/graphics/hlthbar.png": {
+                "width": 230,
+                "height": 28
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "ok": {
+          "sheets": {
+            "hlthbar": {
+              "from": "zone_files",
+              "source": null,
+              "path": null
+            }
+          },
+          "ship_art": {},
+          "ignored": [
+            {
+              "source": "neon-hud.zip",
+              "sheet": "hlthbar",
+              "code": "sheet_size",
+              "message": "stock_sheets.hlthbar must be a 232×28 image."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "style-first",
+      "description": "The style, a personal pack, a zone pack and the level files all replace hlthbar: the style's is drawn.",
+      "section": "stock-sheets",
+      "op": "stock_sheets",
+      "input": {
+        "zone_files": [
+          "hlthbar"
+        ],
+        "zone_packs": [
+          {
+            "source": "zone.hud",
+            "stock_sheets": {
+              "hlthbar": "assets/graphics/hlthbar.png"
+            },
+            "images": {
+              "assets/graphics/hlthbar.png": {
+                "width": 232,
+                "height": 28
+              }
+            }
+          }
+        ],
+        "personal": [
+          {
+            "source": "neon-hud.zip",
+            "stock_sheets": {
+              "hlthbar": "assets/graphics/hlthbar.png"
+            },
+            "images": {
+              "assets/graphics/hlthbar.png": {
+                "width": 232,
+                "height": 28
+              }
+            }
+          }
+        ],
+        "style": {
+          "source": "big-hud",
+          "stock_sheets": {
+            "hlthbar": "assets/hud/bar.png"
+          },
+          "images": {
+            "assets/hud/bar.png": {
+              "width": 232,
+              "height": 28
+            }
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "sheets": {
+            "hlthbar": {
+              "from": "style",
+              "source": "big-hud",
+              "path": "assets/hud/bar.png"
+            }
+          },
+          "ship_art": {},
+          "ignored": []
+        }
+      }
+    },
+    {
+      "id": "style-only-hud-sheets",
+      "description": "A style's bombs entry is sheet_style and replaces nothing; its icons entry applies, and the zone pack's bombs are drawn.",
+      "section": "stock-sheets",
+      "op": "stock_sheets",
+      "input": {
+        "zone_files": [],
+        "zone_packs": [
+          {
+            "source": "zone.bombs",
+            "stock_sheets": {
+              "bombs": "assets/bombs.png"
+            },
+            "images": {
+              "assets/bombs.png": {
+                "width": 160,
+                "height": 208
+              }
+            }
+          }
+        ],
+        "personal": [],
+        "style": {
+          "source": "big-hud",
+          "stock_sheets": {
+            "bombs": "assets/bombs.png",
+            "icons": "assets/icons.png"
+          },
+          "images": {
+            "assets/bombs.png": {
+              "width": 160,
+              "height": 208
+            },
+            "assets/icons.png": {
+              "width": 234,
+              "height": 144
+            }
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "sheets": {
+            "bombs": {
+              "from": "zone_pack",
+              "source": "zone.bombs",
+              "path": "assets/bombs.png"
+            },
+            "icons": {
+              "from": "style",
+              "source": "big-hud",
+              "path": "assets/icons.png"
+            }
+          },
+          "ship_art": {},
+          "ignored": [
+            {
+              "source": "big-hud",
+              "sheet": "bombs",
+              "code": "sheet_style",
+              "message": "stock_sheets.bombs is not a HUD sheet, and a HUD style replaces only HUD sheets."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "style-other-rules-first",
+      "description": "A style's entry is checked as any other first: a ship9 key is sheet_unknown, not sheet_style, and a wrong-size ships is sheet_size.",
+      "section": "stock-sheets",
+      "op": "stock_sheets",
+      "input": {
+        "zone_files": [],
+        "zone_packs": [],
+        "personal": [],
+        "style": {
+          "source": "big-hud",
+          "stock_sheets": {
+            "ship9": "assets/s.png",
+            "ships": "assets/s.png"
+          },
+          "images": {
+            "assets/s.png": {
+              "width": 360,
+              "height": 144
+            }
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "sheets": {},
+          "ship_art": {},
+          "ignored": [
+            {
+              "source": "big-hud",
+              "sheet": "ship9",
+              "code": "sheet_unknown",
+              "message": "stock_sheets.ship9 is not a stock sheet."
+            },
+            {
+              "source": "big-hud",
+              "sheet": "ships",
+              "code": "sheet_size",
+              "message": "stock_sheets.ships must be a 360×1152 image."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "style-ignored-first",
+      "description": "Ignored entries list the style first, then personal packs, then zone packs.",
+      "section": "stock-sheets",
+      "op": "stock_sheets",
+      "input": {
+        "zone_files": [],
+        "zone_packs": [
+          {
+            "source": "zone.hud",
+            "stock_sheets": {
+              "led": 3
+            },
+            "images": {}
+          }
+        ],
+        "personal": [
+          {
+            "source": "neon-hud.zip",
+            "stock_sheets": {
+              "radarh": "assets/missing.png"
+            },
+            "images": {}
+          }
+        ],
+        "style": {
+          "source": "big-hud",
+          "stock_sheets": {
+            "flag": "assets/flag.png"
+          },
+          "images": {
+            "assets/flag.png": {
+              "width": 160,
+              "height": 32
+            }
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "sheets": {},
+          "ship_art": {},
+          "ignored": [
+            {
+              "source": "big-hud",
+              "sheet": "flag",
+              "code": "sheet_style",
+              "message": "stock_sheets.flag is not a HUD sheet, and a HUD style replaces only HUD sheets."
+            },
+            {
+              "source": "neon-hud.zip",
+              "sheet": "radarh",
+              "code": "sheet_missing",
+              "message": "stock_sheets.radarh names assets/missing.png, which is not in the pack."
+            },
+            {
+              "source": "zone.hud",
+              "sheet": "led",
+              "code": "sheet_type",
+              "message": "stock_sheets must be a table of text values."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "style-null",
+      "description": "A null style is the same as none.",
+      "section": "stock-sheets",
+      "op": "stock_sheets",
+      "input": {
+        "zone_files": [
+          "led"
+        ],
+        "zone_packs": [],
+        "personal": [],
+        "style": null
+      },
+      "expect": {
+        "ok": {
+          "sheets": {
+            "led": {
+              "from": "zone_files",
+              "source": null,
+              "path": null
+            }
+          },
+          "ship_art": {},
+          "ignored": []
+        }
+      }
     }
   ]
 }
