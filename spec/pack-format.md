@@ -1275,13 +1275,14 @@ result that says it is invalid. So this page defines no error codes.
   `hud_panel_*` code. [HUD styles](#hud-styles): the `hud_style` field; a
   style is always optional, runs only as the player's pick with the HUD part
   of the API, and replaces only HUD sheets (`sheet_style`). The personal-packs
-  scope `0x02` `hud_style` loads only styles, and the zone's `HUD_POLICY` says
-  whether a personal style runs in an arena. [Stock sheets](#stock-sheets)
-  gain the HUD's seven sheets, and the running style comes first in the order.
-  The `load_hud` operation is new, `personal_packs` takes the `hud_style`
-  scope and gives `not_style`, and `stock_sheets` takes a `style`.
-  **Consumers.** `validate_manifest` and `validate_archive` results now
-  include `hud_style`. A harness MUST emit it. When comparing with results
+  scope `0x02` `hud_style`, registered in [extension packet
+  0.15.0](extension-packet.md#capabilities), loads only styles, and the zone's
+  `HUD_POLICY` says whether a personal style runs in an arena. [Stock
+  sheets](#stock-sheets) gain the HUD's seven sheets, and the running style
+  comes first in the order. The `load_hud` operation is new, `personal_packs`
+  takes the `hud_style` scope and gives `not_style`, and `stock_sheets` takes
+  a `style`. **Consumers.** `validate_manifest` and `validate_archive` results
+  now include `hud_style`. A harness MUST emit it. When comparing with results
   written before 0.13.0, which lack the member, a missing `hud_style` compares
   as `false`. Every earlier valid result gains `"hud_style": false`; no other
   earlier vector changes.
