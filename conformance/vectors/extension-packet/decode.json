@@ -1,7 +1,7 @@
 {
   "$schema": "../../schema/vectors.schema.json",
   "spec": "extension-packet",
-  "spec_version": "0.13.0",
+  "spec_version": "0.15.0",
   "description": "Decoding extension frames: every message, and the frames a receiver must refuse.",
   "cases": [
     {
@@ -1734,6 +1734,87 @@
       "tags": [
         "negative"
       ]
+    },
+    {
+      "id": "decode-caps-personal-packs-hud-style",
+      "description": "CAPS offering personal_packs with scopes hud_style then all, in that preference order (since 0.15.0).",
+      "section": "capabilities",
+      "op": "decode",
+      "input": {
+        "bytes_hex": "40010100ffff08000101010a02020100",
+        "via": "datagram"
+      },
+      "expect": {
+        "ok": {
+          "msg": "caps",
+          "pack_idx": 65535,
+          "long": false,
+          "body": {
+            "ext_protocol": 1,
+            "api_version": 1,
+            "caps": {
+              "personal_packs": [
+                "hud_style",
+                "all"
+              ]
+            },
+            "packs": []
+          }
+        }
+      }
+    },
+    {
+      "id": "decode-caps-ack-personal-packs-hud-style",
+      "description": "CAPS_ACK granting personal_packs with scope hud_style.",
+      "section": "capabilities",
+      "op": "decode",
+      "input": {
+        "bytes_hex": "40010200ffff060001010a010200",
+        "via": "datagram"
+      },
+      "expect": {
+        "ok": {
+          "msg": "caps_ack",
+          "pack_idx": 65535,
+          "long": false,
+          "body": {
+            "ext_protocol": 1,
+            "caps": {
+              "personal_packs": [
+                "hud_style"
+              ]
+            },
+            "packs": []
+          }
+        }
+      }
+    },
+    {
+      "id": "decode-caps-personal-packs-hud-style-beside-unknown",
+      "description": "An unknown scope id (0x03) beside hud_style is dropped; hud_style remains.",
+      "section": "capabilities",
+      "op": "decode",
+      "input": {
+        "bytes_hex": "40010100ffff08000101010a02030200",
+        "via": "datagram"
+      },
+      "expect": {
+        "ok": {
+          "msg": "caps",
+          "pack_idx": 65535,
+          "long": false,
+          "body": {
+            "ext_protocol": 1,
+            "api_version": 1,
+            "caps": {
+              "personal_packs": [
+                "hud_style"
+              ]
+            },
+            "packs": []
+          }
+        }
+      }
     },
     {
       "id": "decode-ack-personal-packs-unknown-scope",
