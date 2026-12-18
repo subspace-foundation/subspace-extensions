@@ -378,6 +378,9 @@ class World:
             else:
                 self.clear_world(f)
             return []
+        elif do == "kill" and s.get("npc") is not None:
+            # since 0.12.0: a kill is also the NPC's death, in the same tick: npc_death triggers see it too
+            return [dict(s, on="kill"), {"on": "npc_death", "npc": s["npc"]}]
         return [dict(s, on=do)]
 
     def set_world(self, f, until):

@@ -842,7 +842,7 @@ names it; with neither, the quest is complete.
 | `attach` | | a participant attaches to a ship |
 | `npc_arrive` | `npc` (required), `at` (a point or area, required) | the NPC arrives |
 | `npc_hp` | `npc` (required), `below` or `above` (0–1), one of them | its health crosses the fraction |
-| `npc_death` | `npc` (required) | it dies |
+| `npc_death` | `npc` (required) | it dies, or is killed |
 | `npc_phase`, `npc_state` | `npc`, and `phase` or `state` (ids), required | it enters the phase or state |
 | `talk` | `npc`, `node` (required) | a participant reaches the dialogue node |
 | `choice` | `npc`, `node`, `option` (0–5), required | a participant picks the option |
@@ -878,6 +878,13 @@ the position nor the health. A run keeps a reported position and health
 only for the pack's NPC ids, the only ids a trigger may name; an `npc_move`
 naming any other id does nothing, and an `npc_hp` naming one reads its old
 health as 1 each time.
+
+**When an NPC arrives** (since 0.12.0). An NPC arrives at an area when it
+enters it. At a point, an NPC moved as in [Moving](#time-and-numbers)
+arrives when it reaches the point, exactly; a host that moves NPCs another
+way decides how close counts, and should count an NPC within 32 pixels of
+the point as arrived. In `run_quest` the host reports an arrival with an
+`npc_arrive` entry naming the place, so no vector depends on that distance.
 
 ### Conditions in quests
 
@@ -988,10 +995,14 @@ never reused, so a forgotten NPC's index is never given to another NPC; a
 64-bit unsigned counter is enough. In `run_quest`, an NPC is despawned by a
 `despawn` action naming it by `@<ref>` (a `despawn` naming an NPC id
 despawns no quest NPC), and dead once an `npc_death` or `kill` entry names
-its index. A second `npc_death` or `kill` naming an NPC already dead,
-before it is forgotten, does nothing: it emits no event and counts toward
-no trigger. An `npc_hp` of 0 is not a death: the NPC stays alive and kept,
-so a host sends `npc_death` when an NPC's health reaches 0.
+its index. Since 0.12.0 a `kill` entry is also the NPC's death, in the same
+tick: it counts toward `kill` triggers, crediting its `pid`, and toward
+`npc_death` triggers, as an `npc_death` entry would; a `kill` naming an NPC
+id is likewise a death of that id. An `npc_death` entry is a death with no
+killer, and credits no one. A second `npc_death` or `kill` naming an NPC
+already dead, before it is forgotten, does nothing: it emits no event and
+counts toward no trigger. An `npc_hp` of 0 is not a death: the NPC stays
+alive and kept, so a host sends `npc_death` when an NPC's health reaches 0.
 
 ### Banner references
 
@@ -2192,15 +2203,22 @@ server's Lua sandbox, under its budgets.
   no centre before one, and never centres on a quest spawn, which a `near`
   names only by `@<ref>`. An `npc_hp` naming an id sets that id's kept health
   (from 1, apart from a spawn's) and reaches `npc_hp` triggers; it gives no
-  position, and a `kill` or `npc_death` by id changes neither. Before, the
-  spec said nothing of a `near` by id, and the reference model ignored
-  `npc_move` and `npc_hp` entries naming an id. No earlier vector changes. New
+  position, and a `kill` or `npc_death` by id changes neither. A [`kill` is
+  also the NPC's death](#lasting-results) in the same tick, so `npc_death`
+  triggers fire on it; a later `npc_death` or `kill` on it does nothing, and
+  an `npc_death` credits no one. [When an NPC arrives](#triggers) at a point
+  is said: exactly, when moved as in [Moving](#time-and-numbers), and
+  otherwise as the host decides, within 32 pixels recommended. Before, the
+  spec said nothing of a `near` by id or of an arrival's distance, the
+  reference model ignored `npc_move` and `npc_hp` entries naming an id, and a
+  `kill` reached no `npc_death` trigger. No earlier vector changes. New
   vectors in `run-quests`: `near-by-id-no-report`, `near-by-id-after-report`,
   `near-by-id-re-centres`, `near-by-id-not-a-quest-spawn`,
   `near-by-id-hp-gives-no-position`, `near-by-id-after-death`,
   `npc-hp-by-id-crosses-below`, `npc-hp-by-id-is-kept`,
-  `npc-hp-by-id-kept-through-death`, `npc-hp-by-id-not-reset-by-death` and
-  `npc-hp-by-id-apart-from-a-spawn`.
+  `npc-hp-by-id-kept-through-death`, `npc-hp-by-id-not-reset-by-death`
+  `npc-hp-by-id-apart-from-a-spawn`, `kill-is-also-a-death`,
+  `kill-then-death-is-one-death` and `death-then-kill-gives-no-credit`.
 - **0.11.0**: A quest's NPC is kept while it is alive, whether or not its
   attempt has ended, and forgotten once it is despawned or dead and its
   attempt has ended ([Lasting results](#lasting-results)). `run_quest` forgets

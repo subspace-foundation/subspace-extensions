@@ -773,6 +773,26 @@ def build_quests(case, run_case, dock_files, bad_run_case):
                           {"tick": 60, "ev": "npc_hp", "npc": "smuggler", "hp": 0.4}],
                   'on_enter = [ { do = "spawn", npc = "smuggler", at = [3000, 3000], ref = "s" } ]'),
              lambda o: met(o) == [] and [e["index"] for e in evs(o, "action")] == [0])
+    # 0.12.0: a kill is also the NPC's death, in the same tick
+    boss = ('on_enter = [ { do = "spawn", npc = "smuggler", at = [3000, 3000], ref = "b" } ]\n'
+            'rules = [ { on = "npc_death", npc = "@b", do = [ { do = "signal", name = "fell" } ] } ]')
+    both = 'on = "kill", npc = "@b" }, { id = "h", on = "signal", name = "fell"'
+    trail = lambda o: [(e["tick"], e["goal"], e["pid"]) for e in evs(o, "goal")]
+    run_case(R, "kill-is-also-a-death", "A player kills the quest's spawn: the kill credits them toward the kill "
+             "goal, and is the spawn's death in the same tick, so the npc_death rule signals too (since 0.12.0).",
+             "running-quests", meet(both, [{"tick": 40, "ev": "kill", "pid": 1, "npc": 0}], boss),
+             lambda o: trail(o) == [(40, "g", 1), (41, "h", None)] and [e["tick"] for e in evs(o, "complete")] == [41])
+    run_case(R, "kill-then-death-is-one-death", "A kill, then an npc_death on the same spawn: the kill was its death, "
+             "so the npc_death does nothing and the rule signals once; a goal of two kills keeps the attempt "
+             "running (since 0.12.0).", "running-quests",
+             meet('on = "kill", npc = "@b", count = 2',
+                  [{"tick": 40, "ev": "kill", "pid": 1, "npc": 0}, {"tick": 50, "ev": "npc_death", "npc": 0}], boss),
+             lambda o: [e["tick"] for e in evs(o, "action") if e["do"] == "signal"] == [40])
+    run_case(R, "death-then-kill-gives-no-credit", "The spawn dies with no killer, then a kill names it: the death "
+             "signals, and the later kill is a second death and credits no one (since 0.12.0).", "running-quests",
+             meet(both, [{"tick": 40, "ev": "npc_death", "npc": 0}, {"tick": 50, "ev": "kill", "pid": 1, "npc": 0}],
+                  boss),
+             lambda o: trail(o) == [(41, "h", None)] and evs(o, "complete") == [])
     # the same members, each of the right form, run
     assert "error" not in run_quest(corner | {"players": [bad_player | {
         "level": 2, "xp": 0, "credits": 5, "looks": ["shiny"], "banners": [], "wearing": "still"}], "script": [
