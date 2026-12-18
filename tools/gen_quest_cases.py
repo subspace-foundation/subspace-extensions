@@ -718,6 +718,16 @@ def build_quests(case, run_case, dock_files, bad_run_case):
                  {"tick": 200, "ev": "kill", "pid": 1, "npc": 0}]},
              lambda o: done(o, "escort") == [100] and done(o, "cull") == []
              and [e["index"] for e in evs(o, "action") if e["do"] == "despawn"] == [0])
+    # since 0.14.0: a size's number may have any number of leading zeros, and is read without them
+    padded = leftover('on = "kill", npc = "rift-spawn"')
+    padded["files"] = dict(padded["files"])
+    padded["files"]["server/quests/escort.quest.toml"] = ESCORT.replace(
+        'on_enter = [', 'on_enter = [ { do = "spawn_group", npc = "rift-spawn", at = "vault", size = "party + '
+        + "0" * 5000 + '1" },')
+    run_case(R, "size-leading-zeros", "A size of party + 1 written with 5000 leading zeros checks clean and spawns "
+             "two raiders for one participant (since 0.14.0).", "actions", padded | {"script": [
+                 {"tick": 0, "ev": "attach", "pid": 1}]},
+             lambda o: [e["size"] for e in evs(o, "action") if e["do"] == "spawn_group"] == [2])
     # while escort runs, its dead raider is still known: npc_hp:@raider reads its last health
     reading = leftover('on = "kill", npc = "rift-spawn"')
     reading["files"] = dict(reading["files"])

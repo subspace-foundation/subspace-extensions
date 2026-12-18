@@ -175,8 +175,8 @@ def c_size(fl, v, f):
         fl.err("wrong_type", f=f, t='a whole number or a size such as "party + 1"')
     m = SIZE_RE.match(v.strip())
     # the length check first: int() of a very long digit string is slow, and refused past 4300 digits
-    n = m.group(3) if m else None
-    if not m or (n and (len(n.lstrip("0")) > 2 or not 0 <= int(n) <= 16)):
+    d = (m.group(3).lstrip("0") or "0") if m and m.group(3) else None
+    if not m or (d and (len(d) > 2 or int(d) > 16)):
         fl.err("bad_size", f=f, v=v)
     return v
 

@@ -2263,15 +2263,16 @@ server's Lua sandbox, under its budgets.
   nothing, and its `ref` names no flag. The engine reports every action as an
   `action` event whatever the host then does. Packs that named LVZ objects or
   sounds, or whose bricks name a place of another kind, are now refused. A
-  `size` whose number is very long is now `bad_size`, as any size above 16
-  already was. The example quests use numbers, and the place `vault_door`. New
-  vectors in `errors`: `quest-lvz-name`, `quest-lvz-over`, `quest-lvz-sign`,
-  `quest-lvz-leading-zero`, `quest-lvz-integer`, `quest-lvz-plus`,
-  `quest-lvz-space`, `quest-lvz-non-ascii`, `quest-lvz-long`,
-  `quest-ball-lvz-name`, `quest-sound-name`, `quest-sound-zero`,
-  `quest-sound-over`, `quest-sound-newline`, `quest-sound-empty`,
-  `quest-bricks-circle`, `quest-clear-bricks-circle` and `quest-size-long`.
-
+  `size`'s number is read without its leading zeros, however many, and one
+  above 16 is `bad_size` however long it is. The example quests use numbers,
+  and the place `vault_door`. New vectors in `errors`: `quest-lvz-name`,
+  `quest-lvz-over`, `quest-lvz-sign`, `quest-lvz-leading-zero`,
+  `quest-lvz-integer`, `quest-lvz-plus`, `quest-lvz-space`,
+  `quest-lvz-non-ascii`, `quest-lvz-long`, `quest-ball-lvz-name`,
+  `quest-sound-name`, `quest-sound-zero`, `quest-sound-over`,
+  `quest-sound-newline`, `quest-sound-empty`, `quest-bricks-circle`,
+  `quest-clear-bricks-circle` and `quest-size-long`; in `run-quests`,
+  `size-leading-zeros`.
 - **0.13.0**: [An NPC named by its id](#triggers) is dead after a `kill` or
   `npc_death` naming it: a second one does nothing, as for a spawn already
   dead, until an `npc_move` or an `npc_hp` above 0 naming it brings it back;
