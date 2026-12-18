@@ -676,7 +676,7 @@ Publishers' tools, catalogues and zones all apply the same checks.
        layouts (`no_layouts`);
     5. since 0.5.0, the `[owner] settings` entries that name a pack choice
        fit it, as [Owner](#owner) says (`owner_mismatch`);
-     6. since 0.8.0, the `[owner] settings` entries whose key starts with
+    6. since 0.8.0, the `[owner] settings` entries whose key starts with
         `look.` fit the pack's look settings, as [Owner](#owner) says
         (`owner_mismatch`). A pack whose `[[setting]]` or `[[variant]]` the
         pack format refused still passes step 13.2, but it then has no look
