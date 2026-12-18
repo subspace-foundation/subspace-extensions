@@ -1,7 +1,7 @@
 ---
 id: extension-packet
 title: Extension packet and capability handshake
-version: 0.15.1
+version: 0.16.0
 status: draft
 ops: [decode, encode, check_ack, transport_limits, assemble_pack_list, hud_policy]
 errors: [truncated, wrong_type, unknown_proto, unknown_msg, length_mismatch, oversize, bad_pack_idx, malformed, not_offered]
@@ -226,12 +226,15 @@ be set; bits 2–7 are reserved (send 0, ignore). `pack_idx` MUST be in
 MUST name exactly one id the receiver knows, and an unknown capability id is
 `malformed`, since the server can only grant what the client offered.
 
-The pack list in `CAPS_ACK` must fit in one datagram frame, which holds only
-a handful of packs. A server whose packs do not all fit SHOULD list the
-required packs first and leave out the ones that do not fit. A client that
-offered [`pack_list`](#capabilities) avoids the cut: when the server grants
-it, `CAPS_ACK` MUST list no packs (`pack_count` 0, otherwise `malformed`) and
-the whole list follows in [`PACK_LIST`](#pack_list-s2c-0x17) frames.
+The pack list in `CAPS_ACK` must fit in one datagram frame, which holds only a
+handful of packs. A server whose packs do not all fit SHOULD list the required
+packs first and leave out the ones that do not fit. A client that offered
+[`pack_list`](#capabilities) avoids the cut: when the server grants it,
+`CAPS_ACK` MUST list no packs (`pack_count` 0, otherwise `malformed`) and the
+whole list follows in [`PACK_LIST`](#pack_list-s2c-0x17) frames. A pack that
+fails the client's [compatibility gates](pack-format.md#compatibility-gates)
+is listed like any other pack, subject to the same frame-space cut: in
+`CAPS_ACK`, `PACK_LIST` and `PACK_LIST_ADD`.
 
 A client fetches required packs it lacks with `PACK_WANT` before entering an
 arena that requires them. The server holds arena entry until they are ready,
@@ -789,6 +792,11 @@ Vectors use these operations. Bytes are hex, as in
 
 ## Changes
 
+- **0.16.0** — Says that `CAPS_ACK`, `PACK_LIST` and `PACK_LIST_ADD` list a
+  pack that fails the client's [compatibility
+  gates](pack-format.md#compatibility-gates) like any other pack (pack-format
+  0.14.0). A server that left such a pack out is now non-conformant. No change
+  to the vectors.
 - **0.15.1** — Adds the `decode` and `encode` vectors for the `personal_packs`
   scope `0x02` `hud_style` that 0.15.0 registered: a `CAPS` offering
   `hud_style` then `all`, a `CAPS_ACK` granting `hud_style`, and an unknown
