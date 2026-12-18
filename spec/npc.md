@@ -2256,8 +2256,9 @@ server's Lua sandbox, under its budgets.
 - **0.15.0**: The whitespace around the [size](#actions) operator is ASCII
   space and tab only, and so is before and after the whole value: anything
   else is `bad_size`. Before, any whitespace was allowed, so a size with,
-  say, a no-break space around the `+` was accepted. New vector in
-  `errors`: `quest-size-non-ascii-whitespace`.
+  say, a no-break space around the `+`, or a trailing newline or carriage
+  return, was accepted. New vector in `errors`:
+  `quest-size-non-ascii-whitespace`. The npc vector files now name 0.15.0.
 - **0.14.0**: [Actions](#actions) say what the world actions name and do.
   `bricks` and `clear_bricks` name a path place, checked as `npc_path`'s
   `path` is (`place_kind`, `unknown_place`). Bricks belong to the attempt that
