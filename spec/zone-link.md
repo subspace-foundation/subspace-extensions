@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.24.0
+version: 0.25.0
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link]
 errors: [malformed, oversize, unknown_type]
@@ -390,7 +390,11 @@ applies:
 5. **`not_found`:** the arena the op names does not exist. For the [arena
    ops](#arena-ownership), the owner writes, the [owner feature
    ops](#owner-features) and `arena_content` included,
-   the arena the op names has no [record](#records); `request_arena` and,
+   the arena the op names has no [record](#records), except that since
+   0.25.0 the owner writes, `arena_content`, the owner feature ops and the
+   control ops also take a [zone arena](#zone-arenas), an arena that exists
+   with no record: for those, `not_found` means the arena neither has a
+   record nor exists; `request_arena` and,
    since 0.21.0, [`create_arena`](#create_arena) name a new arena and skip
    this step. The [bot ops](#bots) and, since 0.20.0,
    [`adopt_arena`](#adopt_arena) need the arena to exist, not a record.
@@ -585,6 +589,7 @@ No arguments. Result `{"arenas": [...]}`, sorted by name, each:
 | `players` | Players in it now (0 when not live). |
 | `may_edit` | Whether this binding may use the read ops that name it ([Authorizing a request](#authorizing-a-request)). |
 | `map` | `{"name", "size", "sha256"}` of its map file, or `null` when it has none. |
+| `record` | Since 0.25.0. Whether the arena has a [record](#records) that is not `declined`: `false` for a [zone arena](#zone-arenas), such as a public arena or one from the zone's own configuration, so a site can show it as the zone's rather than an owner's. A site that sees no such member (a zone before 0.25.0) does not know. |
 
 Since 0.16.0 an arena that is `hidden` or `invite` is listed only to the
 players its [privacy](#controls) says.
@@ -979,6 +984,15 @@ A zone keeps a local log of every op that changes features and passed
 its player's name; the op; the feature id; the version before and after;
 the bundle's SHA-256; and the result, `done` or the error code. A zone
 never deletes it through the link.
+
+Since 0.25.0 the zone also keeps there, or in a local log beside it, a
+record of every op that names a [zone arena](#zone-arenas) and reaches step
+7 of [Authorizing a request](#authorizing-a-request), whether it then
+succeeds or is refused (`forbidden` included): the time; the binding and
+its player's name; the op; the arena; and the result, `done` or the error
+code. A zone arena has no public log, so this is the only record of what
+staff did to it. A feature op on a zone arena is in both. A zone never
+deletes these records through the link.
 
 ### Errors of the feature ops
 
@@ -1748,6 +1762,56 @@ the binding's player and `change` `{"what": "comods", "removed": <the name
 in lower case>}`. It is not counted by `WritesPerMinute`, so a co-mod can
 always step down.
 
+### Zone arenas
+
+Since 0.25.0. A **zone arena** is an arena that [exists](#operations) and
+has no [record](#records), or only `declined` ones: a public arena (one
+whose name is only digits, such as `0`) or an arena from the zone's own
+configuration that nobody owns. The zone's staff run its zone arenas from a
+site as an owner runs their own. On a zone arena, a player whose **global**
+group has:
+
+- `zonelink_arenas` may use the owner writes (`set_arena_settings`,
+  `set_arena_map`, `add_arena_file`, `remove_arena_file`, `set_arena_pack`
+  and `set_arena_npc_pack`), `arena_content`, and the control ops
+  (`arena_controls`, `set_arena_privacy`, `restart_arena`, `cancel_restart`
+  and `set_arena_messages`);
+- `zonelink_features` may use `install_arena_feature` and
+  `set_arena_feature_settings`;
+- `zonelink_arenas` or `zonelink_features` may use `remove_arena_feature`.
+
+Anyone else is `forbidden`, at step 7 of [Authorizing a
+request](#authorizing-a-request); owners and co-mods keep exactly the rights
+their records give them, and no more. `OwnerWrites`, `OwnerSettings`,
+`OwnerControls`, `OwnerMay` and `OwnerList` still limit what may be done,
+for staff too, as for an owned arena.
+
+The zone's operator controls every arena of their zone, so a zone's group
+for its operator (in ASSS-style servers, `sysop`) SHOULD have both
+`zonelink_arenas` and `zonelink_features` in its global group. A zone
+whose top group lacks them has staff who cannot run its zone arenas from a
+site.
+
+On a zone arena:
+
+- a write lands where an owner write lands in an owned arena: in the
+  arena's own configuration and files, the ones the zone's operator would
+  edit by hand (in ASSS-style servers, the arena's folder, or for a public
+  arena the folder the zone loads it from), with the same checks and
+  limits. Step 1 of [Carrying out a write](#carrying-out-a-write) does not
+  apply, since there is no record whose state to check; `WritesPerMinute`
+  does, as the limit is the arena's;
+- a write, an owner feature op and a control op that succeed append no
+  event: the [arena log](#log-and-events) is a log of records, and a zone
+  arena has none. Each is still answered with its `res`, and each is in the
+  zone's local [audit log](#audit-log), done or refused, as that section
+  says;
+- `arena_content` answers with the arena's own values, map, files, packs
+  and features, as for an owned arena, and `arena_controls` with its
+  controls;
+- what staff wrote stays with the arena. If the arena later gets a record
+  through [`adopt_arena`](#adopt_arena), its new owner finds it there.
+
 ### Owner writes
 
 Since 0.4.0. An arena's owner may change their own arena from the site:
@@ -1911,7 +1975,8 @@ anything, and may then also check it as its own server loads such files.
 
 The player of a binding may use an owner write, and `arena_content`, for an
 arena whose record they own; a player whose **global** group has
-`zonelink_arenas` may use them for any record. Since 0.10.0 a
+`zonelink_arenas` may use them for any record and, since 0.25.0, for any
+[zone arena](#zone-arenas). Since 0.10.0 a
 [co-mod](#co-moderators) of a record that is `active` may use
 `set_arena_settings` and `arena_content` for it. Anyone else is `forbidden`.
 The owner writes are also `forbidden` when their kind is not on
@@ -2522,7 +2587,8 @@ time, and the arena's **messages**, a greeting and timed arena messages. The
 **control ops** are `arena_controls`, which reads them, and
 `set_arena_privacy`, `restart_arena`, `cancel_restart` and
 `set_arena_messages`, which change them. They are in scope `arenas`, and
-each names an arena with a [record](#records) (`not_found` otherwise, at
+each names an arena with a [record](#records) or, since 0.25.0, a [zone
+arena](#zone-arenas), which only staff may run (`not_found` otherwise, at
 step 5 of [Authorizing a request](#authorizing-a-request)).
 
 #### Control policy
@@ -3318,6 +3384,13 @@ it can check for itself.
   `zonelink_arenas`. Every change they make, and every change of who they
   are, is in the public log by name; a transfer removes them all, and a
   co-mod can always step down.
+- **Zone arenas.** Staff may change an arena nobody owns, public arenas
+  included, from a site ([Zone arenas](#zone-arenas)). Such a change has no
+  public `changed` event, since there is no record, so the zone keeps a
+  local [audit](#audit-log) record of each one, refused attempts included.
+  Only the global capabilities `zonelink_arenas` and `zonelink_features`
+  allow it, never an arena group, and the operator's policy keys still
+  bind staff.
 - **The log is public.** Pitches, owners, decisions and reasons are shown
   to everyone, so a site SHOULD tell a player so before they request, and
   staff SHOULD write reasons fit to be read by the player.
@@ -3327,6 +3400,22 @@ it can check for itself.
 
 ## Changes
 
+- **0.25.0** — [Zone arenas](#zone-arenas): staff (`zonelink_arenas` in the
+  global group) may use the owner writes, `arena_content`, the control ops
+  and, as the owner feature ops' own rules allow staff, the owner feature
+  ops on an arena that exists and has no record, public arenas such as `0`
+  included. Writes land in the arena's own configuration and append no
+  event; the zone keeps a local audit record of every op on a zone arena
+  that reaches the `forbidden` check, done or refused. `OwnerWrites` and the
+  rest of the policy still bind staff, and the operator's group SHOULD
+  have `zonelink_arenas` and `zonelink_features`. Anyone
+  else is `forbidden` there, where 0.24 answered `not_found`; an arena that
+  neither exists nor has a record is still `not_found`, at step 5.
+  [`list_arenas`](#list_arenas) entries gain `record`. Owners and co-mods
+  are unchanged. New vectors in `zone-arenas.json`, including a control op
+  and an owner feature op on a zone arena; `ow-content-no-record`
+  is now `forbidden`, and the `list_arenas` vectors list the new member. A
+  minor version: a 0.24 site ignores `record`.
 - **0.24.0** — `zone_info`'s [`arenas`](#zone_info) reports the zone's
   [`OwnerLookText`](#who-may-change-features) as `owner_look_text`, `"on"` or
   `"off"` as the zone reads it, so a site can tell whether owners may set a
