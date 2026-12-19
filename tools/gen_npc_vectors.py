@@ -15,13 +15,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from npc_check import check_npc_pack  # noqa: E402
-from npc_run import run_npc  # noqa: E402
+from npc_run import ROT, run_npc  # noqa: E402
 from quest_run import run_quest  # noqa: E402
 from gen_quest_cases import build_quests  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
 OUT = REPO / "conformance" / "vectors" / "npc"
-SPEC_VERSION = "0.15.0"
+SPEC_VERSION = "0.16.0"
 
 # ---------------------------------------------------------------- example packs
 
@@ -730,6 +730,32 @@ def build():
         one(mini(top="level = 120")), ["out_of_range"])
     neg(E, "out-of-range-fraction", "A number range is written as the page gives it.", "scale",
         one(mini(extra="\n[scale]\nrate_per_player = 1.5\n")), ["out_of_range"])
+    # since 0.16.0: flight, reactions, jobs and aim
+    neg(E, "flight-bad-value", "flight is ship or drone.", "identity",
+        one(mini(top='flight = "glider"')), ["bad_value"])
+    neg(E, "state-flight-bad-value", "A state's flight is ship or drone.", "behaviours",
+        one(mini(replace={'kind = "idle"': 'kind = "idle", flight = "hover"'})), ["bad_value"])
+    neg(E, "state-hit-bad-value", "A state's hit reaction is turn, evade, flinch or none.", "behaviours",
+        one(mini(replace={'kind = "idle"': 'kind = "idle", hit = "dodge"'})), ["bad_value"])
+    neg(E, "state-evade-bad-value", "A state's evade is away or jink.", "behaviours",
+        one(mini(replace={'kind = "idle"': 'kind = "idle", evade = "roll"'})), ["bad_value"])
+    neg(E, "chase-strafe-bad-value", "A chase's strafe is none, cw or ccw.", "behaviours",
+        one(mini(replace={'kind = "idle"': 'kind = "chase", strafe = "left"'})), ["bad_value"])
+    neg(E, "aim-arc-out-of-range", "aim_arc_deg above 180.", "emits-and-telegraphs",
+        one(mini(extra='\n[[skill]]\nid = "pew"\nunfair_ok = true\nsteps = [ { do = "emit", pattern = "aimed", '
+                       'target = "nearest", aim_arc_deg = 181 } ]\n')), ["out_of_range"])
+    neg(E, "aim-bad-value", "aim is direct or lead.", "emits-and-telegraphs",
+        one(mini(extra='\n[[skill]]\nid = "pew"\nunfair_ok = true\nsteps = [ { do = "emit", pattern = "aimed", '
+                       'target = "nearest", aim = "predict" } ]\n')), ["bad_value"])
+    case("values", "flight-and-jobs", "Every 0.16.0 key checks clean: flight on the NPC and a state, hit and evade "
+         "reactions, a strafing chase, a hit transition, and lead aim with an arc.", "behaviours",
+         one(mini(top='flight = "ship"', replace={
+             'states = [ { id = "idle", kind = "idle" } ]':
+                 'states = [ { id = "idle", kind = "idle", flight = "drone", hit = "evade", evade = "jink" }, '
+                 '{ id = "fight", kind = "chase", strafe = "ccw", hit = "flinch" } ]\n'
+                 'on = [ { from = "idle", when = "hit", to = "fight" } ]'},
+             extra='\n[[skill]]\nid = "pew"\nunfair_ok = true\nsteps = [ { do = "emit", pattern = "aimed", '
+                   'target = "nearest", aim = "lead", aim_arc_deg = 20 } ]\n')))
     neg(E, "bad-length", "title longer than 32 bytes.", "identity",
         one(mini(top='title = "The Warden of the Long Forgotten Rift"')), ["bad_length"])
     neg(E, "too-many", "Seven dialogue options.", "dialogue",
@@ -1169,10 +1195,12 @@ id = "p2"
 
 # ---------------------------------------------------------------- run_npc
 
-def npc(nid, body, name=None, hostile=True, hp=1000, ship=3, speed=200, top=""):
-    """A small NPC file: identity, stats, and the rest as given."""
+def npc(nid, body, name=None, hostile=True, hp=1000, ship=3, speed=200, top="", flight="drone"):
+    """A small NPC file: identity, stats, and the rest as given. The cases written before 0.16.0 test other
+    things than flight, so they fly as drones; flight=None leaves the key out (ship flight)."""
+    fl = f'flight = "{flight}"\n' if flight else ""
     return (f'format = 1\nid = "{nid}"\nname = "{name or nid.title()}"\n'
-            f'attitude = "{"hostile" if hostile else "friendly"}"\n{top}\n'
+            f'attitude = "{"hostile" if hostile else "friendly"}"\n{fl}{top}\n'
             f'[stats]\nhp = {hp}\nship = {ship}\nspeed = {speed}\n{body}')
 
 
@@ -1406,7 +1434,8 @@ def build_run():
             '  { at_ms = 300, do = "emit", pattern = "bomb", target = "farthest", shrapnel = 4 },\n'
             '  { at_ms = 300, do = "emit", pattern = "thor", angle_deg = 90 },\n'
             '  { at_ms = 300, do = "emit", pattern = "repel" },\n]\n')
-    run_case(C, "every-pattern", "Each pattern's directions, rounded to the 40 rotations, and positions.",
+    run_case(C, "every-pattern", "Each pattern's projectile count, every one leaving the nose along the facing "
+             "(since 0.16.0); untargeted angles, spirals and sweeps first turn the NPC; mines keep their positions.",
              "emits-and-telegraphs", {
         "files": {"server/npcs/p.npc.toml": npc("p", pats)}, "regions": YARD, "seed": 2,
         "players": [pl(1, 1500, 1200), pl(2, 1000, 1900)], "spawns": [{"npc": "p", "at": [1500, 1500]}], "ticks": 60},
@@ -1840,6 +1869,168 @@ def build_run():
     build_host()
 
 
+
+# ---------------------------------------------------------------- flight, firing and reactions (since 0.16.0)
+
+def nose(x, y, rot, radius=14):
+    """Where a shot leaves an NPC at (x, y) pixels facing rot."""
+    return (x * 1000 + radius * ROT[rot][0]) // 1000, (y * 1000 + radius * ROT[rot][1]) // 1000
+
+
+def samples(o, npc_i=0):
+    return [e for e in o["events"] if e["ev"] == "pos" and e["npc"] == npc_i]
+
+
+def at_tick(o, t, npc_i=0):
+    return next(e for e in samples(o, npc_i) if e["tick"] == t)
+
+
+def hold_at(at, extra=""):
+    return f'[behaviour]\ninitial = "h"\nstates = [ {{ id = "h", kind = "hold", at = {at}{extra} }} ]\n'
+
+
+def gunner(step, state='{ id = "f", kind = "idle" }'):
+    return (f'[behaviour]\ninitial = "f"\naggro_radius = 2000\nstates = [ {state} ]\n'
+            f'[[skill]]\nid = "shot"\ncooldown_ms = 60000\nunfair_ok = true\nsteps = [ {step} ]\n')
+
+
+def build_flight():
+    F = "run-flight"
+    run_case(F, "ship-turns-accelerates-brakes", "Ship flight by default, with the model's settings (RotationSpeed "
+             "400, thrust 16, speed 2000): facing down, it turns 90 degrees at 3.6 degrees a tick before thrusting, "
+             "gains at most 16 milli-pixels a tick each tick up to 2000, then brakes into the point without an "
+             "instant stop.", "flight", {
+        "files": {"server/npcs/s.npc.toml": npc("s", hold_at("[5400, 5000]"), flight=None)},
+        "spawns": [{"npc": "s", "at": [5000, 5000]}], "ticks": 420, "sample_every": 20},
+        lambda o: (at_tick(o, 20)["rot"], at_tick(o, 20)["vx"]) == (12, 0)
+        and max(e["vx"] for e in samples(o)) == 2000
+        and all(abs(b["vx"] - a["vx"]) <= 16 * 20 for a, b in zip(samples(o), samples(o)[1:]))
+        and all(a["x"] <= b["x"] for a, b in zip(samples(o), samples(o)[1:]))
+        and any(0 < e["vx"] < 400 for e in samples(o)) and o["npcs"][0]["x"] == 5400 and samples(o)[-1]["vx"] == 0)
+    run_case(F, "ship-settings-and-caps", "Each ship's row of ship_settings sets its flight, capped by the NPC's own "
+             "stats: ship 3 turns at RotationSpeed 100 (0.9 degrees a tick), accelerates at the lower thrust (40) and "
+             "tops out at the lowest speed (MaximumSpeed 800); ship 5, with no row, turns at stats.turn 90 degrees "
+             "a second, also 0.9 degrees a tick.", "flight", {
+        "files": {"server/npcs/a.npc.toml": npc("a", hold_at("[6000, 5000]"), flight=None),
+                  "server/npcs/b.npc.toml": npc("b", "turn = 90\n" + hold_at("[6000, 6000]"), ship=5, flight=None)},
+        "ship_settings": {"3": {"RotationSpeed": 100, "InitialThrust": 40, "MaximumThrust": 50,
+                                "InitialSpeed": 5000, "MaximumSpeed": 800},
+                          "4": {"RotationSpeed": 4000}},
+        "spawns": [{"npc": "a", "at": [5000, 5000]}, {"npc": "b", "at": [5000, 6000]}], "ticks": 300,
+        "sample_every": 10},
+        lambda o: at_tick(o, 50)["rot"] == at_tick(o, 50, 1)["rot"] == 15 and at_tick(o, 50)["vx"] == 0
+        and max(e["vx"] for e in samples(o)) == 800
+        and all(abs(b["vx"] - a["vx"]) <= 400 for a, b in zip(samples(o), samples(o)[1:])))
+    run_case(F, "drone-flight", "flight = \"drone\" keeps the instant movement: full speed at once, facing the way "
+             "it goes, and a dead stop at the point, with no stored velocity.", "flight", {
+        "files": {"server/npcs/s.npc.toml": npc("s", hold_at("[5400, 5000]"))},
+        "spawns": [{"npc": "s", "at": [5000, 5000]}], "ticks": 250, "sample_every": 50},
+        lambda o: [(e["x"], e["rot"], e["vx"]) for e in samples(o)] == [
+            (5002, 10, 0), (5102, 10, 0), (5202, 10, 0), (5302, 10, 0), (5400, 10, 0), (5400, 10, 0)])
+    run_case(F, "drone-state", "A state's flight overrides the NPC's: a ship NPC in a drone state moves "
+             "instantly.", "flight", {
+        "files": {"server/npcs/s.npc.toml": npc("s", hold_at("[5400, 5000]", ', flight = "drone"'), flight=None)},
+        "spawns": [{"npc": "s", "at": [5000, 5000]}], "ticks": 0, "sample_every": 1},
+        lambda o: (samples(o)[0]["x"], samples(o)[0]["vx"]) == (5002, 0))
+    run_case(F, "nose-waits-for-aim", "An aimed volley at a pilot to its side waits while the ship turns, then "
+             "leaves the nose along the facing once that is within aim_arc_deg (10) of the pilot.",
+             "emits-and-telegraphs", {
+        "files": {"server/npcs/g.npc.toml": npc("g", gunner('{ do = "emit", pattern = "aimed", target = "top_threat" }'),
+                                                flight=None)},
+        "players": [pl(1, 6000, 5000)], "spawns": [{"npc": "g", "at": [5000, 5000]}], "ticks": 60},
+        lambda o: len(evs(o, "emit")) == 1 and evs(o, "emit")[0]["tick"] > 20 and evs(o, "emit")[0]["rot"] == [11]
+        and (evs(o, "emit")[0]["x"], evs(o, "emit")[0]["y"]) == nose(5000, 5000, 11))
+    run_case(F, "nose-wide-arc", "With aim_arc_deg 180 the volley fires at once, still from the nose along the "
+             "facing (down), not toward the pilot to its side; a spread's shots all share the nose line.",
+             "emits-and-telegraphs", {
+        "files": {"server/npcs/g.npc.toml": npc("g", gunner('{ do = "emit", pattern = "spread", count = 3, '
+                                                            'arc_deg = 90, target = "top_threat", aim_arc_deg = 180 }'),
+                                                flight=None)},
+        "players": [pl(1, 6000, 5000)], "spawns": [{"npc": "g", "at": [5000, 5000]}], "ticks": 5},
+        lambda o: [(e["tick"], e["x"], e["y"], e["rot"]) for e in evs(o, "emit")] == [(0, 5000, 5014, [20, 20, 20])])
+    run_case(F, "nose-zero-arc", "With aim_arc_deg 0 it fires only when its rotation is exactly the pilot's.",
+             "emits-and-telegraphs", {
+        "files": {"server/npcs/g.npc.toml": npc("g", gunner('{ do = "emit", pattern = "aimed", target = "top_threat", '
+                                                            'aim_arc_deg = 0 }'), flight=None)},
+        "players": [pl(1, 6000, 5000)], "spawns": [{"npc": "g", "at": [5000, 5000]}], "ticks": 60},
+        lambda o: [e["rot"] for e in evs(o, "emit")] == [[10]])
+    run_case(F, "aim-lead", "aim = \"lead\" turns toward where the pilot will be in 10 ticks at its last tick's "
+             "speed: a pilot flying up is led, so the shot leaves pointing above it, marked lead.",
+             "emits-and-telegraphs", {
+        "files": {"server/npcs/g.npc.toml": npc("g", gunner('{ do = "emit", pattern = "aimed", target = "top_threat", '
+                                                            'aim = "lead", aim_arc_deg = 0 }'), flight=None)},
+        "players": [pl(1, 5300, 5000, track=[{"tick": 0, "x": 5300, "y": 5000}, {"tick": 100, "x": 5300, "y": 4000}])],
+        "spawns": [{"npc": "g", "at": [5000, 5000]}], "ticks": 60},
+        lambda o: len(evs(o, "emit")) == 1 and evs(o, "emit")[0].get("lead") is True and evs(o, "emit")[0]["rot"][0] < 9)
+    run_case(F, "angle-turns-then-fires", "An untargeted volley with angle_deg 90 asks to turn 90 degrees clockwise "
+             "from the facing it had when due, and fires along the nose within the arc.", "emits-and-telegraphs", {
+        "files": {"server/npcs/g.npc.toml": npc("g", gunner('{ do = "emit", pattern = "aimed", angle_deg = 90 }'),
+                                                flight=None)},
+        "players": [pl(1, 5000, 5500)], "spawns": [{"npc": "g", "at": [5000, 5000]}], "ticks": 60},
+        lambda o: [e["rot"] for e in evs(o, "emit")] == [[29]] and evs(o, "emit")[0]["tick"] > 0)
+    still = '[behaviour]\ninitial = "s"\naggro_radius = 0\nstates = [ { id = "s", kind = "idle", hit = "turn" } ]\n'
+    run_case(F, "hit-turns-to-attacker", "A hit raises hit; with hit = \"turn\" the NPC turns toward where the "
+             "attacker was for one second, then keeps that heading.", "transitions", {
+        "files": {"server/npcs/s.npc.toml": npc("s", still, flight=None)},
+        "players": [pl(1, 5000, 4000)], "spawns": [{"npc": "s", "at": [5000, 5000]}],
+        "script": [{"tick": 10, "do": "hit", "pid": 1, "npc": 0, "damage": 10}], "ticks": 140, "sample_every": 10},
+        lambda o: at_tick(o, 10)["rot"] == 20 and at_tick(o, 30)["rot"] not in (0, 20) and at_tick(o, 140)["rot"] == 0)
+    walk = ('[behaviour]\ninitial = "w"\nstates = [ { id = "w", kind = "patrol", path = [[5000, 5000], [6000, 5000]], '
+            'speed = 100EXTRA } ]\n')
+    run_case(F, "hit-patrol-evades", "A patrol's default reaction is evade: hit from above, it flies away from the "
+             "attacker (down) for one second, then resumes its path.", "transitions", {
+        "files": {"server/npcs/s.npc.toml": npc("s", walk.replace("EXTRA", ""))},
+        "players": [pl(1, 5100, 4500)], "spawns": [{"npc": "s", "at": [5000, 5000]}],
+        "script": [{"tick": 100, "do": "hit", "pid": 1, "npc": 0, "damage": 10}], "ticks": 300, "sample_every": 50},
+        lambda o: at_tick(o, 50)["y"] == 5000 and at_tick(o, 150)["y"] > 5040
+        and at_tick(o, 300)["x"] > at_tick(o, 200)["x"])
+    run_case(F, "hit-jink", "evade = \"jink\" adds 5 rotations for the first half second and takes 5 off for the "
+             "second, so the escape zigzags.", "transitions", {
+        "files": {"server/npcs/s.npc.toml": npc("s", walk.replace("EXTRA", ', evade = "jink"'))},
+        "players": [pl(1, 5100, 4500)], "spawns": [{"npc": "s", "at": [5000, 5000]}],
+        "script": [{"tick": 100, "do": "hit", "pid": 1, "npc": 0, "damage": 10}], "ticks": 200, "sample_every": 50},
+        lambda o: at_tick(o, 150)["x"] < at_tick(o, 100)["x"] and at_tick(o, 200)["x"] > at_tick(o, 150)["x"]
+        and at_tick(o, 100)["y"] < at_tick(o, 150)["y"] < at_tick(o, 200)["y"])
+    run_case(F, "hit-flinch", "hit = \"flinch\" stops it for one second (a ship brakes), pausing its path.",
+             "transitions", {
+        "files": {"server/npcs/s.npc.toml": npc("s", walk.replace("EXTRA", ', hit = "flinch"'), flight=None)},
+        "players": [pl(1, 5100, 4500)], "spawns": [{"npc": "s", "at": [5000, 5000]}],
+        "script": [{"tick": 150, "do": "hit", "pid": 1, "npc": 0, "damage": 10}], "ticks": 300, "sample_every": 25},
+        lambda o: 0 < at_tick(o, 175)["vx"] < at_tick(o, 150)["vx"] and at_tick(o, 225)["vx"] == 0
+        and at_tick(o, 300)["vx"] > 0)
+    turn_on = walk.replace("EXTRA", "").replace(
+        '} ]\n', '}, { id = "x", kind = "idle" } ]\non = [ { from = "w", when = "hit", to = "x" } ]\n')
+    run_case(F, "hit-transition-wins", "A transition on hit wins over the reaction: the NPC changes state and does "
+             "not evade.", "transitions", {
+        "files": {"server/npcs/s.npc.toml": npc("s", turn_on)},
+        "players": [pl(1, 5100, 4500)], "spawns": [{"npc": "s", "at": [5000, 5000]}],
+        "script": [{"tick": 100, "do": "hit", "pid": 1, "npc": 0, "damage": 10}], "ticks": 200, "sample_every": 50},
+        lambda o: [(e["to"], e["why"]) for e in evs(o, "state")] == [("x", "hit")] and at_tick(o, 200)["y"] == 5000)
+    run_case(F, "hit-needs-damage", "A hit that does no damage (armor 0 against bullets) is attacked but not hit.",
+             "transitions", {
+        "files": {"server/npcs/s.npc.toml": npc("s", "armor = { bullet = 0.0 }\n" + turn_on)},
+        "players": [pl(1, 5100, 4500)], "spawns": [{"npc": "s", "at": [5000, 5000]}],
+        "script": [{"tick": 100, "do": "hit", "pid": 1, "npc": 0, "damage": 10}], "ticks": 200, "sample_every": 50},
+        lambda o: not evs(o, "state") and [e["amount"] for e in evs(o, "hit")] == [0])
+    circler = ('[behaviour]\ninitial = "c"\naggro_radius = 1000\nstates = [ { id = "c", kind = "chase", '
+               'keep = [100, 400], strafe = "cw" } ]\n')
+    run_case(F, "chase-strafe", "strafe = \"cw\" circles the target clockwise inside the keep band, facing it, "
+             "instead of stopping.", "behaviour-kinds", {
+        "files": {"server/npcs/s.npc.toml": npc("s", circler, flight=None)},
+        "players": [pl(1, 5000, 5000)], "spawns": [{"npc": "s", "at": [5200, 5000]}], "ticks": 400, "sample_every": 50},
+        lambda o: len({(e["x"], e["y"]) for e in samples(o)}) == len(samples(o))
+        and all(100 ** 2 <= (e["x"] - 5000) ** 2 + (e["y"] - 5000) ** 2 <= 500 ** 2 for e in samples(o)))
+    base = {"files": {"server/npcs/s.npc.toml": npc("s", hold_at("[5400, 5000]"), flight=None)},
+            "spawns": [{"npc": "s", "at": [5000, 5000]}], "ticks": 10}
+    for cid, desc, value in (
+            ("ship-settings-not-object", "ship_settings given as a list is refused.", []),
+            ("ship-settings-bad-ship", "ship_settings keyed 9, not a ship, is refused.", {"9": {}}),
+            ("ship-settings-bad-key", "A ship row with a key that is not a flight setting is refused.",
+             {"1": {"Thrust": 10}}),
+            ("ship-settings-out-of-range", "A flight setting above 65535 is refused.", {"1": {"InitialSpeed": 65536}}),
+            ("ship-settings-float", "A flight setting written as 16.0 is refused.", {"1": {"InitialThrust": 16.0}})):
+        bad_run_case(F, cid, desc, "flight", base | {"ship_settings": value})
+
 def build_host():
     """run-host: what a server's host calls and script failures do, and the clamps on their numbers."""
     H = "run-host"
@@ -1916,15 +2107,16 @@ def build_host():
     gun = ('[behaviour]\ninitial = "f"\naggro_radius = 2000\nstates = [ { id = "f", kind = "idle" } ]\n'
            '[[skill]]\nid = "fan"\ncooldown_ms = 60000\nunfair_ok = true\n'
            'steps = [ { do = "emit", pattern = "script:petals", shots = 3, every_ms = 100 } ]\n')
-    run_case(H, "script-shot-clamped", "A script pattern's shot offset is clamped to ±4096 pixels and its rotation "
-             "wraps into 0–39; a failed call fires nothing, reports no emit, and logs script_error.",
+    run_case(H, "script-shot-clamped", "Since 0.16.0 a script pattern's shots all leave the nose along the facing, "
+             "whatever rotation and offset the function answers (one shot each); a failed call fires nothing, "
+             "reports no emit, and logs script_error.",
              "script-hooks-at-run-time", {
         "files": {"server/npcs/s.npc.toml": npc("s", gun, top='hooks = "scripts/warden.lua"')} | hooks,
         "players": [pl(1, 6000, 5000)], "spawns": [{"npc": "s", "at": [5000, 5000]}],
         "scripts": {"petals": [[{"rot": 45, "dx": 9000, "dy": -5000}, {"rot": -1}], {"error": "failed"},
                                [{"rot": 40, "dx": -4096}]]}, "ticks": 30},
-        lambda o: [(e["at"], e["rot"]) for e in evs(o, "emit")] == [([[9096, 904], [5000, 5000]], [5, 39]),
-                                                                     ([[904, 5000]], [0])]
+        lambda o: [(e["at"], e["rot"]) for e in evs(o, "emit")] == [([[5000, 5014], [5000, 5014]], [20, 20]),
+                                                                     ([[5000, 5014]], [20])]
         and [(e["name"], e["error"]) for e in evs(o, "script_error")] == [("petals", "failed")])
     picky = ('[behaviour]\ninitial = "go"\naggro_radius = 2000\nstates = [ { id = "go", kind = "script", '
              'fn = "drift" } ]\n'
@@ -1988,6 +2180,8 @@ DESCRIPTIONS = {
     "run-numbers": "run_npc: exact rounding, the seed's range and inclusive bounds, and input the run refuses.",
     "run-host": "run_npc: host calls (reset, heal), script failures, spawner refusals and the clamps on hits, "
                 "positions and script shots.",
+    "run-flight": "run_npc: ship and drone flight, ship settings, nose-only firing and the aim arc, lead aim, hit "
+                  "reactions and strafing (since 0.16.0).",
     "run-encounters": "run_npc: encounters (engage, wipe, reset, defeat, respawn, late join), spawners and the "
                       "example boss.",
 }
@@ -1997,6 +2191,7 @@ def render():
     FILES.clear()
     build()
     build_run()
+    build_flight()
     build_quests(case, quest_run_case, DOCK_FILES, bad_quest_run_case)
     out = {}
     for name, cases in FILES.items():

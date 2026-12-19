@@ -697,7 +697,7 @@ def parse_condition(text, context):
     return condition_problem(text, context)[0]
 
 
-EVENT_WORDS = ("aggro", "attacked", "no_target", "leash", "home_reached", "ally_attacked")
+EVENT_WORDS = ("aggro", "hit", "attacked", "no_target", "leash", "home_reached", "ally_attacked")
 
 
 def valid_event(text):
@@ -860,6 +860,8 @@ def emit_fields(pattern):
         F("target", c_enum(SELECTORS)),
         F("angle_deg", c_int(0, 359)),
         F("lead", c_bool, default=False),
+        F("aim", c_enum(["direct", "lead"])),
+        F("aim_arc_deg", c_int(0, 180), default=10),
     ]
     specific = {
         "aimed": [],
@@ -1066,7 +1068,7 @@ def state_fields(kind):
         "wander": [F("region", c_area, True), speed, F("pause_ms", c_int(0, 60000), default=0)],
         "guard": [F("at", c_point(), True), F("radius", c_int(0, 4096), default=100)],
         "chase": [F("target", c_enum(SELECTORS), default="top_threat"), F("keep", c_pair(0, 4096), default=[0, 300]),
-                  speed],
+                  speed, F("strafe", c_enum(["none", "cw", "ccw"]), default="none")],
         "flee": [F("from", c_enum(SELECTORS), default="top_threat"), F("to", c_point(("group",))), speed],
         "follow": [F("who", c_who, True), F("offset", c_offset, default=[0, 0]), speed],
         "escort": [F("who", c_who, True), F("path", c_path), F("mode", c_enum(["defend", "assault"]), default="defend"),
@@ -1090,7 +1092,10 @@ def state_rule(fl, v, out, f, kind):
         needs_hooks(fl, join(f, "fn"))
 
 
-c_state = keyed("kind", [F("id", c_id, True), F("kind", c_enum(STATE_KINDS), True)], state_fields, state_rule)
+c_state = keyed("kind", [F("id", c_id, True), F("kind", c_enum(STATE_KINDS), True),
+                         F("flight", c_enum(["ship", "drone"])),
+                         F("hit", c_enum(["turn", "evade", "flinch", "none"])),
+                         F("evade", c_enum(["away", "jink"]), default="away")], state_fields, state_rule)
 
 
 def c_state_entry(fl, v, f):
@@ -1390,6 +1395,7 @@ def npc_top(fl: File, stem):
         F("title", c_text(0, 32), default=""),
         F("level", c_int(1, 99), default=1),
         F("attitude", c_enum(["hostile", "neutral", "friendly"]), default="hostile"),
+        F("flight", c_enum(["ship", "drone"]), default="ship"),
         F("faction", lambda fl, v, f: v if v == "" else c_id(fl, v, f), default=""),
         F("prominence", c_int(0, 4, ref=False), default=0),
         F("marker", c_enum(["none", "offer", "turn_in", "shop"]), default="none"),
