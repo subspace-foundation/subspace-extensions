@@ -1896,7 +1896,7 @@ def gunner(step, state='{ id = "f", kind = "idle" }'):
 
 def build_flight():
     F = "run-flight"
-    run_case(F, "ship-turns-accelerates-brakes", "Ship flight by default, with the model's settings (RotationSpeed "
+    run_case(F, "ship-turns-accelerates-brakes", "Ship flight by default, with the model's settings (rotation "
              "400, thrust 16, speed 2000): facing down, it turns 90 degrees at 3.6 degrees a tick before thrusting, "
              "gains at most 16 milli-pixels a tick each tick up to 2000, then brakes into the point without an "
              "instant stop.", "flight", {
@@ -1908,14 +1908,14 @@ def build_flight():
         and all(a["x"] <= b["x"] for a, b in zip(samples(o), samples(o)[1:]))
         and any(0 < e["vx"] < 400 for e in samples(o)) and o["npcs"][0]["x"] == 5400 and samples(o)[-1]["vx"] == 0)
     run_case(F, "ship-settings-and-caps", "Each ship's row of ship_settings sets its flight, capped by the NPC's own "
-             "stats: ship 3 turns at RotationSpeed 100 (0.9 degrees a tick), accelerates at the lower thrust (40) and "
+             "stats: ship 3 turns at its lower rotation, 100 (0.9 degrees a tick), accelerates at the lower thrust (40) and "
              "tops out at the lowest speed (MaximumSpeed 800); ship 5, with no row, turns at stats.turn 90 degrees "
              "a second, also 0.9 degrees a tick.", "flight", {
         "files": {"server/npcs/a.npc.toml": npc("a", hold_at("[6000, 5000]"), flight=None),
                   "server/npcs/b.npc.toml": npc("b", "turn = 90\n" + hold_at("[6000, 6000]"), ship=5, flight=None)},
-        "ship_settings": {"3": {"RotationSpeed": 100, "InitialThrust": 40, "MaximumThrust": 50,
+        "ship_settings": {"3": {"InitialRotation": 100, "MaximumRotation": 300, "InitialThrust": 40, "MaximumThrust": 50,
                                 "InitialSpeed": 5000, "MaximumSpeed": 800},
-                          "4": {"RotationSpeed": 4000}},
+                          "4": {"InitialRotation": 4000}},
         "spawns": [{"npc": "a", "at": [5000, 5000]}, {"npc": "b", "at": [5000, 6000]}], "ticks": 300,
         "sample_every": 10},
         lambda o: at_tick(o, 50)["rot"] == at_tick(o, 50, 1)["rot"] == 15 and at_tick(o, 50)["vx"] == 0

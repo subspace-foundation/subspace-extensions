@@ -1320,8 +1320,8 @@ both again; a warp sets the velocity to (0, 0); changing state keeps both.
 **Ship settings.** On spawning, a ship NPC reads its `stats.ship`'s row of
 the arena's ship settings and sets, per tick:
 
-- turn `R = min(9 × RotationSpeed, 10 × stats.turn)` millidegrees
-  (`RotationSpeed` is thousandths of a 9-degree rotation a tick);
+- turn `R = min(9 × min(InitialRotation, MaximumRotation), 10 × stats.turn)`
+  millidegrees (the rotations are thousandths of a 9-degree rotation a tick);
 - thrust `A = min(InitialThrust, MaximumThrust)` milli-pixels a tick, each
   tick;
 - top speed `S = min(InitialSpeed, MaximumSpeed, 10 × stats.speed)`
@@ -2112,9 +2112,9 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
   "reserved_ships"?, "npc_emit_budget"?, "banner_packs"?, "players",
   "spawns", "script", "ticks", "sample_every"?, "ship_settings"? }`.
   - `ship_settings` (since 0.16.0): object keyed by ship number as text
-    (`"1"` through `"8"`), each an object of the five [Flight](#flight)
+    (`"1"` through `"8"`), each an object of the six [Flight](#flight)
     settings, whole numbers 0–65535: the arena's ship settings. A ship or
-    setting not given is, in the model, `RotationSpeed` 400, both thrusts
+    setting not given is, in the model, both rotations 400, both thrusts
     16 and both speeds 2000. Another key or form is `bad_input`.
   - `pack_id` (since 0.3.0): the pack's id (a
     [pack id](pack-format.md#manifest-fields)), for its factions; default

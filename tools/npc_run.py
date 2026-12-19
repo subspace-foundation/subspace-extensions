@@ -25,8 +25,8 @@ DIFFICULTY = {"story": (600000, 800000), "normal": (1000000, 1000000), "hard": (
               "heroic": (2000000, 1300000)}
 BARK_RANGE = 1024
 # since 0.16.0: a ship's flight settings, and the values the model uses for one not given
-SHIP_KEYS = ("RotationSpeed", "InitialThrust", "MaximumThrust", "InitialSpeed", "MaximumSpeed")
-SHIP_DEFAULTS = {"RotationSpeed": 400, "InitialThrust": 16, "MaximumThrust": 16, "InitialSpeed": 2000,
+SHIP_KEYS = ("InitialRotation", "MaximumRotation", "InitialThrust", "MaximumThrust", "InitialSpeed", "MaximumSpeed")
+SHIP_DEFAULTS = {"InitialRotation": 400, "MaximumRotation": 400, "InitialThrust": 16, "MaximumThrust": 16, "InitialSpeed": 2000,
                  "MaximumSpeed": 2000}
 REACTION_TICKS = 100  # how many updates a hit reaction lasts (one second)
 NEAR_THREAT_RANGE = 1024
@@ -318,7 +318,7 @@ def check_run_input(inp, quest=False):
                 bad("ship_settings is keyed 1 to 8, each an object")
             for m, v in row.items():
                 if m not in SHIP_KEYS or not whole(v) or not 0 <= v <= 65535:
-                    bad("a ship's settings are the five flight settings, whole numbers 0-65535")
+                    bad("a ship's settings are the six flight settings, whole numbers 0-65535")
 
 
 class Places:
@@ -748,7 +748,7 @@ class World:
         n.heading = 180000
         n.vx = n.vy = 0
         row = dict(SHIP_DEFAULTS, **self.ship_settings.get(str(d["stats"]["ship"]), {}))
-        n.turn_cap = min(9 * row["RotationSpeed"], 10 * d["stats"]["turn"])
+        n.turn_cap = min(9 * min(row["InitialRotation"], row["MaximumRotation"]), 10 * d["stats"]["turn"])
         n.accel = min(row["InitialThrust"], row["MaximumThrust"])
         n.top = min(row["InitialSpeed"], row["MaximumSpeed"], 10 * d["stats"]["speed"])
         n.react = None
