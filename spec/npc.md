@@ -1382,7 +1382,9 @@ not wait at, unless it is an end of a path that does not `loop`; an
 [Time and numbers](#time-and-numbers): to a point, arriving when it is
 within the tick's distance; along a direction, by `dx × budget ÷ d` and
 `dy × budget ÷ d` toward zero, clamped to the map. It takes the goal
-heading at once, uncapped.
+heading at once, uncapped, except that on the tick it arrives at a point it
+does not turn toward that point: as before 0.16.0, a drone faces its move
+only while it is still moving.
 
 ### Behaviour kinds
 
@@ -2386,8 +2388,9 @@ server's Lua sandbox, under its budgets.
   their ship's rotation speed, accelerate and brake with its thrust, and
   keep momentum, from the arena's ship settings (`run_npc` takes them as
   `ship_settings`), capped by `stats.turn` and `stats.speed`. `flight =
-  "drone"`, on the NPC or a state, keeps the instant movement. Every
-  projectile leaves the nose along the facing; a volley waits until the
+  "drone"`, on the NPC or a state, keeps the instant movement, facing its
+  move only while still moving as before, but a drone also fires from the
+  nose and waits for the aim arc like a ship. Every projectile leaves the nose along the facing; a volley waits until the
   facing is within the new `aim_arc_deg` (default 10) of its aim, and an
   untargeted angle, spiral or sweep turns the NPC instead of the shots. A
   volley aims at the first player its selector gives; `aim = "lead"` leads

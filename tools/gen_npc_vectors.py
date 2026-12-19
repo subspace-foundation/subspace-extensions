@@ -1984,7 +1984,37 @@ def build_flight():
         "script": [{"tick": 100, "do": "hit", "pid": 1, "npc": 0, "damage": 10}], "ticks": 300, "sample_every": 50},
         lambda o: at_tick(o, 50)["y"] == 5000 and at_tick(o, 150)["y"] > 5040
         and at_tick(o, 300)["x"] > at_tick(o, 200)["x"])
-    run_case(F, "hit-jink", "evade = \"jink\" adds 5 rotations for the first half second and takes 5 off for the "
+    # The defaults: chase and guard turn, wander evades. Each turn case pairs the default with a hit = "none"
+    # twin; the attacker hits from above and then slips away to the left, so the twin (now facing its new target,
+    # the attacker) looks left while the default keeps turning toward where the hit came from for one second.
+    mover = pl(2, 5000, 4000, track=[{"tick": 0, "x": 5000, "y": 4000}, {"tick": 100, "x": 5000, "y": 4000},
+                                     {"tick": 120, "x": 4000, "y": 5000}])
+    for kind, body in (("chase", 'kind = "chase", keep = [100, 400]'),
+                       ("guard", 'kind = "guard", at = [5000, 5000], radius = 100')):
+        st = '[behaviour]\ninitial = "s"\naggro_radius = 1000\nstates = [ { id = "s", ' + body + "HIT } ]\n"
+        run_case(F, f"hit-default-{kind}-turns", f"A {kind} state's default reaction is turn: hit from above by a "
+                 "pilot who then moves left, it keeps facing up, where the hit came from, for one second, while a "
+                 "twin with hit = \"none\" faces the pilot; then it too faces the pilot.", "transitions", {
+            "files": {"server/npcs/a.npc.toml": npc("a", st.replace("HIT", ""), flight=None),
+                      "server/npcs/b.npc.toml": npc("b", st.replace("HIT", ', hit = "none"'), flight=None)},
+            "players": [pl(1, 5300, 5000), mover],
+            "spawns": [{"npc": "a", "at": [5000, 5000]}, {"npc": "b", "at": [5000, 5000]}],
+            "script": [{"tick": 100, "do": "hit", "pid": 2, "npc": 0, "damage": 10},
+                       {"tick": 100, "do": "hit", "pid": 2, "npc": 1, "damage": 10}],
+            "ticks": 260, "sample_every": 20},
+            lambda o: all(at_tick(o, t)["rot"] == 0 for t in (140, 160, 180, 200))
+            and all(at_tick(o, t, 1)["rot"] == 30 for t in (160, 180, 200)) and at_tick(o, 260)["rot"] == 30)
+    run_case(F, "hit-default-wander-evades", "A wander state's default reaction is evade: flying up toward its "
+             "point when hit from above, it turns and flies down, away from the attacker, for one second.",
+             "transitions", {
+        "files": {"server/npcs/a.npc.toml": npc("a", '[behaviour]\ninitial = "w"\nstates = [ { id = "w", '
+                                                     'kind = "wander", region = "yard", speed = 200, '
+                                                     'pause_ms = 5000 } ]\n', flight=None)},
+        "regions": YARD, "seed": 3, "players": [pl(2, 1500, 900)], "spawns": [{"npc": "a", "at": [1500, 1500]}],
+        "script": [{"tick": 100, "do": "hit", "pid": 2, "npc": 0, "damage": 10}], "ticks": 240, "sample_every": 20},
+        lambda o: at_tick(o, 100)["y"] < at_tick(o, 80)["y"] and at_tick(o, 180)["rot"] == 20
+        and at_tick(o, 240)["y"] > at_tick(o, 160)["y"])
+    run_case(F, "hit-jink","evade = \"jink\" adds 5 rotations for the first half second and takes 5 off for the "
              "second, so the escape zigzags.", "transitions", {
         "files": {"server/npcs/s.npc.toml": npc("s", walk.replace("EXTRA", ', evade = "jink"'))},
         "players": [pl(1, 5100, 4500)], "spawns": [{"npc": "s", "at": [5000, 5000]}],

@@ -948,7 +948,8 @@ class World:
                 elif dist:
                     n.x = max(0, min(16383999, n.x + tdiv(vec[0] * budget, dist)))
                     n.y = max(0, min(16383999, n.y + tdiv(vec[1] * budget, dist)))
-            if goal is not None:
+            # as before 0.16.0, a drone faces its move only while still moving, not on the arrival tick
+            if goal is not None and not (arrived and by_travel):
                 n.heading = goal % 360000
             n.facing = rot_of_mdeg(n.heading)
             self.after_turn(n)
