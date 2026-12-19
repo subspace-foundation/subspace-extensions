@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.15.0
+version: 0.16.0
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: [bad_input]
@@ -209,6 +209,7 @@ of:
 | Event | Fires when |
 |---|---|
 | `aggro` | the NPC takes a target |
+| `hit` | a player deals positive damage to the body or a part |
 | `attacked` | a player damages it |
 | `no_target` | it has no target left |
 | `leash` | it goes past its leash |
@@ -266,6 +267,7 @@ tables: the identity keys, then `[stats]`, `[scale]`, `[behaviour]`,
 | `title` | text, 0–32 | `""` | Shown under the name where the HUD shows one. |
 | `level` | whole number, 1–99 | `1` | |
 | `attitude` | `hostile`, `neutral` or `friendly` | `hostile` | |
+| `flight` | `ship` or `drone` | `ship` | [Flight](#flight) |
 | `faction` | `""` or an id | `""` | |
 | `prominence` | whole number, 0–4, not a setting reference | `0` | How much HUD it gets: 0 none, 1 a tag, 2 an overhead bar, 3 a top bar, 4 a boss presentation. |
 | `marker` | `none`, `offer`, `turn_in` or `shop` | `none` | |
@@ -336,8 +338,10 @@ on = [
 
 ### Behaviours
 
-Each state has `id` and `kind`, checked in that order, then the keys of its
-kind. A `speed` left out is the NPC's `stats.speed`. Every `speed` is a
+Each state has `id` and `kind`, checked in that order, then optional
+`flight` (overrides the NPC for this state), `hit` (`turn`, `evade`, `flinch`
+or `none`, defaults below), `evade` (`away` or `jink`, default `away`),
+then the keys of its kind. A `speed` left out is the NPC's `stats.speed`. Every `speed` is a
 whole number from 0 to 5000.
 
 | Kind | Keys |
@@ -346,7 +350,7 @@ whole number from 0 to 5000.
 | `patrol` | `path` (a path, required), `speed`, `loop` (`loop`, `pingpong`, `once`; default `loop`), `wait_ms` (0–60000, default 0) |
 | `wander` | `region` (an area, required), `speed`, `pause_ms` (0–60000, default 0) |
 | `guard` | `at` (a point, required), `radius` (0–4096, default 100) |
-| `chase` | `target` (a selector, default `top_threat`), `keep` (a pair, 0–4096, default `[0, 300]`), `speed` |
+| `chase` | `strafe` (`none`, `cw` or `ccw`, default `none`), `target` (a selector, default `top_threat`), `keep` (a pair, 0–4096, default `[0, 300]`), `speed` |
 | `flee` | `from` (a selector, default `top_threat`), `to` (a point, or `group`), `speed` |
 | `follow` | `who` (required), `offset` (default `[0, 0]`), `speed` |
 | `escort` | `who` (required), `path` (a path), `mode` (`defend` or `assault`, default `defend`), `defend_radius` (0–4096, default 300), `speed` |
@@ -372,7 +376,7 @@ whole number from 0 to 5000.
 | `mult` | number, 0–10 (damage multiplier) | `1` |
 | `active` | true or false | `true` |
 | `hp` | whole number, 1–10000000 | none: shares the body's |
-| `emitter` | true or false: it fires from its own position as its own ship | `false` |
+| `emitter` | true or false: it fires as its own ship | `false` |
 | `ship` | whole number, 1–8 | `stats.ship` |
 | `on_destroy` | 0–16 steps | `[]` |
 
@@ -427,7 +431,7 @@ A telegraph shows where an attack will land:
 | `shape` | `line`, `cone`, `circle`, `ring` or `lane` | required |
 | `target` | a selector; not with `at` (`conflict`) | the NPC itself |
 | `at` | a point | |
-| `angle_deg` | whole number, 0–359: a fixed direction | toward the target |
+| `angle_deg` | whole number, 0–359 clockwise from facing | toward the target |
 | `size` | whole number, 1–4096 (length or radius) | required |
 | `size2` | as below | as below |
 | `ms` | whole number, 1–10000 (wind-up) | required |
@@ -457,7 +461,9 @@ An emit fires projectiles. Every pattern takes:
 | `every_ms` | whole number, 10–60000: between volleys | `100` |
 | `target` | a selector; not with `angle_deg` (`conflict`) | |
 | `angle_deg` | whole number, 0–359 | |
-| `lead` | true or false: aim where the target will be | `false` |
+| `lead` | true or false | `false` |
+| `aim` | `direct` or `lead` | `lead` if the flag is true, else `direct` |
+| `aim_arc_deg` | whole number, 0–180 | `10` |
 
 and the keys of its pattern. **Projectiles** is how many one volley fires,
 for the [budget](#warnings):
@@ -1147,7 +1153,7 @@ Since 0.2.0. This section is what a server's NPC engine does with a checked
 pack. `run_npc` models it: the same pack, the same scripted arena and the
 same seed give the same event log in every implementation. The model leaves
 out what other pages own: walls and projectile flight (the simulation),
-weapon speeds and lead aiming, and the wire messages. It reports what the
+weapon speeds, and the wire messages. It reports what the
 engine decides.
 
 ### Zone limits
@@ -1219,7 +1225,7 @@ by dividing by 10, rounded down. Everything else is whole numbers:
   rotation `floor((a + 4500) ÷ 9000) mod 40`. Patterns work in
   millidegrees from a rotation (`k × 9000`) and round each direction at the
   end, so a spiral's unrounded angle carries forward.
-- **Moving** toward a point at `speed` pixels a second covers `speed × 10`
+- **Drone flight** (`flight = "drone"`). Moving toward a point at `speed` pixels a second covers `speed × 10`
   milli-pixels a tick. With `d = isqrt(dx² + dy²)` to the point: if `d` is at
   most that budget, the NPC arrives; otherwise it moves `dx × budget ÷ d`
   and `dy × budget ÷ d`, toward zero, and faces the rotation toward
@@ -1285,7 +1291,7 @@ Each tick, in order:
    11. movement.
 
 Events an NPC raises while moving (`home_reached`), and those a hit raises
-(`attacked`, `ally_attacked`), are seen in step 3.8 of its next update.
+(`hit`, `attacked`, `ally_attacked`), are seen in step 3.8 of its next update.
 Signals raised during a tick are delivered on the next tick.
 
 ### Spawning
@@ -1299,6 +1305,57 @@ name, or `x,y` in pixels).
 Its full health is `stats.hp` (or the arena's value of its setting) ×
 `Difficulty`'s health factor × `HpScale`, and with scaling on and `n`
 players, × (1 + `hp_per_player` × (n − 1)), at least 1.
+
+### Flight
+
+Since 0.16.0. Keep a clockwise heading in millidegrees, initially 180000,
+and velocity in milli-pixels per tick, initially (0, 0). Reset both on
+respawn. State changes preserve both. Warp and host reset clear velocity.
+Reset clears pending turns, reactions and shots.
+Facing is the heading rounded to a rotation as in [Time and numbers](#time-and-numbers).
+
+For `ship`, read the arena row for `stats.ship` on spawn. Use initial
+equipment, limited by the maxima. In one tick the limits are:
+
+- turn `R = min(9 × RotationSpeed, 10 × stats.turn)` millidegrees
+  (RotationSpeed in thousandths of a rotation **step** of 9 degrees per tick),
+- acceleration and braking `A = min(InitialThrust, MaximumThrust)`
+  milli-pixels per tick squared,
+- speed `S = min(InitialSpeed, MaximumSpeed, 10 × stats.speed)`
+  milli-pixels per tick (arena speed in pixels per 10 seconds).
+
+In step 3.11 use the behaviour's requested displacement direction and
+speed. A wait or no move requests zero velocity. Do the following once:
+
+1. Turn toward the first available heading: hit turn, waiting aim,
+   `tell = "face"`, explicit behaviour facing, direction of travel.
+   Use the rotation toward the requested vector times 9000. Spin requests
+   an advance of `10 × spin_dps` millidegrees. Without a request keep the
+   heading. Take the shorter way (clockwise on a tie), at most R, without
+   passing the goal, and wrap modulo 360000.
+2. For a point destination use the vector to it, otherwise the requested
+   travel vector. When steering by travel alone, request zero velocity
+   until the new facing equals the rotation toward travel. With a separate
+   facing request (such as tracking a target), allow lateral and reverse
+   thrust. Let `limit(v,b)` leave v unchanged if its squared length
+   is at most b², else multiply each component by b and divide toward zero
+   by the **ceiling** square root of the squared length (add one to
+   `isqrt` unless exact). The desired velocity is this vector limited to
+   `min(S, 10 × requested speed)`. For unbounded travel use the ROT
+   vector toward travel times 50000. To thrust, reverse or brake, add
+   `limit(desired − velocity, A)` to velocity, then limit the result to S.
+   Braking uses the same acceleration even at a stop
+   request. A zero turn or thrust setting grants no turn or thrust.
+3. Add velocity to position. Clamp each component to 0–16383999 and zero
+   its velocity if clamped. Arrival means reaching the point exactly
+   (including starting there) or passing it on this tick's line segment.
+   Keep momentum on arrival. Do not snap to a point off the segment.
+
+For `drone`, clear stored velocity and use the instant movement above,
+including instant stops. Take the same heading priority with no turn cap,
+even on arrival. For strafe and evade move by the requested ROT vector
+times speed × 10 divided by 1000 per component toward zero, clamped to
+the map. Both modes fire before movement.
 
 ### Behaviour kinds
 
@@ -1314,6 +1371,9 @@ A `speed` left out is `stats.speed`. Each tick, in its current state:
   target.
 - `chase` takes its selector's player; farther than `keep`'s high value it
   closes in, nearer than the low value it backs away, and it faces them.
+  Inside the inclusive band it stops unless strafing. For `strafe` take
+  the rotation from the target toward the NPC, plus 10 for `cw` or minus
+  10 for `ccw` modulo 40, and travel along that ROT vector.
 - `flee` flies to `to` when it has one, or away from its selector's player.
 - `follow` flies to its `who`'s position plus `offset`.
 - `escort` flies its path to the end, then follows its `who`. `who` is an NPC
@@ -1340,7 +1400,19 @@ step replaces both until it is done.
 Each update collects the events that happened. Then the NPC takes the first
 entry of `on`, in order, whose `from` is its state or `*`, whose `when` is
 among them, and whose `to` is another state. Entering a state resets its
-timer and its movement.
+timer and its movement plan.
+
+A hit dealing positive damage raises `hit` alongside `attacked`, with no extra log
+entry. Use the last damaging attacker's position at impact in input order.
+If a transition wins, cancel any reaction and run the new state. Otherwise
+a hit starts or restarts the state's reaction this update, for 20 updates
+(numbered 0–19). The default is `turn` for chase and guard, `evade` for
+wander and patrol, `none` elsewhere. `turn` requests facing the attacker.
+`flinch` requests a stop. `evade` travels away at state speed, using the
+rotation away at impact (facing if coincident). For `jink` add 5 rotations
+on updates 0–9 and subtract 5 on 10–19, modulo 40. Flinch and evade
+replace movement and pause its progress, including waits, then resume
+the saved plan. State timers and skills continue.
 
 - `aggro`: it took a target, having none. `no_target`: it lost its last.
 - `attacked`: a hit damaged it. `ally_attacked`: social aggro pulled it in.
@@ -1440,26 +1512,47 @@ on the same tick run in time order, then list order.
 
 ### Emits and telegraphs
 
-An emit is reported once per volley, per target of its selector, and per
-emitter of its skill (from a hidden emitter's point, or the NPC's position
-for an emitting part). Its base direction is `angle_deg`, or the rotation
-toward the target, or the NPC's facing; in millidegrees:
+Report one emit per volley, selected target and emitter, in that order.
+Every projectile leaves the NPC's nose along its current facing k.
+The origin in milli-pixels is `position + stats.radius × ROT[k]`, clamped
+to 0–16383999 per component before reporting pixels. Even hidden emitters and emitting
+parts use that origin. No pack or script can override either rule.
 
-| Pattern | Directions |
-|---|---|
-| `aimed`, `bomb`, `thor` | the base |
-| `spread` | `base − arc ÷ 2 + arc × i ÷ (count − 1)` for each i |
-| `ring` | `base + 360000 × i ÷ count` |
-| `spiral` | `start + volley × step + 360000 × arm ÷ arms` |
-| `sweep` | `from + volley × step`, toward `to` |
-| `rain` | `angle_deg`, default 180; positions: `columns` points spaced evenly along the top of its area's bounding box, `x0 + (x1 − x0) × (2i + 1) ÷ (2 × columns)`, less `gaps` distinct columns: draws below `columns` from `gaps:<i>`, a draw already taken being drawn again, until there are `gaps` of them |
-| `mines` | none; positions: `around` at `ROT[40i ÷ count] × spacing` from the NPC (its position for one mine), `trail` behind it every `spacing` pixels, `at` on the target |
-| `script:` | as its function answers, below |
-| `repel` | none |
+A non-self target requests aim for projectile patterns (including scripts).
+Mines and repel run immediately. At step 3.10 compare k with the rotation
+toward the target's current position from the NPC centre. For `aim = "lead"`
+first add 10 times the target's displacement since the previous tick
+(zero without a previous position), in pixels, clamping the predicted
+point to the map. Use reported pixels for an NPC target. Report
+`lead: true` for lead aim. For difference d in rotations (absolute value),
+fire only if `9 × min(d, 40 − d) ≤ aim_arc_deg`. Inside the arc fire along
+k even when the target is off centre. Outside it, save that target and
+request a turn in 3.11. Retry before new emits each tick in original order,
+recomputing aim. The first waiting shot supplies the turn. Drop a wait
+when the target leaves or dies or the skill is cancelled. Keep the run
+open until waits finish. Other steps stay on schedule. Charge the budget
+only on firing.
+
+Without a target, `angle_deg` requests a turn clockwise from facing when
+the volley comes due. Freeze that goal and apply the same arc test.
+Treat `self` as untargeted. Pattern angles are steering requests
+for untargeted volleys, never launch directions. Add `start_deg + volley ×
+step_deg` for spiral or `from_deg` stepped toward `to_deg` by `volley ×
+step_deg` for sweep to the offset (default zero), then round once.
+Apply the same arc test to that goal. With no offset fire immediately.
+For all patterns keep the projectile counts above. Spread, ring and
+multiple arms share the centre line regardless of width. Report one k
+per projectile. Rain still draws `gaps` distinct column indices by
+drawing below `columns` from `gaps:<i>` and retrying duplicates.
+For rain and script shots repeat the nose point in `at`.
+Mines are placements without a direction: `around` at
+`ROT[40i ÷ count] × spacing` from the NPC (its position for one mine),
+`trail` behind it every `spacing` pixels, `at` on the target.
+Repel has no direction.
 
 A telegraph is reported for each of up to `count` selected targets, at its
 `at`, or at the target for a circle, or at the NPC; its rotation is
-`angle_deg`, or toward the target, or the facing, with `arms` copies turned
+`angle_deg` clockwise from facing, or toward the target, or the facing, with `arms` copies turned
 by `40 ÷ arms` rotations. `tell = "face"` turns the NPC to it. The point it
 aims at is what a later `to = "telegraph"` means.
 
@@ -1512,7 +1605,8 @@ them exactly what it would do with the function's results.
   the emit's origin offset by `dx` and `dy` pixels (default 0). Since
   0.6.0, a rotation outside 0–39 wraps (it is taken modulo 40, so −1 is
   39), and an offset beyond ±4096 pixels is clamped to it. The emit
-  reports `call`, `rot` and `at` in the shots' order, and the budget
+  reports `call`, `rot` and `at` in the shots' order, replacing each
+  direction and position with the facing and nose since 0.16.0, and the budget
   applies to it.
 - **Steps and dialogue options** `do = "script"` are reported as `script`
   and `action` events; what the function then does is the script API's.
@@ -1986,7 +2080,14 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
 - **`run_npc`** (since 0.2.0): input `{ "files", "settings"?, "values"?,
   "regions"?, "world"?, "scripts"?, "seed"?, "pack_id"?, "zone"?,
   "reserved_ships"?, "npc_emit_budget"?, "banner_packs"?, "players",
-  "spawns", "script", "ticks", "sample_every"? }`.
+  "spawns", "script", "ticks", "sample_every"?, "ship_settings"? }`.
+  - `ship_settings` (since 0.16.0): object keyed by ship number as text
+    (`"1"` through `"8"`), each an object of the five [Flight](#flight)
+    settings, whole numbers 0–65535. Missing values default in the model
+    to `RotationSpeed` 400, both thrusts 16 and both speeds 2000.
+    Refuse other keys or forms with `bad_input`. When supplied, include
+    `rot` (facing), `vx` and `vy` (stored velocity) in each `pos` sample
+    after movement.
   - `pack_id` (since 0.3.0): the pack's id (a
     [pack id](pack-format.md#manifest-fields)), for its factions; default
     `example.pack`. A player's `standing` is keyed `<pack_id>/<faction>`.
@@ -2252,6 +2353,13 @@ goes through the zone's usual chat and name rules. Hooks run in the
 server's Lua sandbox, under its budgets.
 
 ## Changes
+
+- **0.16.0**: Existing packs remain valid without edits. Ships now turn,
+  accelerate and brake in flight by default. Choose `flight = "drone"`
+  for instant movement. Shots leave the nose and aimed volleys can wait
+  for alignment. Added `aim_arc_deg`, `aim`, `hit` events and reactions,
+  `strafe` and `evade`. These affect flight and firing, including the
+  timing and paths seen in older replays.
 
 - **0.15.0**: The whitespace around the [size](#actions) operator is ASCII
   space and tab only, and so is before and after the whole value: anything
