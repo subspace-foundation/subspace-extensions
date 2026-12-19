@@ -24,6 +24,11 @@ ROT = [(0, -1000), (156, -988), (309, -951), (454, -891), (588, -809), (707, -70
 DIFFICULTY = {"story": (600000, 800000), "normal": (1000000, 1000000), "hard": (1400000, 1150000),
               "heroic": (2000000, 1300000)}
 BARK_RANGE = 1024
+# since 0.16.0: a ship's flight settings, and the values the model uses for one not given
+SHIP_KEYS = ("InitialRotation", "MaximumRotation", "InitialThrust", "MaximumThrust", "InitialSpeed", "MaximumSpeed")
+SHIP_DEFAULTS = {"InitialRotation": 400, "MaximumRotation": 400, "InitialThrust": 16, "MaximumThrust": 16, "InitialSpeed": 2000,
+                 "MaximumSpeed": 2000}
+REACTION_TICKS = 100  # how many updates a hit reaction lasts (one second)
 NEAR_THREAT_RANGE = 1024
 PPM = 1000000
 
@@ -303,6 +308,17 @@ def check_run_input(inp, quest=False):
             whole(zone[m]) and zone[m] >= 0
             for m in ("MaxPerArena", "MaxPerZone", "EmitsPerArena", "EmitsPerNpc") if m in zone)):
         bad("zone must be an object of whole numbers, 0 or more")
+    # since 0.16.0: ship_settings, keyed by ship number as text, of the flight settings
+    ships = inp.get("ship_settings")
+    if ships is not None:
+        if not isinstance(ships, dict):
+            bad("ship_settings must be an object")
+        for k, row in ships.items():
+            if k not in [str(i) for i in range(1, 9)] or not isinstance(row, dict):
+                bad("ship_settings is keyed 1 to 8, each an object")
+            for m, v in row.items():
+                if m not in SHIP_KEYS or not whole(v) or not 0 <= v <= 65535:
+                    bad("a ship's settings are the six flight settings, whole numbers 0-65535")
 
 
 class Places:
@@ -531,6 +547,7 @@ class World:
         for i, sp in enumerate(pack.spawner_data):
             self.spawners.append({"i": i, "d": sp, "alive": [], "next": 0, "refused": False})
         self.groups = {}
+        self.ship_settings = inp.get("ship_settings") or {}
 
     # ---- settings
 
@@ -726,6 +743,18 @@ class World:
         n.respawn_at = None
         n.dash_done = False
         n.state_move = None
+        # since 0.16.0: flight
+        n.facing = 20
+        n.heading = 180000
+        n.vx = n.vy = 0
+        row = dict(SHIP_DEFAULTS, **self.ship_settings.get(str(d["stats"]["ship"]), {}))
+        n.turn_cap = min(9 * min(row["InitialRotation"], row["MaximumRotation"]), 10 * d["stats"]["turn"])
+        n.accel = min(row["InitialThrust"], row["MaximumThrust"])
+        n.top = min(row["InitialSpeed"], row["MaximumSpeed"], 10 * d["stats"]["speed"])
+        n.react = None
+        n.hit_from = None
+        n.tell_face = None
+        n.aim_goal = None
 
     def scaled_hp(self, n):
         sc = n.d["scale"]
@@ -857,29 +886,123 @@ class World:
     def speed(self, n, v):
         return n.d["stats"]["speed"] if v is None else v
 
-    def step_toward(self, n, tx, ty, speed):
-        """Moves one tick toward (tx, ty) in milli-pixels; True on arrival."""
-        budget = speed * 10
-        dx, dy = tx - n.x, ty - n.y
-        dist = isqrt(dx * dx + dy * dy)
-        if dist <= budget:
-            n.x, n.y = tx, ty
-            return True
-        n.x += tdiv(dx * budget, dist)
-        n.y += tdiv(dy * budget, dist)
-        n.facing = rot_toward(dx, dy, n.facing)
-        return False
+    # ---- flight (since 0.16.0)
+
+    def flight(self, n):
+        """ship or drone: the state's flight, else the NPC's."""
+        return (self.state_def(n) or {}).get("flight") or n.d["flight"]
+
+    def step_toward(self, n, tx, ty, speed, brake=True):
+        """Flies one tick toward (tx, ty) in milli-pixels; True on arrival. A ship brakes to stop there
+        unless brake is false (a point it passes through)."""
+        return self.fly(n, ("point", tx, ty, brake), speed)
 
     def step_away(self, n, fx, fy, speed):
         dx, dy = n.x - fx, n.y - fy
         if dx == 0 and dy == 0:
             dx, dy = ROT[n.facing]
-        dist = isqrt(dx * dx + dy * dy)
+        self.fly(n, ("dir", dx, dy), speed)
+
+    def step_rot(self, n, k, speed):
+        """Flies one tick along rotation k (a strafe or an evade)."""
+        self.fly(n, ("dir", *ROT[k]), speed)
+
+    def heading_goal(self, n, travel):
+        """The heading to turn toward, in millidegrees, and whether it is only the direction of travel."""
+        if n.react and n.react["kind"] == "turn":
+            fx, fy = n.react["from"]
+            return rot_toward(fx - n.x, fy - n.y, n.facing) * 9000, False
+        for g in (n.aim_goal, n.tell_face, n.want_face):
+            if g is not None:
+                return g * 9000, False
+        if n.want_spin:
+            return n.heading + n.want_spin, False
+        if travel is not None:
+            return travel * 9000, True
+        return None, False
+
+    def fly(self, n, req, speed):
+        """One tick of flight. req is None (stop), ("point", x, y, brake) or ("dir", dx, dy)."""
+        n.moved = True
+        vec = None
+        travel = None
+        if req is not None:
+            vec = (req[1] - n.x, req[2] - n.y) if req[0] == "point" else (req[1], req[2])
+            if vec != (0, 0):
+                travel = rot_toward(*vec, n.facing)
+        drone = self.flight(n) == "drone"
+        # a ship within a pixel of its point is there: it neither turns toward it nor thrusts
+        there = not drone and req is not None and req[0] == "point" and vec[0] ** 2 + vec[1] ** 2 <= 1000 * 1000
+        if there:
+            travel = None
+        goal, by_travel = self.heading_goal(n, travel)
         budget = speed * 10
-        n.x += tdiv(dx * budget, dist)
-        n.y += tdiv(dy * budget, dist)
-        n.x = max(0, min(16383999, n.x))
-        n.y = max(0, min(16383999, n.y))
+        if drone:
+            n.vx = n.vy = 0
+            arrived = False
+            if req is not None:
+                dist = isqrt(vec[0] * vec[0] + vec[1] * vec[1])
+                if req[0] == "point" and dist <= budget:
+                    n.x, n.y = req[1], req[2]
+                    arrived = True
+                elif dist:
+                    n.x = max(0, min(16383999, n.x + tdiv(vec[0] * budget, dist)))
+                    n.y = max(0, min(16383999, n.y + tdiv(vec[1] * budget, dist)))
+            # as before 0.16.0, a drone faces its move only while still moving, not on the arrival tick
+            if goal is not None and not (arrived and by_travel):
+                n.heading = goal % 360000
+            n.facing = rot_of_mdeg(n.heading)
+            self.after_turn(n)
+            return arrived
+        # a ship: turn at most turn_cap, the shorter way (clockwise on a tie), without passing the goal
+        if goal is not None:
+            diff = (goal - n.heading) % 360000
+            if diff and diff <= 180000:
+                n.heading = (n.heading + min(diff, n.turn_cap)) % 360000
+            elif diff:
+                n.heading = (n.heading - min(360000 - diff, n.turn_cap)) % 360000
+        n.facing = rot_of_mdeg(n.heading)
+        self.after_turn(n)
+        want = (0, 0)
+        if req is not None and not there:
+            cap = min(n.top, budget)
+            if req[0] == "point" and req[3]:
+                cap = min(cap, isqrt(2 * n.accel * isqrt(vec[0] * vec[0] + vec[1] * vec[1])))
+            d = abs(n.facing - travel) % 40 if travel is not None else 0
+            if not (by_travel and min(d, 40 - d) > 1):
+                want = limit(vec, cap)
+        dx, dy = limit((want[0] - n.vx, want[1] - n.vy), n.accel)
+        n.vx, n.vy = limit((n.vx + dx, n.vy + dy), n.top)
+        ox, oy = n.x, n.y
+        n.x, n.y = n.x + n.vx, n.y + n.vy
+        if not 0 <= n.x <= 16383999:
+            n.x, n.vx = max(0, min(16383999, n.x)), 0
+        if not 0 <= n.y <= 16383999:
+            n.y, n.vy = max(0, min(16383999, n.y)), 0
+        if req is None or req[0] != "point":
+            return False
+        tx, ty = req[1], req[2]
+        if (tx - n.x) ** 2 + (ty - n.y) ** 2 <= 1000 * 1000:
+            return True
+        return (tx - ox) * (tx - n.x) + (ty - oy) * (ty - n.y) <= 0
+
+    def after_turn(self, n):
+        if n.tell_face is not None and n.facing == n.tell_face:
+            n.tell_face = None
+
+
+def limit(v, b):
+    """v, scaled down to length b (toward zero, by the ceiling of its length) when it is longer."""
+    vx, vy = v
+    l2 = vx * vx + vy * vy
+    if b <= 0:
+        return 0, 0
+    if l2 <= b * b:
+        return vx, vy
+    ln = isqrt(l2)
+    if ln * ln != l2:
+        ln += 1
+    return tdiv(vx * b, ln), tdiv(vy * b, ln)
 
 
 # ---------------------------------------------------------------- the engine
@@ -949,7 +1072,8 @@ def tick(w: World):
     if w.sample and w.t % w.sample == 0:
         for n in w.npcs:
             if n.alive:
-                w.emit("pos", npc=n.index, x=n.x // 1000, y=n.y // 1000, hp=n.hp, state=n.state)
+                w.emit("pos", npc=n.index, x=n.x // 1000, y=n.y // 1000, hp=n.hp, state=n.state, rot=n.facing,
+                       vx=n.vx, vy=n.vy)
 
 
 def spawners(w):
@@ -1091,6 +1215,11 @@ def hit(w, n, pid, part, weapon, damage):
     n.threat[pid] = n.threat.get(pid, 0) + amount * 1000
     n.damage[pid] = n.damage.get(pid, 0) + amount
     n.events_next.append("attacked")
+    if amount > 0:
+        # since 0.16.0: hit, with the attacker's position for the reaction; the last one wins
+        if "hit" not in n.events_next:
+            n.events_next.append("hit")
+        n.hit_from = w.ppos(p)
     if target_part is not None and target_part["hp"] is not None:
         st = n.parts[target_part["id"]]
         st["hp"] = max(0, st["hp"] - amount)
@@ -1345,6 +1474,9 @@ def update(w, n, signals):
         if (tr["from"] == n.state or tr["from"] == "*") and tr["when"] in events and tr["to"] != n.state:
             enter_state(w, n, tr["to"], tr["when"])
             break
+    else:
+        if "hit" in events and n.hit_from is not None:
+            start_reaction(w, n)
     barks(w, n, events)
     if not n.alive:
         return
@@ -1375,6 +1507,8 @@ def enter_state(w, n, to, why):
     n.orbit_k = None
     n.dash_done = False
     n.state_move = None
+    n.react = None
+    n.hit_from = None
     script_behaviour(w, n)
     if (w.state_def(n) or {}).get("kind") == "return":
         n.threat = {}
@@ -1548,8 +1682,15 @@ def advance(w, n, run):
         ms, _, step, volley = run["items"][run["next"]]
         if run["start"] + ms // 10 > w.t:
             break
+        if step["do"] == "emit" and emit(w, n, step, volley, run.get("skill"), run) == "hold":
+            # since 0.16.0: an aimed volley waits for the nose; the rest of the run waits with it
+            run["start"] += 1
+            run["end"] += 1
+            break
         run["next"] += 1
-        do_step(w, n, step, volley, run.get("skill"))
+        run.pop("held", None)
+        if step["do"] != "emit":
+            do_step(w, n, step, volley, run.get("skill"))
         if not n.alive:
             return
 
@@ -1592,6 +1733,7 @@ def npc_ctx(w, n):
 
 def skills(w, n):
     t = w.t
+    n.aim_goal = None
     # a running sequence (phase change, part destroyed) goes first
     if n.seq:
         advance(w, n, n.seq)
@@ -1666,13 +1808,13 @@ def do_step(w, n, s, volley, skill):
         for who in targets:
             aim = w.aim_pos(n, who) if who is not None else None
             if s["angle_deg"] is not None:
-                rot = rot_of_mdeg(s["angle_deg"] * 1000)
+                rot = rot_of_mdeg(n.facing * 9000 + s["angle_deg"] * 1000)
             elif aim is not None:
                 rot = rot_toward(aim[0] - n.x, aim[1] - n.y, n.facing)
             else:
                 rot = n.facing
             if s["tell"] == "face":
-                n.facing = rot
+                n.tell_face = rot
             cx, cy = centres[0] if centres[0] else (n.x, n.y)
             if s["shape"] == "circle" and aim is not None and s["at"] is None:
                 cx, cy = aim
@@ -1680,8 +1822,6 @@ def do_step(w, n, s, volley, skill):
             w.emit("telegraph", npc=n.index, skill=skill, shape=s["shape"], x=cx // 1000, y=cy // 1000,
                    rot=[(rot + a * 40 // s["arms"]) % 40 for a in range(s["arms"])], size=s["size"],
                    size2=s["size2"], ms=s["ms"], hold_ms=s["hold_ms"], safe=s["safe"])
-    elif do == "emit":
-        emit(w, n, s, volley, skill)
     elif do == "move":
         n.move = {"s": s, "start": w.t, "k": None, "overshoot": None}
     elif do in ("open", "close"):
@@ -1719,130 +1859,187 @@ def do_step(w, n, s, volley, skill):
         w.emit("script", npc=n.index, fn=s["fn"])
 
 
-def emit(w, n, s, volley, skill):
+def arc_rot(a, b):
+    """How many rotations apart two rotations are, the shorter way."""
+    d = abs(a - b) % 40
+    return min(d, 40 - d)
+
+
+def lead_point(w, who, tp):
+    """Since 0.16.0: where a player will be in 10 ticks at its speed over the last tick."""
+    p = w.players.get(who)
+    if p is None or w.t == 0:
+        return tp
+    x0, y0 = p.pos(w.t - 1)
+    x1, y1 = p.pos(w.t)
+    return on_map(x1 + 10 * (x1 - x0)) * 1000, on_map(y1 + 10 * (y1 - y0)) * 1000
+
+
+def emit(w, n, s, volley, skill, run):
+    """One volley (since 0.16.0): it leaves the nose along the facing, once the facing is within aim_arc_deg of
+    its aim; until then it is held ("hold") and asks to turn. Answers "hold" or "done"."""
+    pat = "script" if s["pattern"].startswith("script:") else s["pattern"]
     sk = next((x for x in n.d["skill"] if x["id"] == skill), None) if skill else None
     sources = sk["emitters"] if sk and sk["emitters"] else [None]
-    for src in sources:
-        emit_from(w, n, s, volley, skill, src)
-
-
-def emitter_pos(w, n, src):
-    for e in n.d["emitter"]:
-        if e["id"] == src:
-            return w.resolve_point(n, e["at"]) or (n.x, n.y)
-    return n.x, n.y
-
-
-def emit_from(w, n, s, volley, skill, src):
-    pattern = s["pattern"]
-    pat = "script" if pattern.startswith("script:") else pattern
+    if pat in ("mines", "repel"):
+        for src in sources:
+            fire(w, n, s, volley, skill, src, None, False)
+        return "done"
     who_list = w.select(n, s["target"]) if s["target"] else [None]
     if not who_list:
-        return
-    for who in who_list:
-        aim = w.aim_pos(n, who) if who is not None else None
-        ox, oy = emitter_pos(w, n, src)
-        if s["angle_deg"] is not None:
-            base = s["angle_deg"] * 1000
-        elif aim is not None:
-            base = rot_toward(aim[0] - ox, aim[1] - oy, n.facing) * 9000
-        else:
-            base = n.facing * 9000
-        ox, oy = emitter_pos(w, n, src)
-        kw = {"npc": n.index, "skill": skill, "pattern": pattern, "weapon": s["weapon"], "level": s["level"],
-              "x": ox // 1000, "y": oy // 1000}
-        if src is not None:
-            kw["from"] = src
-        if pat in ("aimed", "bomb", "thor"):
-            angles = [base]
-        elif pat == "spread":
-            c, arc = s["count"], s["arc_deg"] * 1000
-            angles = [base - arc // 2 + arc * i // (c - 1) for i in range(c)]
-        elif pat == "ring":
-            angles = [base + 360000 * i // s["count"] for i in range(s["count"])]
-        elif pat == "spiral":
-            a0 = s["start_deg"] * 1000 + volley * s["step_deg"] * 1000
-            angles = [a0 + 360000 * a // s["arms"] for a in range(s["arms"])]
+        return "done"
+    who = None if s["target"] == "self" else who_list[0]
+    aim = s["aim"] or ("lead" if s["lead"] else "direct")
+    if who is not None:
+        tp = w.aim_pos(n, who)
+        if tp is None:
+            return "done"
+        if aim == "lead":
+            tp = lead_point(w, who, tp)
+        goal = rot_toward(tp[0] - n.x, tp[1] - n.y, n.facing)
+    elif "held" in run:
+        goal = run["held"]
+    else:
+        off = (s["angle_deg"] or 0) * 1000
+        if pat == "spiral":
+            off += (s["start_deg"] + volley * s["step_deg"]) * 1000
         elif pat == "sweep":
             sign = 1 if s["to_deg"] >= s["from_deg"] else -1
-            angles = [s["from_deg"] * 1000 + sign * volley * s["step_deg"] * 1000]
-        elif pat == "rain":
-            area = w.resolve_area(n, s["at"])
-            if area is None:
-                return
-            x0, y0, x1, _ = w.places.bbox(area)
-            cols = s["columns"]
-            gaps = set()
-            while len(gaps) < s["gaps"]:
-                gaps.add(w.rng.below(f"gaps:{n.index}", cols))
-            xs = [x0 + (x1 - x0) * (2 * i + 1) // (2 * cols) for i in range(cols)]
-            kw["at"] = [[x, y0] for i, x in enumerate(xs) if i not in gaps]
-            kw.pop("x")
-            kw.pop("y")
-            angles = [s["angle_deg"] * 1000 if s["angle_deg"] is not None else 180000]
-        elif pat == "script":
-            fn = pattern[len("script:"):]
-            key = (n.index, fn)
-            k = w.script_calls.get(key, 0)
-            w.script_calls[key] = k + 1
-            answers = w.scripts.get(fn)
-            shots = answers[k] if isinstance(answers, list) and k < len(answers) else []
-            error = script_failure(shots)
-            if error:
-                # a failed call fires nothing and reports no emit
-                script_error(w, n, fn, error)
-                continue
+            off += (s["from_deg"] + sign * volley * s["step_deg"]) * 1000
+        goal = rot_of_mdeg(n.facing * 9000 + off)
+        run["held"] = goal
+    if 9 * arc_rot(goal, n.facing) > s["aim_arc_deg"]:
+        if n.aim_goal is None:
+            n.aim_goal = goal
+        return "hold"
+    for src in sources:
+        fire(w, n, s, volley, skill, src, who, who is not None and aim == "lead")
+    return "done"
 
-            def off(v):
-                return max(-MAX_SHOT_OFFSET, min(MAX_SHOT_OFFSET, v))
 
-            kw["at"] = [[ox // 1000 + off(sh.get("dx", 0)), oy // 1000 + off(sh.get("dy", 0))] for sh in shots]
-            kw["call"] = k
-            angles = [sh["rot"] * 9000 for sh in shots]
-        elif pat == "mines":
-            c, sp = s["count"], s["spacing"]
-            if s["layout"] == "around":
-                kw["at"] = [[n.x // 1000 + ROT[40 * i // c][0] * sp // 1000,
-                             n.y // 1000 + ROT[40 * i // c][1] * sp // 1000] for i in range(c)] if c > 1 \
-                    else [[n.x // 1000, n.y // 1000]]
-            elif s["layout"] == "trail":
-                bx, by = ROT[(n.facing + 20) % 40]
-                kw["at"] = [[n.x // 1000 + bx * sp * i // 1000, n.y // 1000 + by * sp * i // 1000] for i in range(c)]
-            else:
-                tp = aim or (n.x, n.y)
-                kw["at"] = [[tp[0] // 1000, tp[1] // 1000] for _ in range(c)]
-            angles = []
+def fire(w, n, s, volley, skill, src, who, lead):
+    pattern = s["pattern"]
+    pat = "script" if pattern.startswith("script:") else pattern
+    k = n.facing
+    r = n.d["stats"]["radius"]
+    nx = max(0, min(16383999, n.x + r * ROT[k][0])) // 1000
+    ny = max(0, min(16383999, n.y + r * ROT[k][1])) // 1000
+    kw = {"npc": n.index, "skill": skill, "pattern": pattern, "weapon": s["weapon"], "level": s["level"],
+          "x": nx, "y": ny}
+    if src is not None:
+        kw["from"] = src
+    if pat in ("aimed", "bomb", "thor", "sweep"):
+        count = 1
+    elif pat in ("spread", "ring"):
+        count = s["count"]
+    elif pat == "spiral":
+        count = s["arms"]
+    elif pat == "rain":
+        gaps = set()
+        while len(gaps) < s["gaps"]:
+            gaps.add(w.rng.below(f"gaps:{n.index}", s["columns"]))
+        count = s["columns"] - len(gaps)
+        kw["at"] = [[nx, ny]] * count
+        kw.pop("x")
+        kw.pop("y")
+    elif pat == "script":
+        fn = pattern[len("script:"):]
+        key = (n.index, fn)
+        c = w.script_calls.get(key, 0)
+        w.script_calls[key] = c + 1
+        answers = w.scripts.get(fn)
+        shots = answers[c] if isinstance(answers, list) and c < len(answers) else []
+        error = script_failure(shots)
+        if error:
+            # a failed call fires nothing and reports no emit
+            script_error(w, n, fn, error)
+            return
+        count = len(shots)
+        kw["at"] = [[nx, ny]] * count
+        kw["call"] = c
+    elif pat == "mines":
+        c, sp = s["count"], s["spacing"]
+        if s["layout"] == "around":
+            kw["at"] = [[n.x // 1000 + ROT[40 * i // c][0] * sp // 1000,
+                         n.y // 1000 + ROT[40 * i // c][1] * sp // 1000] for i in range(c)] if c > 1 \
+                else [[n.x // 1000, n.y // 1000]]
+        elif s["layout"] == "trail":
+            bx, by = ROT[(n.facing + 20) % 40]
+            kw["at"] = [[n.x // 1000 + bx * sp * i // 1000, n.y // 1000 + by * sp * i // 1000] for i in range(c)]
         else:
-            angles = []
-        kw["rot"] = [rot_of_mdeg(a) for a in angles]
-        if s["lead"]:
-            kw["lead"] = True
-        # the budget: count the projectiles, and keep the first ones it allows
-        if pat == "repel":
-            count = 0
-        elif "at" in kw:
-            count = len(kw["at"])
-        else:
-            count = len(kw["rot"])
-        ok = w.budget(n, count)
-        if ok < count:
-            if "at" in kw:
-                kw["at"] = kw["at"][:ok]
-                if len(kw["rot"]) == count:
-                    kw["rot"] = kw["rot"][:ok]
-            else:
-                kw["rot"] = kw["rot"][:ok]
-            kw["dropped"] = count - ok
-        w.emit("emit", **kw)
+            sel = w.select(n, s["target"]) if s["target"] else []
+            tp = (w.aim_pos(n, sel[0]) if sel else None) or (n.x, n.y)
+            kw["at"] = [[tp[0] // 1000, tp[1] // 1000] for _ in range(c)]
+        count = c
+    else:
+        count = 0
+    kw["rot"] = [] if pat in ("mines", "repel") else [k] * count
+    if lead:
+        kw["lead"] = True
+    # the budget: count the projectiles, and keep the first ones it allows
+    ok = w.budget(n, count)
+    if ok < count:
+        if "at" in kw:
+            kw["at"] = kw["at"][:ok]
+        kw["rot"] = kw["rot"][:ok]
+        kw["dropped"] = count - ok
+    w.emit("emit", **kw)
 
 
 # ---- movement
 
 def movement(w, n, events):
+    """Step 3.11: the behaviour asks for a heading and a move, and the NPC flies them (since 0.16.0); with no
+    move asked for it stops (a ship brakes)."""
+    n.moved = False
+    n.want_face = None
+    n.want_spin = 0
+    plan(w, n, events)
+    if not n.moved:
+        w.fly(n, None, 0)
+    if n.react:
+        n.react["i"] += 1
+        if n.react["i"] >= REACTION_TICKS:
+            n.react = None
+
+
+def face_target(w, n):
+    tp = w.target_pos(n)
+    if tp:
+        n.want_face = rot_toward(tp[0] - n.x, tp[1] - n.y, n.facing)
+
+
+def start_reaction(w, n):
+    """A hit no transition answered: the state's reaction, for REACTION_TICKS updates."""
+    st = w.state_def(n) or {}
+    kind = st.get("hit") or {"chase": "turn", "guard": "turn", "wander": "evade", "patrol": "evade"}.get(
+        st.get("kind"), "none")
+    fx, fy = n.hit_from
+    n.hit_from = None
+    if kind == "none":
+        return
+    n.react = {"kind": kind, "i": 0, "from": (fx, fy), "k": rot_toward(n.x - fx, n.y - fy, n.facing),
+               "jink": st.get("evade") == "jink"}
+
+
+def plan(w, n, events):
     t = w.t
     if n.move:
         if move_step(w, n, n.move):
             n.move = None
+        return
+    r = n.react
+    if r and r["kind"] in ("flinch", "evade"):
+        # replaces movement and pauses its progress, waits included
+        if n.patrol["wait_until"] is not None:
+            n.patrol["wait_until"] += 1
+        if n.wander_wait is not None:
+            n.wander_wait += 1
+        if r["kind"] == "evade":
+            k = r["k"]
+            if r["jink"]:
+                k = (k + (5 if r["i"] < REACTION_TICKS // 2 else -5)) % 40
+            w.step_rot(n, k, w.speed(n, (w.state_def(n) or {}).get("speed")))
         return
     ph = current_phase(n)
     st = w.state_def(n)
@@ -1862,7 +2059,9 @@ def movement(w, n, events):
             if t < pt["wait_until"]:
                 return
             pt["wait_until"] = None
-        if w.step_toward(n, *path[pt["i"]], sp):
+        nxt = pt["i"] + pt["dir"]
+        brake = bool(st["wait_ms"]) or (not 0 <= nxt < len(path) and st["loop"] != "loop")
+        if w.step_toward(n, *path[pt["i"]], sp, brake):
             if st["wait_ms"]:
                 pt["wait_until"] = t + st["wait_ms"] // 10
             nxt = pt["i"] + pt["dir"]
@@ -1889,23 +2088,25 @@ def movement(w, n, events):
             n.wander_goal = None
             n.wander_wait = t + st["pause_ms"] // 10
     elif k == "guard":
+        face_target(w, n)
         at = w.resolve_point(n, st["at"])
         if at and w.dist2(n.x, n.y, *at) > (st["radius"] * 1000) ** 2:
             w.step_toward(n, *at, sp)
-        tp = w.target_pos(n)
-        if tp:
-            n.facing = rot_toward(tp[0] - n.x, tp[1] - n.y, n.facing)
     elif k == "chase":
         tp = w.aim_pos(n, w.select(n, st["target"])[0]) if w.select(n, st["target"]) else None
         if tp is None:
             return
+        n.want_face = rot_toward(tp[0] - n.x, tp[1] - n.y, n.facing)
         d = isqrt(w.dist2(n.x, n.y, *tp))
         lo, hi = st["keep"][0] * 1000, st["keep"][1] * 1000
         if d > hi:
             w.step_toward(n, *tp, sp)
         elif d < lo:
             w.step_away(n, *tp, sp)
-        n.facing = rot_toward(tp[0] - n.x, tp[1] - n.y, n.facing)
+        elif st["strafe"] != "none":
+            # since 0.16.0: circle the target inside the band
+            out = rot_toward(n.x - tp[0], n.y - tp[1], n.facing)
+            w.step_rot(n, (out + (10 if st["strafe"] == "cw" else -10)) % 40, sp)
     elif k == "flee":
         if st["to"] is not None:
             to = w.resolve_point(n, st["to"], ("group",))
@@ -1923,7 +2124,7 @@ def movement(w, n, events):
     elif k == "escort":
         path = w.resolve_path(n, st["path"]) if st["path"] is not None else None
         if path and not n.patrol["done"]:
-            if w.step_toward(n, *path[n.patrol["i"]], sp):
+            if w.step_toward(n, *path[n.patrol["i"]], sp, n.patrol["i"] + 1 >= len(path)):
                 if n.patrol["i"] + 1 < len(path):
                     n.patrol["i"] += 1
                 else:
@@ -1969,17 +2170,14 @@ def move_kind(w, n, m, persistent):
     k = m["kind"]
     sp = w.speed(n, m.get("speed"))
     if k == "hold":
+        face = m.get("face", "none")
+        if face == "target":
+            face_target(w, n)
+        elif face == "spin" and m.get("spin_dps"):
+            n.want_spin = m["spin_dps"] * 10
         at = w.resolve_point(n, m.get("at"))
         if at:
             w.step_toward(n, *at, sp)
-        face = m.get("face", "none")
-        if face == "target":
-            tp = w.target_pos(n)
-            if tp:
-                n.facing = rot_toward(tp[0] - n.x, tp[1] - n.y, n.facing)
-        elif face == "spin" and m.get("spin_dps"):
-            n.spin = getattr(n, "spin", 0) + m["spin_dps"] * 10
-            n.facing = rot_of_mdeg(n.spin)
         return False
     if k == "orbit":
         c = w.resolve_point(n, m["center"])
@@ -1989,7 +2187,7 @@ def move_kind(w, n, m, persistent):
         if n.orbit_k is None:
             n.orbit_k = rot_toward(n.x - c[0], n.y - c[1], 0)
         tx, ty = c[0] + ROT[n.orbit_k][0] * r, c[1] + ROT[n.orbit_k][1] * r
-        if w.step_toward(n, tx, ty, sp):
+        if w.step_toward(n, tx, ty, sp, False):
             n.orbit_k = (n.orbit_k + (1 if m.get("dir", "cw") == "cw" else -1)) % 40
         return False
     if k in ("to", "dash"):
@@ -2006,6 +2204,7 @@ def move_kind(w, n, m, persistent):
         to = w.resolve_point(n, m["to"], ("target", "home"))
         if to:
             n.x, n.y = to
+            n.vx = n.vy = 0
             w.emit("warp", npc=n.index, x=n.x // 1000, y=n.y // 1000)
         return True
     if k == "path":
