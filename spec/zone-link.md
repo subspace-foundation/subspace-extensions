@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.23.4
+version: 0.24.0
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link]
 errors: [malformed, oversize, unknown_type]
@@ -463,7 +463,11 @@ Since 0.18.0, `[Features] OwnerLookText`, `on` by default, says whether
 owners may set a pack's `text` [look settings](#look-settings) that a
 bundle's `[owner]` names: with `off`, the zone treats such a key as one
 `[owner]` does not name (`not_owner`). Any other value is `on`, and the zone
-tells its operator. Staff are not affected.
+tells its operator. Staff are not affected. Since 0.24.0
+[`zone_info`](#zone_info) reports it in its `arenas` as `owner_look_text`,
+`"on"` or `"off"` as the zone reads it, so a site can tell before it offers
+the control; a site that sees no such member (a zone before 0.24.0) treats it
+as `"on"`.
 
 `any` is reserved for a later version, and a zone implementing this version
 treats it as `none`. A zone that finds any other value also treats it as
@@ -560,6 +564,7 @@ zone's [arena policy](#policy) as a site shows it to players:
 | `templates` | The template names, the default first. |
 | `owner_may` | `"none"` or `"listed"`: what [`OwnerMay`](#who-may-change-features) is in effect. |
 | `owner_list` | With `"listed"`, the ids on `OwnerList` in byte order; otherwise `[]`. |
+| `owner_look_text` | Since 0.24.0. `"on"` or `"off"`: what [`OwnerLookText`](#who-may-change-features) is in effect. |
 | `owner_writes` | Since 0.4.0. The kinds of [owner write](#owner-policy) the zone allows, each once, in the order `settings`, `map`, `files`, `pack`, `bots`, `npcs`. |
 | `owner_settings` | Since 0.4.0. The owner settings, in `OwnerSettings` order, each `{"section", "key", "type"}` as [`arena_content`](#arena_content) gives them, with `label`, `help` and `group` since 0.14.0 when the operator [sets them](#owner-setting-text). |
 | `writes_per_minute`, `map_max_bytes`, `files_max`, `file_max_bytes` | Since 0.4.0. As in the owner policy. |
@@ -3080,7 +3085,10 @@ The vectors drive seven pure functions, so a harness needs no network.
 
   `zone_info`'s `arenas` member then comes from `policy`, `owner_may` and
   `owner_list`, read as the zone reads `[Features] OwnerMay` and `OwnerList`
-  (so `"any"` reports `"none"`), whether or not `scopes` include `features`. An arena is occupied when its `players` is above 0.
+  (so `"any"` reports `"none"`), and since 0.24.0 from `owner_look_text`
+  (`"on"` when absent), read as the zone reads `[Features] OwnerLookText`
+  (so any value but `off` reports `"on"`), whether or not `scopes` include
+  `features`. An arena is occupied when its `players` is above 0.
 
   An op the zone does not implement is answered with the `res` frame alone. Each `arena_event`
   frame has `record`, as [0.3.1](#log-and-events) sends it. The result of
@@ -3319,6 +3327,16 @@ it can check for itself.
 
 ## Changes
 
+- **0.24.0** — `zone_info`'s [`arenas`](#zone_info) reports the zone's
+  [`OwnerLookText`](#who-may-change-features) as `owner_look_text`, `"on"` or
+  `"off"` as the zone reads it, so a site can tell whether owners may set a
+  pack's `text` look settings before it offers the control, and not lose an
+  edit when the zone refuses it `not_owner`. A site that sees no such member
+  (a zone before 0.24.0) treats it as `"on"`. The harness takes
+  `owner_look_text` for a `zone_info` case. New vectors in `arenas.json`:
+  `zone-info-owner-look-text-off` and `zone-info-owner-look-text-on`; the
+  `zone_info` vectors elsewhere list the new member. A minor version: a 0.23
+  site ignores the new member, and a 0.23 zone reports none.
 - **0.23.4** — [Look in the store](#look-in-the-store) and pack choices:
   the `warn` line for a value `update_feature` drops because the new version
   has no pack, which has no `<pack_id>` to name. Wording only; no behaviour

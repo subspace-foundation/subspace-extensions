@@ -1,6 +1,6 @@
 {
   "spec": "zone-link",
-  "spec_version": "0.23.0",
+  "spec_version": "0.24.0",
   "description": "Owner settings for editors (0.14.0): bool and choice types, the operator's label, help and group, and set_arena_settings' dry run.",
   "cases": [
     {
@@ -13097,6 +13097,7 @@
               ],
               "owner_may": "none",
               "owner_list": [],
+              "owner_look_text": "on",
               "owner_writes": [
                 "settings",
                 "map",

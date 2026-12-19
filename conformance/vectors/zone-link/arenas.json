@@ -1,6 +1,6 @@
 {
   "spec": "zone-link",
-  "spec_version": "0.23.0",
+  "spec_version": "0.24.0",
   "description": "Arena ownership: requests, names, limits, staff decisions, the public log, and the arena_event frame with its record. Catching up after ready is in arenas-catch-up.json; owners' feature rights under OwnerMay listed are in arenas-owner-may.json.",
   "cases": [
     {
@@ -36285,6 +36285,767 @@
               ],
               "owner_may": "none",
               "owner_list": [],
+              "owner_look_text": "on",
+              "owner_writes": [],
+              "owner_settings": [],
+              "writes_per_minute": 20,
+              "map_max_bytes": 2097152,
+              "files_max": 10,
+              "file_max_bytes": 5242880,
+              "sources": [
+                "https://subspacefoundation.com"
+              ],
+              "features_max": 5,
+              "comods_max": 5,
+              "owner_controls": [],
+              "invites_max": 50,
+              "messages_max": 5,
+              "message_min_secs": 300,
+              "restarts_per_hour": 4
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "zone-info-owner-look-text-off",
+      "description": "OwnerLookText off is reported as off.",
+      "section": "zone_info",
+      "op": "answer",
+      "input": {
+        "zone": {
+          "name": "Example Zone",
+          "software": {
+            "name": "example-server",
+            "version": "1.4.0"
+          },
+          "players": 6,
+          "arenas": [
+            {
+              "name": "0",
+              "live": true,
+              "players": 3,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "base",
+              "live": true,
+              "players": 1,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "duel7",
+              "live": false,
+              "players": 0,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "skyhall",
+              "live": true,
+              "players": 2,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "oldyard",
+              "live": false,
+              "players": 0,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "frostbite",
+              "live": false,
+              "players": 0,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            }
+          ]
+        },
+        "scopes": [
+          "read",
+          "arenas"
+        ],
+        "bindings": {
+          "b_new": "Kite Flyer",
+          "b_nova": "Nova Pilot",
+          "b_gale": "Gale Runner",
+          "b_ash": "Ash Vane",
+          "b_frost": "Frost Byte",
+          "b_mod": "Zone Mod",
+          "b_sys": "Zone Sysop"
+        },
+        "groups": {
+          "zone mod": {
+            "global": [
+              "zonelink_arenas"
+            ],
+            "arenas": {}
+          },
+          "zone sysop": {
+            "global": [
+              "zonelink_zone",
+              "zonelink_features"
+            ],
+            "arenas": {}
+          },
+          "nova pilot": {
+            "global": [],
+            "arenas": {
+              "skyhall": [
+                "zonelink_arena",
+                "zonelink_arenas"
+              ]
+            }
+          }
+        },
+        "policy": {},
+        "records": [
+          {
+            "name": "skyhall",
+            "owner": "nova pilot",
+            "state": "active",
+            "template": "default",
+            "pitch": "Open sky, long lanes.",
+            "reason": null
+          },
+          {
+            "name": "rockpit",
+            "owner": "gale runner",
+            "state": "requested",
+            "template": "default",
+            "pitch": "A tight cave for duels.",
+            "reason": null
+          },
+          {
+            "name": "oldyard",
+            "owner": "ash vane",
+            "state": "archived",
+            "template": "default",
+            "pitch": "Old base, still standing.",
+            "reason": null
+          },
+          {
+            "name": "frostbite",
+            "owner": "frost byte",
+            "state": "suspended",
+            "template": "default",
+            "pitch": "Ice map.",
+            "reason": "Pitch broke the zone rules."
+          },
+          {
+            "name": "mossden",
+            "owner": "kite flyer",
+            "state": "declined",
+            "template": "default",
+            "pitch": "Moss everywhere.",
+            "reason": "Too close to an existing arena."
+          }
+        ],
+        "log": [
+          {
+            "seq": 1,
+            "at": 1764400000,
+            "arena": "skyhall",
+            "kind": "requested",
+            "owner": "nova pilot",
+            "by": "nova pilot",
+            "reason": null
+          },
+          {
+            "seq": 2,
+            "at": 1764400000,
+            "arena": "skyhall",
+            "kind": "approved",
+            "owner": "nova pilot",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 3,
+            "at": 1764400000,
+            "arena": "skyhall",
+            "kind": "created",
+            "owner": "nova pilot",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 4,
+            "at": 1764500000,
+            "arena": "oldyard",
+            "kind": "requested",
+            "owner": "ash vane",
+            "by": "ash vane",
+            "reason": null
+          },
+          {
+            "seq": 5,
+            "at": 1764500000,
+            "arena": "oldyard",
+            "kind": "approved",
+            "owner": "ash vane",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 6,
+            "at": 1764500000,
+            "arena": "oldyard",
+            "kind": "created",
+            "owner": "ash vane",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 7,
+            "at": 1764800000,
+            "arena": "oldyard",
+            "kind": "archived",
+            "owner": "ash vane",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 8,
+            "at": 1764900000,
+            "arena": "frostbite",
+            "kind": "requested",
+            "owner": "frost byte",
+            "by": "frost byte",
+            "reason": null
+          },
+          {
+            "seq": 9,
+            "at": 1764900000,
+            "arena": "frostbite",
+            "kind": "approved",
+            "owner": "frost byte",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 10,
+            "at": 1764900000,
+            "arena": "frostbite",
+            "kind": "created",
+            "owner": "frost byte",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 11,
+            "at": 1765000000,
+            "arena": "frostbite",
+            "kind": "suspended",
+            "owner": "frost byte",
+            "by": "zone mod",
+            "reason": "Pitch broke the zone rules."
+          },
+          {
+            "seq": 12,
+            "at": 1765100000,
+            "arena": "mossden",
+            "kind": "requested",
+            "owner": "kite flyer",
+            "by": "kite flyer",
+            "reason": null
+          },
+          {
+            "seq": 13,
+            "at": 1765200000,
+            "arena": "mossden",
+            "kind": "declined",
+            "owner": "kite flyer",
+            "by": "zone mod",
+            "reason": "Too close to an existing arena."
+          },
+          {
+            "seq": 14,
+            "at": 1765250000,
+            "arena": "rockpit",
+            "kind": "requested",
+            "owner": "gale runner",
+            "by": "gale runner",
+            "reason": null
+          }
+        ],
+        "known": [
+          "river wren"
+        ],
+        "now": 1765300000,
+        "owner_look_text": "off",
+        "request": {
+          "type": "req",
+          "id": "90",
+          "op": "zone_info",
+          "binding": "b_new",
+          "args": {}
+        }
+      },
+      "expect": {
+        "ok": {
+          "type": "res",
+          "id": "90",
+          "ok": {
+            "name": "Example Zone",
+            "software": {
+              "name": "example-server",
+              "version": "1.4.0"
+            },
+            "protocol": 1,
+            "ops": [
+              "zone_info",
+              "list_arenas",
+              "get_settings",
+              "get_map",
+              "list_files",
+              "list_features",
+              "check_feature",
+              "install_feature",
+              "configure_feature",
+              "update_feature",
+              "remove_feature",
+              "feature_log",
+              "list_zone_packs",
+              "configure_zone_pack",
+              "request_arena",
+              "arena_status",
+              "list_my_arenas",
+              "arena_log",
+              "approve_arena",
+              "decline_arena",
+              "suspend_arena",
+              "archive_arena",
+              "revive_arena",
+              "transfer_arena",
+              "adopt_arena",
+              "create_arena",
+              "set_arena_limit",
+              "list_arena_limits",
+              "add_arena_comod",
+              "remove_arena_comod",
+              "set_arena_settings",
+              "set_arena_map",
+              "add_arena_file",
+              "remove_arena_file",
+              "set_arena_pack",
+              "set_arena_npc_pack",
+              "arena_content",
+              "install_arena_feature",
+              "set_arena_feature_settings",
+              "remove_arena_feature",
+              "arena_controls",
+              "set_arena_privacy",
+              "restart_arena",
+              "cancel_restart",
+              "set_arena_messages"
+            ],
+            "scopes": [
+              "read",
+              "arenas"
+            ],
+            "players": 6,
+            "arenas": {
+              "mode": "auto",
+              "per_player": 1,
+              "per_day": 5,
+              "archive_after_days": 30,
+              "templates": [
+                "default"
+              ],
+              "owner_may": "none",
+              "owner_list": [],
+              "owner_look_text": "off",
+              "owner_writes": [],
+              "owner_settings": [],
+              "writes_per_minute": 20,
+              "map_max_bytes": 2097152,
+              "files_max": 10,
+              "file_max_bytes": 5242880,
+              "sources": [
+                "https://subspacefoundation.com"
+              ],
+              "features_max": 5,
+              "comods_max": 5,
+              "owner_controls": [],
+              "invites_max": 50,
+              "messages_max": 5,
+              "message_min_secs": 300,
+              "restarts_per_hour": 4
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "zone-info-owner-look-text-on",
+      "description": "OwnerLookText on is reported as on.",
+      "section": "zone_info",
+      "op": "answer",
+      "input": {
+        "zone": {
+          "name": "Example Zone",
+          "software": {
+            "name": "example-server",
+            "version": "1.4.0"
+          },
+          "players": 6,
+          "arenas": [
+            {
+              "name": "0",
+              "live": true,
+              "players": 3,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "base",
+              "live": true,
+              "players": 1,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "duel7",
+              "live": false,
+              "players": 0,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "skyhall",
+              "live": true,
+              "players": 2,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "oldyard",
+              "live": false,
+              "players": 0,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "frostbite",
+              "live": false,
+              "players": 0,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            }
+          ]
+        },
+        "scopes": [
+          "read",
+          "arenas"
+        ],
+        "bindings": {
+          "b_new": "Kite Flyer",
+          "b_nova": "Nova Pilot",
+          "b_gale": "Gale Runner",
+          "b_ash": "Ash Vane",
+          "b_frost": "Frost Byte",
+          "b_mod": "Zone Mod",
+          "b_sys": "Zone Sysop"
+        },
+        "groups": {
+          "zone mod": {
+            "global": [
+              "zonelink_arenas"
+            ],
+            "arenas": {}
+          },
+          "zone sysop": {
+            "global": [
+              "zonelink_zone",
+              "zonelink_features"
+            ],
+            "arenas": {}
+          },
+          "nova pilot": {
+            "global": [],
+            "arenas": {
+              "skyhall": [
+                "zonelink_arena",
+                "zonelink_arenas"
+              ]
+            }
+          }
+        },
+        "policy": {},
+        "records": [
+          {
+            "name": "skyhall",
+            "owner": "nova pilot",
+            "state": "active",
+            "template": "default",
+            "pitch": "Open sky, long lanes.",
+            "reason": null
+          },
+          {
+            "name": "rockpit",
+            "owner": "gale runner",
+            "state": "requested",
+            "template": "default",
+            "pitch": "A tight cave for duels.",
+            "reason": null
+          },
+          {
+            "name": "oldyard",
+            "owner": "ash vane",
+            "state": "archived",
+            "template": "default",
+            "pitch": "Old base, still standing.",
+            "reason": null
+          },
+          {
+            "name": "frostbite",
+            "owner": "frost byte",
+            "state": "suspended",
+            "template": "default",
+            "pitch": "Ice map.",
+            "reason": "Pitch broke the zone rules."
+          },
+          {
+            "name": "mossden",
+            "owner": "kite flyer",
+            "state": "declined",
+            "template": "default",
+            "pitch": "Moss everywhere.",
+            "reason": "Too close to an existing arena."
+          }
+        ],
+        "log": [
+          {
+            "seq": 1,
+            "at": 1764400000,
+            "arena": "skyhall",
+            "kind": "requested",
+            "owner": "nova pilot",
+            "by": "nova pilot",
+            "reason": null
+          },
+          {
+            "seq": 2,
+            "at": 1764400000,
+            "arena": "skyhall",
+            "kind": "approved",
+            "owner": "nova pilot",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 3,
+            "at": 1764400000,
+            "arena": "skyhall",
+            "kind": "created",
+            "owner": "nova pilot",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 4,
+            "at": 1764500000,
+            "arena": "oldyard",
+            "kind": "requested",
+            "owner": "ash vane",
+            "by": "ash vane",
+            "reason": null
+          },
+          {
+            "seq": 5,
+            "at": 1764500000,
+            "arena": "oldyard",
+            "kind": "approved",
+            "owner": "ash vane",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 6,
+            "at": 1764500000,
+            "arena": "oldyard",
+            "kind": "created",
+            "owner": "ash vane",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 7,
+            "at": 1764800000,
+            "arena": "oldyard",
+            "kind": "archived",
+            "owner": "ash vane",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 8,
+            "at": 1764900000,
+            "arena": "frostbite",
+            "kind": "requested",
+            "owner": "frost byte",
+            "by": "frost byte",
+            "reason": null
+          },
+          {
+            "seq": 9,
+            "at": 1764900000,
+            "arena": "frostbite",
+            "kind": "approved",
+            "owner": "frost byte",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 10,
+            "at": 1764900000,
+            "arena": "frostbite",
+            "kind": "created",
+            "owner": "frost byte",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 11,
+            "at": 1765000000,
+            "arena": "frostbite",
+            "kind": "suspended",
+            "owner": "frost byte",
+            "by": "zone mod",
+            "reason": "Pitch broke the zone rules."
+          },
+          {
+            "seq": 12,
+            "at": 1765100000,
+            "arena": "mossden",
+            "kind": "requested",
+            "owner": "kite flyer",
+            "by": "kite flyer",
+            "reason": null
+          },
+          {
+            "seq": 13,
+            "at": 1765200000,
+            "arena": "mossden",
+            "kind": "declined",
+            "owner": "kite flyer",
+            "by": "zone mod",
+            "reason": "Too close to an existing arena."
+          },
+          {
+            "seq": 14,
+            "at": 1765250000,
+            "arena": "rockpit",
+            "kind": "requested",
+            "owner": "gale runner",
+            "by": "gale runner",
+            "reason": null
+          }
+        ],
+        "known": [
+          "river wren"
+        ],
+        "now": 1765300000,
+        "owner_look_text": "on",
+        "request": {
+          "type": "req",
+          "id": "90",
+          "op": "zone_info",
+          "binding": "b_new",
+          "args": {}
+        }
+      },
+      "expect": {
+        "ok": {
+          "type": "res",
+          "id": "90",
+          "ok": {
+            "name": "Example Zone",
+            "software": {
+              "name": "example-server",
+              "version": "1.4.0"
+            },
+            "protocol": 1,
+            "ops": [
+              "zone_info",
+              "list_arenas",
+              "get_settings",
+              "get_map",
+              "list_files",
+              "list_features",
+              "check_feature",
+              "install_feature",
+              "configure_feature",
+              "update_feature",
+              "remove_feature",
+              "feature_log",
+              "list_zone_packs",
+              "configure_zone_pack",
+              "request_arena",
+              "arena_status",
+              "list_my_arenas",
+              "arena_log",
+              "approve_arena",
+              "decline_arena",
+              "suspend_arena",
+              "archive_arena",
+              "revive_arena",
+              "transfer_arena",
+              "adopt_arena",
+              "create_arena",
+              "set_arena_limit",
+              "list_arena_limits",
+              "add_arena_comod",
+              "remove_arena_comod",
+              "set_arena_settings",
+              "set_arena_map",
+              "add_arena_file",
+              "remove_arena_file",
+              "set_arena_pack",
+              "set_arena_npc_pack",
+              "arena_content",
+              "install_arena_feature",
+              "set_arena_feature_settings",
+              "remove_arena_feature",
+              "arena_controls",
+              "set_arena_privacy",
+              "restart_arena",
+              "cancel_restart",
+              "set_arena_messages"
+            ],
+            "scopes": [
+              "read",
+              "arenas"
+            ],
+            "players": 6,
+            "arenas": {
+              "mode": "auto",
+              "per_player": 1,
+              "per_day": 5,
+              "archive_after_days": 30,
+              "templates": [
+                "default"
+              ],
+              "owner_may": "none",
+              "owner_list": [],
+              "owner_look_text": "on",
               "owner_writes": [],
               "owner_settings": [],
               "writes_per_minute": 20,
@@ -36676,6 +37437,7 @@
               ],
               "owner_may": "none",
               "owner_list": [],
+              "owner_look_text": "on",
               "owner_writes": [],
               "owner_settings": [],
               "writes_per_minute": 20,
@@ -37062,6 +37824,7 @@
                 "example.beacon-run",
                 "example.zeta"
               ],
+              "owner_look_text": "on",
               "owner_writes": [],
               "owner_settings": [],
               "writes_per_minute": 20,
@@ -37444,6 +38207,7 @@
               ],
               "owner_may": "none",
               "owner_list": [],
+              "owner_look_text": "on",
               "owner_writes": [],
               "owner_settings": [],
               "writes_per_minute": 20,
