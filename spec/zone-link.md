@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.31.0
+version: 0.31.1
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link, chat_token, check_chat_token, owner_script, rights, may]
 errors: [malformed, oversize, unknown_type, bad_token, bad_mac, not_bound, expired, too_far, before_start, replayed]
@@ -4660,6 +4660,14 @@ it can check for itself.
   (`Arenas`, `Features`, `ZoneLink`).
 
 ## Changes
+
+- **0.31.1** — Vectors only; no behaviour changes. Every `arena_content`
+  answer in a vector file written at 0.19.0 or later has `npc_pack`, as
+  the page has said since 0.19.0: `npc_pack` `null` is added where it was
+  missing, in `arenas-owner-may`, `comods`, `graphics`, `owner-scripts`,
+  `owner-settings`, `staff-levels`, `zone-arenas` and `zone-packs`. Files
+  written before 0.19.0 are unchanged, since the harness compares their
+  answers without `npc_pack` as `null`.
 
 - **0.31.0** — [Several keys](#several-keys): `OwnerSettings` may go on in
   `OwnerSettings2` to `OwnerSettings16`, read in order and joined as one
