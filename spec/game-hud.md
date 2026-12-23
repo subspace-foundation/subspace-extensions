@@ -1,7 +1,7 @@
 ---
 id: game-hud
 title: Game HUD DATA messages
-version: 0.4.0
+version: 0.4.1
 status: draft
 ops: [decode, encode]
 errors: [truncated, unknown_msg, malformed]
@@ -771,7 +771,9 @@ ff ff             everyone
 A server sends `HUD_TIMER` only to players who hold the pack, and only to a
 pack whose `game_hud` is 0.4.0 or later ([Compatibility](#compatibility)). A
 timer with a `freq` goes only to the players on that team, and a server
-sends a player at most 16 timers at a time. A server sends:
+sends a player at most 16 timers at a time. A server whose arenas can never
+have more than 16 timers, as a [zone-link](zone-link.md#owner-timers) zone's
+cannot, never has to choose which timers a player gets. A server sends:
 
 - a `set` when a timer starts, stops or is changed, and a `clear` when it is
   removed;
@@ -785,9 +787,11 @@ sends a player at most 16 timers at a time. A server sends:
 The first two are sent at most 10 times a second for each player. A message
 over that rate is held, never dropped: a later message for the same id
 replaces one not yet sent, so the player always gets the latest, and a
-`clear` is always delivered. The sends on entering, loading the pack and
-changing team are outside the rate. A running timer moving on its own is
-not a change.
+`clear` is always delivered. Held messages go out with each held `clear`
+before any held `set` for a new id, so a client is never sent a seventeenth
+timer while it still shows one that is gone. The sends on entering, loading
+the pack and changing team are outside the rate. A running timer moving on
+its own is not a change.
 
 A server SHOULD also say in an arena message when a timer runs out, for
 players without the pack: for a team's timer, only to that team's players
@@ -907,6 +911,10 @@ so the player can move them and they keep clear of the rest of the HUD.
   modules knowingly.
 
 ## Changes
+
+- **0.4.1**: A server sends held `clear`s before held `set`s for new ids,
+  and a server whose arenas have at most 16 timers (zone-link's `TimersMax`)
+  never chooses which timers a player gets. Wording only; no new vectors.
 
 - **0.4.0**: [`HUD_TIMER`](#hud_timer-s2c-0x0e) (`0x0E`), a named arena timer
   with a look, a colour and an optional team. A pack stacks all timers, by
