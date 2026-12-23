@@ -1,10 +1,10 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.25.0
+version: 0.26.0
 status: draft
-ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link]
-errors: [malformed, oversize, unknown_type]
+ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link, chat_token, check_chat_token]
+errors: [malformed, oversize, unknown_type, bad_token, bad_mac, not_bound, expired, too_far, before_start, replayed]
 ---
 
 # Zone link
@@ -27,7 +27,9 @@ a public log; since 0.4.0 an arena's owner may change their arena's
 settings, map, level files and cosmetic pack as the zone allows, and since
 0.5.0 install and configure in it the signed features that the zone lists
 for owners and whose publisher allows it. Since 0.10.0 an owner may name a
-few co-moderators who look after the arena with them. Each group of operations is under a scope the zone switches on itself.
+few co-moderators who look after the arena with them. Since 0.26.0 a
+site can let a bound account talk in the zone's chat with a short-lived
+[chat token](#chat-tokens) instead of a password. Each group of operations is under a scope the zone switches on itself.
 
 Its conformance vectors are in
 [`conformance/vectors/zone-link/`](../conformance/vectors/zone-link/).
@@ -377,6 +379,112 @@ request is checked as in [Authorizing a request](#authorizing-a-request).
 
 A zone keeps its bindings with its zone id and secret. When its operator
 removes a binding, it sends `unbind`.
+
+## Chat tokens
+
+Since 0.26.0 a site can let a signed-in account talk in the zone's chat as
+the player name it is [bound](#binding-a-player) to, without knowing that
+name's password. The site makes a short-lived **chat token** for the binding,
+and the page logs in to the zone's chat with the token where the password
+goes (for example in the password field of a chat-protocol `LOGIN` line
+carried over a web socket). The token takes the place of the password check
+and nothing else.
+
+A zone accepts chat tokens only when its operator switches them on (in
+ASSS-style servers `[ZoneLink] ChatTokens = 1`); they are off by default, and
+a zone that is not linked has no secret and accepts none. A zone with them off
+does not look for tokens: what a page sends is a password like any other,
+`zlc1.` or not.
+
+### Token form
+
+A chat token is ASCII text of five fields joined by `.`:
+
+```
+zlc1.<binding>.<expires>.<nonce>.<mac>
+```
+
+| Field | Meaning |
+|---|---|
+| `zlc1` | The tag of this form, exactly. |
+| `binding` | The binding [identifier](#frames) of the account's player. |
+| `expires` | When the token stops working, in whole seconds since 1970-01-01 UTC: 1 to 10 decimal digits with no leading zero. |
+| `nonce` | 32 lower-case hex digits: 16 bytes the site drew at random for this token. |
+| `mac` | 64 lower-case hex digits: the HMAC below. |
+
+The token is at most 4 + 64 + 10 + 32 + 64 + 4 = 178 bytes and has no `:`, `*`,
+space or control character. That is longer than the game's 32-byte password
+field, so tokens are for logins that arrive as a line of text, such as the
+chat protocol over a web socket; the zone checks a token where that line
+arrives, before the login goes on.
+
+`mac` = HMAC-SHA256, keyed with the 32 bytes of the zone secret (decoded from
+its hex, as in [the proof](#the-proof)), over the UTF-8 bytes of
+
+```
+zone-link/1 chat\n<binding>\n<name>\n<expires>\n<nonce>
+```
+
+where `<name>` is the player's name with `A`–`Z` changed to `a`–`z` and
+every other byte left as it is, so that one token serves the name however
+its case is typed, as the zone [compares names](#frames). `<binding>`,
+`<expires>` and `<nonce>` are the token's own fields, byte for byte. The
+harness op `chat_token` makes a token.
+
+### Issuing a token
+
+A site makes a chat token only for an authenticated session of the account
+the binding belongs to, for that binding's player name as the zone sent it in
+`bind`. It sets `expires` at most 60 seconds after the moment it makes the
+token (30 is enough for a page to open its socket), draws a fresh nonce for
+each token, and gives the token only to that session, over HTTPS. It does not
+log tokens.
+
+### Checking a token
+
+**Token or password.** With chat tokens on, a password that begins with
+`zlc1.` is a token: the zone checks it only as one, by the checks below,
+and never as a password. Any other password is checked as a password, as
+it would be with tokens off.
+
+The zone checks a login with a token, for the login's name `name`, at its
+own time `now` (seconds since 1970), in this order, and refuses at the first
+check that fails:
+
+1. **`bad_token`:** the text is not of the [form](#token-form) above.
+2. **`bad_mac`:** `mac` is not the HMAC over the token's fields and `name`,
+   compared in constant time.
+3. **`not_bound`:** the zone has no binding `binding`, or that binding's
+   name is not `name` (ASCII case ignored).
+4. **`expired`:** `expires` ≤ `now`.
+5. **`too_far`:** `expires` > `now` + 60. The zone caps a token's lifetime
+   itself, whatever the site set.
+6. **`before_start`:** `expires` ≤ `started` + 60, where `started` is when
+   the zone started. Any token the zone could have accepted before it
+   started expired by then, so the zone holds used nonces in memory only
+   and still never accepts a token twice. (Token logins therefore work from
+   a minute after a start.)
+7. **`replayed`:** the zone has accepted a token with this `nonce` before.
+
+When every check passes the zone keeps `nonce` until `expires` and lets the
+login go on as a login whose password was right. The harness op
+`check_chat_token` is these checks.
+
+**A refusal is a wrong password.** Whichever check fails, the player is told
+the same as for a wrong password (in ASSS-style servers, "invalid
+password"), and nothing else happens: no connection is replaced, no
+binding or account is changed, and the zone's own counts of bad logins go up
+as for any wrong password. The zone MAY log which check failed; it never
+logs the token.
+
+**A good token is a normal login.** The rest of the zone's login checks
+apply to it as to a password login: bans of the name or of the address, a
+locked or disabled account, limits on clients and connections, and any
+other check the zone makes. Like any second login, it replaces a
+connection already logged in under that name. A token gives no rights of
+its own, and a zone SHOULD NOT count a token login as a verified password for
+staff rights: the site holds the zone secret, so a site that was broken into
+could otherwise act as any bound staff member.
 
 ## Authorizing a request
 
@@ -3019,10 +3127,14 @@ conformance vectors expect them:
   out of range.
 - **`oversize`**: the frame is over the size limit.
 - **`unknown_type`**: `type` names no frame on this page.
+- **`bad_token`**, **`bad_mac`**, **`not_bound`**, **`expired`**,
+  **`too_far`**, **`before_start`**, **`replayed`**: since 0.26.0, the
+  [checks of a chat token](#checking-a-token) that failed. They are not
+  sent to anyone: to the player each is a wrong password.
 
 ## Harness operations
 
-The vectors drive seven pure functions, so a harness needs no network.
+The vectors drive nine pure functions, so a harness needs no network.
 
 - **`parse_frame`**: input `{"text": <string>, "max_bytes": <integer, optional>}`.
   Parse one frame as a receiver would, with a limit of `max_bytes` (4 194 304
@@ -3050,6 +3162,17 @@ The vectors drive seven pure functions, so a harness needs no network.
   Result `{"url": <the link>}` by [`zone_info`](#zone_info)'s `play_url`
   rules, or `{"url": null}` when `play_url` is absent, not a string, or
   breaks them. It is never an error. Other members are not looked at.
+- **`chat_token`**: since 0.26.0, the [chat token](#token-form) a site
+  makes. Input `{"secret": <64 hex>, "binding": <identifier>, "name":
+  <string>, "expires": <integer>, "nonce": <32 hex>}`. Result `{"token":
+  <string>}`.
+- **`check_chat_token`**: since 0.26.0, a zone's [checks](#checking-a-token)
+  of a token. Input `{"secret": <64 hex>, "bindings": {<binding id>:
+  <player name>}, "name": <the login's name>, "token": <string>, "now":
+  <integer>, "started": <integer>, "used": [<nonces already accepted>]}`.
+  Result `{"binding": <the token's binding>, "nonce": <its nonce>,
+  "keep_until": <its expires>}`: what the zone records. Errors as the checks
+  name them.
 - **`answer`**: a zone's answer to one `req`. Input:
   - `zone`: `{"name", "software", "players", "arenas": [...]}`; each arena
     `{"name", "live", "players", "settings": [{"section", "key", "value"}],
@@ -3394,12 +3517,35 @@ it can check for itself.
 - **The log is public.** Pitches, owners, decisions and reasons are shown
   to everyone, so a site SHOULD tell a player so before they request, and
   staff SHOULD write reasons fit to be read by the player.
+- **Chat tokens are passwords for a minute.** A [chat token](#chat-tokens)
+  lets whoever holds it log in as one bound name, once, within 60 seconds,
+  so a site makes one only for the account's own authenticated session and
+  never logs it. The zone caps the lifetime itself, accepts each nonce once,
+  refuses tokens from before it started so a restart opens no replay, and
+  answers every bad token as a wrong password. Tokens are off until the
+  operator switches them on, and a token login meets every other login
+  check: bans, locks and limits hold. A breached site, which holds the zone
+  secret, can log in as any bound name; the zone's operator removes the
+  link to stop it.
 - **Settings leave the zone.** `get_settings` sends the arena's configuration
   to the site. A zone keeps secrets (passwords, tokens) out of arena
   configuration, or denies those keys too.
 
 ## Changes
 
+- **0.26.0** — [Chat tokens](#chat-tokens): a site can give a signed-in
+  account a token, good for 60 seconds and one login, to log in to the
+  zone's chat as its bound name without the password:
+  `zlc1.<binding>.<expires>.<nonce>.<mac>`, the MAC an HMAC-SHA256 with the
+  zone secret over the binding, the name in ASCII lower case, the expiry and
+  the nonce. With tokens on, a password beginning with `zlc1.` is a token
+  and is checked only as one; any other is checked as a password. The zone
+  checks form, MAC, binding, expiry, a 60-second cap, a token from before it
+  started and replay, in that order, and answers any failure as a wrong
+  password; a good token is otherwise a normal login.
+  Off unless the operator switches it on (`[ZoneLink] ChatTokens`). Harness
+  ops `chat_token` and `check_chat_token`, vectors in `chat-token.json`. A
+  minor version: nothing earlier changes.
 - **0.25.0** — [Zone arenas](#zone-arenas): staff (`zonelink_arenas` in the
   global group) may use the owner writes, `arena_content`, the control ops
   and, as the owner feature ops' own rules allow staff, the owner feature
