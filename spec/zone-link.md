@@ -1165,13 +1165,27 @@ them. Problems are listed in this order:
 2. For each arena the feature runs in, in name order, each declared setting
    in manifest order: a value that is there but not valid (`invalid`), or a
    map-bound setting with no valid value and no valid default (`unbound`).
-3. Since 0.35.0, for a feature with scope `"zone"`, each declared setting in
-   manifest order whose zone value holds in no arena, because every arena
-   the feature runs in sets its own, or it runs in none: a value that is
-   not valid (`invalid`, `arena` `null`). Step 2 never reads such a value,
-   but the zone writes it, so it is checked here, against the schema alone:
-   a map-bound value, read with no map, is never `invalid` here, and no
-   value is `unbound`.
+3. Since 0.35.0, for an op that writes the zone's values of a feature with
+   scope `"zone"` ([`install_feature`](#install_feature),
+   [`update_feature`](#update_feature), and
+   [`configure_feature`](#configure_feature) with target `"zone"`), each
+   zone value that holds in no arena, because every arena the feature runs
+   in sets its own, or it runs in none: a value that is not valid
+   (`invalid`, `arena` `null`). Step 2 never reads such a value, but the op
+   writes it, so it is checked here, after all of step 2's problems: the
+   module's settings in manifest order, then the pack choices in byte order
+   of the keys, then the look settings in the order of the pack's
+   `[[setting]]`. A value is checked as step 2 checks it, but with no map:
+   its text form, its range keys, how many names, tiles or stops it has, a
+   region named twice, a `stops` value against its path's zone value, a
+   `point` or `path` pack choice, a layout and a look value are all
+   checked, and only whether a region name is one the map has is not. No
+   value is `unbound` here.
+
+   Step 3 never runs for `configure_feature` with an arena target, nor for
+   the [owner feature ops](#owner-features), which write no zone value: a
+   zone value edited by hand that would fail it does not block an op that
+   leaves it as it is.
 
 Since 0.34.1 a value that the zone [cannot keep as
 given](#configure_zone_pack), one its configuration would give back with
@@ -1186,9 +1200,10 @@ on how it keeps its configuration, so this has no vector.
 
 A zone that reads its configuration with the spaces around a value ignored,
 as [Setting types](lua-server-api.md#setting-types) allows, cannot keep a
-value with a space at either end as given: the link refuses such a value as
-`invalid` rather than writing it trimmed (said outright in 0.35.0). A value
-in a file edited by hand is still read with the spaces ignored.
+value with a space or tab at either end as given: the link refuses such a
+value as `invalid` rather than writing it trimmed (said outright in
+0.35.0). A value in a file edited by hand is still read with the spaces
+ignored.
 
 Any problem is `bad_settings`, and the error object lists all of them, each
 `{"arena", "key", "problem"}`, `key` as the request or the schema spells it.
@@ -4912,14 +4927,19 @@ it can check for itself.
 
 ## Changes
 
-- **0.35.0** — [Settings](#settings) step 3: for a feature with scope
-  `"zone"`, a zone value that holds in no arena, because every arena it
-  runs in sets its own, is still checked, a problem reported with `arena`
-  `null`. Settings also says outright that a value with a space at either
-  end, which [Setting types](lua-server-api.md#setting-types) lets a
-  reader ignore, is refused through the link by a zone that would read it
-  back trimmed, never written trimmed. Vectors in
-  `zone-value-overridden`.
+- **0.35.0** — [Settings](#settings) step 3: an op that writes the zone's
+  values of a feature with scope `"zone"` (`install_feature`,
+  `update_feature`, `configure_feature` with target `"zone"`) still checks
+  a zone value that holds in no arena, because every arena the feature runs
+  in sets its own, or it runs in none. It is checked as step 2 checks a
+  value but with no map, so only a region name goes unchecked against the
+  map, and a problem is `invalid` with `arena` `null`, after step 2's:
+  module settings, then pack choices, then look settings. An arena-target
+  `configure_feature` and the owner feature ops never run it. Settings
+  also says outright that a value with a space or tab at either end, which
+  [Setting types](lua-server-api.md#setting-types) lets a reader ignore,
+  is refused through the link by a zone that would read it back trimmed,
+  never written trimmed. Vectors in `zone-value-overridden`.
 - **0.34.1** — [Settings](#settings): a feature setting (module setting,
   pack choice or look setting, owner feature ops included) that the zone
   cannot keep as given is `invalid` and never written altered, as for
