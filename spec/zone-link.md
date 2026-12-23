@@ -3224,16 +3224,30 @@ zone adds for installed features' packs.
   list, or installs the version of the feature whose pack matches.
 - The same `pack_id` at the same version is no conflict: the zone already
   serves that archive, and the feature uses it.
-- Since 0.33.0, a pack that both the zone's own list and an installed
-  feature list is offered, in each arena the feature runs in, as Required
-  when either of them has it as Required, and as Optional only when both
-  have it as Optional; in every other arena the own entry's flag applies.
-  The own entry is never rewritten: [`list_zone_packs`](#list_zone_packs)
-  reports its flag as `required`, and [`list_features`](#list_features)
-  reports the feature's as its pack's `required`. Once the feature is
-  removed, or an update leaves it with no pack, the own entry's flag alone
-  applies again; an update that keeps the pack keeps its flag, as
+- Since 0.33.0, for a pack on the zone's own list that is also an
+  installed feature's pack, the **feature's flag** in an arena is how the
+  feature lists the pack there: Required when `pack_required`, Optional
+  otherwise, and always Optional in an arena where it is an [owner
+  feature](#owner-features), whose pack is always listed under `Optional`.
+  In each arena the feature runs in, the pack is offered as Required when
+  the own entry or the feature's flag there is Required, and as Optional
+  only when both are Optional, so in an owner arena only the own entry can
+  make it Required. In every other arena the own entry's flag applies.
+- The own entry is never rewritten: [`list_zone_packs`](#list_zone_packs)
+  reports its flag as `required`, [`list_features`](#list_features)
+  reports the feature's `pack_required` as its pack's `required`, and an
+  [owner feature entry](#owner-feature-entries) reports `false`, how its
+  arena lists it. Once the feature is removed, or an update leaves it with
+  no pack or gives it another pack, the own entry's flag alone applies
+  again; an update that keeps the pack keeps its flag, as
   [Applying](#applying) says.
+- Each arena's flag is enforced when a player enters that arena, as
+  [`CAPS_ACK`](extension-packet.md#caps_ack-s2c-0x02) says. The session's
+  pack list carries one flag per pack: Required when any arena the player
+  may enter at login has the pack as Required, Optional otherwise. A
+  [cosmetic pack](pack-format.md#cosmetic-packs) or [HUD
+  style](pack-format.md#hud-styles) is offered as Optional whatever either
+  list says, as pack-format says.
 - The entry a zone added for an installed feature's pack is not on its own
   list, so an update that brings that pack at a new version is not
   refused because of it.
@@ -4848,12 +4862,17 @@ it can check for itself.
 
 ## Changes
 
-- **0.33.0** — [One pack per id](#one-pack-per-id): a pack on both the
-  zone's own list and an installed feature's is offered, in the feature's
-  arenas, as Required when either has it as Required; the own entry is
-  never rewritten, so `list_zone_packs` reports its flag and `list_features`
-  the feature's, and after removal, or an update that leaves the feature
-  with no pack, the own flag alone applies. Vectors in
+- **0.33.0** — [One pack per id](#one-pack-per-id): a pack on the zone's
+  own list that is also an installed feature's pack is offered, in each
+  arena the feature runs in, as Required when the own entry or the
+  feature's flag there (how the feature lists it: `pack_required`, always
+  Optional in an owner arena) is Required; the own entry is never
+  rewritten, so `list_zone_packs` reports its flag and `list_features` the
+  feature's, and after removal, or an update that leaves the feature with
+  no pack or gives it another, the own flag alone applies. Each arena's
+  flag is enforced on entry, and the session's pack list carries Required
+  when any arena the player may enter at login requires the pack; cosmetic
+  packs and HUD styles stay Optional. Vectors in
   `one-pack-required.json`. Wording: [Zone arenas](#zone-arenas) names the
   timer ops, and an action with an unknown `do` is `bad_timer` whatever
   else it holds.
