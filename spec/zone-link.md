@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.31.1
+version: 0.32.0
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link, chat_token, check_chat_token, owner_script, rights, may]
 errors: [malformed, oversize, unknown_type, bad_token, bad_mac, not_bound, expired, too_far, before_start, replayed]
@@ -615,7 +615,7 @@ the arena the op names:
 
 | Capability | Level | What it allows over the link |
 |---|---|---|
-| `arena_settings` | `mod` | [`set_arena_settings`](#set_arena_settings), [`set_arena_feature_settings`](#set_arena_feature_settings), since 0.29.0 [`set_arena_feature_graphics`](#set_arena_feature_graphics), [`arena_content`](#arena_content), reading the arena's scripts ([`list_arena_scripts`](#list_arena_scripts), [`get_arena_script`](#get_arena_script), [`arena_script_log`](#arena_script_log)), and the read ops for the arena. |
+| `arena_settings` | `mod` | [`set_arena_settings`](#set_arena_settings), [`set_arena_feature_settings`](#set_arena_feature_settings), since 0.29.0 [`set_arena_feature_graphics`](#set_arena_feature_graphics), [`arena_content`](#arena_content), reading the arena's scripts ([`list_arena_scripts`](#list_arena_scripts), [`get_arena_script`](#get_arena_script), [`arena_script_log`](#arena_script_log)), since 0.32.0 the [timer ops](#owner-timers), and the read ops for the arena. |
 | `arena_bots` | `mod` | [`list_bots`](#list_bots), [`set_bots`](#set_bots). |
 | `arena_controls` | `mod` | [`arena_controls`](#arena_controls), [`restart_arena`](#restart_arena), [`cancel_restart`](#cancel_restart), [`set_arena_messages`](#set_arena_messages). |
 | `arena_upload` | `smod` | [`set_arena_map`](#set_arena_map), [`add_arena_file`](#add_arena_file), [`remove_arena_file`](#remove_arena_file), [`set_arena_pack`](#set_arena_pack), [`set_arena_npc_pack`](#set_arena_npc_pack). |
@@ -666,6 +666,8 @@ switch binds everyone it names, staff included, as each op's section says.
 | `get_settings`, `get_map`, `list_files` | `arena_settings` (a record grant only while `active`) | `zonelink_zone` zone-wide, `zonelink_arena` | |
 | `arena_content`, `list_arena_scripts`, `get_arena_script`, `arena_script_log` | `arena_settings` | `zonelink_arenas` | |
 | `set_arena_settings` | `arena_settings` | `zonelink_arenas` | `OwnerWrites` `settings`; `OwnerSettings` |
+| `get_arena_timers` (since 0.32.0) | `arena_settings` | `zonelink_arenas` | |
+| `set_arena_timers` (since 0.32.0) | `arena_settings` | `zonelink_arenas` | `OwnerWrites` `timers` |
 | `set_arena_map`, `add_arena_file`, `remove_arena_file`, `set_arena_pack`, `set_arena_npc_pack` | `arena_upload` | `zonelink_arenas` | `OwnerWrites` `map`, `files`, `pack`, `npcs` |
 | `set_arena_script`, `remove_arena_script`, `set_arena_script_enabled`, `wipe_arena_script_data` | `arena_scripts` | `zonelink_arenas` | [owner scripts on](#script-policy), for adding, changing and enabling only |
 | `install_arena_feature` | `arena_features` | `zonelink_features` | `OwnerMay` `listed` and `OwnerList` |
@@ -890,7 +892,7 @@ zone's [arena policy](#policy) as a site shows it to players:
 | `owner_may` | `"none"` or `"listed"`: what [`OwnerMay`](#who-may-change-features) is in effect. |
 | `owner_list` | With `"listed"`, the ids on `OwnerList` in byte order; otherwise `[]`. |
 | `owner_look_text` | Since 0.24.0. `"on"` or `"off"`: what [`OwnerLookText`](#who-may-change-features) is in effect. |
-| `owner_writes` | Since 0.4.0. The kinds of [owner write](#owner-policy) the zone allows, each once, in the order `settings`, `map`, `files`, `pack`, `bots`, `npcs`, `scripts`. |
+| `owner_writes` | Since 0.4.0. The kinds of [owner write](#owner-policy) the zone allows, each once, in the order `settings`, `map`, `files`, `pack`, `bots`, `npcs`, `scripts`, `timers`. |
 | `owner_settings` | Since 0.4.0. The owner settings, in `OwnerSettings` order, each `{"section", "key", "type"}` as [`arena_content`](#arena_content) gives them, with `label`, `help` and `group` since 0.14.0 when the operator [sets them](#owner-setting-text). With `all`, only the typed entries. |
 | `owner_settings_all` | Since 0.27.0. `true` when `OwnerSettings` begins with `all` ([Every setting](#every-setting)), else `false`. |
 | `owner_scripts` | Since 0.27.0. `"on"` when [owner scripts are on](#script-policy) (`OwnerScripts` `on` and `scripts` on `OwnerWrites`), else `"off"`. |
@@ -898,6 +900,7 @@ zone's [arena policy](#policy) as a site shows it to players:
 | `writes_per_minute`, `map_max_bytes`, `files_max`, `file_max_bytes` | Since 0.4.0. As in the owner policy. |
 | `features_max` | Since 0.5.0. As in the owner policy. |
 | `comods_max` | Since 0.10.0. `CoModsMax`, as in the policy. |
+| `timers_max` | Since 0.32.0. `TimersMax`, as in the owner policy. |
 | `owner_controls` | Since 0.16.0. The kinds of [arena control](#control-policy) the zone allows, each once, in the order `privacy`, `restart`, `messages`. |
 | `invites_max`, `messages_max`, `message_min_secs`, `restarts_per_hour` | Since 0.16.0. As in the [control policy](#control-policy). |
 | `sources` | Since 0.4.0. The origins of `[Arenas] Sources` that the zone uses, in order, each as `https://` and the host, with `:` and the port unless it is 443. |
@@ -2240,11 +2243,12 @@ signed features the zone lists for owners, and since 0.27.0, when the
 operator allows it, through [owner scripts](#owner-scripts) in the sandbox.
 
 `set_arena_settings`, `set_arena_map`, `add_arena_file`, `remove_arena_file`,
-`set_arena_pack`, since 0.19.0 `set_arena_npc_pack`, and since 0.27.0
+`set_arena_pack`, since 0.19.0 `set_arena_npc_pack`, since 0.27.0
 `set_arena_script`, `remove_arena_script`, `set_arena_script_enabled` and
-`wipe_arena_script_data` are the **owner writes**; `arena_content` reads
-what the first six wrote, and the [script ops](#owner-scripts) that read
-what the last four did.
+`wipe_arena_script_data`, and since 0.32.0 `set_arena_timers` are the
+**owner writes**; `arena_content` reads what the first six wrote, the
+[script ops](#owner-scripts) that read what the next four did, and
+`get_arena_timers` what the last did.
 
 #### Owner policy
 
@@ -2253,7 +2257,7 @@ the [policy](#policy):
 
 | Key | Default | Meaning |
 |---|---|---|
-| `OwnerWrites` | empty | Comma-separated, any of `settings`, `map`, `files`, `pack`, since 0.6.0 `bots`, since 0.19.0 `npcs` and, since 0.27.0, `scripts`: the kinds of owner write the zone allows. `files` allows both `add_arena_file` and `remove_arena_file`; `bots` allows owners [`set_bots`](#set_bots); `npcs` allows [`set_arena_npc_pack`](#set_arena_npc_pack); `scripts` allows the [script ops](#owner-scripts) that change scripts, when `OwnerScripts` is `on`, except `remove_arena_script`, `set_arena_script_enabled` with `enabled` `false`, and `wipe_arena_script_data`, which owner scripts being off never forbids ([Who may use the script ops](#who-may-use-the-script-ops)). Empty: none. |
+| `OwnerWrites` | empty | Comma-separated, any of `settings`, `map`, `files`, `pack`, since 0.6.0 `bots`, since 0.19.0 `npcs` and, since 0.27.0, `scripts`: the kinds of owner write the zone allows. `files` allows both `add_arena_file` and `remove_arena_file`; `bots` allows owners [`set_bots`](#set_bots); `npcs` allows [`set_arena_npc_pack`](#set_arena_npc_pack); `scripts` allows the [script ops](#owner-scripts) that change scripts, when `OwnerScripts` is `on`, except `remove_arena_script`, `set_arena_script_enabled` with `enabled` `false`, and `wipe_arena_script_data`, which owner scripts being off never forbids ([Who may use the script ops](#who-may-use-the-script-ops)). Since 0.32.0, `timers` allows [`set_arena_timers`](#set_arena_timers). Empty: none. |
 | `OwnerSettings` | empty | Comma-separated [owner settings](#owner-settings): the only settings `set_arena_settings` may change; since 0.27.0, `all` first makes [every setting](#every-setting) one. Since 0.31.0 the list may go on in `OwnerSettings2` to `OwnerSettings16` ([Several keys](#several-keys)). |
 | `WritesPerMinute` | `20` | The most owner writes and, since 0.5.0, [owner feature ops](#owner-features) and, since 0.6.0, [`set_bots`](#set_bots) and, since 0.10.0, [`add_arena_comod`](#add_arena_comod) the zone begins for one arena in any 60 seconds, together, whether they succeed or fail. `0`: none. |
 | `MapMaxBytes` | `2097152` | The largest map file an owner may set, in bytes. |
@@ -2261,12 +2265,13 @@ the [policy](#policy):
 | `FileMaxBytes` | `5242880` | The largest level file an owner may add, in bytes. |
 | `Sources` | `https://subspacefoundation.com` | The origins the zone fetches owners' files and packs from, under the same rules as [`[Features] Sources`](#sources). |
 | `FeaturesMax` | `5` | Since 0.5.0. The most [owner features](#owner-features) one arena may have. |
+| `TimersMax` | `8` | Since 0.32.0. The most [timers](#owner-timers) one arena may have. |
 
 `WritesPerMinute` and `FilesMax` are whole numbers from 0 to 65535,
-`FeaturesMax` from 0 to 64,
+`FeaturesMax` from 0 to 64, `TimersMax` from 0 to 16,
 `MapMaxBytes` from 0 to 2097152 (the [`get_map`](#get_map) limit), and
 `FileMaxBytes` from 0 to 8388608. A value that is not is the default, and an
-entry of `OwnerWrites` that is not one of the seven words is ignored; either
+entry of `OwnerWrites` that is not one of the eight words is ignored; either
 way the zone tells its operator. Entries are compared without regard to case.
 
 #### Owner settings
@@ -3624,6 +3629,130 @@ its saved data. It then reloads the arena's modules. The errors have
   `[owner]` names; a version without `[owner]` keeps running in their
   arena, and they may only remove it.
 
+### Owner timers
+
+Since 0.32.0. An arena may have up to 16 named **timers**: countdowns that
+start, stop and restart on things that happen in the arena, and do
+something when they run out. Players whose client holds the zone's HUD pack
+see them drawn by [`HUD_TIMER`](game-hud.md#hud_timer-s2c-0x0e); everyone
+else hears when one runs out in an arena message. These ops are in scope
+`arenas`. [`set_arena_timers`](#set_arena_timers) is an [owner
+write](#owner-writes) of the kind `timers`, and
+[`get_arena_timers`](#get_arena_timers) reads what it wrote.
+
+#### Who may use the timer ops
+
+Both ops need the [capability](#capabilities) `arena_settings` (`mod` and
+up: an owner, a co-mod), or `zonelink_arenas` zone-wide, as `arena_content`
+and `set_arena_settings` do. `set_arena_timers` is also `forbidden` when
+`timers` is not on `OwnerWrites`, for staff too; `get_arena_timers` is not.
+
+#### Timers
+
+A timer is an object with these members; the first three are required and
+the others have the defaults shown. Any other member is `bad_request`, as
+is a member of the wrong JSON type.
+
+| Member | Default | Value |
+|---|---|---|
+| `id` | | 1–32 characters from `a`–`z`, `0`–`9`, `_` and `-`, no two timers of an arena the same. |
+| `label` | | What it counts, such as "Next wave": 1–32 bytes of UTF-8, no control character. |
+| `seconds` | | Its length, a whole number from 1 to 86400. |
+| `place` | `{"anchor": "tc", "dx": 0, "dy": 0}` | Where the HUD's timer panel starts, as `HUD_TIMER`'s `place`: `anchor` one of `tl`, `tc`, `tr`, `ml`, `mc`, `mr`, `bl`, `bc`, `br`, and `dx` and `dy` whole numbers from −1000 to 1000. |
+| `look` | `"clock"` | `"clock"` or `"bar"`. |
+| `colour` | `"#ffffff"` | `#` and six digits `0`–`9`, `a`–`f`. |
+| `team` | `null` | A freq from 0 to 9999: only that team's players see the timer and hear its end. `null` for everyone. |
+| `start` | `["set"]` | The [triggers](#running-timers) that start it. |
+| `stop` | `[]` | The triggers that stop it. |
+| `restart` | `[]` | The triggers that start it again from its full length. |
+| `on_end` | `[]` | 0–4 [actions](#running-timers), carried out in order when it runs out. |
+
+`start`, `stop` and `restart` each hold 0–8 triggers. A trigger is one of
+`set`, `occupied`, `empty`, `flag_win`, `ball_goal`, or `end:` and the id
+of a timer of the same list; a timer's own id is allowed, so a timer that
+restarts on its own end repeats. No trigger is in two of one timer's lists,
+or twice in one.
+
+An action is one of:
+
+- `{"do": "message", "text"}`: an arena message, `text` 1–200 characters,
+  none of them a control character;
+- `{"do": "banner", "style", "text"}`: a
+  [`HUD_BANNER`](game-hud.md#hud_banner-s2c-0x02), `style` `"info"`, `"win"`
+  or `"alert"` and `text` 1–64 bytes of UTF-8 with no control character;
+- `{"do": "start", "timer"}`: starts the timer of the same list with that
+  id, as a `start` trigger would;
+- `{"do": "reset_flags"}`: resets the arena's own flag game with no winner.
+
+#### Running timers
+
+Each timer is **idle** (not shown) or **running**, counting down. A trigger
+happens:
+
+- `set`: when `set_arena_timers` has replaced the timers, and when the arena
+  is loaded or restarted;
+- `occupied`: when a player enters the arena and it had none;
+- `empty`: when the last player leaves it;
+- `flag_win`: when a team wins the arena's own flag game (the game its
+  configuration gives, not one a module runs);
+- `ball_goal`: when a goal is scored with any ball;
+- `end:<id>`: when that timer runs out.
+
+When a trigger happens, the zone goes through the timers in their order. A
+timer whose `restart` has it starts again from its full length. Otherwise
+one whose `stop` has it becomes idle if running, and one whose `start` has
+it starts from its full length if idle (a running one goes on). A timer that
+reaches 0 **runs out**: the zone carries out its `on_end` actions in order,
+the timer becomes idle, and then its `end:` trigger happens. A `start`
+action starts an idle timer as a `start` trigger would.
+
+- A `message` goes to every player in the arena, or with a `team` to that
+  team's players; a `banner` goes, with the timer's team as its `freq`, to
+  the same players who hold the HUD pack, and its text as an arena message
+  to those who don't.
+- `reset_flags` ends the arena's own flag game with no winner, as a staff
+  reset does, so `flag_win` does not happen. With no flag game it does
+  nothing.
+- A running timer is sent to players with `HUD_TIMER` as game-hud says: its
+  `label`, `place`, `look`, `colour` and `team`, `total_ms` its `seconds`
+  times 1000, and a `clear` when it becomes idle. A zone can never have more
+  than 16 timers in an arena (`TimersMax`), so no player is ever owed more
+  than game-hud's 16.
+- When a timer runs out, the zone tells the players who see it and don't
+  hold the pack in an arena message naming its `label`, as game-hud says.
+
+`set_arena_timers` first makes every running timer idle (sending each its
+`clear`), then puts the new list in place, and then `set` happens. Timers
+run only while the arena is live: when it stops, every timer becomes idle,
+and they start again from `set` when it is loaded. A [zone
+arena](#zone-arenas) runs its timers as an owned one does.
+
+#### `get_arena_timers`
+
+Arguments: `name`. It answers for a record in any state, as `arena_content`
+does. Result `{"arena": <name>, "timers": [...]}`: the arena's timers in
+order, each with all eleven members, defaults included (`[]` for none).
+
+#### `set_arena_timers`
+
+Arguments: `name`, and `timers`, a list of at most 16 [timers](#timers)
+(`[]` for none), which replaces the arena's. More than 16 is `bad_request`.
+After the steps of [carrying out a write](#carrying-out-a-write) up to
+step 2, it checks, in this order:
+
+1. `timers` has at most `TimersMax` timers (`limit_reached`, `limit`
+   `"timers"`);
+2. each timer, in order, keeps the rules of [Timers](#timers)
+   (`bad_timer`, with `index`, the timer's place in `timers` from 0, and
+   `field`, the first member in the table's order that breaks them; a
+   repeated `id` is the later timer's `id`, and a trigger in two of a
+   timer's lists, or twice in one, is the list where it comes again, in the
+   order `start`, `stop`, `restart`).
+
+Result `{"arena": <name>, "timers": [...]}`, as `get_arena_timers` would
+answer afterwards. The event's `change` is `{"what": "timers", "timers":
+<how many the arena now has>}`.
+
 ### Arena controls
 
 Since 0.16.0. An arena's owner, its [co-mods](#co-moderators) and staff may
@@ -4041,11 +4170,12 @@ Errors in `res` and the handshake, carried in [error objects](#error-objects):
 | `blocked` | The zone is blocked after a failed rollback until its operator clears it. |
 | `name_refused` | The name is not a requestable name, or it is reserved. Since 0.3.0. |
 | `name_taken` | The name clashes with an arena or a record, or with a level file (`add_arena_file`), or since 0.29.0 an owner file has a feature's graphics file name ([Feature graphics](#feature-graphics)). |
-| `limit_reached` | A limit of the policy is reached; `limit` says which, `"per_player"` or `"per_day"`, since 0.4.0 `"per_minute"` or `"files"`, since 0.5.0 `"features"` or `"arenas"`, since 0.6.0 one of the [bots' limits](#set_bots), `"bots"`, `"bots_per_player"` or `"matches"`, since 0.10.0 `"comods"`, or since 0.16.0 one of the [control limits](#arena-controls), `"invites"`, `"messages"`, `"message_secs"` or `"restarts"`, or since 0.27.0 `"scripts"`. |
+| `limit_reached` | A limit of the policy is reached; `limit` says which, `"per_player"` or `"per_day"`, since 0.4.0 `"per_minute"` or `"files"`, since 0.5.0 `"features"` or `"arenas"`, since 0.6.0 one of the [bots' limits](#set_bots), `"bots"`, `"bots_per_player"` or `"matches"`, since 0.10.0 `"comods"`, or since 0.16.0 one of the [control limits](#arena-controls), `"invites"`, `"messages"`, `"message_secs"` or `"restarts"`, or since 0.27.0 `"scripts"`, or since 0.32.0 `"timers"`. |
 | `wrong_state` | The record is not in a state the op acts on, a transfer names the owner, or since 0.10.0 `add_arena_comod` names the owner or a co-mod. |
 | `unknown_player` | The zone knows no player of that name. |
 | `occupied` | Players are in the arena. |
 | `bad_value` | A setting's value does not fit its type; `section` and `key` say which. Since 0.4.0. |
+| `bad_timer` | Since 0.32.0. A timer breaks the rules of [Timers](#timers); `index` and `field` say which. |
 | `invalid_file` | A fetched map or level file fails its check. |
 | `invalid_pack` | A fetched pack fails its archive checks; `check` says how. |
 | `has_scripts` | The pack has scripts; an owner pack may not. |
@@ -4188,7 +4318,7 @@ The vectors drive twelve pure functions, so a harness needs no network.
   - `in_flight`: requests already in progress (0 when absent);
   - `request`: a `req` frame.
 
-  Result: the `res` frame. `ops` in `zone_info` is the fifty-four ops of
+  Result: the `res` frame. `ops` in `zone_info` is the fifty-six ops of
   this page other than the [bot ops](#bots), in the order of their
   headings (since 0.29.0 `set_arena_feature_graphics` after
   `set_arena_feature_settings`) (since 0.28.0 `my_rights` after `list_files`) (since 0.27.0 the seven [script ops](#owner-scripts) after
@@ -4198,7 +4328,9 @@ The vectors drive twelve pure functions, so a harness needs no network.
   `create_arena`, `set_arena_limit` and `list_arena_limits` (since 0.21.0),
   then `add_arena_comod` and `remove_arena_comod` (since 0.10.0).
   Since 0.16.0 the [control ops](#arena-controls) follow
-  `remove_arena_feature`, and since 0.19.0 `set_arena_npc_pack` follows
+  `remove_arena_feature` (since 0.32.0 after `get_arena_timers` and
+  `set_arena_timers`, which follow it), and since 0.19.0
+  `set_arena_npc_pack` follows
   `set_arena_pack`. A `zone_info` case whose `scopes`
   include `features` also has the feature op inputs `server`, `installed`
   and `modules` below, from which the zone reports `server_api`,
@@ -4472,6 +4604,20 @@ The vectors drive twelve pure functions, so a harness needs no network.
   `list_arenas` case may have `records` and each arena's `controls` too,
   and a `zone_info` case `policy`'s control members.
 
+  Since 0.32.0, a [timer op](#owner-timers) case has the inputs of the
+  owner writes that it uses (`policy`'s `owner_writes`,
+  `writes_per_minute`, `begun` and `arena_changes`), and also `policy`'s
+  `timers_max` (the default when absent) and, on each arena, `timers`, its
+  timers as `get_arena_timers` answers them (default `[]`). The result is
+  `{"frames": [...], "after": {"records", "events", "timers"}}`: the `res`
+  and `arena_event` frames in order, the records and events as for the arena
+  ops, and `timers`, what `get_arena_timers` would answer for the arena
+  afterwards, or `null` when the answer is an error from steps 1 to 5 of
+  [Authorizing a request](#authorizing-a-request). A `zone_info` case may
+  have `policy`'s `timers_max`. The harness does not run timers: what
+  [Running timers](#running-timers) says is checked by review, not by
+  vectors.
+
 ## Security considerations
 
 The link is remote control of a zone, so the zone trusts the site with nothing
@@ -4660,6 +4806,21 @@ it can check for itself.
   (`Arenas`, `Features`, `ZoneLink`).
 
 ## Changes
+
+- **0.32.0** — [Owner timers](#owner-timers): `get_arena_timers` and
+  `set_arena_timers`, an arena's named timers, up to `TimersMax` (default 8,
+  at most 16). A timer has an id, a label, a length, where the HUD's timer
+  panel starts, a look, a colour and an optional team; the triggers that
+  start, stop and restart it (`set`, `occupied`, `empty`, `flag_win`,
+  `ball_goal`, `end:<id>`); and what happens when it runs out (a message, a
+  banner, starting another timer, `reset_flags`). Players with the HUD pack
+  see timers through game-hud's `HUD_TIMER`. `set_arena_timers` is an owner
+  write of the kind `timers` on `OwnerWrites`; both ops need
+  `arena_settings`. New error `bad_timer`, limit `"timers"`. `zone_info`
+  lists fifty-six ops and reports `timers_max`. Harness: `timers` on each
+  arena, `policy`'s `timers_max`, `after.timers`. New vector file
+  `arena-timers.json`; every `zone_info` case's `ops` gains the two ops and
+  its `arenas`, where present, `timers_max`.
 
 - **0.31.1** — Vectors only; no behaviour changes. Every `arena_content`
   answer in a vector file written at 0.19.0 or later has `npc_pack`, as
