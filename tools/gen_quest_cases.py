@@ -1208,6 +1208,15 @@ goals = [ { id = "t", on = "signal", name = "never" } ]
                         {"tick": 6, "ev": "ball_carry", "pid": 1, "ball": 0},
                         {"tick": 8, "ev": "ball_drop", "pid": 1, "ball": 0}], quest=ball_q),
              lambda o: [e["tick"] for e in evs(o, "complete")] == [8])
+    # since 0.19.0, said outright: only a deliberate drop is a ball_drop
+    for cid, what, lost in (
+            ("death", "dies", {"ev": "death", "pid": 1}),
+            ("ship-change", "changes ship", {"ev": "ship_change", "pid": 1, "ship": 2}),
+            ("freq-change", "changes team", {"ev": "freq_change", "pid": 1, "freq": 1})):
+        run_case(R, f"ball-drop-not-on-{cid}", f"A carrier who {what} loses the ball without dropping it: a "
+                 "ball_drop goal is not met (since 0.19.0).", "running-quests",
+                 ball_run('on = "ball_drop", ball = "@b"', dict(lost, tick=5)),
+                 lambda o: evs(o, "start") and not evs(o, "complete"))
     # since 0.18.1: the ball filter, and a picked region as at
     two_balls = ball_q.replace('ref = "b" }]', 'ref = "a" }, { do = "spawn_ball", at = "needle_start", ref = "b" }]')
     run_case(R, "ball-drop-other-ball", "A ball_drop goal naming @b is not met by a drop of the other ball, @a, "

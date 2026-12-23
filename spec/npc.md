@@ -852,7 +852,7 @@ names it; with neither, the quest is complete.
 | `hold` | `region` (required), `seconds` (1–3600, required), `total` (default false) | participants have held it that long |
 | `ball_carry` | `ball` (a ball ref), `to` (an area) | a participant picks it up, or carries it into `to` |
 | `ball_goal` | `ball`; since 0.18.0 `at` (an area) | it goes into a goal, in `at` |
-| `ball_drop` (since 0.18.0) | `ball` (a ball ref), `at` (an area) | a participant drops or throws it, in `at` |
+| `ball_drop` (since 0.18.0) | `ball` (a ball ref), `at` (an area) | a participant drops or throws it on purpose, in `at` |
 | `flag_pickup`, `flag_drop` | `flag` (a flag ref), `at` (an area) | a participant picks up or drops it, in `at` |
 | `prize` | `kind` (a prize name) | a participant picks up a prize |
 | `attach` | | a participant attaches to a ship |
@@ -1801,6 +1801,11 @@ Triggers with their own state count per attempt and stage:
   index.
 - `ball_drop` and `flag_drop` with `at` (since 0.18.0 for `ball_drop`):
   when the participant who drops it is inside `at` on that tick.
+
+  A `ball_drop`, like a `flag_drop`, is only a deliberate drop or throw
+  (since 0.19.0, said outright): a carrier who dies, changes ship or team,
+  or leaves the arena loses the ball without dropping it, and a host
+  reports none of those as `ball_drop`.
 - `ball_goal` with `at` (since 0.18.0): when the entry's `x` and `y` are
   inside `at`. The host reports the centre of the goal tile it scored in,
   16 × tile + 8 pixels on each axis. An entry missing either one does not
@@ -2331,7 +2336,8 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     `ship_change` (`pid`, `ship`), since 0.17.0 `freq_change` (`pid`,
     `freq`: the player's frequency from then on, which `party` reads; no
     trigger takes it), `ball_carry` and `ball_drop` (`pid`,
-    `ball`), `ball_goal` (`ball`; since 0.18.0 `x`? and `y`?, the centre
+    `ball`; a `ball_drop` only for a deliberate drop or throw),
+    `ball_goal` (`ball`; since 0.18.0 `x`? and `y`?, the centre
     of the goal tile it scored in, 16 × tile + 8 pixels; with only one of
     them it fires no `ball_goal` that has `at`), `flag_pickup` and
     `flag_drop` (`pid`,
@@ -2433,7 +2439,11 @@ server's Lua sandbox, under its budgets.
   vectors: in `run-quests`, an arena ball carried into `to`, without `to`,
   dropped before it, and one whose id equals a spawned ball's index
   against a `@ref`, plus the refusals; in `run-quest-parts`, a sustained
-  carry and `carried` with an arena ball.
+  carry and `carried` with an arena ball. Said outright: `ball_drop`, like
+  `flag_drop`, is only a deliberate drop or throw; a carrier's death, ship
+  or team change, or leaving the arena is none, and a host reports none of
+  them as `ball_drop`. New `run-quests` vectors: a `ball_drop` goal not met
+  by a carrier's death, ship change or team change.
 - **0.18.1**: A `ball_goal` entry's `x`? and `y`? are the centre of the
   goal tile, 16 × tile + 8 pixels, which narrows what a host may report:
   0.18.0 said only where it scored. An entry with only one of them fires
