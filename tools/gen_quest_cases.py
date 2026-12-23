@@ -1299,6 +1299,19 @@ goals = [ { id = "t", on = "signal", name = "never" } ]
              "(said outright in 0.20.2).", "running-quests",
              flag_run('on = "ball_carry", to = "fence"', [picked]),
              lambda o: evs(o, "complete", tick=10))
+    run_case(R, "flag-carry-to-by-ref", "A ball_carry goal with to whose ball is the flag's ref (spawn_ball and "
+             "spawn_flag refs are one set of names) is met when that flag is carried into to (said outright in "
+             "0.20.2).", "running-quests",
+             flag_run('on = "ball_carry", ball = "@f", to = "fence"', [picked]),
+             lambda o: evs(o, "complete", tick=10))
+    run_case(R, "flag-carry-to-sustain", "A sustained ball_carry with to counts a flag's carrier: carried into to "
+             "and held there 1 second, it is met (said outright in 0.20.2).", "running-quests",
+             flag_run('on = "ball_carry", to = "fence", sustain = 1', [picked], ticks=140),
+             lambda o: evs(o, "complete", tick=109))
+    run_case(R, "flag-pickup-not-ball-carry-by-ref", "Picking up a flag does not meet a ball_carry goal without to, "
+             "even one whose ball is the flag's ref (said outright in 0.20.2).", "running-quests",
+             flag_run('on = "ball_carry", ball = "@f"', [picked]),
+             lambda o: evs(o, "start") and not evs(o, "complete"))
     run_case(R, "flag-dropped-before-to", "A flag dropped before the area no longer counts there (said outright in "
              "0.20.2).", "running-quests",
              flag_run('on = "ball_carry", to = "fence"', [picked, {"tick": 5, "ev": "flag_drop", "pid": 1, "flag": 0}]),
