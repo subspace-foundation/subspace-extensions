@@ -279,7 +279,8 @@ object whose `what` is a string of 1–32 characters, each `a`–`z`, `0`–`9` 
 `_`; a `change` without `what`, or with a `what` that is not such a string, is
 `malformed`. The kinds this page defines are `settings`, `map`, `file_added`,
 `file_removed`, `pack`, since 0.5.0 `feature_installed`, `feature_settings`
-and `feature_removed`, since 0.6.0 `bots`, and since 0.10.0 `comods`. Since 0.6.0 a `what` that is
+and `feature_removed`, since 0.6.0 `bots`, since 0.10.0 `comods`, and
+since 0.32.0 `timers`. Since 0.6.0 a `what` that is
 not one of them is not malformed: a site MUST accept the frame, keep the
 event and its `record`, and show the event generically from its own members
 (a change to the arena, by `by`, at `at`), so a later version's new kinds
@@ -707,8 +708,9 @@ applies:
    ops](#owner-features) and `arena_content` included,
    the arena the op names has no [record](#records), except that since
    0.25.0 the owner writes, `arena_content`, the owner feature ops and the
-   control ops, and since 0.27.0 the [script ops](#owner-scripts), also
-   take a [zone arena](#zone-arenas), an arena that exists
+   control ops, since 0.27.0 the [script ops](#owner-scripts), and since
+   0.32.0 the [timer ops](#owner-timers), also take a [zone
+   arena](#zone-arenas), an arena that exists
    with no record: for those, `not_found` means the arena neither has a
    record nor exists; `request_arena` and,
    since 0.21.0, [`create_arena`](#create_arena) name a new arena and skip
@@ -3650,8 +3652,7 @@ and `set_arena_settings` do. `set_arena_timers` is also `forbidden` when
 #### Timers
 
 A timer is an object with these members; the first three are required and
-the others have the defaults shown. Any other member is `bad_request`, as
-is a member of the wrong JSON type.
+the others have the defaults shown.
 
 | Member | Default | Value |
 |---|---|---|
@@ -3684,6 +3685,17 @@ An action is one of:
   id, as a `start` trigger would;
 - `{"do": "reset_flags"}`: resets the arena's own flag game with no winner.
 
+**Shape and values.** What does not have the shape above is `bad_request`:
+a timer that is not an object, lacks `id`, `label` or `seconds`, or has a
+member the table does not name or a member of the wrong JSON type (a string
+`seconds`, a trigger that is not a string, say); and the same inside `place`
+and inside an action, which have only the members shown, of those types,
+and an action lacks none its kind names. A `place` may leave out any of its
+members, which then take their defaults. A member of the right JSON type
+whose value breaks the rules above is `bad_timer`
+([`set_arena_timers`](#set_arena_timers)): a `seconds` of 0 or 1.5, an
+`anchor` of `"top"`, an action whose `do` is not one of the four, say.
+
 #### Running timers
 
 Each timer is **idle** (not shown) or **running**, counting down. A trigger
@@ -3692,7 +3704,10 @@ happens:
 - `set`: when `set_arena_timers` has replaced the timers, and when the arena
   is loaded or restarted;
 - `occupied`: when a player enters the arena and it had none;
-- `empty`: when the last player leaves it;
+- `empty`: when the last player leaves it. For both, a player is anyone in
+  the arena in a ship or spectating; bots do not count. A timer that starts
+  on `occupied` and is set while the arena has players waits for the next
+  `occupied`;
 - `flag_win`: when a team wins the arena's own flag game (the game its
   configuration gives, not one a module runs);
 - `ball_goal`: when a goal is scored with any ball;
@@ -3704,12 +3719,20 @@ one whose `stop` has it becomes idle if running, and one whose `start` has
 it starts from its full length if idle (a running one goes on). A timer that
 reaches 0 **runs out**: the zone carries out its `on_end` actions in order,
 the timer becomes idle, and then its `end:` trigger happens. A `start`
-action starts an idle timer as a `start` trigger would.
+action starts an idle timer as a `start` trigger would. Timers that reach 0
+at the same moment run out one at a time, in list order, each with its
+`end:` trigger carried out before the next runs out; one that a trigger
+has meanwhile restarted or stopped does not run out.
+
+No action makes a trigger happen: a `start` action is not a trigger, a
+`message` or `banner` is only sent, and `reset_flags` causes no `flag_win`.
+Only running out does, and a timer runs for at least a second before it can
+run out again, so no chain of timers can go round within one moment.
 
 - A `message` goes to every player in the arena, or with a `team` to that
-  team's players; a `banner` goes, with the timer's team as its `freq`, to
-  the same players who hold the HUD pack, and its text as an arena message
-  to those who don't.
+  team's players; a `banner` goes, with the timer's team as its `freq` and
+  `ms` 3000 (as `hud.banner` shows one by default), to the same players who
+  hold the HUD pack, and its text as an arena message to those who don't.
 - `reset_flags` ends the arena's own flag game with no winner, as a staff
   reset does, so `flag_win` does not happen. With no flag game it does
   nothing.
@@ -3718,8 +3741,9 @@ action starts an idle timer as a `start` trigger would.
   times 1000, and a `clear` when it becomes idle. A zone can never have more
   than 16 timers in an arena (`TimersMax`), so no player is ever owed more
   than game-hud's 16.
-- When a timer runs out, the zone tells the players who see it and don't
-  hold the pack in an arena message naming its `label`, as game-hud says.
+- When a timer runs out, the zone tells the players who see it but are not
+  sent `HUD_TIMER` in an arena message naming its `label`, as game-hud
+  says.
 
 `set_arena_timers` first makes every running timer idle (sending each its
 `clear`), then puts the new list in place, and then `set` happens. Timers
@@ -3730,8 +3754,10 @@ arena](#zone-arenas) runs its timers as an owned one does.
 #### `get_arena_timers`
 
 Arguments: `name`. It answers for a record in any state, as `arena_content`
-does. Result `{"arena": <name>, "timers": [...]}`: the arena's timers in
-order, each with all eleven members, defaults included (`[]` for none).
+does, and for a [zone arena](#zone-arenas), as do `set_arena_timers` and the
+other owner writes. Result `{"arena": <name>, "timers": [...]}`: the
+arena's timers in order, each with all eleven members, defaults included
+(`[]` for none).
 
 #### `set_arena_timers`
 
@@ -4820,7 +4846,10 @@ it can check for itself.
   lists fifty-six ops and reports `timers_max`. Harness: `timers` on each
   arena, `policy`'s `timers_max`, `after.timers`. New vector file
   `arena-timers.json`; every `zone_info` case's `ops` gains the two ops and
-  its `arenas`, where present, `timers_max`.
+  its `arenas`, where present, `timers_max`. Both ops take a zone arena. A
+  banner shows for 3000 ms; timers reaching 0 together run out one at a time
+  in list order; no action makes a trigger happen; bots do not count for
+  `occupied` and `empty`; the `changed` kind `timers`.
 
 - **0.31.1** — Vectors only; no behaviour changes. Every `arena_content`
   answer in a vector file written at 0.19.0 or later has `npc_pack`, as
