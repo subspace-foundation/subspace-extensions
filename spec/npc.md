@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.20.2
+version: 0.21.0
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: [bad_input]
@@ -2411,7 +2411,12 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     `npc_state` (`npc`, `state`), `npc_move` (`npc`, `x`, `y`), `signal`
     (`name`), `world` (`flag`, `set`? default `true`). An `npc` is the
     index a quest's spawn reported, or an NPC id; a `ball` or `flag` is the
-    index its spawn reported. Since 0.19.0 a `ball_carry`, `ball_drop` or
+    index its spawn reported. Since 0.21.0 a `ball_carry`, `ball_drop` or
+    `ball_goal` entry whose `ball` is the index a `spawn_flag` reported does
+    nothing: it fires no trigger and starts or ends no carry, as a ref not
+    yet bound names nothing. It is not `bad_input`, so a host's mistake does
+    not fail the run; a host reports a flag's pickup and drop as
+    `flag_pickup` and `flag_drop`. Since 0.19.0 a `ball_carry`, `ball_drop` or
     `ball_goal` entry may give `arena_ball` (0–255), one of the arena's own
     balls by the host's id, in place of `ball`; it gives exactly one of
     the two. Since 0.20.0 an `npc_move`, `npc_hp`, `kill` or `npc_death`
@@ -2495,6 +2500,13 @@ goes through the zone's usual chat and name rules. Hooks run in the
 server's Lua sandbox, under its budgets.
 
 ## Changes
+
+- **0.21.0**: A `run_quest` `ball_carry`, `ball_drop` or `ball_goal` entry
+  whose `ball` is the index a `spawn_flag` reported does nothing: it fires
+  no trigger and starts or ends no carry. Before, the reference runner read
+  it as the flag's pickup, drop or goal and fired the ball triggers. It is
+  not `bad_input`. New vectors in `run-quests`; every npc vector file moves
+  to 0.21.0.
 
 - **0.20.2**: Said outright, with no behaviour change: a `ball_carry` with
   `to` whose `ball` is absent or is the flag's ref, its `sustain`, and
