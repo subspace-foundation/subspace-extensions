@@ -654,19 +654,22 @@ each object the module changed, its visibility and its position, as the
 arena's level files give it, and sends that to everyone in the arena: an
 object only the graphics file has goes back to hidden where the file put
 it, and another level file's object with that number to what that file
-gives. Then it forgets every change. A number that answered `clash` was
-never sent, so there is nothing to put back. A change made before a
-sysop's feature op made that number clash is put back all the same.
+gives. Then it forgets every change, except as below for a reload. A
+number that answered `clash` was never sent, so there is nothing to put
+back. A change made before a sysop's feature op made that number clash is
+put back all the same. A main chunk that fails when the module first loads
+stops it too: what it changed before failing is put back.
 
 A [reload](#lifecycle) runs the new main chunk before the old version's
 `module.unload` handlers, so the putting back comes after those handlers
-and leaves out every number the new chunk changed. Such a number keeps the
-state the new chunk gave it: for the arena, what the level files give as
-the new chunk's calls without `pid` changed it; the old version's changes
-for single players on it end, and the server sends those players the
-arena's state, while the new chunk's own changes for single players stand.
-The numbers the new chunk changed are its own, put back when it stops in
-turn. A reload whose new chunk fails puts nothing back: the old version
+and leaves out every number the new chunk changed. For each number the new
+chunk changed, after the old version's unload handlers the server sends
+everyone in the arena the level files' state as changed by the new chunk's
+calls without `pid`; a player the new chunk changed it for with `pid` is
+sent that state with their own change on top. So if the old version showed
+an object and the new chunk only moved it, everyone sees it hidden where
+the new chunk put it. The numbers the new chunk changed are its own, put
+back when it stops in turn. A reload whose new chunk fails puts nothing back: the old version
 keeps running with its changes, and what the failed chunk changed before
 it failed counts as the old version's.
 
@@ -1894,8 +1897,10 @@ too. Default `[]`; a number not in `objects` makes the vector invalid. An
 
 `to` is the pid, or `"arena"` for a call without one. A refused call
 records nothing. The test host keeps no object state beyond which numbers
-were changed: every call that answers `true` records its effect, even one
-that changes nothing a player would see. When the module stops, the step
+were changed and the new chunk's calls during a reload: every call that
+answers `true` records its effect, even one that changes nothing a player
+would see. Its objects are taken to be in the graphics file alone, so the
+level files' state of each is hidden, where the file put it. When the module stops, the step
 records `{ "lvz_restore": [numbers] }`, each number once, in ascending
 order, and nothing when there are none:
 
@@ -1903,13 +1908,23 @@ order, and nothing when there are none:
   version's `module.unload` effects, with the numbers a call answered
   `true` for since the module last started, less those the new chunk's
   calls answered `true` for. Those count from then on, for the next stop.
-  What the server resends to players whose own changes end is not
-  recorded.
+  After it, for each number the new chunk's calls answered `true` for, in
+  ascending order, the step records what everyone in the arena is sent:
+  `{ "lvz_resend": { "object", "shown", "x", "y" } }`, where `shown` is
+  the new chunk's last call without `pid` that showed or hid it (`false`
+  if none), and `x` and `y` are its last `lvz.move` without `pid`, or
+  `null` for where the file put it. What a player the new chunk changed it
+  for with `pid` is sent on top is not recorded.
 - A `reload` step whose new chunk fails records none; the numbers the
   failed chunk's calls answered `true` for count as the old version's.
 - A step during which the module is disabled records it after the
   `handler_error` that disabled it, with every number a call answered
   `true` for since the module last started, the step's own calls included.
+  When the module is disabled during a step whose outcome is an error and
+  has no effects (a `call` step), its objects are put back all the same,
+  but nothing records it, as for its [matches](#operations-since-080).
+- A main chunk that fails at first load has an error outcome and no
+  effects: what it changed is put back, and nothing records it.
 
 ### parse_settings
 

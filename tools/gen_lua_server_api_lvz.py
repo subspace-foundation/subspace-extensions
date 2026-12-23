@@ -32,6 +32,10 @@ def restore(*objects):
     return {"lvz_restore": sorted(objects)}
 
 
+def resend(obj, shown=False, x=None, y=None):
+    return {"lvz_resend": {"object": obj, "shown": shown, "x": x, "y": y}}
+
+
 def show(obj, to="arena"):
     return {"lvz_show": {"object": obj, "to": to}}
 
@@ -202,7 +206,18 @@ def build():
                                     "on('module.unload', function() print('bye') end)",
           "steps": [{"reload": "lvz.hide(7000)\nreturn 'new'"}, {"reload": "return 'third'"}]},
          ok([], [show(7000), move(7001, 5, 5)],
-            [st(["new"], [hide(7000), {"print": "bye"}, restore(7001)]), st(["third"], [restore(7000)])]),
+            [st(["new"], [hide(7000), {"print": "bye"}, restore(7001), resend(7000)]),
+             st(["third"], [restore(7000)])]),
+         ["security"])
+    case("lvz-restore-new-chunk-moves", "The old version showed 7000 and the new chunk only moves it: everyone is "
+         "sent the level files' state as the new chunk's arena-wide calls changed it, hidden where the new chunk put "
+         "it. A change the new chunk made for one player is sent on top, and the arena's state is recorded.", R,
+         {"host": host(), "source": "lvz.show(7000)",
+          "steps": [{"reload": "lvz.move(7000, 300, 400)\nlvz.show(7001, 2)\nlvz.show(7001)\nlvz.hide(7001)\n"
+                               "return 'new'"}]},
+         ok([], [show(7000)],
+            [st(["new"], [move(7000, 300, 400), show(7001, 2), show(7001), hide(7001),
+                          resend(7000, False, 300, 400), resend(7001, False)])]),
          ["security"])
     case("lvz-restore-failed-reload", "A reload whose new chunk fails puts nothing back: the old version keeps its "
          "changes, and what the failed chunk changed before failing counts as the old version's.", R,
@@ -210,17 +225,18 @@ def build():
           "steps": [{"reload": "lvz.hide(7001)\nerror('x')"}, {"reload": "return 'next'"}]},
          ok([], [show(7000)], [{"error": "runtime"}, st(["next"], [restore(7000, 7001)])]), ["negative"])
     case("lvz-restore-disabled", "A module disabled by its third overrun puts back what it changed, the disabling "
-         "step's own calls included, after the handler_error that disabled it.", R,
-         {"host": host(), "source": "lvz.move(7000, 3, 3)\n"
-                                    "on('freq_change.request', function() lvz.hide(7001, 2) while true do end end)\n"
+         "step's own call included (7001, changed by nothing else), after the handler_error that disabled it.", R,
+         {"host": host(), "source": "lvz.move(7000, 3, 3)\nlocal n = 0\n"
+                                    "on('freq_change.request', function()\n  n = n + 1\n"
+                                    "  if n == 3 then lvz.hide(7001, 2) end\n  while true do end\nend)\n"
                                     "function ping() return 'ok' end",
           "steps": [{"event": "freq_change.request", "args": [FREQ_PLAYER, 1], "at_ms": 1000},
                     {"event": "freq_change.request", "args": [FREQ_PLAYER, 1], "at_ms": 2000},
                     {"event": "freq_change.request", "args": [FREQ_PLAYER, 1], "at_ms": 3000},
                     {"call": "ping", "args": [], "at_ms": 4000}]},
          ok([], [move(7000, 3, 3)],
-            [st([True], [hide(7001, 2), {"handler_error": "budget"}]),
-             st([True], [hide(7001, 2), {"handler_error": "budget"}]),
+            [st([True], [{"handler_error": "budget"}]),
+             st([True], [{"handler_error": "budget"}]),
              st([True], [hide(7001, 2), {"handler_error": "budget"}, restore(7000, 7001)]),
              {"error": "disabled"}]))
 

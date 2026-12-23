@@ -5643,6 +5643,14 @@
                   "lvz_restore": [
                     7001
                   ]
+                },
+                {
+                  "lvz_resend": {
+                    "object": 7000,
+                    "shown": false,
+                    "x": null,
+                    "y": null
+                  }
                 }
               ]
             },
@@ -5655,6 +5663,118 @@
                   "lvz_restore": [
                     7000
                   ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "tags": [
+        "security"
+      ]
+    },
+    {
+      "id": "lvz-restore-new-chunk-moves",
+      "description": "The old version showed 7000 and the new chunk only moves it: everyone is sent the level files' state as the new chunk's arena-wide calls changed it, hidden where the new chunk put it. A change the new chunk made for one player is sent on top, and the arena's state is recorded.",
+      "section": "map-objects",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 0,
+              "freq": 0
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 3,
+              "freq": 1
+            },
+            {
+              "pid": 7,
+              "name": "Practice Bot",
+              "ship": 1,
+              "freq": 2,
+              "bot": true
+            }
+          ],
+          "store": {},
+          "objects": [
+            7000,
+            7001
+          ]
+        },
+        "source": "lvz.show(7000)",
+        "steps": [
+          {
+            "reload": "lvz.move(7000, 300, 400)\nlvz.show(7001, 2)\nlvz.show(7001)\nlvz.hide(7001)\nreturn 'new'"
+          }
+        ]
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [],
+            "effects": [
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              }
+            ]
+          },
+          "steps": [
+            {
+              "values": [
+                "new"
+              ],
+              "effects": [
+                {
+                  "lvz_move": {
+                    "object": 7000,
+                    "x": 300,
+                    "y": 400,
+                    "to": "arena"
+                  }
+                },
+                {
+                  "lvz_show": {
+                    "object": 7001,
+                    "to": 2
+                  }
+                },
+                {
+                  "lvz_show": {
+                    "object": 7001,
+                    "to": "arena"
+                  }
+                },
+                {
+                  "lvz_hide": {
+                    "object": 7001,
+                    "to": "arena"
+                  }
+                },
+                {
+                  "lvz_resend": {
+                    "object": 7000,
+                    "shown": false,
+                    "x": 300,
+                    "y": 400
+                  }
+                },
+                {
+                  "lvz_resend": {
+                    "object": 7001,
+                    "shown": false,
+                    "x": null,
+                    "y": null
+                  }
                 }
               ]
             }
@@ -5749,7 +5869,7 @@
     },
     {
       "id": "lvz-restore-disabled",
-      "description": "A module disabled by its third overrun puts back what it changed, the disabling step's own calls included, after the handler_error that disabled it.",
+      "description": "A module disabled by its third overrun puts back what it changed, the disabling step's own call included (7001, changed by nothing else), after the handler_error that disabled it.",
       "section": "map-objects",
       "op": "run",
       "input": {
@@ -5782,7 +5902,7 @@
             7001
           ]
         },
-        "source": "lvz.move(7000, 3, 3)\non('freq_change.request', function() lvz.hide(7001, 2) while true do end end)\nfunction ping() return 'ok' end",
+        "source": "lvz.move(7000, 3, 3)\nlocal n = 0\non('freq_change.request', function()\n  n = n + 1\n  if n == 3 then lvz.hide(7001, 2) end\n  while true do end\nend)\nfunction ping() return 'ok' end",
         "steps": [
           {
             "event": "freq_change.request",
@@ -5852,12 +5972,6 @@
               ],
               "effects": [
                 {
-                  "lvz_hide": {
-                    "object": 7001,
-                    "to": 2
-                  }
-                },
-                {
                   "handler_error": "budget"
                 }
               ]
@@ -5867,12 +5981,6 @@
                 true
               ],
               "effects": [
-                {
-                  "lvz_hide": {
-                    "object": 7001,
-                    "to": 2
-                  }
-                },
                 {
                   "handler_error": "budget"
                 }

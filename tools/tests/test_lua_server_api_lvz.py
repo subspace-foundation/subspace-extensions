@@ -100,7 +100,18 @@ class LuaServerApiLvz(unittest.TestCase):
         def nums(effs):
             return {e[k]["object"] for e in effs for k in e if k in KINDS}
 
-        checked = {"reload": 0, "failed": 0, "disabled": 0}
+        def arena_state(effs, n):
+            state = {"object": n, "shown": False, "x": None, "y": None}
+            for e in effs:
+                for k, v in e.items():
+                    if k in KINDS and v["object"] == n and v["to"] == "arena":
+                        if k == "lvz_move":
+                            state["x"], state["y"] = v["x"], v["y"]
+                        else:
+                            state["shown"] = k == "lvz_show"
+            return state
+
+        checked = {"reload": 0, "failed": 0, "disabled": 0, "resend": 0}
         for c in self.cases:
             ok = c["expect"]["ok"]
             if "error" in ok["load"]:
@@ -112,16 +123,24 @@ class LuaServerApiLvz(unittest.TestCase):
             for s, out in zip(c["input"].get("steps", []), ok["steps"]):
                 effs = out.get("effects", [])
                 got = [e for e in effs if "lvz_restore" in e]
-                before = effs[:effs.index(got[0])] if got else effs
+                resent = [e["lvz_resend"] for e in effs if "lvz_resend" in e]
+                stop = [i for i, e in enumerate(effs) if "lvz_restore" in e or "lvz_resend" in e]
+                before = effs[:stop[0]] if stop else effs
                 with self.subTest(c["id"], step=s):
                     if "reload" in s and "error" in out:
+                        self.assertEqual(got, [])
+                        self.assertEqual(resent, [])
                         calls = re.findall(r"lvz\.(?:show|hide|move)\((\d+)", s["reload"])
                         changed |= {int(n) for n in calls} & usable
                         checked["failed"] += 1
                     elif "reload" in s:
                         new = nums(before)
                         self.assertEqual(got, [{"lvz_restore": sorted(changed - new)}] if changed - new else [])
+                        self.assertEqual(resent, [arena_state(before, n) for n in sorted(new)])
+                        if got:
+                            self.assertEqual(effs[effs.index(got[0]) + 1:], [{"lvz_resend": r} for r in resent])
                         changed = new
+                        checked["resend"] += len(resent)
                         checked["reload"] += 1
                     elif any("handler_error" in e for e in before) and got:
                         self.assertEqual(got, [{"lvz_restore": sorted(changed | nums(before))}])
@@ -129,10 +148,12 @@ class LuaServerApiLvz(unittest.TestCase):
                         checked["disabled"] += 1
                     else:
                         self.assertEqual(got, [])
+                        self.assertEqual(resent, [])
                         changed |= nums(effs)
         self.assertGreaterEqual(checked["reload"], 5)
         self.assertGreaterEqual(checked["failed"], 1)
         self.assertGreaterEqual(checked["disabled"], 1)
+        self.assertGreaterEqual(checked["resend"], 3)
 
     def test_runtime_cases_are_bad_arguments(self):
         for c in self.cases:
