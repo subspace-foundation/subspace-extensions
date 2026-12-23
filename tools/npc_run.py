@@ -167,7 +167,7 @@ QUEST_SCRIPT_NEEDS = {
     "prize": ("pid", "kind"), "attach": ("pid",), "hit_taken": ("pid",), "death": ("pid",), "respawn": ("pid",),
     "leave_arena": ("pid",), "enter_arena": ("pid",), "kill": ("pid", "npc"), "ship_change": ("pid", "ship"),
     "freq_change": ("pid", "freq"), "ball_carry": ("pid",), "ball_drop": ("pid",), "ball_goal": (),
-    "flag_pickup": ("pid", "flag"), "flag_drop": ("pid", "flag"), "npc_arrive": ("npc", "at"),
+    "flag_pickup": ("pid",), "flag_drop": ("pid",), "npc_arrive": ("npc", "at"),
     "npc_hp": ("npc", "hp"), "npc_death": ("npc",), "npc_phase": ("npc", "phase"), "npc_state": ("npc", "state"),
     "npc_move": ("npc", "x", "y"), "npc_gone": ("npc",), "signal": ("name",), "world": ("flag",)}
 
@@ -214,10 +214,14 @@ QUEST_SCRIPT_FORMS = {
     "x": _whole, "y": _whole, "name": _text,
     # since 0.19.0: one of the arena's own balls, by its id
     "arena_ball": lambda v: _whole(v) and 0 <= v <= 255,
+    # since 0.25.0: one of the arena's own flags, by its id
+    "arena_flag": lambda v: _whole(v) and 0 <= v <= 255,
     # since 0.20.0: one of several NPCs of one id, by the host's number for it
     "instance": lambda v: _whole(v) and 0 <= v <= 2147483647}
 # since 0.19.0: entries that name a ball by its spawn's index or by arena_ball, exactly one
 QUEST_BALL_ENTRIES = ("ball_carry", "ball_drop", "ball_goal")
+# since 0.25.0: entries that name a flag by its spawn's index or by arena_flag, exactly one
+QUEST_FLAG_ENTRIES = ("flag_pickup", "flag_drop")
 
 
 def check_run_input(inp, quest=False):
@@ -276,6 +280,8 @@ def check_run_input(inp, quest=False):
             bad(f"a {kind} entry needs " + ", ".join(needs[kind]))
         if quest and kind in QUEST_BALL_ENTRIES and (e.get("ball") is None) == (e.get("arena_ball") is None):
             bad(f"a {kind} entry gives ball or arena_ball, exactly one")
+        if quest and kind in QUEST_FLAG_ENTRIES and (e.get("flag") is None) == (e.get("arena_flag") is None):
+            bad(f"a {kind} entry gives flag or arena_flag, exactly one")
         if quest and e.get("instance") is not None and (
                 kind not in ("npc_move", "npc_hp", "kill", "npc_death", "npc_gone")
                 or not isinstance(e.get("npc"), str)):
