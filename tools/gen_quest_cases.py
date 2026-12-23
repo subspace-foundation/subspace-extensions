@@ -1361,6 +1361,17 @@ goals = [ { id = "t", on = "signal", name = "never" } ]
              unspawned_run('on = "ball_carry"', [{"tick": 3, "ev": "ball_carry", "pid": 1, "ball": 1},
                                                  {"tick": 6, "ev": "ball_carry", "pid": 1, "ball": 0}], quest=ball_q),
              lambda o: evs(o, "complete", tick=6))
+    # said in 0.22.1: ball and flag indices are one sequence for the whole run
+    ball_flag_q = MINIQ.replace('goals =', 'on_enter = [{ do = "spawn_ball", at = "needle_start", ref = "b" }, '
+                                '{ do = "spawn_flag", at = "needle_start", ref = "f" }]\ngoals =')
+    run_case(R, "ball-then-flag-index", "Ball and flag indices are one sequence for the run: a quest that spawns a "
+             "ball and then a flag gets index 0 for the ball and 1 for the flag, so a flag_pickup goal naming the "
+             "flag by ref is met by flag 1, not flag 0 (said in 0.22.1).", "running-quests",
+             unspawned_run('on = "flag_pickup", flag = "@f"', [{"tick": 3, "ev": "flag_pickup", "pid": 1, "flag": 0},
+                                                              {"tick": 6, "ev": "flag_pickup", "pid": 1, "flag": 1}],
+                           quest=ball_flag_q),
+             lambda o: evs(o, "action", do="spawn_ball", index=0) and evs(o, "action", do="spawn_flag", index=1)
+             and [e["tick"] for e in evs(o, "complete")] == [6])
     run_case(R, "flag-dropped-before-to", "A flag dropped before the area no longer counts there (said outright in "
              "0.20.2).", "running-quests",
              flag_run('on = "ball_carry", to = "fence"', [picked, {"tick": 5, "ev": "flag_drop", "pid": 1, "flag": 0}]),
