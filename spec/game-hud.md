@@ -1,7 +1,7 @@
 ---
 id: game-hud
 title: Game HUD DATA messages
-version: 0.3.1
+version: 0.4.0
 status: draft
 ops: [decode, encode]
 errors: [truncated, unknown_msg, malformed]
@@ -19,7 +19,8 @@ zone to hold, a place to go) and a track that shows progress along a route
 with its stops. Version 0.3.0 adds what a mode with computer-controlled ships
 (NPCs) needs: units with health and a place on the screen, hits, attack
 warnings, experience and levels, loot, dialogue, a quest tracker and player
-titles, and the page's first client-to-server message, a dialogue choice. It
+titles, and the page's first client-to-server message, a dialogue choice.
+Version 0.4.0 adds named arena timers that the player can move. It
 is generic: one HUD pack can show any mode, and a mode written
 as a [server module](lua-server-api.md#hud) sends these messages through
 `hud.*` without building the bytes itself.
@@ -50,7 +51,9 @@ messages under another id.
   version, never receives them: it would treat them as `unknown_msg` or `malformed`.
   For such a pack a server MAY send a `boss` or `quest` banner's text with
   style `info` instead. The server also ignores `DIALOG_PICK` from a pack
-  that does not declare 0.3.0.
+  that does not declare 0.3.0. In the same way, since 0.4.0 a server sends
+  `HUD_TIMER` (`0x0E`) only to a pack whose `game_hud` is 0.4.0 or later
+  with the same major number.
 
 ## Payload
 
@@ -73,6 +76,7 @@ message defines are ignored, as in
 | `0x0B` | `HUD_DIALOG` | S2C, 0.3.0 |
 | `0x0C` | `HUD_QUEST` | S2C, 0.3.0 |
 | `0x0D` | `HUD_TITLE` | S2C, 0.3.0 |
+| `0x0E` | `HUD_TIMER` | S2C, 0.4.0 |
 | `0x81` | `DIALOG_PICK` | C2S, 0.3.0 |
 
 An unknown type is `unknown_msg`: the receiver ignores it. `DIALOG_PICK` is
@@ -703,6 +707,79 @@ player's title changes, and every title worn there to a player within a
 second of entering the arena or loading the pack. A client drops a player's
 title when that player leaves the arena.
 
+### Arena timers (0.4.0)
+
+Since 0.4.0 an arena may have **named timers** of its own, beside the one
+clock of `HUD_STATE` and the clocks of a quest: a countdown an owner sets up
+for the arena, say. Each has an id, and a pack draws each where the server
+says by default. **Every timer can be moved and resized by the player**, as
+any other part of the HUD: `place` is only where it starts.
+
+### `HUD_TIMER` (S2C, 0x0E)
+
+Since 0.4.0. Shows one arena timer, or takes it away. A `set` for an id the
+pack already shows replaces it.
+
+| Offset | Size | Type | Field | Meaning |
+|---|---|---|---|---|
+| 0 | 1 | u8 | `type` | `0x0E` |
+| 1 | 1 | u8 | `op` | 0 `clear`, 1 `set`. Above 1 is `malformed`. |
+| 2 | 1 | u8 | `id_len` | 1–32. |
+| 3 | `id_len` | | `id` | The timer: `a`–`z`, `0`–`9`, `_` and `-`. A `clear` ends here. |
+| | 4 | u32 | `ms` | The time left, in milliseconds, when the message was sent: 0 to `total_ms`. |
+| | 4 | u32 | `total_ms` | The timer's whole length, 1–86400000, so a bar can show how much is left. |
+| | 1 | u8 | `flags` | Bit 0 `running`: the timer is counting down. Other bits are 0. |
+| | 1 | u8 | `anchor` | Where it starts: 0 `tl`, 1 `tc`, 2 `tr`, 3 `ml`, 4 `mc`, 5 `mr`, 6 `bl`, 7 `bc`, 8 `br`, a [look anchor](lua-client-api.md#where-slots-go). Above 8 is `malformed`. |
+| | 2 | i16 | `dx` | Offset from the anchor, −1000 to 1000. |
+| | 2 | i16 | `dy` | Offset from the anchor, −1000 to 1000. |
+| | 1 | u8 | `look` | 0 `clock` (the time left as `m:ss`), 1 `bar` (a bar that empties). Above 1 is `malformed`. |
+| | 3 | u8 × 3 | `colour` | Red, green and blue. |
+| | 2 | u16 | `freq` | The team the timer is for, or `0xFFFF` for everyone. |
+| | 1 | u8 | `len` | Length of `label`, 1–32. |
+| | `len` | | `label` | What the timer counts, such as "Next wave". |
+
+It is `malformed` when an id is empty, over 32 bytes or has another
+character, when `ms` is over `total_ms` or `total_ms` is 0 or over
+86400000, when a set bit of `flags` is unknown, when `dx` or `dy` is
+outside −1000 to 1000, or when the label is empty or over 32 bytes.
+
+A running timer counts down from `ms` from the moment the message arrived and
+stops at 0; a stopped one shows `ms`. A timer at 0 stays shown until a
+`clear` for it, or until the server sends it again.
+
+```
+0e                HUD_TIMER
+01                set
+04                id, 4 bytes
+77 61 76 65       "wave"
+e0 93 04 00       300000 ms left (5:00)
+e0 93 04 00       of 300000 ms
+01                running
+01                tc
+00 00             dx 0
+30 00             dy 48
+00                clock
+ff c8 3c          colour #ffc83c
+ff ff             everyone
+09                9 bytes
+4e 65 78 74 20 77 61 76 65
+                  "Next wave"
+```
+
+A server sends `HUD_TIMER` only to players who hold the pack, and only to a
+pack whose `game_hud` is 0.4.0 or later ([Compatibility](#compatibility)). A
+timer with a `freq` goes only to the players on that team: when a player's
+team changes, the server clears the old team's timers for them and sends
+the new team's. A server sends:
+
+- a `set` when a timer starts, stops or is changed, and a `clear` when it is
+  removed, at most 10 times a second for each player;
+- every timer the player should see within a second of entering the arena or
+  loading the pack.
+
+A running timer moving on its own is not a change. A server SHOULD also say
+in an arena message when a timer runs out, for players without the pack.
+
 ## Client behaviour
 
 A pack SHOULD show the latest `HUD_STATE` in place of anything it shows on
@@ -710,11 +787,18 @@ its own for the arena's game, and MAY go back to its own display when no
 `HUD_STATE` has arrived for 15 seconds (three missed refreshes), or when the
 player leaves the arena.
 
-Units, telegraphs, the dialogue and the quest tracker belong to the arena: a
-client drops them when the player leaves it. A client closes the dialogue on
-its own when the player flies away or the unit is removed, and then sends no
-`DIALOG_PICK` for it. A pack that holds `HUD_UNIT`s draws each at its
-prominence; how it draws them is the pack's choice.
+Units, telegraphs, the dialogue, the quest tracker and, since 0.4.0, timers
+belong to the arena: a client drops them when the player leaves it. A client
+closes the dialogue on its own when the player flies away or the unit is
+removed, and then sends no `DIALOG_PICK` for it. A pack that holds
+`HUD_UNIT`s draws each at its prominence; how it draws them is the pack's
+choice.
+
+Since 0.4.0 a pack draws each timer at its `place` until the player moves
+it. The player can move and resize a timer as they can any other part of
+the HUD, and the pack keeps where the player put it for each timer id, so a
+timer sent again, or after the player comes back, appears where they left
+it. The server never learns where a player put a timer.
 
 A pack that draws a HUD from these messages places it beside the game's own
 parts with [`ui.slot` and `ui.ref`](lua-client-api.md#hud-slots-api-2), never
@@ -758,6 +842,10 @@ so the player can move them and they keep clear of the rest of the HUD.
     `{ "msg": "quest", "op": "clear" }`;
   - since 0.3.0, `{ "msg": "title", "pid", "title" }`, with `title` `null`
     for none;
+  - since 0.4.0, `{ "msg": "timer", "op": "set", "id", "ms", "total_ms", "running", "place": { "anchor", "dx", "dy" }, "look", "colour", "freq", "label" }`,
+    with `anchor` the anchor's name, `look` `"clock"` or `"bar"` and
+    `colour` `"#rrggbb"` in lower case, or
+    `{ "msg": "timer", "op": "clear", "id" }`;
 
   with `null` for a freq, pid, unit or `enrage_s` of `0xFFFF`. Names of
   values are as the tables give them.
@@ -779,11 +867,12 @@ so the player can move them and they keep clear of the rest of the HUD.
 - Every length is bounded: a `HUD_STATE` is at most 123 bytes, a
   `HUD_BANNER` 71, a `HUD_POINT` 7, a `HUD_MARKER` 12, a `HUD_TRACK` 41, a
   `HUD_UNIT` 108, a `HUD_HIT` 13, a `HUD_TELEGRAPH` 19, a `HUD_PROGRESS` 33,
-  a `HUD_LOOT` 367, a `HUD_DIALOG` 1002, a `DIALOG_PICK` 6, a `HUD_QUEST` 528
-  and a `HUD_TITLE` 36. A client keeps at most 16 markers, one track, 32
-  units, 16 telegraphs, one dialogue, one quest tracker and one title for
-  each player in the arena, so it never allocates for a length or a count it
-  was sent.
+  a `HUD_LOOT` 367, a `HUD_DIALOG` 1002, a `DIALOG_PICK` 6, a `HUD_QUEST` 528,
+  a `HUD_TITLE` 36 and a `HUD_TIMER` 88. A client keeps at most 16 markers,
+  one track, 32 units, 16 telegraphs, one dialogue, one quest tracker, one
+  title for each player in the arena and 16 timers, so it never allocates
+  for a length or a count it was sent. A `set` for a new timer id while 16
+  are shown is dropped.
 - `DIALOG_PICK` is the one thing a client says on this page, and it is a
   request: the server checks it against the dialogue it last sent that
   player, ignores what it did not offer, and limits how often it is sent.
@@ -801,6 +890,13 @@ so the player can move them and they keep clear of the rest of the HUD.
   modules knowingly.
 
 ## Changes
+
+- **0.4.0**: [`HUD_TIMER`](#hud_timer-s2c-0x0e) (`0x0E`), a named arena timer
+  with a default place, a look, a colour and an optional team, which the
+  player can move and resize like any other HUD part. A server sends it
+  only to packs whose `game_hud` is 0.4.0 or later, and a timer with a team
+  only to that team. The vector that used `0x0E` as an unknown type uses
+  `0x0F`.
 
 - **0.3.1**: [Client behaviour](#client-behaviour): a pack places its HUD
   beside the game's parts with `ui.slot` and `ui.ref`, and its own parts
