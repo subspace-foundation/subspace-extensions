@@ -10,13 +10,17 @@ arenas.json's `zone-info-arenas-policy`. Every name, script and number is invent
 
 import copy
 import hashlib
+import io
 import json
 import sys
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 VEC = ROOT / "conformance" / "vectors"
 OUT = VEC / "zone-link" / "owner-scripts.json"
+FIX = ROOT / "conformance" / "fixtures"
+SKIN_FIXTURE = FIX / "zone-link" / "beacon-skin-1.2.0.feature.zip"
 
 WRITES = "settings, map, files, pack, scripts"
 STORE_MAX = 65536
@@ -572,6 +576,115 @@ def install_clears_case():
 
 
 CASES.append(install_clears_case())
+
+# beacon-skin 1.2.0: the pack-only beacon-skin 1.1.0 with a server module added, for an update that adds a module.
+SKIN_TOML = """id = "example.beacon-skin"
+version = "1.2.0"
+name = "Beacon skin"
+summary = "A HUD for the beacon run, now with a round timer on the server."
+license = "MIT"
+authors = ["Zone Team"]
+module = "server/"
+pack = { id = "example.beacon-hud", version = "1.1.0", sha256 = "a1556886451297f72cd37e7438f5895a01d06bfbff6c6596e3577eaccb20384e" }
+
+[requires]
+client_api = ">=0.14"
+server_api = ">=0.4"
+"""
+SKIN_MODULE = """id = "beacon_skin"
+name = "Beacon skin"
+version = "1.2.0"
+api = "0.4.0"
+pack = "example.beacon-hud"
+
+[[setting]]
+key = "RoundSecs"
+type = "int"
+label = "Round length"
+unit = "seconds"
+min = 60
+max = 3600
+default = 300
+"""
+SKIN_MAIN = "-- Beacon skin: the server half.\non(\"player.enter\", function(p) end)\n"
+
+
+def skin_zip():
+    old = zipfile.ZipFile(FIX / "zone-link" / "beacon-skin-1.1.0.feature.zip")
+    files = {"feature.toml": SKIN_TOML.encode(), "server/module.toml": SKIN_MODULE.encode(),
+             "server/main.lua": SKIN_MAIN.encode(),
+             "pack/example.beacon-hud-1.1.0.zip": old.read("pack/example.beacon-hud-1.1.0.zip")}
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as z:
+        for path, data in files.items():
+            info = zipfile.ZipInfo(path, date_time=(1980, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_STORED
+            info.external_attr = 0o644 << 16
+            z.writestr(info, data)
+    return buf.getvalue()
+
+
+# Signatures by the published test key (conformance/test-keys/test-fixtures-look.key) over the archive's hash,
+# as gen_zone_link_npc.py makes them. Ed25519 signatures are deterministic, so they are kept here.
+TEST_KEY = ROOT / "conformance" / "test-keys" / "test-fixtures-look.key"
+TEST_PUB = "b35975e6bf4132db218df12e1f400b0fc4a522f281876a26b0ace680051da6be"
+SIGS = {"fea13d9bc3cc4cbc06ce00a2f58a6b2b071b19e96198c60d7b98ccacade8c6b7":
+        "64fd43ddc32176b44e88a3b845de45d7fd8a3d817cd085c56f27b7aab119efee"
+        "bd88a4544f955b52c8862b37faa23b88868e9ea277bb960edf119c435a91310c"}
+
+
+def signature(digest):
+    if digest not in SIGS:
+        import subprocess
+        import tempfile
+        with tempfile.NamedTemporaryFile() as msg:
+            msg.write(f"feature-bundle/1 sign\n{digest}\n".encode())
+            msg.flush()
+            SIGS[digest] = subprocess.run(["openssl", "pkeyutl", "-sign", "-rawin", "-inkey", str(TEST_KEY),
+                                           "-in", msg.name], check=True, capture_output=True).stdout.hex()
+        print(f"new signature for {digest}: add it to SIGS", file=sys.stderr)
+    return f"feature-bundle-signature 1\nkey {TEST_PUB}\nsig {SIGS[digest]}\n"
+
+
+def update_adds_module_case():
+    data = skin_zip()
+    if "--check" in sys.argv:
+        if not SKIN_FIXTURE.exists() or SKIN_FIXTURE.read_bytes() != data:
+            sys.exit(f"{SKIN_FIXTURE} is out of date: run tools/gen_zone_link_owner_scripts.py")
+    else:
+        SKIN_FIXTURE.write_bytes(data)
+    digest = hashlib.sha256(data).hexdigest()
+    cases = json.loads((VEC / "zone-link" / "features.json").read_text())["cases"]
+    c = copy.deepcopy(next(c for c in cases if c["id"] == "update-pack-only"))
+    c["id"] = "osc-update-adds-module-clears"
+    c["description"] = ("An update takes the pack-only beacon-skin to a version with a module. While it had none, the "
+                        "module's section was not locked, and the arena's own configuration holds an invalid "
+                        "RoundSecs and an undeclared Extra there; the checks do not look at them and the update "
+                        "clears them, so the module reads only what the update wrote.")
+    c["section"] = "applying"
+    inp = c["input"]
+    url = "https://subspacefoundation.com/features/beacon-skin-1.2.0.feature.zip"
+    inp["fetch"][url] = {"archive_file": "zone-link/beacon-skin-1.2.0.feature.zip"}
+    inp["keys"] = inp["keys"] + [TEST_PUB]
+    args = inp["request"]["args"]
+    args.update({"version": "1.2.0", "url": url, "sha256": digest, "signature": signature(digest)})
+    duel = arena(inp, "duel")
+    assert not duel["settings"]
+    duel["settings"] = [{"section": "beacon_skin", "key": "RoundSecs", "value": "9"},
+                        {"section": "Beacon_Skin", "key": "Extra", "value": "1"}]
+    ok = c["expect"]["ok"]
+    res = ok["frames"][-1]["ok"]
+    for entry in (res["feature"], ok["after"]["features"][0]):
+        entry["version"] = "1.2.0"
+        entry["sha256"] = digest
+        entry["module"] = "beacon_skin"
+        assert entry["settings"] == {"duel": {}}
+    for a in ok["after"]["audit"]:
+        a["from"], a["to"], a["sha256"] = "1.0.0", "1.2.0", digest
+    return c
+
+
+CASES.append(update_adds_module_case())
 
 
 def settings_secret_case():

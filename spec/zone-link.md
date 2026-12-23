@@ -889,7 +889,11 @@ start: its `starting` stage ends at once.
 [Reading settings](lua-server-api.md#reading-settings) reads them, but
 stricter: a link refuses what a hand-edited file would only warn about. The
 values checked for an arena are the zone's settings for the feature with
-that arena's own on top, key by key. Problems are listed in this order:
+that arena's own on top, key by key. Since 0.27.0, for an arena the op
+[adds the module to](#applying), that arena's own are only the settings
+the op writes: keys its configuration held in the module's section before
+are neither checked nor seen by the throwaway load, since the op clears
+them. Problems are listed in this order:
 
 1. Each key that the schema does not declare (`unknown`), in byte order,
    with `arena` `null`; for the [owner feature ops](#owner-features), then
@@ -1026,15 +1030,22 @@ without restarting.
   zone's defaults.
 - Since 0.27.0, for each arena the module is **added** to (one it did not
   run in before: every arena of an `install_feature`, each arena a scope
-  `"zone"` install covers, or the arena of an `install_arena_feature`), the
+  `"zone"` install covers, the arena of an `install_arena_feature`, and
+  every arena a feature runs in when an update takes it from a version
+  without a module, such as a [pack-only
+  bundle](feature-bundle.md#pack-only-bundles), to one with a module), the
   arena's own configuration first loses every key of the module's section,
   in this same transaction, and then gets the settings the op writes. While
   a module did not run there, that section was not
   [locked](#locked-settings), so an owner may have written keys into it
   with `OwnerSettings = all`; clearing it means the module only ever reads
   settings its installer wrote, within the publisher's limits and
-  `OwnerMay`. An update, `configure_feature` and
-  `set_arena_feature_settings` add no module and clear nothing.
+  `OwnerMay`. An update that keeps its module, `configure_feature` and
+  `set_arena_feature_settings` add no module and clear nothing. A scope
+  `"zone"` install also removes keys staff wrote by hand in that section of
+  each arena it covers: an operator who wants such keys sets them again
+  after the install, and the zone SHOULD tell its operator which arenas
+  lost keys.
 - The feature's record (id, version, hash, scope, arenas, pack, and its
   [`[uses]`](feature-bundle.md#uses), which the zone enforces from the
   record) and, for an update, the [migrated](feature-bundle.md#migrate)
@@ -2041,7 +2052,8 @@ regard to case. The locked settings are:
   publisher's limits), and any other module of the zone's own that reads
   its settings from a section of the arena's configuration. A module's
   section is locked only while the arena runs the module, so the ops that
-  add a module to an arena [clear its section](#applying) first, and staff
+  add a module to an arena (an update that adds one included) [clear its
+  section](#applying) first, and staff
   who add a module to an owned arena by hand clear its section in that
   arena themselves: a zone that starts a module, in an arena with a record,
   whose section the arena's own configuration already held before the module
@@ -2214,7 +2226,11 @@ with the arena ops that change records, in the order they reach it. A write
 fetches and checks its file before it takes its turn, so staff ops such as
 `suspend_arena`, `archive_arena` and `transfer_arena` never wait for an
 owner's fetch; when its turn comes, the zone checks step 1 again
-(`wrong_state` if the record has meanwhile left `active`) and then writes.
+(`wrong_state` if the record has meanwhile left `active`) and, since
+0.27.0, whether each setting a `set_arena_settings` changes is still an
+owner setting (`forbidden` if it has meanwhile become
+[locked](#locked-settings), as a module's section does once the module is
+added), and then writes.
 After the checks of
 [Authorizing a request](#authorizing-a-request) up to `busy`, it checks, in
 this order, stopping at the first that fails:
@@ -3671,7 +3687,11 @@ The vectors drive ten pure functions, so a harness needs no network.
   value}}}`: the `feature.` keys and, since 0.18.0, `look.` keys in every arena's
   [stores](#pack-choices-in-the-store) after the op, listing only the arenas
   and packs that have one. Before the op, the stores hold the keys that the
-  `installed` features' settings give.
+  `installed` features' settings give. Since 0.27.0 an arena's `settings`
+  in a section named for the module an op [adds](#applying) to that arena,
+  compared without regard to case, are keys its own configuration held
+  there before; the op neither checks nor keeps them, so `features` shows
+  only what the op wrote.
 
   A feature op case may also have `owner_may` (`"none"` when absent) and
   `owner_list` (`[]` when absent), the zone's [`OwnerMay` and
@@ -4049,8 +4069,10 @@ it can check for itself.
   chat; `config.get(section, key)`; message and sound limits), within one
   budget, action quota and store per arena (`ScriptStoreMaxBytes`); co-mods
   read them, and `transfer_arena` disables them. A new harness op
-  `owner_script` runs one. Every op that adds a module to an arena first
-  clears the arena's own keys in its section ([Applying](#applying)).
+  `owner_script` runs one. Every op that adds a module to an arena, an
+  update from a version without a module included, first clears the
+  arena's own keys in its section ([Applying](#applying)), and checks
+  ignore those keys.
   `get_settings` also leaves out keys named for a password, secret or
   token. Wiping empty script data appends no event. Seven ops in scope `arenas`: `list_arena_scripts`,
   `get_arena_script`, `set_arena_script`, `remove_arena_script`,
