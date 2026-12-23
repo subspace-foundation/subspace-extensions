@@ -1,4 +1,4 @@
-"""Vectors for lua-server-api 0.12.0: player.level, player.has and command.add's level.
+"""Vectors for lua-server-api 0.13.0: player.level, player.has and command.add's level (since 0.12.0).
 
 The answers follow the page's Staff levels section, which applies zone link's rule (0.28.0) to the module's
 arena: the level is that of the highest-ranked of a player's groups there; a capability holds when any of those
