@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.29.2
+version: 0.30.0
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link, chat_token, check_chat_token, owner_script, rights, may]
 errors: [malformed, oversize, unknown_type, bad_token, bad_mac, not_bound, expired, too_far, before_start, replayed]
@@ -495,12 +495,13 @@ check that fails:
    started expired by then, so the zone holds used nonces in memory only
    and still never accepts a token twice. (Token logins therefore work from
    a minute after a start.) This assumes the zone's clock never steps back:
-   a clock set back after a start could let a token used before it in
-   again.
+   a clock set back, at a restart or while running, could let a used token
+   in again.
 7. **`replayed`:** the zone has accepted a token with this `nonce` before.
 
 When every check passes the zone keeps `nonce` until `expires` and lets the
-login go on as a login whose password was right. The harness op
+login go on in place of the password check; it is never a login with a
+verified password (below). The harness op
 `check_chat_token` is these checks.
 
 **A refusal is a wrong password.** Whichever check fails, the player is told
@@ -515,10 +516,10 @@ apply to it as to a password login: bans of the name or of the address, a
 locked or disabled account, limits on clients and connections, and any
 other check the zone makes. Like any second login, it replaces a
 connection already logged in under that name. A token gives no rights of
-its own, and a zone SHOULD NOT count a token login as a login with a
-verified password, neither for staff rights nor for changes to the account
-such as changing its password; nor can a token login bind with `?link`,
-which [needs a verified password](#binding-a-player). The site holds the
+its own, and since 0.30.0 a zone MUST NOT count a token login as a login
+with a verified password, neither for staff rights nor for changes to the
+account such as changing its password; nor can a token login bind with
+`?link`, which [needs a verified password](#binding-a-player). The site holds the
 zone secret, so a site that was broken into could otherwise act as any bound
 staff member or take over a bound account.
 
@@ -717,7 +718,10 @@ applies:
 8. **`busy`:** the zone already has 8 requests from this connection in
    progress, or the op [changes features](#feature-operations) (an [owner
    feature op](#owner-features) included) and another op that changes
-   features is in progress in the zone, from any connection.
+   features is in progress in the zone, from any connection. Since 0.30.0
+   a [dry run](#feature-settings-dry-run) of `set_arena_feature_settings`
+   is refused `busy` as the op is; it changes nothing, so it is never the
+   feature op in progress that makes another `busy`.
 9. For feature ops: `blocked`, when the op changes features and the zone
    is [blocked](#rollback) after a failed rollback; then the state the op
    needs: `not_installed`, `already_installed`, `not_newer`, `not_placed`,
@@ -1361,7 +1365,8 @@ successful op does.
 ### Audit log
 
 A zone keeps a local log of every op that changes features and passed
-[Authorizing a request](#authorizing-a-request): the time; the binding and
+[Authorizing a request](#authorizing-a-request), except a [dry
+run](#feature-settings-dry-run), which changes nothing: the time; the binding and
 its player's name; the op; the feature id; the version before and after;
 the bundle's SHA-256; and the result, `done` or the error code. A zone
 never deletes it through the link.
@@ -1369,7 +1374,8 @@ never deletes it through the link.
 Since 0.25.0 the zone also keeps there, or in a local log beside it, a
 record of every op that names a [zone arena](#zone-arenas) and reaches step
 7 of [Authorizing a request](#authorizing-a-request), whether it then
-succeeds or is refused (`forbidden` included): the time; the binding and
+succeeds or is refused (`forbidden` included), except a [dry
+run](#feature-settings-dry-run): the time; the binding and
 its player's name; the op; the arena; and the result, `done` or the error
 code. A zone arena has no public log, so this is the only record of what
 staff did to it. A feature op on a zone arena is in both. A zone never
@@ -1896,7 +1902,7 @@ owner, or staff in one arena, gives no right over other arenas' records.
 | `after` | A whole number from 0, default 0. |
 | `with_changes` | Boolean, default `false`. Since 0.4.0. |
 | `changes` | For `set_arena_settings`: as [that op](#set_arena_settings) says. Each change has exactly the three members. |
-| `dry_run` | Boolean, default `false`. Since 0.14.0, for [`set_arena_settings`](#set_arena_settings). |
+| `dry_run` | Boolean, default `false`. Since 0.14.0, for [`set_arena_settings`](#set_arena_settings); since 0.30.0 also for [`set_arena_feature_settings`](#set_arena_feature_settings). |
 | `privacy` | `"open"`, `"invite"` or `"hidden"`. Since 0.16.0, as are the four below. |
 | `invited` | A list of 0–1000 player [names](#frames), none twice compared without regard to case. |
 | `at` | A whole number from 0 to 9007199254740991. |
@@ -2209,9 +2215,9 @@ On a zone arena:
   does, as the limit is the arena's;
 - a write, an owner feature op and a control op that succeed append no
   event: the [arena log](#log-and-events) is a log of records, and a zone
-  arena has none. Each is still answered with its `res`, and each is in the
-  zone's local [audit log](#audit-log), done or refused, as that section
-  says;
+  arena has none. Each is still answered with its `res`, and each but a
+  [dry run](#feature-settings-dry-run) is in the zone's local [audit
+  log](#audit-log), done or refused, as that section says;
 - `arena_content` answers with the arena's own values, map, files, packs
   and features, as for an owned arena, and `arena_controls` with its
   controls;
@@ -3458,7 +3464,10 @@ Result `{"arena": <name>, "feature": <owner feature entry>}`. The event's
 
 #### `set_arena_feature_settings`
 
-Arguments: `name`, `id`, `settings` (at least one key). The feature MUST be
+Arguments: `name`, `id`, `settings` (at least one key), and since 0.30.0
+`dry_run` (boolean, default `false`). With `dry_run` `false` or absent the
+op is the write this section describes; with `true` it is a [dry
+run](#feature-settings-dry-run). The feature MUST be
 an owner feature of the arena (`not_installed`, at step 4). The arena's new
 settings for it are its own with `settings` applied, a `null` removing the
 key, checked as [Owner feature settings](#owner-feature-settings) says
@@ -3471,6 +3480,42 @@ Result `{"arena": <name>, "changes": [...], "feature": <owner feature
 entry>}`, `changes` as for `configure_feature`. The event's `change` is
 `{"what": "feature_settings", "id", "settings": {key: text or null}}`,
 the `settings` argument with keys as the request spelled them.
+
+##### Feature settings dry run
+
+Since 0.30.0, with `dry_run` `true` the zone says what the settings would
+do and changes nothing, so a site can show an owner the zone's own checks
+before they apply them. It checks as for the write: [Authorizing a
+request](#authorizing-a-request) up to `busy`, and steps 1, 3 and 4 of
+[Carrying out an owner feature op](#carrying-out-an-owner-feature-op)
+(`wrong_state`, `blocked`, `not_installed`, and `settings`' own form,
+`bad_request`), which answer as errors as they would for the write. It
+skips step 2: a dry run is not begun, does not count toward
+`WritesPerMinute`, appends no event, goes in no [audit
+log](#audit-log), writes nothing and reloads nothing. Then, rather than
+answer `bad_settings`, it checks the settings as [Owner feature
+settings](#owner-feature-settings) says and lists what it finds.
+
+Result `{"arena": <name>, "id": <id>, "dry_run": true, "changes": [...],
+"refused": [...]}`:
+
+- `changes`: as the write's, each `{"key", "old", "new"}` with text or
+  `null`, in byte order of the keys, for each key of `settings` whose text
+  would change and that no problem names.
+- `refused`: every problem, each `{"arena", "key", "problem"}`, in the
+  order and form `bad_settings` lists them in.
+
+So `refused` is empty exactly when the write would pass `checking`, given
+the same state and limits. A dry run cannot tell whether the module would
+then start (`start_failed`).
+
+`busy` applies to a dry run as to any request: it is one of the 8 requests
+a connection may have in progress, and it is refused while an op that
+changes features is in progress. It is never the feature op in progress
+that makes another op `busy`. The link has no other limit on how often a site may ask, so a site
+limits its own dry runs as it limits its own checks. A zone older than
+0.30.0 refuses `dry_run` here as `bad_request`, so a site can fall back to
+its own checks.
 
 #### `set_arena_feature_graphics`
 
@@ -4571,9 +4616,19 @@ it can check for itself.
 
 ## Changes
 
+- **0.30.0** — [`set_arena_feature_settings`](#set_arena_feature_settings)
+  takes `dry_run`: a [feature settings dry run](#feature-settings-dry-run)
+  checks the owner's settings as the write would, except `WritesPerMinute`,
+  and answers the `changes` the write would make and every problem as
+  `refused`, changing nothing, counting nothing and logging nothing. A
+  0.29 zone refuses `dry_run` there as `bad_request`. [Chat
+  tokens](#chat-tokens) tighten: a zone MUST NOT (was SHOULD NOT) count a
+  token login as a verified password for staff rights or changes to the
+  account; `before_start`'s clock note covers a clock set back at a restart
+  or while running. New vectors in `dry-run`.
 - **0.29.2** — [Chat tokens](#chat-tokens), clarifications that change no
-  conforming zone: a token login is not a verified password for changes to
-  the account (its password, `?link`) either, as well as for staff rights;
+  conforming zone: a token login is not a verified password for staff
+  rights, nor for changes to the account (its password, `?link`);
   `before_start` assumes the zone's clock never steps back; Binding a player
   says a token login gives no rights by itself; an `expires` of `0` is
   malformed. New vectors: a 64-character binding accepted, a short mac, a
