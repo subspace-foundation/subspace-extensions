@@ -500,7 +500,8 @@ check that fails:
 7. **`replayed`:** the zone has accepted a token with this `nonce` before.
 
 When every check passes the zone keeps `nonce` until `expires` and lets the
-login go on as a login whose password was right. The harness op
+login go on in place of the password check; it is never a login with a
+verified password (below). The harness op
 `check_chat_token` is these checks.
 
 **A refusal is a wrong password.** Whichever check fails, the player is told
@@ -719,8 +720,8 @@ applies:
    feature op](#owner-features) included) and another op that changes
    features is in progress in the zone, from any connection. Since 0.30.0
    a [dry run](#feature-settings-dry-run) of `set_arena_feature_settings`
-   is refused so like the op, but changes nothing, so it is never the op in
-   progress that makes another `busy`.
+   is refused `busy` as the op is; it changes nothing, so it is never the
+   feature op in progress that makes another `busy`.
 9. For feature ops: `blocked`, when the op changes features and the zone
    is [blocked](#rollback) after a failed rollback; then the state the op
    needs: `not_installed`, `already_installed`, `not_newer`, `not_placed`,
@@ -1364,7 +1365,8 @@ successful op does.
 ### Audit log
 
 A zone keeps a local log of every op that changes features and passed
-[Authorizing a request](#authorizing-a-request): the time; the binding and
+[Authorizing a request](#authorizing-a-request), except a [dry
+run](#feature-settings-dry-run), which changes nothing: the time; the binding and
 its player's name; the op; the feature id; the version before and after;
 the bundle's SHA-256; and the result, `done` or the error code. A zone
 never deletes it through the link.
@@ -1372,7 +1374,8 @@ never deletes it through the link.
 Since 0.25.0 the zone also keeps there, or in a local log beside it, a
 record of every op that names a [zone arena](#zone-arenas) and reaches step
 7 of [Authorizing a request](#authorizing-a-request), whether it then
-succeeds or is refused (`forbidden` included): the time; the binding and
+succeeds or is refused (`forbidden` included), except a [dry
+run](#feature-settings-dry-run): the time; the binding and
 its player's name; the op; the arena; and the result, `done` or the error
 code. A zone arena has no public log, so this is the only record of what
 staff did to it. A feature op on a zone arena is in both. A zone never
@@ -2212,9 +2215,9 @@ On a zone arena:
   does, as the limit is the arena's;
 - a write, an owner feature op and a control op that succeed append no
   event: the [arena log](#log-and-events) is a log of records, and a zone
-  arena has none. Each is still answered with its `res`, and each is in the
-  zone's local [audit log](#audit-log), done or refused, as that section
-  says;
+  arena has none. Each is still answered with its `res`, and each but a
+  [dry run](#feature-settings-dry-run) is in the zone's local [audit
+  log](#audit-log), done or refused, as that section says;
 - `arena_content` answers with the arena's own values, map, files, packs
   and features, as for an owned arena, and `arena_controls` with its
   controls;
@@ -3461,7 +3464,10 @@ Result `{"arena": <name>, "feature": <owner feature entry>}`. The event's
 
 #### `set_arena_feature_settings`
 
-Arguments: `name`, `id`, `settings` (at least one key). The feature MUST be
+Arguments: `name`, `id`, `settings` (at least one key), and since 0.30.0
+`dry_run` (boolean, default `false`). With `dry_run` `false` or absent the
+op is the write this section describes; with `true` it is a [dry
+run](#feature-settings-dry-run). The feature MUST be
 an owner feature of the arena (`not_installed`, at step 4). The arena's new
 settings for it are its own with `settings` applied, a `null` removing the
 key, checked as [Owner feature settings](#owner-feature-settings) says
@@ -3504,9 +3510,9 @@ the same state and limits. A dry run cannot tell whether the module would
 then start (`start_failed`).
 
 `busy` applies to a dry run as to any request: it is one of the 8 requests
-a connection may have in progress, and is refused while an op that
-changes features is in progress, though it never makes another op `busy`
-itself. The link has no other limit on how often a site may ask, so a site
+a connection may have in progress, and it is refused while an op that
+changes features is in progress. It is never the feature op in progress
+that makes another op `busy`. The link has no other limit on how often a site may ask, so a site
 limits its own dry runs as it limits its own checks. A zone older than
 0.30.0 refuses `dry_run` here as `bad_request`, so a site can fall back to
 its own checks.
@@ -4619,7 +4625,7 @@ it can check for itself.
   tokens](#chat-tokens) tighten: a zone MUST NOT (was SHOULD NOT) count a
   token login as a verified password for staff rights or changes to the
   account; `before_start`'s clock note covers a clock set back at a restart
-  or while running. New vectors in `look` and `owner-features`.
+  or while running. New vectors in `dry-run`.
 - **0.29.2** — [Chat tokens](#chat-tokens), clarifications that change no
   conforming zone: a token login is not a verified password for staff
   rights, nor for changes to the account (its password, `?link`);
