@@ -2215,7 +2215,7 @@ On a zone arena:
   does, as the limit is the arena's;
 - nor, for the same reason, does step 1 of [Carrying out an owner feature
   op](#carrying-out-an-owner-feature-op) (`wrong_state`); the rest of that
-  section applies as for an owned arena;
+  section applies as for an owned arena, except the event (below);
 - a write, an owner feature op and a control op that succeed append no
   event: the [arena log](#log-and-events) is a log of records, and a zone
   arena has none. Each is still answered with its `res`, and each but a
