@@ -411,8 +411,11 @@ zlc1.<binding>.<expires>.<nonce>.<mac>
 | `nonce` | 32 lower-case hex digits: 16 bytes the site drew at random for this token. |
 | `mac` | 64 lower-case hex digits: the HMAC below. |
 
-The token is at most 4 + 64 + 10 + 32 + 64 + 4 = 178 bytes and has no `:`, space
-or control character, so it fits wherever a password does.
+The token is at most 4 + 64 + 10 + 32 + 64 + 4 = 178 bytes and has no `:`, `*`,
+space or control character. That is longer than the game's 32-byte password
+field, so tokens are for logins that arrive as a line of text, such as the
+chat protocol over a web socket; the zone checks a token where that line
+arrives, before the login goes on.
 
 `mac` = HMAC-SHA256, keyed with the 32 bytes of the zone secret (decoded from
 its hex, as in [the proof](#the-proof)), over the UTF-8 bytes of
@@ -472,8 +475,10 @@ logs the token.
 apply to it as to a password login: bans of the name or of the address, a
 locked or disabled account, limits on clients and connections, and any
 other check the zone makes. Like any second login, it replaces a
-connection already logged in under that name. The player has the groups and
-rights the zone gives that name; a token gives none of its own.
+connection already logged in under that name. A token gives no rights of
+its own, and a zone SHOULD NOT count a token login as a verified password for
+staff rights: the site holds the zone secret, so a site that was broken into
+could otherwise act as any bound staff member.
 
 ## Authorizing a request
 
