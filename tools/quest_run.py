@@ -338,6 +338,21 @@ class World:
                 if self.npcs[s["npc"]]["dead"]:
                     return []
                 self.npcs[s["npc"]]["gone"] = self.npcs[s["npc"]]["dead"] = True
+        if do == "npc_gone":
+            # since 0.24.0: an NPC removed without dying. It counts no death and fires no trigger; naming a quest
+            # spawn's index, or an id the run does not keep, it does nothing
+            i = s["npc"]
+            if isinstance(i, str) and i in self.known_ids:
+                r = self.reported.setdefault(i, {"hp": PPM, "pos": None, "dead": False})
+                if s.get("instance") is not None:
+                    # the instance leaves the living as after a death: its health is not read, it is no centre,
+                    # and a death with it does nothing until an npc_move or an npc_hp above 0 brings it back
+                    one = r.setdefault("insts", {}).setdefault(s["instance"], {"hp": PPM, "pos": None, "dead": False})
+                    one.update(pos=None, dead=True)
+                elif "insts" not in r:
+                    # a plain id: health back to 1, no position, dead for the next death
+                    r.update(hp=PPM, pos=None, dead=True)
+            return []
         if do in ID_ENTRIES and isinstance(s.get("npc"), str) and s["npc"] in self.known_ids:
             # since 0.20.0: with instance the run keeps each NPC of the id apart; the first entry with one ends
             # the reading of the id as one NPC, and an entry without one naming it then does nothing
