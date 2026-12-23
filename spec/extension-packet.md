@@ -1,7 +1,7 @@
 ---
 id: extension-packet
 title: Extension packet and capability handshake
-version: 0.16.0
+version: 0.17.0
 status: draft
 ops: [decode, encode, check_ack, transport_limits, assemble_pack_list, hud_policy]
 errors: [truncated, wrong_type, unknown_proto, unknown_msg, length_mismatch, oversize, bad_pack_idx, malformed, not_offered]
@@ -17,7 +17,8 @@ each pack a `pack_idx` (in `CAPS_ACK` itself, or in `PACK_LIST` frames right
 after it when the list is long). From then on, packs exchange opaque `DATA` on their
 `pack_idx`, and the host features the two sides agreed on (extended positions,
 live tile layers, ship visuals, compression, larger datagrams, another
-transport, login tokens, command discovery, personal packs, pack settings) are switched on.
+transport, login tokens, command discovery, personal packs, pack settings,
+signed pack entries) are switched on.
 
 Clients and servers both implement this page. The pack format and the Lua APIs
 that sit on top of it are separate pages.
@@ -220,7 +221,9 @@ The server's answer to `CAPS`.
 | … | | packs | Each a [pack entry](#pack-entry) followed by `u8 pack_flags` and `u16 pack_idx`. |
 
 `pack_flags`: bit 0 = required, bit 1 = optional. Exactly one of the two MUST
-be set; bits 2–7 are reserved (send 0, ignore). `pack_idx` MUST be in
+be set. Bit 2 = signed: the entry carries the pack's signature after its
+`pack_idx` ([signed pack entries](#signed-pack-entries)). Bits 3–7 are
+reserved (send 0, ignore). `pack_idx` MUST be in
 `0`–`0xFFFE` and unique within the message. Breaking either rule is
 `malformed`. In `CAPS_ACK`, a `compress`, `transport` or `personal_packs` entry
 MUST name exactly one id the receiver knows, and an unknown capability id is
@@ -556,9 +559,10 @@ Capabilities are a list of entries, each:
 | `0x0D` | `own_graphics` | none | The client may draw the pilot's own Armory graphics for the pilot alone ([own graphics](own-graphics.md)). | Own graphics stay off in this zone. |
 | `0x0E` | `animated_banners` | none | `BANNER_SEQ` and `BANNER_SEQ_SET` messages: players' banners may be sequences of frames that the client animates ([animated banners](banners.md)). | Every banner is the still 12×8 core banner. |
 | `0x0F` | `hud_layout` | none | The zone sends [`HUD_POLICY`](#hud_policy-s2c-0x1e) on each arena entry: which [HUD slots](lua-client-api.md#hud-slots-api-2) packs may take, and whether personal HUD styles may run. | The client applies no zone rule to HUD slots. |
+| `0x10` | `pack_signatures` | none | Pack entries may carry the pack's [signature](pack-format.md#signatures) ([signed pack entries](#signed-pack-entries)). | No entry carries a signature. |
 
 `ext_protocol` is a field of `CAPS` and `CAPS_ACK` rather than a capability
-entry. Ids `0x10`–`0xFF` are reserved for later versions; `0x00` is never
+entry. Ids `0x11`–`0xFF` are reserved for later versions; `0x00` is never
 used. Encoders SHOULD write entries in ascending `cap_id` order; decoders MUST
 accept any order. How each feature behaves is defined by its own page; this
 page only negotiates it.
@@ -665,6 +669,49 @@ fragmentation on almost every network.
 | 6 | u16 × 3 | `version` | major, minor, patch. |
 | 32 | bytes | `sha256` | SHA-256 of the pack archive. |
 
+## Signed pack entries
+
+Since 0.17.0. A server that granted `pack_signatures` MAY sign any entry in
+`CAPS_ACK`, `PACK_LIST` and `PACK_LIST_ADD` whose pack it holds a [pack
+signature](pack-format.md#signatures) for: it sets bit 2 of `pack_flags`, and
+the key and signature follow the entry's `pack_idx`.
+
+| Size | Type | Field | Meaning |
+|---|---|---|---|
+| 32 | bytes | `key` | The signature file's public key. |
+| 64 | bytes | `sig` | The signature file's signature. |
+
+- Bit 2 is part of the entry: a decoder that finds it set reads the 96 bytes
+  after `pack_idx` as the signature, in every message that carries entries.
+  An entry cut short is `truncated`.
+- A server MUST NOT set bit 2 for a client it did not grant `pack_signatures`.
+  Pack entries follow each other with no length, so a client that does not
+  know bit 2 would read the signature as the next entry: the grant is what
+  keeps a signed entry from a client that cannot read it. A `CAPS_ACK` that
+  carries a signed entry and does not grant `pack_signatures` in the same
+  frame is `malformed`. `PACK_LIST` and `PACK_LIST_ADD` do not repeat the
+  grant, so a decoder takes their bit 2 as it finds it.
+- A signed entry is 96 bytes larger, so fewer fit in a frame. The frame-space
+  rules for `CAPS_ACK` and `PACK_LIST` count signed entries at their size.
+- The signature is the publisher's, carried as is. The client
+  [verifies](pack-format.md#verifying) it against its own trusted keys before
+  it relies on it; what it does with a pack that is unsigned, or whose
+  signature fails, is [its own choice](pack-format.md#where-a-signature-travels),
+  and it tells the zone nothing.
+
+A `PACK_LIST_ADD` carrying one signed optional pack, `example.pack-03` 1.0.3 at
+`pack_idx` 2, with the key and signature written as `kk` and `ss`:
+
+```
+40 01 1b 00 ff ff 9a 00          header: PACK_LIST_ADD, control, len 154
+01                               1 entry
+0f 6578616d706c652e7061636b2d3033 01 00 00 00 03 00 03 × 32   "example.pack-03" 1.0.3
+06                               pack_flags: optional, signed
+02 00                            pack_idx 2
+kk × 32                          key
+ss × 64                          sig
+```
+
 ## Decoding order
 
 A decoder checks, in this order, and stops at the first failure:
@@ -701,7 +748,9 @@ Vectors use these operations. Bytes are hex, as in
   `"banner_seq_set"`) and `body` is:
   - `caps`: `{ "ext_protocol", "api_version", "caps", "packs" }`
   - `caps_ack`: `{ "ext_protocol", "caps", "packs" }`, each pack also with
-    `"required"` (boolean) and `"pack_idx"`
+    `"required"` (boolean) and `"pack_idx"`, and a signed pack with
+    `"signature": { "key_hex", "sig_hex" }`, absent when the entry is not
+    signed
   - `pack_want`: `{ "sha256_hex" }`
   - `pack_blob`: `{ "sha256_hex", "zip_hex" }`
   - `pack_unavailable`: `{ "sha256_hex", "reason" }`
@@ -791,6 +840,19 @@ Vectors use these operations. Bytes are hex, as in
   exactly as without the grant.
 
 ## Changes
+
+- **0.17.0** — Assigns capability `0x10` to `pack_signatures`, which takes no
+  value, and `pack_flags` bit 2 to a [signed pack
+  entry](#signed-pack-entries): the pack's 32-byte key and 64-byte
+  [signature](pack-format.md#signatures) (pack-format 0.15.0) follow the
+  entry's `pack_idx`. A server sets it only for a client it granted
+  `pack_signatures`; a `CAPS_ACK` with a signed entry and no such grant is
+  `malformed`. `decode` and `encode` give a signed pack a `signature` member;
+  an unsigned pack is written as before. Capability ids `0x11`–`0xFF` are
+  reserved. Fails closed with older peers: an older client never offers
+  `pack_signatures` and so is never sent a signed entry, and an older server
+  never grants it. New vectors in `pack-signatures.json`; the earlier vectors
+  are unchanged.
 
 - **0.16.0** — Says that `CAPS_ACK`, `PACK_LIST` and `PACK_LIST_ADD` list a
   pack that fails the client's [compatibility
