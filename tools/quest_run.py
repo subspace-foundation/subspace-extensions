@@ -50,6 +50,7 @@ class World:
             raise ValueError("seed must be an integer from 0 to 2^64 - 1")
         self.rng = Rng(seed)
         self.clock = inp.get("clock", 0)
+        self.spec_freq = inp.get("spec_freq", 8025)  # since 0.17.0
         self.pack_id = inp.get("pack_id", DEFAULT_PACK_ID)
         if not isinstance(self.pack_id, str) or not PACK_ID_RE.match(self.pack_id):
             raise ValueError("pack_id must be a pack id")
@@ -505,6 +506,9 @@ class World:
         if who == "arena":
             return [x.pid for x in self.present()]
         if who == "party":
+            # since 0.17.0: a spectator is never a party mate, and a spectating starter has none
+            if p.freq == self.spec_freq:
+                return [p.pid]
             ox, oy = p.pos(self.t)
             r2 = q["join_range"] ** 2
             mates = [x.pid for x in self.present() if x.pid != p.pid and x.alive and x.freq == p.freq

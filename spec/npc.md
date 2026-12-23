@@ -765,7 +765,12 @@ as progress) decide when the stage ends and which stage comes next.
   frequency within `join_range` pixels of them, in pid order, up to
   `party_max` in all. A player's frequency is the one they entered with,
   or since 0.17.0 the one their last `freq_change` gave (a team change,
-  or spectating), as the host reports it.
+  or spectating), as the host reports it. The party is chosen when the
+  attempt starts: a later `freq_change`, the starter's too, neither
+  removes a participant nor adds one. Since 0.17.0 a spectator, a player
+  on the arena's spectator frequency (`run_quest`'s `spec_freq`), is never
+  a party mate: a starter who is spectating has no party, and spectators
+  in range are not picked.
 - `arena`: every player present.
 - `nearby` (events only): everyone who is inside the event's area, or
   within `join_range` of its centre, when it starts or at any time while it
@@ -2211,12 +2216,14 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     `quest`, `kind`, `at`, `phase`, `state` and `name`, text; `option` and
     `ball`, whole numbers, 0 or more; `flag`, text in a `world` entry and a
     whole number, 0 or more, in any other; `ship`, a whole number from 1 to 8;
-    since 0.17.0 `freq`, a whole number, as a player's; `hp`, a number from 0 to 1 (a fraction of the NPC's health, an exponent
-    allowed), read to the nearest millionth, halves away from zero; `x` and
-    `y`, whole numbers.
+    since 0.17.0 `freq`, a whole number from 0 to 9999; `hp`, a number
+    from 0 to 1 (a fraction of the NPC's health, an exponent allowed), read
+    to the nearest millionth, halves away from zero; `x` and `y`, whole
+    numbers.
   - `ticks`: a whole number from 0 to 8,640,000 (since 0.10.0; one day of
     ticks), which both runs need. `sample_every`: a whole number, 0 or more.
-    `run_quest`'s `clock`: a whole number.
+    `run_quest`'s `clock`: a whole number; its `spec_freq` (since 0.17.0),
+    a whole number from 0 to 9999.
 
   The pack's own inputs (`files`, `settings`, `regions`'s names,
   `reserved_ships`, `npc_emit_budget`, `banner_packs`) are checked as
@@ -2285,13 +2292,16 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
 - **`run_quest`** (since 0.3.0): input `{ "files", "settings"?,
   "values"?, "regions"?, "banner_packs"?, "reserved_ships"?,
   "npc_emit_budget"?, "scripts"?, "seed"?, "clock"?, "pack_id"?,
-  "world"?, "players", "script", "ticks" }`.
+  "spec_freq"?, "world"?, "players", "script", "ticks" }`.
   - `files`, `settings` and `banner_packs`: as for `check_npc_pack`; the
     pack must check valid. `values`, `regions` (since 0.7.0 either form)
     and `pack_id`: as for `run_npc`.
   - `scripts`: function name → `true` or `false`, for `script:` atoms.
   - `seed`: as for `run_npc`. `clock`: the Unix time in seconds at tick 0,
     default 0.
+  - `spec_freq` (since 0.17.0): the arena's spectator frequency, as the
+    host reports it, default 8025. A player on it is a spectator (see
+    [Who takes part](#who-takes-part)).
   - `world`: the world flags set when the run starts.
   - `players`: as for `run_npc`, and `xp` and `credits` (their zone-wide
     totals, default 0), `looks`, `banners` (granted already) and `wearing`
@@ -2392,12 +2402,20 @@ server's Lua sandbox, under its budgets.
   host's report that a player's frequency changed: a team change or going
   into spectator mode. `party` picks the starter's teammates on the
   frequency each has now, where before only the one given on entering
-  counted, so a player who changed team was matched on the old one. It is
-  not a trigger. Its `freq` is a whole number, as a player's; any other is
-  `bad_input`. No earlier vector changes. New vectors in `run-quests`: a
-  party start after a teammate left the starter's frequency, and after
-  another player joined it, and a `freq_change` without its `freq` or with
-  one that is not a whole number.
+  counted, so a player who changed team was matched on the old one. The
+  party is still chosen at the start: a later `freq_change` neither removes
+  nor adds anyone. It is not a trigger. Its `freq` is a whole number from 0
+  to 9999; any other is `bad_input`. A spectator is never a party mate: a
+  new `run_quest` input `spec_freq` (default 8025, a whole number from 0 to
+  9999, else `bad_input`) names the arena's spectator frequency, and a
+  starter on it has no party, while players on it are not picked. Before,
+  spectators on the starter's frequency were picked as a team. No earlier
+  vector changes. New vectors in `run-quests`: a party start after a
+  teammate left the starter's frequency, and after another player joined
+  it; members who change frequency mid-attempt stay, and no one is added; a
+  spectating starter with spectators in range, on the default `spec_freq`
+  and on one given, and 8025 as a team when `spec_freq` is another; a `freq_change` without its `freq`, with text, with -1
+  and with 10000; and a `spec_freq` of 10000.
 - **0.16.0**: NPCs fly as ships by default ([Flight](#flight)): they turn at
   their ship's rotation speed, accelerate and brake with its thrust, and
   keep momentum, from the arena's ship settings (`run_npc` takes them as

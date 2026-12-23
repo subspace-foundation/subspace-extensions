@@ -692,9 +692,12 @@ def build_quests(case, run_case, dock_files, bad_run_case):
     # since 0.17.0: freq_change needs its freq, a whole number as a player's
     bad_run_case(R, "input-script-freq-change-freq-missing", "a freq_change entry without its freq is refused "
                  "(since 0.17.0).", "errors", corner | {"script": [{"tick": 5, "ev": "freq_change", "pid": 1}]})
-    bad_run_case(R, "input-script-freq-change-freq-wrong-form", "a freq_change entry whose freq is '1' is refused "
-                 "(since 0.17.0).", "errors",
-                 corner | {"script": [{"tick": 5, "ev": "freq_change", "pid": 1, "freq": "1"}]})
+    for cid, freq in (("wrong-form", "1"), ("below-zero", -1), ("above-9999", 10000)):
+        bad_run_case(R, f"input-script-freq-change-freq-{cid}", f"a freq_change entry whose freq is {freq!r} is "
+                     "refused: a whole number from 0 to 9999 (since 0.17.0).", "errors",
+                     corner | {"script": [{"tick": 5, "ev": "freq_change", "pid": 1, "freq": freq}]})
+    bad_run_case(R, "input-spec-freq-above-9999", "a spec_freq of 10000 is refused: a whole number from 0 to 9999 "
+                 "(since 0.17.0).", "errors", corner | {"spec_freq": 10000})
     bad_run_case(R, "input-script-npc-hp-hp-above-one", "an npc_hp entry whose hp is 1.5, above the whole of the "
                  "NPC's health, is refused (since 0.10.0).", "errors",
                  corner | {"script": [{"tick": 5, "ev": "npc_hp", "npc": 0, "hp": 1.5}]})
@@ -1109,6 +1112,34 @@ goals = [ { id = "t", on = "signal", name = "never" } ]
                  {"tick": 2, "ev": "freq_change", "pid": 4, "freq": 0},
                  {"tick": 5, "ev": "talk", "pid": 1, "npc": "ilse", "node": "thanks"}], ticks=10),
              lambda o: [e["pids"] for e in evs(o, "start")] == [[1, 2, 4]])
+    run_case(R, "party-freq-change-mid-attempt", "The party is chosen at the start: Pilot2 and then the starter "
+             "change frequency mid-attempt, both stay to the end, and Pilot4, now on the starter's frequency, is "
+             "not added (since 0.17.0).", "running-quests",
+             dict(lantern, players=[party[0], party[1], party[3]], script=[
+                 {"tick": 5, "ev": "talk", "pid": 1, "npc": "ilse", "node": "thanks"},
+                 {"tick": 10, "ev": "freq_change", "pid": 2, "freq": 2},
+                 {"tick": 11, "ev": "freq_change", "pid": 1, "freq": 1},
+                 {"tick": 100, "ev": "npc_hp", "npc": 0, "hp": 0.4},
+                 {"tick": 120, "ev": "npc_death", "npc": 0}], ticks=130),
+             lambda o: [e["pids"] for e in evs(o, "start")] == [[1, 2]] and not evs(o, "join")
+             and not evs(o, "leave") and evs(o, "fail")
+             and [p["quests"].get("lantern-run") for p in o["players"]] == ["failed", "failed", None])
+    spectators = [dict(party[0], freq=8025), dict(party[1], freq=8025)]
+    run_case(R, "party-spectating-starter", "A starter on the spectator frequency (8025 by default) has no party: "
+             "Pilot2, spectating beside them, is not picked (since 0.17.0).", "running-quests",
+             dict(lantern, players=spectators, script=[
+                 {"tick": 5, "ev": "talk", "pid": 1, "npc": "ilse", "node": "thanks"}], ticks=10),
+             lambda o: [e["pids"] for e in evs(o, "start")] == [[1]])
+    run_case(R, "party-spectating-given-spec-freq", "The spectator frequency is the host's spec_freq: with 7, a "
+             "starter on 7 has no party (since 0.17.0).", "running-quests",
+             dict(lantern, spec_freq=7, players=[dict(p, freq=7) for p in spectators], script=[
+                 {"tick": 5, "ev": "talk", "pid": 1, "npc": "ilse", "node": "thanks"}], ticks=10),
+             lambda o: [e["pids"] for e in evs(o, "start")] == [[1]])
+    run_case(R, "party-8025-a-team-when-not-spectating", "With a spec_freq of 7, players on 8025 are a team like "
+             "any other: the starter's mate is picked (since 0.17.0).", "running-quests",
+             dict(lantern, spec_freq=7, players=spectators, script=[
+                 {"tick": 5, "ev": "talk", "pid": 1, "npc": "ilse", "node": "thanks"}], ticks=10),
+             lambda o: [e["pids"] for e in evs(o, "start")] == [[1, 2]])
 
     # zone-wide results
     Z = "run-quest-zone"
