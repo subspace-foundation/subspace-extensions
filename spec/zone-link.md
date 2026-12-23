@@ -68,10 +68,12 @@ level, where before only owners, co-mods and sysops could; and no arena
 group takes away a zone-wide group's capabilities, so a sysop who owns an
 arena is no longer only its owner there. The one answer that changes for
 every zone: a staff list group for an arena
-no longer replaces the zone-wide group there, so it cannot take away a
-capability the zone-wide group has (a player with `zonelink_arena`
+no longer replaces the zone-wide group there, nor the record's group, so it
+cannot take away a capability either has (a player with `zonelink_arena`
 globally can read an arena whose staff list group lacks it, which 0.27
-refused). A 0.27 site never sends the new op `my_rights`, and a 0.27 zone
+refused; and an owner or co-mod whom the staff list puts in a group without
+`zonelink_arena` there, who had only that group in 0.27, now has the read
+ops through the record). A 0.27 site never sends the new op `my_rights`, and a 0.27 zone
 answers it `unknown_op`, so a site that sees no `my_rights` in `zone_info`
 offers tools as before.
 

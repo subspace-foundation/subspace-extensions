@@ -2,7 +2,7 @@
 
 Writes conformance/vectors/zone-link/staff-levels.json:
 
-- `rights` cases: a player's zone-wide group, the effective group in each arena (the higher level wins),
+- `rights` cases: a player's zone-wide group, the group reported in each arena (the higher level wins),
   owner and co-mod records, and the capabilities my_rights reports;
 - `may` cases: step 7 of Authorizing a request for every op that names an arena, for each kind of actor
   (owner and co-mod in each record state, zone-wide mod, smod and sysop, staff-list staff for one arena,
@@ -402,7 +402,7 @@ for actor, player, arena, state in [("owner", "frost byte", "frostbite", "suspen
                  f"(an owner keeps the grants only to reach the op's state check, never for the read or bot ops).",
                  f"{actor}-{state}", op, args, arena, section="record-grants")
 
-# A zone arena (no record): only the effective group and the "also" column count.
+# A zone arena (no record): only the player's groups and the "also" column count.
 ZONE_ARENA_OPS = [(op, args) for op, args in ARENA_OPS
                   if op not in ("add_arena_comod", "remove_arena_comod", "revive_arena", "suspend_arena", "transfer_arena")]
 for actor in ["zone-mod", "zone-smod", "arena-mod", "arena-smod", "other-smod", "plain", "arenastaff", "featurestaff"]:
@@ -501,6 +501,9 @@ ACTORS["tie-mod"] = ("whistle", {"global": "referee", "arenas": {"skyhall": "mod
                      "a zone-wide referee (level mod, no link capability) whom the staff list makes a mod in skyhall")
 ACTORS["tie-reader"] = ("kite flyer", {"global": None, "arenas": {"skyhall": "reader"}},
                         "a plain player in the unranked group reader (zonelink_arena) for skyhall")
+ACTORS["referee-reader"] = ("whistle", {"global": "referee", "arenas": {"skyhall": "reader"}},
+                            "a zone-wide referee (level mod, no link capability) whom the staff list puts in "
+                            "reader, ranked lower, for skyhall")
 ACTORS["smod-reader"] = ("zone smod", {"global": "smod", "arenas": {"skyhall": "reader"}},
                          "a zone-wide smod whom the staff list puts in reader, ranked lower, for skyhall")
 GREET = {"changes": [{"section": "Misc", "key": "GreetMessage", "value": "Hi"}]}
@@ -513,7 +516,8 @@ for actor, op, args, arena in [
         ("tie-reader", "get_settings", {}, "meadow"),
         ("tie-reader", "arena_content", {}, "skyhall"),
         ("smod-reader", "set_arena_map", {"url": None}, "skyhall"),
-        ("smod-reader", "get_map", {}, "skyhall")]:
+        ("referee-reader", "get_map", {}, "skyhall"),
+        ("referee-reader", "get_map", {}, "meadow")]:
     who = ACTORS[actor][2]
     may_case(f"may-groups-{actor}-{slug(op)}-{arena}",
              f"{who[0].upper() + who[1:]}, {op} on {arena}: {{answer}}.", actor, op, args, arena, section="scopes")

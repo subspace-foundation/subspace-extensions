@@ -170687,8 +170687,8 @@
       }
     },
     {
-      "id": "may-groups-smod-reader-get-map-skyhall",
-      "description": "A zone-wide smod whom the staff list puts in reader, ranked lower, for skyhall, get_map on skyhall: allowed.",
+      "id": "may-groups-referee-reader-get-map-skyhall",
+      "description": "A zone-wide referee (level mod, no link capability) whom the staff list puts in reader, ranked lower, for skyhall, get_map on skyhall: allowed.",
       "section": "scopes",
       "op": "may",
       "input": {
@@ -170786,7 +170786,7 @@
           }
         },
         "staff": {
-          "global": "smod",
+          "global": "referee",
           "arenas": {
             "skyhall": "reader"
           }
@@ -170839,7 +170839,7 @@
             "reason": "Too like another arena."
           }
         ],
-        "player": "zone smod",
+        "player": "whistle",
         "op": "get_map",
         "args": {
           "arena": "skyhall"
@@ -170857,6 +170857,180 @@
       "expect": {
         "ok": {
           "answer": "allowed"
+        }
+      }
+    },
+    {
+      "id": "may-groups-referee-reader-get-map-meadow",
+      "description": "A zone-wide referee (level mod, no link capability) whom the staff list puts in reader, ranked lower, for skyhall, get_map on meadow: forbidden.",
+      "section": "scopes",
+      "op": "may",
+      "input": {
+        "group_defs": {
+          "mod": {
+            "level": "mod",
+            "capabilities": [
+              "arena_bots",
+              "arena_controls",
+              "arena_settings",
+              "seeprivfreq"
+            ]
+          },
+          "smod": {
+            "level": "smod",
+            "capabilities": [
+              "arena_bots",
+              "arena_comods",
+              "arena_controls",
+              "arena_features",
+              "arena_privacy",
+              "arena_scripts",
+              "arena_settings",
+              "arena_upload",
+              "seeprivfreq",
+              "managebots"
+            ]
+          },
+          "sysop": {
+            "level": "sysop",
+            "capabilities": [
+              "arena_bots",
+              "arena_comods",
+              "arena_controls",
+              "arena_features",
+              "arena_privacy",
+              "arena_scripts",
+              "arena_settings",
+              "arena_upload",
+              "seeprivfreq",
+              "managebots",
+              "insmod",
+              "zonelink_arena",
+              "zonelink_arenas",
+              "zonelink_features",
+              "zonelink_link",
+              "zonelink_zone"
+            ]
+          },
+          "arenaowner": {
+            "level": "smod",
+            "capabilities": [
+              "arena_bots",
+              "arena_comods",
+              "arena_controls",
+              "arena_features",
+              "arena_privacy",
+              "arena_scripts",
+              "arena_settings",
+              "arena_upload"
+            ]
+          },
+          "arenacomod": {
+            "level": "mod",
+            "capabilities": [
+              "arena_bots",
+              "arena_controls",
+              "arena_settings"
+            ]
+          },
+          "referee": {
+            "level": "mod",
+            "capabilities": [
+              "seeprivfreq"
+            ]
+          },
+          "arenastaff": {
+            "level": "smod",
+            "capabilities": [
+              "zonelink_arenas"
+            ]
+          },
+          "featurestaff": {
+            "level": "smod",
+            "capabilities": [
+              "zonelink_features",
+              "zonelink_zone"
+            ]
+          },
+          "reader": {
+            "level": "default",
+            "capabilities": [
+              "zonelink_arena"
+            ]
+          }
+        },
+        "staff": {
+          "global": "referee",
+          "arenas": {
+            "skyhall": "reader"
+          }
+        },
+        "records": [
+          {
+            "name": "frostbite",
+            "owner": "frost byte",
+            "state": "suspended",
+            "template": "default",
+            "pitch": "Ice map.",
+            "reason": "Pitch broke the rules.",
+            "comods": [
+              "sleet"
+            ]
+          },
+          {
+            "name": "oldyard",
+            "owner": "old hand",
+            "state": "archived",
+            "template": "default",
+            "pitch": "An old favourite.",
+            "reason": null
+          },
+          {
+            "name": "rockpit",
+            "owner": "rock fan",
+            "state": "requested",
+            "template": "default",
+            "pitch": "Tight tunnels.",
+            "reason": null
+          },
+          {
+            "name": "skyhall",
+            "owner": "nova pilot",
+            "state": "active",
+            "template": "default",
+            "pitch": "Open sky, long lanes.",
+            "reason": null,
+            "comods": [
+              "ash vane"
+            ]
+          },
+          {
+            "name": "swamp",
+            "owner": "nova pilot",
+            "state": "declined",
+            "template": "default",
+            "pitch": "Wet and slow.",
+            "reason": "Too like another arena."
+          }
+        ],
+        "player": "whistle",
+        "op": "get_map",
+        "args": {
+          "arena": "meadow"
+        },
+        "policy": {
+          "owner_writes": "settings, map, files, pack, bots, npcs, scripts",
+          "owner_controls": "privacy, restart, messages",
+          "owner_scripts": "on"
+        },
+        "owner_may": "listed",
+        "owner_list": [
+          "example.flag-duel"
+        ]
+      },
+      "expect": {
+        "ok": {
+          "answer": "forbidden"
         }
       }
     },
