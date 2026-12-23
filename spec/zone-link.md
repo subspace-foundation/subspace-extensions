@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.33.0
+version: 0.33.1
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link, chat_token, check_chat_token, owner_script, rights, may]
 errors: [malformed, oversize, unknown_type, bad_token, bad_mac, not_bound, expired, too_far, before_start, replayed]
@@ -1642,8 +1642,18 @@ checked against the pack's look settings, the problems listed as
    to case), or names none
    of the pack's look settings, in byte order (`unknown`, `arena` `null`);
 2. each look setting in the order of the pack's `[[setting]]`, whose value
-   pack-format's `read_look_value` reads nothing from (`invalid`, `arena`
-   the target arena, or `null` for `"zone"`).
+   pack-format's `read_look_value` reads nothing from, or, since 0.33.1,
+   that the zone cannot keep as given (`invalid`, `arena` the target arena,
+   or `null` for `"zone"`).
+
+A value the zone **cannot keep as given** is one its configuration would
+give back with other text once written: in ASSS-style servers, an INI
+value with a space or tab at either end, which reading trims, or one that
+ends in `\`, which joins the next line. What a zone can keep depends on how
+it keeps its configuration, so this has no vector. Such a value is
+`invalid`, never written altered, so the change list, the pack entry and
+the configuration never disagree. Kept values are checked too, since the
+zone writes every value of the target again.
 
 Any problem is `bad_settings`, at stage `checking`; with `preview`, which
 changes no features, the error has neither `stage` nor `rolled_back`. A
@@ -3244,7 +3254,9 @@ zone adds for installed features' packs.
 - Each arena's flag is enforced when a player enters that arena, as
   [`CAPS_ACK`](extension-packet.md#caps_ack-s2c-0x02) says. The session's
   pack list carries one flag per pack: Required when any arena the player
-  may enter at login has the pack as Required, Optional otherwise. A
+  may enter at login has the pack as Required, Optional otherwise. The
+  server's check of the arena entered decides entry, not the session's
+  flag, which may say Required for a pack that arena has as Optional. A
   [cosmetic pack](pack-format.md#cosmetic-packs) or [HUD
   style](pack-format.md#hud-styles) is offered as Optional whatever either
   list says, as pack-format says.
@@ -4862,6 +4874,13 @@ it can check for itself.
 
 ## Changes
 
+- **0.33.1** — [`configure_zone_pack`](#configure_zone_pack): a value the
+  zone cannot keep as given, one its configuration would give back with
+  other text, is `invalid`, kept values included, and is never written
+  altered. Spec text only: what a zone can keep depends on its
+  configuration format. Wording: in [One pack per id](#one-pack-per-id) the
+  server's check of the arena entered decides entry, not the session's
+  flag.
 - **0.33.0** — [One pack per id](#one-pack-per-id): a pack on the zone's
   own list that is also an installed feature's pack is offered, in each
   arena the feature runs in, as Required when the own entry or the
