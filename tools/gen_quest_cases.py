@@ -1450,6 +1450,16 @@ goals = [ {{ id = "dropped", on = "ball_drop", ball = "@b", at = "@spot" }} ]
                          {"files": quest_only(quest.replace('on = "enter", region = "fence"', goal)),
                           "players": [track(1, back)], "script": script, "ticks": ticks},
                          lambda o: evs(o, "start") and not evs(o, "complete"))
+    # the same for a flag's carry, which carried counts
+    flag_q = again.replace('goals =', 'on_enter = [{ do = "spawn_flag", at = "needle_start", ref = "f" }]\ngoals =')
+    for cid, what, lost in LOSSES:
+        script = [{"tick": 3, "ev": "flag_pickup", "pid": 1, "flag": 0}, dict(lost[0], tick=5)] + [
+            dict(e, tick=6) for e in lost[1:]]
+        run_case(P, f"carry-ends-on-{cid}-flag-carried", f"A flag carrier who {what} carries it no more: carried "
+                 "does not count them after (since 0.19.0).", "running-quests",
+                 {"files": quest_only(flag_q.replace('on = "enter", region = "fence"', measures[2][2])),
+                  "players": [track(1, back)], "script": script, "ticks": 30},
+                 lambda o: evs(o, "start") and not evs(o, "complete"))
     run_case(P, "sustain-if", "One tick with a false if resets the streak in range.", "running-quests",
              {"files": sustain_goal(near + ', if = "world:calm"'), "players": [track(1, approach)],
               "world": ["calm"], "script": [{"tick": 51, "ev": "world", "flag": "calm", "set": False},

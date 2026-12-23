@@ -335,8 +335,8 @@ class World:
             if r["dead"]:
                 return []
             r["dead"] = True
-        # since 0.19.0: a death, a ship or team change and leaving end the player's carry, of a spawned
-        # ball or an arena one, with no ball_drop
+        # since 0.19.0: a death, a ship or team change and leaving end the player's carry of a ball (spawned
+        # or the arena's own) or a flag, with no ball_drop or flag_drop
         if do in ("death", "ship_change", "freq_change", "leave_arena") and p:
             for _, b in self.every_ball():
                 if b["carrier"] == p.pid:
