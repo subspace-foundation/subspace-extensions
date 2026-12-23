@@ -1,7 +1,7 @@
 ---
 id: pack-format
 title: Pack format, zone declaration, download and cache
-version: 0.15.0
+version: 0.15.1
 status: draft
 ops: [check_image, validate_manifest, validate_archive, content_hash, parse_packs_setting, personal_packs, load_layouts, load_hud, load_look, read_look_value, stock_sheets, verify_pack_signature]
 errors: []
@@ -943,7 +943,8 @@ same bytes share one cached copy.
 The **content hash** identifies a pack's contents independent of how the zip
 was built: two archives with the same files have the same content hash even if
 their compression differs. It is not used on the wire in this version. It is
-for tools, reproducible builds and later signing.
+for tools and reproducible builds; [signatures](#signatures) cover the archive
+hash, not this one.
 
 1. Take every file except `manifest.toml`.
 2. For each, write the line `<sha256 hex>  <path>\n`: lower-case hex, two
@@ -1116,6 +1117,22 @@ These problems report `where` as `null`.
   its own trusted keys, before it relies on the answer. It does not trust a
   signature because the zone sent it. A signature that fails is the same as
   none.
+
+A client treats a pack as signed only when all of these hold:
+
+1. The signature verifies, by [Verifying](#verifying), against the client's
+   own trusted keys. The trusted keys MUST NOT come from the zone: not from a
+   signed entry, a setting, a pack or anything else the zone sends. A key
+   that only the zone vouches for proves nothing.
+2. The verdict is for archive bytes whose SHA-256 the client computed itself
+   and found equal to the entry's hash: an archive it received in `PACK_BLOB`
+   or read from its cache, checked as [Download and cache](#download-and-cache)
+   says. A verdict on a hash says nothing about bytes the client did not
+   hash.
+3. The archive passes the [archive checks](#archive-checks), and its
+   manifest's `pack_id` and `version` equal the entry's id and version. The
+   signature covers the bytes, not the label the zone put on them, so a pack
+   offered under another pack's name or version is not signed.
 
 Which keys to trust, and what to do with an unsigned pack, is the client's
 choice. A client MAY let the player choose to run only the scripts of packs
@@ -1362,6 +1379,15 @@ result that says it is invalid. So this page defines no error codes.
   make one: a client verifies it against keys it chose itself. Holding back
   an unsigned pack's scripts protects only the player who chose it, and only
   from scripts; the zone still decides what the arena does.
+- A signature has no expiry and cannot be revoked. A zone can serve any pack
+  a trusted key ever signed: an older version with a fault its publisher has
+  since fixed, or a pack signed for another zone or another purpose. Running
+  only signed packs' scripts therefore means running only scripts a trusted
+  publisher once released, in any version and any combination the zone
+  chooses, still inside the sandbox. It does not mean the latest version, or
+  the one the publisher meant for this zone. A client that needs more pins
+  versions or hashes itself; a publisher who must withdraw a pack withdraws
+  the key that signed it, and clients stop trusting that key.
 - Personal packs come from the player's own disk, but are checked and
   sandboxed like any other pack: a pack the player was given by someone else
   is untrusted input. They cannot reach the zone, and the zone cannot see
@@ -1376,6 +1402,15 @@ result that says it is invalid. So this page defines no error codes.
   sheet's frames land anywhere the game does not expect.
 
 ## Changes
+
+- **0.15.1** — Tightens [Where a signature travels](#where-a-signature-travels):
+  a client treats a pack as signed only when the signature verifies against
+  trusted keys that MUST NOT come from the zone, for archive bytes whose hash
+  the client computed itself, and when the archive's manifest `pack_id` and
+  `version` equal the entry's. Security considerations say that a signature
+  has no expiry or revocation, and what that means for a player who runs only
+  signed packs' scripts. The content hash no longer says it is for later
+  signing. No wire or vector change.
 
 - **0.15.0** — Adds [signatures](#signatures): a detached Ed25519 signature
   file `<pack_id>-<version>.pack.sig` over the message `pack/1 sign`, the

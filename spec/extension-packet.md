@@ -1,7 +1,7 @@
 ---
 id: extension-packet
 title: Extension packet and capability handshake
-version: 0.17.0
+version: 0.17.1
 status: draft
 ops: [decode, encode, check_ack, transport_limits, assemble_pack_list, hud_policy]
 errors: [truncated, wrong_type, unknown_proto, unknown_msg, length_mismatch, oversize, bad_pack_idx, malformed, not_offered]
@@ -230,8 +230,10 @@ MUST name exactly one id the receiver knows, and an unknown capability id is
 `malformed`, since the server can only grant what the client offered.
 
 The pack list in `CAPS_ACK` must fit in one datagram frame, which holds only a
-handful of packs. A server whose packs do not all fit SHOULD list the required
-packs first and leave out the ones that do not fit. A client that offered
+handful of packs. A server whose packs do not all fit SHOULD first send
+entries unsigned ([signed pack entries](#signed-pack-entries)), then list the
+required packs first and leave out the ones that still do not fit: a pack
+without its signature still loads, and a pack left out does not. A client that offered
 [`pack_list`](#capabilities) avoids the cut: when the server grants it,
 `CAPS_ACK` MUST list no packs (`pack_count` 0, otherwise `malformed`) and the
 whole list follows in [`PACK_LIST`](#pack_list-s2c-0x17) frames. A pack that
@@ -692,7 +694,10 @@ the key and signature follow the entry's `pack_idx`.
   frame is `malformed`. `PACK_LIST` and `PACK_LIST_ADD` do not repeat the
   grant, so a decoder takes their bit 2 as it finds it.
 - A signed entry is 96 bytes larger, so fewer fit in a frame. The frame-space
-  rules for `CAPS_ACK` and `PACK_LIST` count signed entries at their size.
+  rules for `CAPS_ACK` and `PACK_LIST` count signed entries at their size. In
+  a `CAPS_ACK` whose packs do not all fit, a server drops signatures before
+  it drops packs ([CAPS_ACK](#caps_ack-s2c-0x02)). `PACK_LIST` has no such
+  limit, since it takes as many frames as the list needs.
 - The signature is the publisher's, carried as is. The client
   [verifies](pack-format.md#verifying) it against its own trusted keys before
   it relies on it; what it does with a pack that is unsigned, or whose
@@ -840,6 +845,9 @@ Vectors use these operations. Bytes are hex, as in
   exactly as without the grant.
 
 ## Changes
+
+- **0.17.1** — A server whose `CAPS_ACK` packs do not all fit sends entries
+  unsigned before it leaves any pack out. No wire or vector change.
 
 - **0.17.0** — Assigns capability `0x10` to `pack_signatures`, which takes no
   value, and `pack_flags` bit 2 to a [signed pack
