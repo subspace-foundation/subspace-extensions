@@ -166,7 +166,7 @@ QUEST_SCRIPT_NEEDS = {
     "talk": ("pid", "npc", "node"), "choice": ("pid", "npc", "node", "option"), "start_quest": ("pid", "quest"),
     "prize": ("pid", "kind"), "attach": ("pid",), "hit_taken": ("pid",), "death": ("pid",), "respawn": ("pid",),
     "leave_arena": ("pid",), "enter_arena": ("pid",), "kill": ("pid", "npc"), "ship_change": ("pid", "ship"),
-    "ball_carry": ("pid", "ball"), "ball_drop": ("pid", "ball"), "ball_goal": ("ball",),
+    "freq_change": ("pid", "freq"), "ball_carry": ("pid", "ball"), "ball_drop": ("pid", "ball"), "ball_goal": ("ball",),
     "flag_pickup": ("pid", "flag"), "flag_drop": ("pid", "flag"), "npc_arrive": ("npc", "at"),
     "npc_hp": ("npc", "hp"), "npc_death": ("npc",), "npc_phase": ("npc", "phase"), "npc_state": ("npc", "state"),
     "npc_move": ("npc", "x", "y"), "signal": ("name",), "world": ("flag",)}
@@ -209,7 +209,7 @@ SCRIPT_FORMS = {
     "option": _count}
 QUEST_SCRIPT_FORMS = {
     "npc": lambda v: _count(v) or _text(v), "node": _text, "option": _count, "quest": _text, "kind": _text,
-    "ship": PLAYER_FORMS["ship"], "ball": _count, "at": _text,
+    "ship": PLAYER_FORMS["ship"], "freq": lambda v: _whole(v) and 0 <= v <= 9999, "ball": _count, "at": _text,
     "hp": lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v <= 1, "phase": _text, "state": _text,
     "x": _whole, "y": _whole, "name": _text}
 
@@ -291,6 +291,10 @@ def check_run_input(inp, quest=False):
     if quest:
         if not whole(inp.get("clock", 0)):
             bad("clock must be a whole number")
+        # since 0.17.0: the arena's spectator frequency
+        spec = inp.get("spec_freq", 8025)
+        if not whole(spec) or not 0 <= spec <= 9999:
+            bad("spec_freq must be a whole number from 0 to 9999")
         return
     for s in list_of("spawns", lambda s: isinstance(s, dict)):
         at = s.get("at")
