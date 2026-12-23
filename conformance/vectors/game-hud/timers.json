@@ -199,6 +199,64 @@
       }
     },
     {
+      "id": "decode-timer-running-at-zero",
+      "description": "A running timer sent at 0 is valid: it shows 0.",
+      "section": "hud_timer-s2c-0x0e",
+      "op": "decode",
+      "input": {
+        "payload_hex": "0e010174000000000a00000001000000000000000000ffff0178"
+      },
+      "expect": {
+        "ok": {
+          "msg": "timer",
+          "op": "set",
+          "id": "t",
+          "ms": 0,
+          "total_ms": 10,
+          "running": true,
+          "place": {
+            "anchor": "tl",
+            "dx": 0,
+            "dy": 0
+          },
+          "look": "clock",
+          "colour": "#000000",
+          "freq": null,
+          "label": "x"
+        }
+      }
+    },
+    {
+      "id": "encode-timer-running-at-zero",
+      "description": "A running timer at 0 encodes to its bytes.",
+      "section": "hud_timer-s2c-0x0e",
+      "op": "encode",
+      "input": {
+        "message": {
+          "msg": "timer",
+          "op": "set",
+          "id": "t",
+          "ms": 0,
+          "total_ms": 10,
+          "running": true,
+          "place": {
+            "anchor": "tl",
+            "dx": 0,
+            "dy": 0
+          },
+          "look": "clock",
+          "colour": "#000000",
+          "freq": null,
+          "label": "x"
+        }
+      },
+      "expect": {
+        "ok": {
+          "payload_hex": "0e010174000000000a00000001000000000000000000ffff0178"
+        }
+      }
+    },
+    {
       "id": "decode-timer-limits",
       "description": "Every field at its limit: a 32-byte id, 86400000 ms, offsets of ±1000, freq 9999, a 32-byte label of two-byte characters. 88 bytes in all.",
       "section": "hud_timer-s2c-0x0e",
