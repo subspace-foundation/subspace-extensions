@@ -427,6 +427,10 @@ class World:
             n = s["arena_ball"]
             self.arena_balls.setdefault(n, {})["carrier"] = s["pid"] if do == "ball_carry" else None
             return [dict(s, on=do, ball=("arena", n))]
+        elif do in ("ball_carry", "ball_drop", "ball_goal") and isinstance(s.get("ball"), int) \
+                and 0 <= s["ball"] < len(self.balls) and self.balls[s["ball"]]["flag"]:
+            # since 0.21.0: a ball entry naming a spawned flag's index does nothing
+            return []
         elif do in ("ball_carry", "flag_pickup"):
             b = s.get("ball", s.get("flag"))
             if isinstance(b, int) and 0 <= b < len(self.balls):
@@ -954,7 +958,7 @@ class World:
                 if do == "despawn" and kw["index"] is not None:
                     self.npcs[kw["index"]]["gone"] = True
         elif do in ("spawn_ball", "spawn_flag"):
-            self.balls.append({"ref": a.get("ref"), "inst": inst.i, "carrier": None})
+            self.balls.append({"ref": a.get("ref"), "inst": inst.i, "carrier": None, "flag": do == "spawn_flag"})
             idx = len(self.balls) - 1
             if a.get("ref"):
                 inst.balls["@" + a["ref"]] = idx
