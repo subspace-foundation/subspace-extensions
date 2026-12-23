@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.34.0
+version: 0.34.1
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link, chat_token, check_chat_token, owner_script, rights, may]
 errors: [malformed, oversize, unknown_type, bad_token, bad_mac, not_bound, expired, too_far, before_start, replayed]
@@ -1165,6 +1165,17 @@ them. Problems are listed in this order:
 2. For each arena the feature runs in, in name order, each declared setting
    in manifest order: a value that is there but not valid (`invalid`), or a
    map-bound setting with no valid value and no valid default (`unbound`).
+
+Since 0.34.1 a value that the zone [cannot keep as
+given](#configure_zone_pack), one its configuration would give back with
+other text once written, is also `invalid`, and is never written altered:
+a module setting, a [pack choice](#settings) or a [look
+setting](#look-settings), in the feature ops and the [owner feature
+ops](#owner-features) alike. Step 2 checks the values that hold in each
+arena, those the configuration already keeps included, so a kept value
+that the op writes again is checked as well. As for `configure_zone_pack`,
+what a zone can keep depends on how it keeps its configuration, so this
+has no vector.
 
 Any problem is `bad_settings`, and the error object lists all of them, each
 `{"arena", "key", "problem"}`, `key` as the request or the schema spells it.
@@ -4888,6 +4899,10 @@ it can check for itself.
 
 ## Changes
 
+- **0.34.1** — [Settings](#settings): a feature setting (module setting,
+  pack choice or look setting, owner feature ops included) that the zone
+  cannot keep as given is `invalid` and never written altered, as for
+  `configure_zone_pack` since 0.33.1. Spec text only.
 - **0.34.0** — [`my_rights`](#my_rights): each `arenas` entry has
   `staff`, the player's staff list line for that arena on its own
   (`{"group", "level", "capabilities"}`, arena capabilities only, or
