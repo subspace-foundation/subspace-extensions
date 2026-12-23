@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.17.0
+version: 0.18.0
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: [bad_input]
@@ -769,8 +769,8 @@ as progress) decide when the stage ends and which stage comes next.
   attempt starts: a later `freq_change`, the starter's too, neither
   removes a participant nor adds one. Since 0.17.0 a spectator, a player
   on the arena's spectator frequency (`run_quest`'s `spec_freq`), is never
-  a party mate: a starter who is spectating has no party, and spectators
-  in range are not picked.
+  a party mate: a starter who is spectating takes part alone, and
+  spectators in range are not picked.
 - `arena`: every player present.
 - `nearby` (events only): everyone who is inside the event's area, or
   within `join_range` of its centre, when it starts or at any time while it
@@ -851,7 +851,8 @@ names it; with neither, the quest is complete.
 | `near` | `at` (a point or area) or `npc`, one of them; `radius` (1–4096, default 200) | a participant comes within `radius` |
 | `hold` | `region` (required), `seconds` (1–3600, required), `total` (default false) | participants have held it that long |
 | `ball_carry` | `ball` (a ball ref), `to` (an area) | a participant picks it up, or carries it into `to` |
-| `ball_goal` | `ball` | it goes into a goal |
+| `ball_goal` | `ball`; since 0.18.0 `at` (an area) | it goes into a goal, in `at` |
+| `ball_drop` (since 0.18.0) | `ball` (a ball ref), `at` (an area) | a participant drops or throws it, in `at` |
 | `flag_pickup`, `flag_drop` | `flag` (a flag ref), `at` (an area) | a participant picks up or drops it, in `at` |
 | `prize` | `kind` (a prize name) | a participant picks up a prize |
 | `attach` | | a participant attaches to a ship |
@@ -1790,6 +1791,10 @@ Triggers with their own state count per attempt and stage:
 - `elapsed`: on the tick exactly `seconds × 100` after the stage started.
 - `ball_carry` with `to`: when the carrier, a participant, is in `to`,
   having not been last tick.
+- `ball_drop` and `flag_drop` with `at` (since 0.18.0 for `ball_drop`):
+  when the participant who drops it is inside `at` on that tick.
+- `ball_goal` with `at` (since 0.18.0): when the entry's `x` and `y` are
+  inside `at`; an entry without them does not fire it.
 - `npc_hp`: `below = x` when the old fraction is at least x and the new is
   below it; `above` the reverse.
 
@@ -2313,7 +2318,8 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     `ship_change` (`pid`, `ship`), since 0.17.0 `freq_change` (`pid`,
     `freq`: the player's frequency from then on, which `party` reads; no
     trigger takes it), `ball_carry` and `ball_drop` (`pid`,
-    `ball`), `ball_goal` (`ball`), `flag_pickup` and `flag_drop` (`pid`,
+    `ball`), `ball_goal` (`ball`; since 0.18.0 `x` and `y`?, where it
+    scored, in pixels), `flag_pickup` and `flag_drop` (`pid`,
     `flag`), `npc_arrive` (`npc`, `at`, a place name), `npc_hp` (`npc`,
     `hp`, a fraction), `npc_death` (`npc`), `npc_phase` (`npc`, `phase`),
     `npc_state` (`npc`, `state`), `npc_move` (`npc`, `x`, `y`), `signal`
@@ -2398,6 +2404,19 @@ server's Lua sandbox, under its budgets.
 
 ## Changes
 
+- **0.18.0**: A `ball_drop` trigger, a goal or a start: a participant drops
+  or throws a ball, with an optional `ball` ref and `at` area, matched on
+  the dropper's position as `flag_drop`'s is. `ball_goal` takes an optional
+  `at`, matched on where the ball scores, which the host gives as the
+  `run_quest` `ball_goal` entry's optional `x` and `y` (pixels); an entry
+  without them never fires a `ball_goal` with `at`. Wording: a spectating
+  starter takes part alone. Earlier vectors that change: the every-form
+  check case, which now has a `ball_drop` rule, and the refusal of an
+  unknown `on`, whose message lists `ball_drop`. New vectors: the
+  checker accepts `ball_drop` with and without `at` and `ball_goal` with
+  `at`, and refuses an `at` naming no area; in `run-quests`, a drop and a
+  goal inside and outside `at`, a goal without a position, `ball_drop` as a
+  start, a `ball_goal`'s `x` as text, and a `spec_freq` of -1 and as text.
 - **0.17.0**: A `run_quest` script entry `freq_change` (`pid`, `freq`), the
   host's report that a player's frequency changed: a team change or going
   into spectator mode. `party` picks the starter's teammates on the
@@ -2414,8 +2433,9 @@ server's Lua sandbox, under its budgets.
   teammate left the starter's frequency, and after another player joined
   it; members who change frequency mid-attempt stay, and no one is added; a
   spectating starter with spectators in range, on the default `spec_freq`
-  and on one given, and 8025 as a team when `spec_freq` is another; a `freq_change` without its `freq`, with text, with -1
-  and with 10000; and a `spec_freq` of 10000.
+  and on one given, and 8025 as a team when `spec_freq` is another; a
+  `freq_change` without its `freq`, with text, with -1 and with 10000; and
+  a `spec_freq` of 10000.
 - **0.16.0**: NPCs fly as ships by default ([Flight](#flight)): they turn at
   their ship's rotation speed, accelerate and brake with its thrust, and
   keep momentum, from the arena's ship settings (`run_npc` takes them as

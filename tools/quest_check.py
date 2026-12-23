@@ -197,7 +197,8 @@ def c_def_ref(pool, kind, q=None):
 
 # ---------------------------------------------------------------- triggers
 
-TRIGGERS = ["enter", "leave", "gate", "near", "hold", "ball_carry", "ball_goal", "flag_pickup", "flag_drop",
+TRIGGERS = ["enter", "leave", "gate", "near", "hold", "ball_carry", "ball_goal", "ball_drop", "flag_pickup",
+            "flag_drop",
             "prize", "attach", "npc_arrive", "npc_hp", "npc_death", "npc_phase", "npc_state", "talk", "choice",
             "hit_taken", "death", "kill", "ship_change", "timer", "elapsed", "world", "signal"]
 STATEFUL = ("gate", "hold", "near", "elapsed", "timer")
@@ -229,7 +230,9 @@ def trigger_fields(q, on):
         "hold": [F("region", region, True), F("seconds", c_int(1, 3600, ref=False), True),
                  F("total", c_bool, default=False)],
         "ball_carry": [F("ball", at_ref(q, "ball ref")), F("to", region)],
-        "ball_goal": [F("ball", at_ref(q, "ball ref"))],
+        # since 0.18.0: ball_goal's at, and ball_drop
+        "ball_goal": [F("ball", at_ref(q, "ball ref")), F("at", region)],
+        "ball_drop": [F("ball", at_ref(q, "ball ref")), F("at", region)],
         "flag_pickup": [F("flag", at_ref(q, "ball ref")), F("at", region)],
         "flag_drop": [F("flag", at_ref(q, "ball ref")), F("at", region)],
         "prize": [F("kind", c_enum(PRIZES))],

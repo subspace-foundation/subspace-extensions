@@ -710,9 +710,20 @@ class World:
             return False
         if on in ("enter", "leave"):
             return e["region"] == self.area_name(inst, trig["region"])
-        if on in ("ball_carry", "ball_goal"):
+        if on in ("ball_carry", "ball_goal", "ball_drop"):
             want = trig.get("ball")
-            return want is None or (inst is not None and e.get("ball") == inst.balls.get(want))
+            if want is not None and (inst is None or e.get("ball") != inst.balls.get(want)):
+                return False
+            # since 0.18.0: a drop's at is where the dropper is, a goal's where the entry says it scored
+            if on == "ball_drop" and trig.get("at"):
+                p = self.players.get(e.get("pid"))
+                return bool(p and self.inside(self.area_name(inst, trig["at"]), p))
+            if on == "ball_goal" and trig.get("at"):
+                name = self.area_name(inst, trig["at"])
+                if e.get("x") is None or e.get("y") is None or name not in self.places.geo:
+                    return False
+                return self.places.inside(name, e["x"], e["y"])
+            return True
         if on in ("flag_pickup", "flag_drop"):
             want = trig.get("flag")
             if want is not None and (inst is None or e.get("flag") != inst.balls.get(want)):
