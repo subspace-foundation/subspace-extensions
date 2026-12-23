@@ -4294,8 +4294,9 @@ The vectors drive twelve pure functions, so a harness needs no network.
   - in `policy`, `owner_writes` and `owner_settings` as the configuration's
     text (default `""`), since 0.31.0 `owner_settings_more`, the text of
     `OwnerSettings2` to `OwnerSettings16` by number, `{"2": text, ...}`,
-    a number not in it being an absent key (default `{}`), since 0.14.0 `owner_setting_text`, the [owner
-    setting text](#owner-setting-text) section's keys → values as the
+    a number not in it being an absent key (default `{}`), since 0.14.0
+    `owner_setting_text`, the [owner setting text](#owner-setting-text)
+    section's keys → values as the
     configuration's text (default `{}`), `writes_per_minute`, `map_max_bytes`, `files_max`
     and `file_max_bytes` (the defaults when absent), and `sources`, a list of
     origins (the Foundation site when absent);
