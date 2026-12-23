@@ -70,6 +70,20 @@ class LuaServerApiLevels(unittest.TestCase):
                 seen[c["id"]] = got
         self.assertEqual(seen, EXPECTED_COMMANDS)
 
+    def test_staff_list_by_arena_name(self):
+        # Written by hand from the page: a copy takes its base name's entry, never its own; a public arena (all
+        # digits) takes (public).
+        want = {
+            "staff-numbered-copy": ["smod", "mod", "default", "default"],
+            "staff-base-arena": ["smod", "mod", "default", "default"],
+            "staff-public-arena": ["default", "default", "default", "mod", True],
+        }
+        cases = {c["id"]: c for c in json.loads(gen.render())["cases"]}
+        for cid, values in want.items():
+            self.assertEqual(cases[cid]["expect"]["ok"]["load"]["values"], values, cid)
+        self.assertEqual(cases["staff-numbered-copy"]["input"]["host"]["arena"], "duel2")
+        self.assertEqual(cases["staff-public-arena"]["input"]["host"]["arena"], "1")
+
     def test_owner_script_has_no_calls(self):
         [c] = [c for c in json.loads(gen.render())["cases"] if c["id"] == "owner-script-no-calls"]
         self.assertTrue(c["input"]["host"]["owner_script"])
@@ -108,9 +122,9 @@ class LuaServerApiLevels(unittest.TestCase):
 
     def test_version(self):
         doc = json.loads(gen.render())
-        self.assertEqual(doc["spec_version"], "0.12.0")
+        self.assertEqual(doc["spec_version"], "0.12.1")
         page = (Path(gen.__file__).resolve().parents[1] / "spec" / "lua-server-api.md").read_text()
-        self.assertIn("\nversion: 0.12.0\n", page)
+        self.assertIn("\nversion: 0.12.1\n", page)
 
 
 if __name__ == "__main__":
