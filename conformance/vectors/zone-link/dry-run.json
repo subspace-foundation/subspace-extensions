@@ -3348,7 +3348,7 @@
     },
     {
       "id": "dry-run-wrong-state",
-      "description": "A dry run in an arena whose record is suspended is refused wrong_state, as the write would be.",
+      "description": "A dry run by the owner of cove, whose record is suspended, is refused wrong_state, as the write would be.",
       "section": "feature-settings-dry-run",
       "op": "answer",
       "input": {
@@ -3469,10 +3469,10 @@
           {
             "name": "duel",
             "owner": "duel owner",
-            "state": "suspended",
+            "state": "active",
             "template": "default",
             "pitch": "Two ships, one lane.",
-            "reason": "Broke the zone rules."
+            "reason": null
           },
           {
             "name": "race",
@@ -3625,9 +3625,9 @@
           "type": "req",
           "id": "r1",
           "op": "set_arena_feature_settings",
-          "binding": "b_owner",
+          "binding": "b_cove",
           "args": {
-            "name": "duel",
+            "name": "cove",
             "id": "example.flag-duel",
             "dry_run": true,
             "settings": {
@@ -3663,10 +3663,10 @@
               {
                 "name": "duel",
                 "owner": "duel owner",
-                "state": "suspended",
+                "state": "active",
                 "template": "default",
                 "pitch": "Two ships, one lane.",
-                "reason": "Broke the zone rules."
+                "reason": null
               },
               {
                 "name": "nest",
@@ -3728,36 +3728,14 @@
             "blocked": false,
             "audit": [],
             "content": {
-              "arena": "duel",
+              "arena": "cove",
               "settings": [],
               "map": null,
               "pending_map": null,
               "files": [],
               "pack": null,
               "npc_pack": null,
-              "features": [
-                {
-                  "id": "example.flag-duel",
-                  "version": "1.0.0",
-                  "sha256": "ef2bcefe0237b1c32638f7b2125840e9e42584a94c285eac3c4ccc7571fc836e",
-                  "name": "Flag duel",
-                  "module": "flag_duel",
-                  "pack": {
-                    "id": "example.beacon-hud",
-                    "version": "0.2.0",
-                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35",
-                    "required": false
-                  },
-                  "settings": {
-                    "Base": "base_a",
-                    "RoundSecs": "600"
-                  },
-                  "state": "running",
-                  "error": null,
-                  "graphics": {},
-                  "graphics_name": null
-                }
-              ]
+              "features": []
             }
           }
         }
