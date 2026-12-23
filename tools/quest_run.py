@@ -428,8 +428,9 @@ class World:
             self.arena_balls.setdefault(n, {})["carrier"] = s["pid"] if do == "ball_carry" else None
             return [dict(s, on=do, ball=("arena", n))]
         elif do in ("ball_carry", "ball_drop", "ball_goal") and isinstance(s.get("ball"), int) \
-                and 0 <= s["ball"] < len(self.balls) and self.balls[s["ball"]]["flag"]:
-            # since 0.21.0: a ball entry naming a spawned flag's index does nothing
+                and not (0 <= s["ball"] < len(self.balls) and not self.balls[s["ball"]]["flag"]):
+            # since 0.21.0: a ball entry naming a spawned flag's index does nothing; since 0.22.0 nor does one
+            # naming an index no spawn has reported
             return []
         elif do in ("ball_carry", "flag_pickup"):
             b = s.get("ball", s.get("flag"))
