@@ -1,7 +1,7 @@
 ---
 id: feature-bundle
 title: Feature bundles
-version: 0.11.1
+version: 0.12.0
 status: draft
 ops: [parse_feature, check_feature, resolve, migrate, verify_signature]
 errors: []
@@ -67,6 +67,7 @@ README.md                    optional: shown by a catalogue
 CHANGELOG.md                 optional: shown by a catalogue
 media/                       optional: pictures shown by a catalogue
 arena/                       since 0.9.0, optional, not in an NPC pack: map, level files
+graphics/                    since 0.12.0, optional: stock pictures of graphics slots
 ```
 
 Nothing else may appear at the root (`unexpected_path`), and nothing else may
@@ -97,6 +98,7 @@ to install (`no_server_half`).
 | Directly in `server/quests/` (since 0.9.0) | `toml`, each name ending `.quest.toml` |
 | `server/places.toml`, `server/rewards.toml`, `server/spawners.toml` (since 0.9.0) | `toml` |
 | Directly in `arena/` (since 0.9.0) | `lvl`, `lvz` |
+| Directly in `graphics/` (since 0.12.0) | `png`, `bmp` |
 | `media/` | `png`, `jpg` |
 | root | `toml` (only `feature.toml`), `md` (only `README.md` and `CHANGELOG.md`) |
 
@@ -126,6 +128,8 @@ capitals. A path that breaks a rule is `unsafe_path`.
 | A map in `arena/` (since 0.9.0) | 2 MiB (2 097 152 bytes), declared size | `file_too_large` |
 | A level file in `arena/` (since 0.9.0) | 4 MiB (4 194 304 bytes), declared size | `file_too_large` |
 | Files in `arena/` (since 0.9.0) | 16 | `too_many_files` |
+| One file in `graphics/` (since 0.12.0) | 1 MiB (1 048 576 bytes), declared size | `file_too_large` |
+| Files in `graphics/` (since 0.12.0) | 16 | `too_many_files` |
 | Unpacked total | 16 MiB (16 777 216 bytes), declared sizes | `too_large_unpacked` |
 
 The pack archive is held to the pack format's own 4 MiB limit, so a bundle
@@ -178,11 +182,13 @@ scope = ["arena"]
 | `[migrate]` | no | table | See [Migrate](#migrate). |
 | `[owner]` | no | table | Since 0.4.0. What an arena's owner may do with it; see [Owner](#owner). |
 | `[pack_settings]` | no | table | Since 0.5.0. Choices the zone passes to the bundle's pack; see [Pack choices](#pack-choices). |
+| `[[graphics_slot]]` | no | array of tables | Since 0.12.0. The pictures an arena may pick for the mode; see [Graphics slots](#graphics-slots). |
 
 Top-level fields this page does not define are ignored, so later versions can
 add them. Inside `pack` and `[requires]` an unknown key is `unknown_key`, and
-inside `[uses]` it is `bad_uses`, inside `[owner]` `bad_owner`, and inside
-`[pack_settings]` `bad_pack_settings`: those tables decide what a zone checks and
+inside `[uses]` it is `bad_uses`, inside `[owner]` `bad_owner`, inside
+`[pack_settings]` `bad_pack_settings`, and inside a `[[graphics_slot]]`
+`bad_graphics_slot`: those tables decide what a zone checks and
 allows, so a key a reader does not understand must not be passed over as if it
 were met.
 In an archive, `module` is set exactly when `server/` holds files
@@ -481,6 +487,74 @@ them installs the mode without its arena files, and the zone's
 Removing the mode removes the files it wrote. An NPC pack has no `arena/`
 (`arena_in_npc_pack`).
 
+### Graphics slots
+
+Since 0.12.0. A mode's **graphics slots** are the pictures an arena may pick
+for it in place of the ones it comes with. A slot is either a stock sheet
+that the arena wears in place of the game's own (a flag), or a picture
+that the mode places on the map as a level-file object (a beacon). The
+manifest declares them, so that the site that offers the picks, the zone
+that applies them and the module that drives the objects agree on each
+one:
+
+```toml
+[[graphics_slot]]
+id = "flag"
+label = "Flag"
+hint = "The flags on the map and on a carrier."
+sheet = "flag"
+
+[[graphics_slot]]
+id = "beacon"
+label = "Beacon"
+hint = "The beacon the attackers push along the route."
+object = 7000
+max_width = 96
+max_height = 96
+stock = "graphics/beacon.bmp"
+```
+
+| Member | Required | Type | Rule |
+|---|---|---|---|
+| `id` | yes | text | 1–24 of `a`–`z`, `0`–`9` and `_`, beginning with a letter. No two slots share one. |
+| `label` | yes | text | 1–48 characters, shown to whoever picks. |
+| `hint` | no | text | 1–200 characters: one line on what the picture is. |
+| `sheet` | one of `sheet` and `object` | text | A [stock sheet](pack-format.md#stock-sheets)'s name, from either of its tables. No two slots name the same sheet. The pick replaces that sheet for everyone in the arena. |
+| `object` | one of `sheet` and `object` | whole number | 0–32767: the number of the level-file object that shows the picture, which the module shows, hides and moves. No two slots share one. |
+| `max_width`, `max_height` | both with `object`, and only there | whole number | 1–2048: the largest picture, in pixels, that the object takes. |
+| `stock` | no | text | The [bundle path](#paths) of the slot's own picture, directly in `graphics/` and ending `.png` or `.bmp`, worn while nothing else is picked. Without it, a `sheet` slot keeps the game's own sheet, and an `object` slot shows nothing until a picture is picked. |
+
+A bundle has at most 16 slots. A slot with `object` needs a module
+(`bad_requires`), since the module is what drives the object; a bundle of
+any kind may have `sheet` slots.
+
+**A picture fits a slot** when it is exactly its sheet's size, for a `sheet`
+slot, or at most `max_width` by `max_height`, for an `object` slot. A
+slot's `stock` must fit it, and so must any picture picked for it. How an
+arena wears its picks, and how a module drives its objects, are for the
+[zone link](zone-link.md) and the [Lua server module
+API](lua-server-api.md) (subspace-foundation/subspace-extensions#331 and
+#332). Until those pages define them, a zone reads the slots and applies
+nothing.
+
+**Stock pictures.** Each `stock` must be in the bundle
+(`graphics_missing`), and each file in `graphics/` must be some slot's
+`stock` (`graphics_undeclared`). A picture's width and height are read
+from its header, by its file's ending:
+
+- `.png`: the 8 bytes `89 50 4E 47 0D 0A 1A 0A`, then the 4 bytes of a
+  chunk length, then `IHDR`. The width and height are the 32-bit big-endian
+  numbers at bytes 16–19 and 20–23.
+- `.bmp`: the two bytes `BM`, then at bytes 14–17 a 32-bit little-endian
+  header size of at least 40. The width and height are the 32-bit
+  little-endian signed numbers at bytes 18–21 and 22–25, and a negative
+  height (an image stored top row first) counts as its absolute value.
+
+A file too short for its header, without those bytes, or whose width or
+height is not at least 1, is `graphics_image`. A picture that does not fit
+its slot is `graphics_size`. Nothing else in the file is decoded: whether
+the rest of the image draws is for whoever draws it, as for any image.
+
 ### Migrate
 
 `[migrate]` says how settings move when a zone updates the feature from an
@@ -619,10 +693,12 @@ Publishers' tools, catalogues and zones all apply the same checks.
    `file_too_large`). A directory entry is checked for the first five only,
    with its trailing `/` removed for the path rules.
    An NPC file in the wrong folder or with the wrong ending, or a file
-   nested in a subfolder of `arena/`, is `file_type`.
+   nested in a subfolder of `arena/` or, since 0.12.0, of `graphics/`, is
+   `file_type`.
    The pack format's [zip rules](pack-format.md#zip-rules) apply unchanged.
-5. Count files in `media/`, then in `arena/`. Report `too_many_files` for
-   the first folder with more than 16 files.
+5. Count files in `media/`, then in `arena/`, then, since 0.12.0, in
+   `graphics/`. Report `too_many_files` for the first folder with more
+   than 16 files.
 6. The declared uncompressed sizes add up to more than 16 MiB:
    `too_large_unpacked`.
 7. No `feature.toml`: `missing_manifest`.
@@ -634,7 +710,9 @@ Publishers' tools, catalogues and zones all apply the same checks.
     `pack_missing`, `pack_undeclared`, `no_server_half`, and since 0.9.0
     `npc_files_undeclared` (an NPC file, in zip order, in a bundle that is
     not an NPC pack) and `arena_in_npc_pack` (an `arena/` file, in zip
-    order, in an NPC pack), in that order.
+    order, in an NPC pack), and since 0.12.0 `graphics_missing` (each
+    slot's `stock`, in slot order) and `graphics_undeclared` (a
+    `graphics/` file, in zip order), in that order.
 11. With a module:
     1. `server/module.toml` exists (`missing_module_manifest`), and
        `server/main.lua` exists (`missing_main`);
@@ -696,6 +774,9 @@ Publishers' tools, catalogues and zones all apply the same checks.
 15. Since 0.9.0, the `arena/` files in zip order: a second map is
     `too_many_maps`, and a file whose name or content fails the zone
     link's checks is `arena_file_invalid`.
+16. Since 0.12.0, each slot's `stock`, in slot order: its header
+    (`graphics_image`), then whether it fits the slot (`graphics_size`), as
+    [Graphics slots](#graphics-slots) says.
 
 The order makes a cheap problem show before an expensive one, and the hash
 before anything in the pack is read.
@@ -735,7 +816,8 @@ the other archive codes report no `where` (`null`). `{m}` is the limit for
 that file in bytes. `too_many_files` for `media/` reads "The bundle has {n}
 files in media/; bundles may have at most 16 there." and reports `where` as
 `media/`. For `arena/`, report `where` as `arena/` and "The bundle has {n}
-files in arena/; bundles may have at most 16 there."
+files in arena/; bundles may have at most 16 there.", and for `graphics/`
+the same with `graphics/`.
 
 ### Layout problems
 
@@ -768,6 +850,16 @@ files in arena/; bundles may have at most 16 there."
 | `banners_not_used` | `server/rewards.toml` | server/rewards.toml uses the banner pack "{v}", which [uses] banners does not list. |
 | `too_many_maps` | `{p}` | {p} is a second map; arena/ may hold one. |
 | `arena_file_invalid` | `{p}` | {p} does not pass the zone link's check for a {t}. |
+| `graphics_missing` | `{p}` | graphics_slot "{k}" names {p}, but the bundle has no such file. |
+| `graphics_undeclared` | `{p}` | {p} is in graphics/, but no graphics slot names it. |
+| `graphics_image` | `{p}` | {p} is not a {t} image whose size can be read. |
+| `graphics_size` | `{p}` | {p} is {w}×{h}; graphics_slot "{k}" takes {d}. |
+
+For the `graphics_` codes, `{p}` is the picture's path, `{k}` its slot's
+`id`, `{t}` `PNG` or `BMP` by the file's ending, `{w}` and `{h}` its width
+and height in decimal, and `{d}` `exactly {W}×{H}` for a `sheet` slot (its
+sheet's size) or `at most {W}×{H}` for an `object` slot (its `max_width`
+and `max_height`).
 
 For `npc_pack_invalid`, `{p}` is the first error's `file`, or `server/` if
 it has no file, both for `where` and in the message. `{d}` is its message.
@@ -843,6 +935,7 @@ in `[requires] server` is `npc_not_required`.
 | `bad_pack_settings` | {f} "{v}" is not allowed in [pack_settings]. |
 | `bad_kind` | kind must be "npcs". |
 | `npc_not_required` | kind = "npcs" needs "npc" in [requires] server. |
+| `bad_graphics_slot` | {f} "{v}" is not allowed in [[graphics_slot]]. |
 
 Placeholders: `{f}` is the field's dotted name (`pack.id`, `requires.server_api`,
 `requires.server entry` for one item of that list, `each of authors` for one
@@ -892,6 +985,23 @@ other than `layout`, or a `point` or `path` under `layout`), with `{f}`
 or its default, with `{v}` `min`'s value; an unknown member last. `where`
 is `pack_settings`. `[pack_settings]` is checked after `[owner]`, and
 `bad_requires` for one without `pack` before its entries.
+
+Since 0.12.0, `[[graphics_slot]]` is checked after `[pack_settings]`, with
+`where` `graphics_slot`. A `graphics_slot` that is not an array is
+`bad_graphics_slot` with `{f}` and `{v}` both `graphics_slot`, and more
+than 16 entries, with `{f}` `graphics_slot` and `{v}` the number of
+entries. Then each entry in order, numbered `n` from 1: one that is not a
+table, with `{f}` `graphics_slot` and `{v}` `n`; for a slot, with `{f}`
+`graphics_slot[n]`, its members in the order `id`, `label`, `hint`,
+`sheet`, `object`, `max_width`, `max_height`, `stock`, and an unknown
+member last. A missing member, or one that is not allowed, gives `{v}`
+its name; so does a member of the wrong type. A value of the right type
+that breaks its rule, or repeats an earlier slot's `id`, `sheet` or
+`object`, gives `{v}` the value, text as it is and whole numbers in
+decimal. With neither `sheet` nor `object`, `{v}` is `sheet`; with both,
+`object`. A valid `object` in a bundle without a module is
+`bad_requires`, with `{f}` `graphics_slot[n].object` and `{s}` `a
+module`, before the slot's next member.
 
 ## Signatures
 
@@ -1003,7 +1113,10 @@ installed or updated.
   `pack_settings`, `{}` when absent, else key → `{ "type", "from" }`;
   since 0.7.0 a `point` entry is `{ "type" }` and a `path` entry `{ "type",
   "min", "max" }`, with the defaults filled in; since 0.9.0 `kind`, `null`
-  when absent, and `uses` with `banners`, `[]` when absent.
+  when absent, and `uses` with `banners`, `[]` when absent; since 0.12.0
+  `graphics_slots`, a list in the manifest's order, `[]` when absent, each
+  `{ "id", "label", "hint", "sheet", "object", "max_width",
+  "max_height", "stock" }` with `null` for a member it doesn't give.
 - **`check_feature`** — input `{ "archive_file" }`, and optionally
   `"append_zeros"`: a number of zero bytes the harness appends to the file's
   bytes before checking, so a vector can describe an archive over 8 MiB
@@ -1111,6 +1224,21 @@ result that says it is invalid. So this page defines no error codes.
   `feature.toml` and the embedded pack included.
 
 ## Changes
+
+- **0.12.0** — [Graphics slots](#graphics-slots): `[[graphics_slot]]` declares
+  the pictures an arena may pick for a mode, each a stock sheet the arena
+  wears (`sheet`) or a level-file object the module drives (`object`, with
+  `max_width` and `max_height`), with an optional stock picture in a new
+  `graphics/` folder (PNG or BMP, at most 16, 1 MiB each). Adds the codes
+  `bad_graphics_slot` (a manifest problem), `graphics_missing` and
+  `graphics_undeclared` (step 10) and `graphics_image` and `graphics_size`
+  (step 16); step 5 counts `graphics/`. **Consumers.** `parse_feature`'s
+  `feature` has `graphics_slots`: a harness MUST emit it, and when
+  comparing with results written before 0.12.0 a missing
+  `graphics_slots` compares as `[]`. A 0.11 reader ignores
+  `[[graphics_slot]]` as an unknown top-level field but refuses
+  `graphics/` as `unexpected_path`, so a bundle with stock pictures needs
+  a 0.12 zone. New vector file `graphics.json`.
 
 - **0.11.1** — Step 13.6 says what happens when the pack's `[[setting]]` or
   `[[variant]]` was refused by the pack format: the pack still passes step

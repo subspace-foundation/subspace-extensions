@@ -1,4 +1,4 @@
-"""The lua-server-api 0.12.0 staff-level vectors are up to date, and their answers match a table written by hand."""
+"""The lua-server-api 0.13.0 staff-level vectors are up to date, and their answers match a table written by hand."""
 
 import json
 import sys
