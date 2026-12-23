@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.32.0
+version: 0.33.0
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link, chat_token, check_chat_token, owner_script, rights, may]
 errors: [malformed, oversize, unknown_type, bad_token, bad_mac, not_bound, expired, too_far, before_start, replayed]
@@ -1274,8 +1274,10 @@ without restarting.
   installed version's, in the same lists and as Required or Optional as
   before, and takes the installed pack off them when the new version has
   none. Neither touches an entry on the zone's [own pack
-  list](#one-pack-per-id). When the installed version has no pack, the new one is listed as
-  `pack_required` was given at install.
+  list](#one-pack-per-id), and when that entry has the same pack, which
+  flag players get is [One pack per id](#one-pack-per-id)'s. When the
+  installed version has no pack, the new one is listed as `pack_required`
+  was given at install.
 - The module is named for every arena it runs in (in ASSS-style servers, in
   `[Lua] Modules`), and its settings are written to the arena's
   `[<module id>]` section, or for scope `"zone"` to that section in the
@@ -1613,7 +1615,7 @@ the zone's own packs sorted by `pack_id`, each:
 | Member | Meaning |
 |---|---|
 | `pack_id`, `version`, `sha256` | The pack the zone serves. |
-| `required` | `true` when the zone's own list has it as Required, `false` for Optional. |
+| `required` | `true` when the zone's own list has it as Required, `false` for Optional. Since 0.33.0 stated: an installed feature with the same pack does not change it, though players may be offered the pack as Required ([One pack per id](#one-pack-per-id)). |
 | `settings` | `{target: {key: text}}`: `"zone"` and the names of arenas that exist, each with the look values set there that the pack reads, as they were given, keys in byte order. A target with none is left out. Values for an arena an installed feature with the pack runs in are reported, though not written there. |
 | `look` | Only when the pack declares one: its [look](#look-settings), `{"settings", "variants"}`, as pack-format's `load_look` gives them. |
 
@@ -2185,8 +2187,9 @@ group has:
   `set_arena_map`, `add_arena_file`, `remove_arena_file`, `set_arena_pack`
   and `set_arena_npc_pack`), `arena_content`, the control ops
   (`arena_controls`, `set_arena_privacy`, `restart_arena`, `cancel_restart`
-  and `set_arena_messages`) and, since 0.27.0, the [script
-  ops](#owner-scripts);
+  and `set_arena_messages`), since 0.27.0 the [script
+  ops](#owner-scripts), and since 0.32.0 the [timer
+  ops](#owner-timers);
 - `zonelink_features` may use `install_arena_feature`,
   `set_arena_feature_settings` and, since 0.29.0,
   `set_arena_feature_graphics`;
@@ -3221,6 +3224,16 @@ zone adds for installed features' packs.
   list, or installs the version of the feature whose pack matches.
 - The same `pack_id` at the same version is no conflict: the zone already
   serves that archive, and the feature uses it.
+- Since 0.33.0, a pack that both the zone's own list and an installed
+  feature list is offered, in each arena the feature runs in, as Required
+  when either of them has it as Required, and as Optional only when both
+  have it as Optional; in every other arena the own entry's flag applies.
+  The own entry is never rewritten: [`list_zone_packs`](#list_zone_packs)
+  reports its flag as `required`, and [`list_features`](#list_features)
+  reports the feature's as its pack's `required`. Once the feature is
+  removed, or an update leaves it with no pack, the own entry's flag alone
+  applies again; an update that keeps the pack keeps its flag, as
+  [Applying](#applying) says.
 - The entry a zone added for an installed feature's pack is not on its own
   list, so an update that brings that pack at a new version is not
   refused because of it.
@@ -3694,7 +3707,9 @@ and an action lacks none its kind names. A `place` may leave out any of its
 members, which then take their defaults. A member of the right JSON type
 whose value breaks the rules above is `bad_timer`
 ([`set_arena_timers`](#set_arena_timers)): a `seconds` of 0 or 1.5, an
-`anchor` of `"top"`, an action whose `do` is not one of the four, say.
+`anchor` of `"top"`, say. An action whose `do` is a string but not one of
+the four is `bad_timer` whatever else it holds, since its members are only
+known from its kind.
 
 #### Running timers
 
@@ -4833,6 +4848,15 @@ it can check for itself.
 
 ## Changes
 
+- **0.33.0** — [One pack per id](#one-pack-per-id): a pack on both the
+  zone's own list and an installed feature's is offered, in the feature's
+  arenas, as Required when either has it as Required; the own entry is
+  never rewritten, so `list_zone_packs` reports its flag and `list_features`
+  the feature's, and after removal, or an update that leaves the feature
+  with no pack, the own flag alone applies. Vectors in
+  `one-pack-required.json`. Wording: [Zone arenas](#zone-arenas) names the
+  timer ops, and an action with an unknown `do` is `bad_timer` whatever
+  else it holds.
 - **0.32.0** — [Owner timers](#owner-timers): `get_arena_timers` and
   `set_arena_timers`, an arena's named timers, up to `TimersMax` (default 8,
   at most 16). A timer has an id, a label, a length, where the HUD's timer

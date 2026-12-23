@@ -22,6 +22,8 @@ import json
 import sys
 from pathlib import Path
 
+from zone_link_content import with_npc_pack
+
 ROOT = Path(__file__).resolve().parents[1]
 VEC = ROOT / "conformance" / "vectors" / "zone-link"
 OUT = VEC / "staff-levels.json"
@@ -626,27 +628,6 @@ def replay(src_file, src_id, cid, description, global_caps, arena_caps=None, sec
     c.pop("tags", None)
     with_npc_pack(c["expect"])
     CASES.append(c)
-
-
-CONTENT_KEYS = {"arena", "settings", "map", "pending_map", "files", "pack", "features"}
-
-
-def with_npc_pack(x):
-    """Give each arena_content answer npc_pack null after pack, where the case replayed was written before 0.19.0
-    and had none: this file is later, where arena_content always has npc_pack."""
-    if isinstance(x, dict):
-        for v in x.values():
-            with_npc_pack(v)
-        if CONTENT_KEYS <= set(x) and "npc_pack" not in x:
-            items = list(x.items())
-            x.clear()
-            for k, v in items:
-                x[k] = v
-                if k == "pack":
-                    x["npc_pack"] = None
-    elif isinstance(x, list):
-        for v in x:
-            with_npc_pack(v)
 
 
 replay("zone-arenas.json", "za-staff-map-public", "ans-zone-smod-map-zone-arena",
