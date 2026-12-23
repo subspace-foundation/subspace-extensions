@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.30.1
+version: 0.30.2
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link, chat_token, check_chat_token, owner_script, rights, may]
 errors: [malformed, oversize, unknown_type, bad_token, bad_mac, not_bound, expired, too_far, before_start, replayed]
@@ -3240,9 +3240,10 @@ writes the config transaction. Since 0.29.0 the state checks again
 include, against the features installed then, `install_arena_feature`'s
 graphics checks from its `checking` stage (`slot_clash`, `name_taken`) and
 `set_arena_feature_graphics`'s, as [Feature graphics](#feature-graphics)
-says, so two ops that each passed alone never both install; the `starting` stage follows. A failure in
-`installing` or `starting` is [rolled back](#rollback) as for any feature
-op, and the [journal](#journal) covers them as it covers the feature ops.
+says, so two ops that each passed alone never both install; the `starting`
+stage follows. A failure in `installing` or `starting` is [rolled
+back](#rollback) as for any feature op, and the [journal](#journal) covers
+them as it covers the feature ops.
 Their errors have the members of [feature
 errors](#errors-of-the-feature-ops). The [audit log](#audit-log) records an
 op that got past step 4, as it records the ops that change features, except
@@ -4619,6 +4620,11 @@ it can check for itself.
 
 ## Changes
 
+- **0.30.2** — New vectors in `dry-run` for behaviour 0.30.0 already
+  required: a [dry run](#feature-settings-dry-run) refused `busy`,
+  `blocked` and `wrong_state` as the write would be, one on a [zone
+  arena](#zone-arenas) with no audit record, and one with nothing refused.
+  No behaviour changes.
 - **0.30.1** — Wording only; no behaviour changes. A [dry
   run](#feature-settings-dry-run) is not in the audit log of the owner
   feature ops either, and the security note on auditing says which log it
