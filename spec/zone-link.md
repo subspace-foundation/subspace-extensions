@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.30.2
+version: 0.30.3
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link, chat_token, check_chat_token, owner_script, rights, may]
 errors: [malformed, oversize, unknown_type, bad_token, bad_mac, not_bound, expired, too_far, before_start, replayed]
@@ -2213,6 +2213,9 @@ On a zone arena:
   limits. Step 1 of [Carrying out a write](#carrying-out-a-write) does not
   apply, since there is no record whose state to check; `WritesPerMinute`
   does, as the limit is the arena's;
+- nor, for the same reason, does step 1 of [Carrying out an owner feature
+  op](#carrying-out-an-owner-feature-op) (`wrong_state`); the rest of that
+  section applies as for an owned arena, except the event (below);
 - a write, an owner feature op and a control op that succeed append no
   event: the [arena log](#log-and-events) is a log of records, and a zone
   arena has none. Each is still answered with its `res`, and each but a
@@ -4620,6 +4623,11 @@ it can check for itself.
 
 ## Changes
 
+- **0.30.3** — Wording only; no behaviour changes. [Zone
+  arenas](#zone-arenas) says that step 1 of [Carrying out an owner feature
+  op](#carrying-out-an-owner-feature-op) does not apply to a zone arena, as
+  step 1 of a write does not. The `dry-run-wrong-state` vector uses `cove`,
+  whose record and log both say it is suspended.
 - **0.30.2** — New vectors in `dry-run` for behaviour 0.30.0 already
   required: a [dry run](#feature-settings-dry-run) refused `busy`,
   `blocked` and `wrong_state` as the write would be, one on a [zone
