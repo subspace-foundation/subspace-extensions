@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.18.1
+version: 0.19.0
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: [bad_input]
@@ -1791,6 +1791,14 @@ Triggers with their own state count per attempt and stage:
 - `elapsed`: on the tick exactly `seconds × 100` after the stage started.
 - `ball_carry` with `to`: when the carrier, a participant, is in `to`,
   having not been last tick.
+
+  Since 0.19.0 a ball is one a quest spawned or one of the arena's own,
+  which the host names by its id (`run_quest`'s `arena_ball`). Either
+  one's carrier counts for `ball_carry` with `to`, its `sustain`, and the
+  `carried` condition, and either fires a `ball_carry`, `ball_drop` or
+  `ball_goal` that has no `ball`. A `ball` ref names only the ball its
+  spawn made, never an arena ball, even one whose id equals that spawn's
+  index.
 - `ball_drop` and `flag_drop` with `at` (since 0.18.0 for `ball_drop`):
   when the participant who drops it is inside `at` on that tick.
 - `ball_goal` with `at` (since 0.18.0): when the entry's `x` and `y` are
@@ -2221,7 +2229,10 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     host call does with it); `node` and `option`, whole numbers, 0 or more.
     For `run_quest`: an `npc`, a whole number, 0 or more, or text; `node`,
     `quest`, `kind`, `at`, `phase`, `state` and `name`, text; `option` and
-    `ball`, whole numbers, 0 or more; `flag`, text in a `world` entry and a
+    `ball`, whole numbers, 0 or more; since 0.19.0 `arena_ball`, a whole
+    number from 0 to 255, and a `ball_carry`, `ball_drop` or `ball_goal`
+    entry that gives both `ball` and `arena_ball`, or neither, is
+    `bad_input`; `flag`, text in a `world` entry and a
     whole number, 0 or more, in any other; `ship`, a whole number from 1 to 8;
     since 0.17.0 `freq`, a whole number from 0 to 9999; `hp`, a number
     from 0 to 1 (a fraction of the NPC's health, an exponent allowed), read
@@ -2329,7 +2340,10 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     `npc_state` (`npc`, `state`), `npc_move` (`npc`, `x`, `y`), `signal`
     (`name`), `world` (`flag`, `set`? default `true`). An `npc` is the
     index a quest's spawn reported, or an NPC id; a `ball` or `flag` is the
-    index its spawn reported.
+    index its spawn reported. Since 0.19.0 a `ball_carry`, `ball_drop` or
+    `ball_goal` entry may give `arena_ball` (0–255), one of the arena's own
+    balls by the host's id, in place of `ball`; it gives exactly one of
+    the two.
   - `ticks`: the run covers ticks 0 to `ticks`.
 
   Result `{ "events", "players", "world" }`. `events`, each with `tick` and
@@ -2408,6 +2422,18 @@ server's Lua sandbox, under its budgets.
 
 ## Changes
 
+- **0.19.0**: Quests follow the arena's own balls. A `run_quest`
+  `ball_carry`, `ball_drop` or `ball_goal` entry may give `arena_ball`
+  (0–255, the host's id for the ball) in place of `ball`. An arena ball's
+  carrier counts for `ball_carry` with `to`, `sustain` and `carried`, as
+  a spawned ball's does. Before, only balls a quest spawned were followed,
+  so a quest could not ask for an arena ball carried somewhere. A `ball`
+  ref never names an arena ball. Both keys in one entry, neither, or an
+  `arena_ball` outside 0–255 is `bad_input`. No earlier vector changes. New
+  vectors: in `run-quests`, an arena ball carried into `to`, without `to`,
+  dropped before it, and one whose id equals a spawned ball's index
+  against a `@ref`, plus the refusals; in `run-quest-parts`, a sustained
+  carry and `carried` with an arena ball.
 - **0.18.1**: A `ball_goal` entry's `x`? and `y`? are the centre of the
   goal tile, 16 × tile + 8 pixels, which narrows what a host may report:
   0.18.0 said only where it scored. An entry with only one of them fires

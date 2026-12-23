@@ -724,6 +724,19 @@ def build_quests(case, run_case, dock_files, bad_run_case):
     for cid, spec in (("below-zero", -1), ("wrong-form", "8025")):
         bad_run_case(R, f"input-spec-freq-{cid}", f"a spec_freq of {spec!r} is refused: a whole number from 0 to "
                      "9999 (since 0.17.0).", "errors", corner | {"spec_freq": spec})
+    # since 0.19.0: an arena ball, 0-255, in place of ball, exactly one of them
+    for cid, what, entry in (
+            ("input-script-ball-carry-ball-and-arena-ball", "a ball_carry entry that gives both ball and arena_ball",
+             {"tick": 5, "ev": "ball_carry", "pid": 1, "ball": 0, "arena_ball": 0}),
+            ("input-script-ball-drop-no-ball", "a ball_drop entry with neither ball nor arena_ball",
+             {"tick": 5, "ev": "ball_drop", "pid": 1}),
+            ("input-script-ball-carry-arena-ball-above-255", "a ball_carry entry whose arena_ball is 256",
+             {"tick": 5, "ev": "ball_carry", "pid": 1, "arena_ball": 256}),
+            ("input-script-ball-goal-arena-ball-below-zero", "a ball_goal entry whose arena_ball is -1",
+             {"tick": 5, "ev": "ball_goal", "arena_ball": -1}),
+            ("input-script-ball-carry-arena-ball-wrong-form", "a ball_carry entry whose arena_ball is '0'",
+             {"tick": 5, "ev": "ball_carry", "pid": 1, "arena_ball": "0"})):
+        bad_run_case(R, cid, f"{what} is refused (since 0.19.0).", "errors", corner | {"script": [entry]})
     bad_run_case(R, "input-script-ball-goal-x-wrong-form", "a ball_goal entry whose x is '1' is refused: an "
                  "entry's x is a whole number.", "errors",
                  corner | {"script": [{"tick": 5, "ev": "ball_goal", "ball": 0, "x": "1", "y": 2}]})
@@ -1164,6 +1177,37 @@ goals = [ { id = "t", on = "signal", name = "never" } ]
              "(since 0.18.1).", "running-quests",
              ball_run(goal_at, {"tick": 5, "ev": "ball_goal", "ball": 0, "x": 2000}),
              lambda o: evs(o, "start") and not evs(o, "complete"))
+    # since 0.19.0: the arena's own balls
+    arena_carry = {"tick": 3, "ev": "ball_carry", "pid": 1, "arena_ball": 3}
+
+    def arena_run(trigger, script, quest=MINIQ, ticks=30):
+        return {"files": quest_only(quest.replace('on = "enter", region = "fence"', trigger)),
+                "players": [track(1, to_fence)], "script": script, "ticks": ticks}
+    run_case(R, "arena-ball-carry-to", "One of the arena's own balls carried into to meets a ball_carry goal "
+             "(since 0.19.0).", "running-quests",
+             arena_run('on = "ball_carry", to = "fence"', [arena_carry]),
+             lambda o: evs(o, "complete", tick=10))
+    run_case(R, "arena-ball-carry", "Picking up an arena ball meets a ball_carry goal without to (since 0.19.0).",
+             "running-quests", arena_run('on = "ball_carry"', [arena_carry]),
+             lambda o: evs(o, "complete", tick=3))
+    run_case(R, "arena-ball-dropped-before-to", "An arena ball dropped before the area no longer counts there "
+             "(since 0.19.0).", "running-quests",
+             arena_run('on = "ball_carry", to = "fence"',
+                       [arena_carry, {"tick": 5, "ev": "ball_drop", "pid": 1, "arena_ball": 3}]),
+             lambda o: evs(o, "start") and not evs(o, "complete"))
+    run_case(R, "arena-ball-not-a-ref", "A ball_carry goal on @b is not met by the arena ball 0, although the "
+             "spawned @b is ball 0 too (since 0.19.0).", "running-quests",
+             arena_run('on = "ball_carry", ball = "@b", to = "fence"',
+                       [{"tick": 3, "ev": "ball_carry", "pid": 1, "arena_ball": 0}], quest=ball_q),
+             lambda o: evs(o, "start") and not evs(o, "complete"))
+    run_case(R, "arena-ball-drop-not-a-ref", "A ball_drop goal on @b is not met by dropping the arena ball 0, and is "
+             "by dropping the spawned @b, ball 0 too (since 0.19.0).", "running-quests",
+             arena_run('on = "ball_drop", ball = "@b"',
+                       [{"tick": 3, "ev": "ball_carry", "pid": 1, "arena_ball": 0},
+                        {"tick": 5, "ev": "ball_drop", "pid": 1, "arena_ball": 0},
+                        {"tick": 6, "ev": "ball_carry", "pid": 1, "ball": 0},
+                        {"tick": 8, "ev": "ball_drop", "pid": 1, "ball": 0}], quest=ball_q),
+             lambda o: [e["tick"] for e in evs(o, "complete")] == [8])
     # since 0.18.1: the ball filter, and a picked region as at
     two_balls = ball_q.replace('ref = "b" }]', 'ref = "a" }, { do = "spawn_ball", at = "needle_start", ref = "b" }]')
     run_case(R, "ball-drop-other-ball", "A ball_drop goal naming @b is not met by a drop of the other ball, @a, "
@@ -1342,6 +1386,23 @@ goals = [ {{ id = "dropped", on = "ball_drop", ball = "@b", at = "@spot" }} ]
              {"files": quest_only(carry), "players": [track(1, approach + [(9, 4875, 5000), (10, 2000, 600)])],
               "script": [{"tick": 5, "ev": "ball_carry", "pid": 1, "ball": 0}], "ticks": 110},
              lambda o: evs(o, "complete", tick=109))
+    arena_sustain = MINIQ.replace('on = "enter", region = "fence"', 'on = "ball_carry", to = "fence", sustain = 1')
+    run_case(P, "sustain-carry-arena-ball", "A sustained carry counts an arena ball's carrier, as a spawned ball's "
+             "(since 0.19.0).", "running-quests",
+             {"files": quest_only(arena_sustain),
+              "players": [track(1, approach + [(9, 4875, 5000), (10, 2000, 600)])],
+              "script": [{"tick": 5, "ev": "ball_carry", "pid": 1, "arena_ball": 7}], "ticks": 110},
+             lambda o: evs(o, "complete", tick=109))
+    carried_goal = quest_only(MINIQ.replace('on = "enter", region = "fence"',
+                                            'on = "enter", region = "fence", if = "carried > 0"'))
+    for cid, script, met in (("carried", [{"tick": 3, "ev": "ball_carry", "pid": 1, "arena_ball": 7}], True),
+                             ("not-carried", [], False)):
+        run_case(P, f"{cid}-arena-ball", "carried counts time with an arena ball: entering the fence after "
+                 f"{'carrying one' if met else 'carrying none'} {'meets' if met else 'does not meet'} a goal "
+                 "that needs it (since 0.19.0).", "running-quests",
+                 {"files": carried_goal, "players": [track(1, [(0, 4700, 5000), (1, 4875, 5000), (10, 2000, 600)])],
+                  "script": script, "ticks": 30},
+                 lambda o, met=met: evs(o, "start") and bool(evs(o, "complete")) == met)
     run_case(P, "sustain-if", "One tick with a false if resets the streak in range.", "running-quests",
              {"files": sustain_goal(near + ', if = "world:calm"'), "players": [track(1, approach)],
               "world": ["calm"], "script": [{"tick": 51, "ev": "world", "flag": "calm", "set": False},

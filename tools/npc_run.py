@@ -166,7 +166,7 @@ QUEST_SCRIPT_NEEDS = {
     "talk": ("pid", "npc", "node"), "choice": ("pid", "npc", "node", "option"), "start_quest": ("pid", "quest"),
     "prize": ("pid", "kind"), "attach": ("pid",), "hit_taken": ("pid",), "death": ("pid",), "respawn": ("pid",),
     "leave_arena": ("pid",), "enter_arena": ("pid",), "kill": ("pid", "npc"), "ship_change": ("pid", "ship"),
-    "freq_change": ("pid", "freq"), "ball_carry": ("pid", "ball"), "ball_drop": ("pid", "ball"), "ball_goal": ("ball",),
+    "freq_change": ("pid", "freq"), "ball_carry": ("pid",), "ball_drop": ("pid",), "ball_goal": (),
     "flag_pickup": ("pid", "flag"), "flag_drop": ("pid", "flag"), "npc_arrive": ("npc", "at"),
     "npc_hp": ("npc", "hp"), "npc_death": ("npc",), "npc_phase": ("npc", "phase"), "npc_state": ("npc", "state"),
     "npc_move": ("npc", "x", "y"), "signal": ("name",), "world": ("flag",)}
@@ -211,7 +211,11 @@ QUEST_SCRIPT_FORMS = {
     "npc": lambda v: _count(v) or _text(v), "node": _text, "option": _count, "quest": _text, "kind": _text,
     "ship": PLAYER_FORMS["ship"], "freq": lambda v: _whole(v) and 0 <= v <= 9999, "ball": _count, "at": _text,
     "hp": lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v <= 1, "phase": _text, "state": _text,
-    "x": _whole, "y": _whole, "name": _text}
+    "x": _whole, "y": _whole, "name": _text,
+    # since 0.19.0: one of the arena's own balls, by its id
+    "arena_ball": lambda v: _whole(v) and 0 <= v <= 255}
+# since 0.19.0: entries that name a ball by its spawn's index or by arena_ball, exactly one
+QUEST_BALL_ENTRIES = ("ball_carry", "ball_drop", "ball_goal")
 
 
 def check_run_input(inp, quest=False):
@@ -268,6 +272,8 @@ def check_run_input(inp, quest=False):
             bad("a script entry needs a whole-number tick and its " + ("ev" if quest else "do"))
         if any(e.get(m) is None for m in needs.get(kind, ())):
             bad(f"a {kind} entry needs " + ", ".join(needs[kind]))
+        if quest and kind in QUEST_BALL_ENTRIES and (e.get("ball") is None) == (e.get("arena_ball") is None):
+            bad(f"a {kind} entry gives ball or arena_ball, exactly one")
         # an optional member given as null is as if absent
         if e.get("pid") is not None and not whole(e["pid"]):
             bad("a script entry's pid is a whole number")
