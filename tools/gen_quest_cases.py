@@ -724,8 +724,8 @@ def build_quests(case, run_case, dock_files, bad_run_case):
     for cid, spec in (("below-zero", -1), ("wrong-form", "8025")):
         bad_run_case(R, f"input-spec-freq-{cid}", f"a spec_freq of {spec!r} is refused: a whole number from 0 to "
                      "9999 (since 0.17.0).", "errors", corner | {"spec_freq": spec})
-    bad_run_case(R, "input-script-ball-goal-x-wrong-form", "a ball_goal entry whose x is '1' is refused: where it "
-                 "scored is whole pixels (since 0.18.0).", "errors",
+    bad_run_case(R, "input-script-ball-goal-x-wrong-form", "a ball_goal entry whose x is '1' is refused: an "
+                 "entry's x is a whole number.", "errors",
                  corner | {"script": [{"tick": 5, "ev": "ball_goal", "ball": 0, "x": "1", "y": 2}]})
     bad_run_case(R, "input-script-npc-hp-hp-above-one", "an npc_hp entry whose hp is 1.5, above the whole of the "
                  "NPC's health, is refused (since 0.10.0).", "errors",
@@ -1160,6 +1160,42 @@ goals = [ { id = "t", on = "signal", name = "never" } ]
     run_case(R, "ball-goal-no-position", "A ball_goal entry with no x and y never meets a goal with at (since "
              "0.18.0).", "running-quests", ball_run(goal_at, {"tick": 20, "ev": "ball_goal", "ball": 0}),
              lambda o: evs(o, "start") and not evs(o, "complete"))
+    # since 0.18.1: the ball filter, and a picked region as at
+    two_balls = ball_q.replace('ref = "b" }]', 'ref = "a" }, { do = "spawn_ball", at = "needle_start", ref = "b" }]')
+    run_case(R, "ball-drop-other-ball", "A ball_drop goal naming @b is not met by a drop of the other ball, @a, "
+             "and is by @b's (since 0.18.1).", "running-quests",
+             {"files": quest_only(two_balls.replace('on = "enter", region = "fence"', 'on = "ball_drop", ball = "@b"')),
+              "players": [track(1, to_fence)],
+              "script": [{"tick": 3, "ev": "ball_carry", "pid": 1, "ball": 0},
+                         {"tick": 5, "ev": "ball_drop", "pid": 1, "ball": 0},
+                         {"tick": 6, "ev": "ball_carry", "pid": 1, "ball": 1},
+                         {"tick": 8, "ev": "ball_drop", "pid": 1, "ball": 1}], "ticks": 12},
+             lambda o: [e["tick"] for e in evs(o, "complete")] == [8])
+
+    def picked(region):
+        return f'''format = 1
+id = "drop-zone"
+name = "Drop Zone"
+kind = "event"
+join_range = 900
+start = {{ on = "schedule", every_s = 600, pick_region = ["{region}"], ref = "spot" }}
+[[stage]]
+id = "drop"
+on_enter = [ {{ do = "spawn_ball", at = "@spot", ref = "b" }} ]
+goals = [ {{ id = "dropped", on = "ball_drop", ball = "@b", at = "@spot" }} ]
+'''
+    at_fence = [pl(1, 2000, 600)]
+    for cid, region, met in (("in", "fence", True), ("outside", "wreck_hold", False)):
+        inp = {"files": quest_only(picked(region), path="server/quests/drop-zone.quest.toml"), "clock": 0,
+               "players": at_fence}
+        t0 = World(dict(inp, ticks=0)).schedule["drop-zone"]
+        run_case(R, f"ball-drop-picked-region-{cid}", f"An event's ball_drop goal whose at is its picked region "
+                 f"@spot ({region}): a drop at the fence {'meets' if met else 'does not meet'} it (since 0.18.1).",
+                 "running-quests",
+                 dict(inp, script=[{"tick": t0 + 5, "ev": "ball_carry", "pid": 1, "ball": 0},
+                                   {"tick": t0 + 10, "ev": "ball_drop", "pid": 1, "ball": 0}], ticks=t0 + 20),
+                 (lambda o: evs(o, "start") and evs(o, "complete")) if met
+                 else (lambda o: evs(o, "start") and not evs(o, "complete")))
     drop_start = MINIQ.replace('start = { on = "enter", region = "needle_start" }',
                                'start = { on = "ball_drop", at = "fence" }')
     run_case(R, "ball-drop-start", "A quest starts on a ball_drop in its area: the drop at the start of the run "
