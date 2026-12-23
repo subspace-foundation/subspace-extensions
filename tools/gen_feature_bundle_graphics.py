@@ -92,6 +92,16 @@ def bmp(w, h, header=40):
     return b"BM" + struct.pack("<IHHI", off + len(pixels), 0, 0, off) + info + pixels
 
 
+def png_head(w, h):
+    """Only a PNG's signature and IHDR chunk, with any width and height."""
+    return b"\x89PNG\r\n\x1a\n" + _chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 0, 0, 0, 0))
+
+
+def bmp_head(header, w, h):
+    """Only the 26 bytes a BMP's size is read from: BM, three fields, the header size, width and height."""
+    return b"BM" + struct.pack("<IHHI", 26, 0, 0, 26) + struct.pack("<Iii", header, w, h)
+
+
 def _zero_deflate(n):
     """A raw deflate stream of n zero bytes in one fixed-code block: a literal 0, then copies of 258 at
     distance 1, then literal zeros. Written here so that the fixture is the same with every zlib."""
@@ -120,12 +130,16 @@ def _zero_deflate(n):
 # --- zips ----------------------------------------------------------------------------------------------------
 
 def build_zip(files):
-    """A zip with stored entries, except a value given as ("deflate", n): n zero bytes, deflated as above."""
+    """A zip with stored entries, except a value given as ("deflate", n): n zero bytes, deflated as above, or as
+    ("link", target): an entry whose external attributes mark it as a symbolic link to target."""
     local = bytearray()
     central = bytearray()
     for name, data in files.items():
         if isinstance(data, str):
             data = data.encode()
+        mode = 0o100644
+        if isinstance(data, tuple) and data[0] == "link":
+            mode, data = 0o120777, data[1].encode()
         if isinstance(data, tuple):
             size = data[1]
             body = _zero_deflate(size)
@@ -138,7 +152,7 @@ def build_zip(files):
         local += struct.pack("<IHHHHHIIIHH", 0x04034B50, 20, 0, method, 0, 0x21, crc, len(body), size,
                              len(nb), 0) + nb + body
         central += struct.pack("<IHHHHHHIIIHHHHHII", 0x02014B50, 0x0314, 20, 0, method, 0, 0x21, crc, len(body),
-                               size, len(nb), 0, 0, 0, 0, 0o100644 << 16, at) + nb
+                               size, len(nb), 0, 0, 0, 0, mode << 16, at) + nb
     end = struct.pack("<IHHHHIIH", 0x06054B50, 0, 0, len(files), len(files), len(central), len(local), 0)
     return bytes(local + central + end)
 
@@ -370,6 +384,37 @@ def build():
                    dict(base, **{"graphics/beacon.bmp": data}),
                    bad("graphics_image", "graphics/beacon.bmp",
                        "graphics/beacon.bmp is not a BMP image whose size can be read."), S)
+    png_slot = toml(slot(id="beacon", label="Beacon", object=7000, max_width=96, max_height=96,
+                         stock="graphics/beacon.png"))
+    png_slot_out = dict(BEACON_OUT, stock="graphics/beacon.png")
+    check_case("png-exactly-24", "Exactly the 24 bytes a PNG's size is read from, and nothing after: the size is read "
+               "(96x96) and fits.", dict(base, **{"feature.toml": png_slot, "graphics/beacon.png": png(96, 96)[:24]}),
+               {"valid": True, "feature": feature_out([png_slot_out]), "module": module_out, "pack": None,
+                "npc_pack": None}, S)
+    check_case("png-width-max", "A PNG's width is unsigned: 0xFFFFFFFF is read as 4294967295, and does not fit.",
+               dict(base, **{"feature.toml": png_slot, "graphics/beacon.png": png_head(0xFFFFFFFF, 8)}),
+               bad("graphics_size", "graphics/beacon.png",
+                   'graphics/beacon.png is 4294967295×8; graphics_slot "beacon" takes at most 96×96.'), S)
+    for cid, data, why in (("bmp-cut-25", bmp(8, 8)[:25], "a BMP cut at 25 bytes, one short of its height"),
+                           ("bmp-height-min", bmp_head(40, 8, -2147483648),
+                            "a BMP of height -2147483648, which has no absolute value in 32 bits"),
+                           ("bmp-height-zero", bmp_head(40, 8, 0), "a BMP of height 0")):
+        check_case(cid, f"Stock pictures are read from their headers: {why} is not readable.",
+                   dict(base, **{"graphics/beacon.bmp": data}),
+                   bad("graphics_image", "graphics/beacon.bmp",
+                       "graphics/beacon.bmp is not a BMP image whose size can be read."), S)
+    check_case("bmp-header-huge", "A BMP header size of 0xFFFFFFFF is at least 40, and is never used to read further: "
+               "the 26 bytes give 8x8, which fits.", dict(base, **{"graphics/beacon.bmp": bmp_head(0xFFFFFFFF, 8, 8)}),
+               {"valid": True, "feature": feature_out([BEACON_OUT]), "module": module_out, "pack": None,
+                "npc_pack": None}, S)
+    check_case("graphics-symlink", "A stock picture that is a symbolic link.",
+               dict(base, **{"graphics/beacon.bmp": ("link", "../feature.toml")}),
+               bad("symlink", "graphics/beacon.bmp",
+                   "graphics/beacon.bmp is a symbolic link; bundles may not contain links."), S, "archive-problems")
+    for cid, path, why in (("graphics-parent", "graphics/../beacon.bmp", "a parent reference"),
+                           ("graphics-capital", "graphics/Beacon.bmp", "a capital letter")):
+        check_case(cid, f"A graphics/ path with {why}.", dict(base, **{path: bmp(8, 8)}),
+                   bad("unsafe_path", path, "{p} is not a valid bundle path: use relative paths with \"/\" and only lowercase letters, digits, \".\", \"_\" and \"-\".".format(p=path)), S, "paths")
     check_case("file-type", "Only PNG and BMP files in graphics/.", dict(base, **{"graphics/beacon.jpg": b"\xff\xd8"}),
                bad("file_type", "graphics/beacon.jpg",
                    "graphics/beacon.jpg has a file type bundles may not contain there."), N, "file-types")

@@ -1688,6 +1688,289 @@
       ]
     },
     {
+      "id": "png-exactly-24",
+      "description": "Exactly the 24 bytes a PNG's size is read from, and nothing after: the size is read (96x96) and fits.",
+      "section": "graphics-slots",
+      "op": "check_feature",
+      "input": {
+        "archive_file": "feature-bundle/gs-png-exactly-24.feature.zip"
+      },
+      "expect": {
+        "ok": {
+          "valid": true,
+          "archive_sha256_hex": "2dd25729510ad4d9c7aae538c56ec312a64f9a32cf5096ddbad4a78eaa7ecd86",
+          "feature": {
+            "id": "example.beacon-run",
+            "version": "1.0.0",
+            "name": "Beacon run",
+            "summary": "Carry the beacon through every gate before time runs out.",
+            "license": "MIT",
+            "authors": [],
+            "homepage": null,
+            "module": "server/",
+            "pack": null,
+            "requires": {
+              "server_api": ">=0.12",
+              "client_api": null,
+              "server": [],
+              "features": []
+            },
+            "uses": {
+              "ledger": null,
+              "store": "none",
+              "scope": [
+                "zone",
+                "arena"
+              ],
+              "banners": []
+            },
+            "migrate": {},
+            "owner": null,
+            "pack_settings": {},
+            "kind": null,
+            "graphics_slots": [
+              {
+                "id": "beacon",
+                "label": "Beacon",
+                "hint": "The beacon the attackers push along the route.",
+                "sheet": null,
+                "object": 7000,
+                "max_width": 96,
+                "max_height": 96,
+                "stock": "graphics/beacon.png"
+              }
+            ]
+          },
+          "module": {
+            "id": "beacon_run",
+            "version": "1.0.0",
+            "api": "0.12.0"
+          },
+          "pack": null,
+          "npc_pack": null
+        }
+      },
+      "tags": [
+        "negative",
+        "security"
+      ]
+    },
+    {
+      "id": "png-width-max",
+      "description": "A PNG's width is unsigned: 0xFFFFFFFF is read as 4294967295, and does not fit.",
+      "section": "graphics-slots",
+      "op": "check_feature",
+      "input": {
+        "archive_file": "feature-bundle/gs-png-width-max.feature.zip"
+      },
+      "expect": {
+        "ok": {
+          "valid": false,
+          "code": "graphics_size",
+          "where": "graphics/beacon.png",
+          "message": "graphics/beacon.png is 4294967295×8; graphics_slot \"beacon\" takes at most 96×96."
+        }
+      },
+      "tags": [
+        "negative",
+        "security"
+      ]
+    },
+    {
+      "id": "bmp-cut-25",
+      "description": "Stock pictures are read from their headers: a BMP cut at 25 bytes, one short of its height is not readable.",
+      "section": "graphics-slots",
+      "op": "check_feature",
+      "input": {
+        "archive_file": "feature-bundle/gs-bmp-cut-25.feature.zip"
+      },
+      "expect": {
+        "ok": {
+          "valid": false,
+          "code": "graphics_image",
+          "where": "graphics/beacon.bmp",
+          "message": "graphics/beacon.bmp is not a BMP image whose size can be read."
+        }
+      },
+      "tags": [
+        "negative",
+        "security"
+      ]
+    },
+    {
+      "id": "bmp-height-min",
+      "description": "Stock pictures are read from their headers: a BMP of height -2147483648, which has no absolute value in 32 bits is not readable.",
+      "section": "graphics-slots",
+      "op": "check_feature",
+      "input": {
+        "archive_file": "feature-bundle/gs-bmp-height-min.feature.zip"
+      },
+      "expect": {
+        "ok": {
+          "valid": false,
+          "code": "graphics_image",
+          "where": "graphics/beacon.bmp",
+          "message": "graphics/beacon.bmp is not a BMP image whose size can be read."
+        }
+      },
+      "tags": [
+        "negative",
+        "security"
+      ]
+    },
+    {
+      "id": "bmp-height-zero",
+      "description": "Stock pictures are read from their headers: a BMP of height 0 is not readable.",
+      "section": "graphics-slots",
+      "op": "check_feature",
+      "input": {
+        "archive_file": "feature-bundle/gs-bmp-height-zero.feature.zip"
+      },
+      "expect": {
+        "ok": {
+          "valid": false,
+          "code": "graphics_image",
+          "where": "graphics/beacon.bmp",
+          "message": "graphics/beacon.bmp is not a BMP image whose size can be read."
+        }
+      },
+      "tags": [
+        "negative",
+        "security"
+      ]
+    },
+    {
+      "id": "bmp-header-huge",
+      "description": "A BMP header size of 0xFFFFFFFF is at least 40, and is never used to read further: the 26 bytes give 8x8, which fits.",
+      "section": "graphics-slots",
+      "op": "check_feature",
+      "input": {
+        "archive_file": "feature-bundle/gs-bmp-header-huge.feature.zip"
+      },
+      "expect": {
+        "ok": {
+          "valid": true,
+          "archive_sha256_hex": "9d5c3a7d4581a219d05d7ad3cbeb5812075882732088e5a8d9fc22a26de96ee1",
+          "feature": {
+            "id": "example.beacon-run",
+            "version": "1.0.0",
+            "name": "Beacon run",
+            "summary": "Carry the beacon through every gate before time runs out.",
+            "license": "MIT",
+            "authors": [],
+            "homepage": null,
+            "module": "server/",
+            "pack": null,
+            "requires": {
+              "server_api": ">=0.12",
+              "client_api": null,
+              "server": [],
+              "features": []
+            },
+            "uses": {
+              "ledger": null,
+              "store": "none",
+              "scope": [
+                "zone",
+                "arena"
+              ],
+              "banners": []
+            },
+            "migrate": {},
+            "owner": null,
+            "pack_settings": {},
+            "kind": null,
+            "graphics_slots": [
+              {
+                "id": "beacon",
+                "label": "Beacon",
+                "hint": "The beacon the attackers push along the route.",
+                "sheet": null,
+                "object": 7000,
+                "max_width": 96,
+                "max_height": 96,
+                "stock": "graphics/beacon.bmp"
+              }
+            ]
+          },
+          "module": {
+            "id": "beacon_run",
+            "version": "1.0.0",
+            "api": "0.12.0"
+          },
+          "pack": null,
+          "npc_pack": null
+        }
+      },
+      "tags": [
+        "negative",
+        "security"
+      ]
+    },
+    {
+      "id": "graphics-symlink",
+      "description": "A stock picture that is a symbolic link.",
+      "section": "archive-problems",
+      "op": "check_feature",
+      "input": {
+        "archive_file": "feature-bundle/gs-graphics-symlink.feature.zip"
+      },
+      "expect": {
+        "ok": {
+          "valid": false,
+          "code": "symlink",
+          "where": "graphics/beacon.bmp",
+          "message": "graphics/beacon.bmp is a symbolic link; bundles may not contain links."
+        }
+      },
+      "tags": [
+        "negative",
+        "security"
+      ]
+    },
+    {
+      "id": "graphics-parent",
+      "description": "A graphics/ path with a parent reference.",
+      "section": "paths",
+      "op": "check_feature",
+      "input": {
+        "archive_file": "feature-bundle/gs-graphics-parent.feature.zip"
+      },
+      "expect": {
+        "ok": {
+          "valid": false,
+          "code": "unsafe_path",
+          "where": "graphics/../beacon.bmp",
+          "message": "graphics/../beacon.bmp is not a valid bundle path: use relative paths with \"/\" and only lowercase letters, digits, \".\", \"_\" and \"-\"."
+        }
+      },
+      "tags": [
+        "negative",
+        "security"
+      ]
+    },
+    {
+      "id": "graphics-capital",
+      "description": "A graphics/ path with a capital letter.",
+      "section": "paths",
+      "op": "check_feature",
+      "input": {
+        "archive_file": "feature-bundle/gs-graphics-capital.feature.zip"
+      },
+      "expect": {
+        "ok": {
+          "valid": false,
+          "code": "unsafe_path",
+          "where": "graphics/Beacon.bmp",
+          "message": "graphics/Beacon.bmp is not a valid bundle path: use relative paths with \"/\" and only lowercase letters, digits, \".\", \"_\" and \"-\"."
+        }
+      },
+      "tags": [
+        "negative",
+        "security"
+      ]
+    },
+    {
       "id": "file-type",
       "description": "Only PNG and BMP files in graphics/.",
       "section": "file-types",

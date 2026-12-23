@@ -520,9 +520,14 @@ stock = "graphics/beacon.bmp"
 | `label` | yes | text | 1–48 characters, shown to whoever picks. |
 | `hint` | no | text | 1–200 characters: one line on what the picture is. |
 | `sheet` | one of `sheet` and `object` | text | A [stock sheet](pack-format.md#stock-sheets)'s name, from either of its tables. No two slots name the same sheet. The pick replaces that sheet for everyone in the arena. |
-| `object` | one of `sheet` and `object` | whole number | 0–32767: the number of the level-file object that shows the picture, which the module shows, hides and moves. No two slots share one. |
+| `object` | one of `sheet` and `object` | whole number | 0–32767: the number of the level-file object that shows the picture, which the module shows, hides and moves. No two slots of one manifest share one. |
 | `max_width`, `max_height` | both with `object`, and only there | whole number | 1–2048: the largest picture, in pixels, that the object takes. |
 | `stock` | no | text | The [bundle path](#paths) of the slot's own picture, directly in `graphics/` and ending `.png` or `.bmp`, worn while nothing else is picked. Without it, a `sheet` slot keeps the game's own sheet, and an `object` slot shows nothing until a picture is picked. |
+
+Object numbers are checked here only within one manifest. Whether they
+clash with another bundle's in the same arena, with the zone's own level
+files or with the mode's own `arena/` files is settled where the picks are
+applied and the objects driven (#331, #332).
 
 A bundle has at most 16 slots. A slot with `object` needs a module
 (`bad_requires`), since the module is what drives the object; a bundle of
@@ -542,18 +547,24 @@ nothing.
 `stock` (`graphics_undeclared`). A picture's width and height are read
 from its header, by its file's ending:
 
-- `.png`: the 8 bytes `89 50 4E 47 0D 0A 1A 0A`, then the 4 bytes of a
-  chunk length, then `IHDR`. The width and height are the 32-bit big-endian
-  numbers at bytes 16–19 and 20–23.
-- `.bmp`: the two bytes `BM`, then at bytes 14–17 a 32-bit little-endian
-  header size of at least 40. The width and height are the 32-bit
-  little-endian signed numbers at bytes 18–21 and 22–25, and a negative
-  height (an image stored top row first) counts as its absolute value.
+- `.png`: the file has at least 24 bytes. Bytes 0–7 are
+  `89 50 4E 47 0D 0A 1A 0A` and bytes 12–15 are `IHDR`; bytes 8–11 (the
+  chunk's length) are not looked at. The width and height are the unsigned
+  32-bit big-endian numbers at bytes 16–19 and 20–23.
+- `.bmp`: the file has at least 26 bytes. Bytes 0–1 are `BM`, and the
+  header size, the unsigned 32-bit little-endian number at bytes 14–17, is
+  at least 40. The width and height are the signed 32-bit little-endian
+  numbers at bytes 18–21 and 22–25. A negative height (an image stored top
+  row first) counts as its absolute value, except that −2147483648, which
+  has none in 32 bits, is `graphics_image`.
 
-A file too short for its header, without those bytes, or whose width or
-height is not at least 1, is `graphics_image`. A picture that does not fit
-its slot is `graphics_size`. Nothing else in the file is decoded: whether
-the rest of the image draws is for whoever draws it, as for any image.
+These are the only bytes read: the header size is never used to read
+further or to set aside memory, and nothing is decoded. A file without
+those bytes, or whose width or height is then not at least 1, is
+`graphics_image`. A picture that does not fit its slot is `graphics_size`,
+whatever its size (a PNG may say it is 4294967295 pixels wide). Whether the
+rest of the image draws is for whoever decodes it, and they bound that
+decoding, as for any image.
 
 ### Migrate
 

@@ -1,5 +1,8 @@
-"""The feature-bundle 0.12.0 graphics-slot vectors are up to date, and their hand-written answers agree with a
-reference reading of the page's rules: the [[graphics_slot]] checks, the picture headers, and the zips themselves."""
+"""The feature-bundle 0.12.0 graphics-slot vectors are up to date, and every one of their hand-written answers
+agrees with a reference reading of the page's rules, written here: the [[graphics_slot]] checks for each
+parse_feature case; and for each check_feature case, steps 4 and 5 as graphics/ meets them (a link, the path rules,
+file types, the 1 MiB limit, the count), steps 10 and 16 (missing and undeclared pictures, headers, sizes), or valid.
+The zips themselves are checked to open with matching CRCs."""
 
 import io
 import json
@@ -134,8 +137,37 @@ def picture_size(path, data):
         if len(data) < 26 or data[:2] != b"BM" or struct.unpack_from("<I", data, 14)[0] < 40:
             return None
         w, h = struct.unpack_from("<ii", data, 18)
+        if h == -2147483648:
+            return None
         h = abs(h)
     return (w, h) if w >= 1 and h >= 1 else None
+
+
+UNSAFE = ('{p} is not a valid bundle path: use relative paths with "/" and only lowercase letters, digits, ".", "_" '
+          'and "-".')
+
+
+def steps_4_and_5(z):
+    """The archive checks before the manifest that graphics/ adds to, from the page and the zip rules: a link, the
+    path rules, file types and the size limit in graphics/, then the count of files in graphics/. None, or
+    (code, where, message)."""
+    for i in z.infolist():
+        p = i.filename
+        if (i.external_attr >> 16) & 0xF000 == 0xA000:
+            return ("symlink", p, f"{p} is a symbolic link; bundles may not contain links.")
+        parts = p.split("/")
+        if len(p.encode()) > 128 or not all(PATH_PART.fullmatch(q) and q not in (".", "..") for q in parts):
+            return ("unsafe_path", p, UNSAFE.format(p=p))
+        if parts[0] == "graphics":
+            if len(parts) != 2 or not (p.endswith(".png") or p.endswith(".bmp")):
+                return ("file_type", p, f"{p} has a file type bundles may not contain there.")
+            if i.file_size > 1048576:
+                return ("file_too_large", p, f"{p} is {i.file_size} bytes; it may be at most 1048576 bytes.")
+    n = sum(1 for i in z.infolist() if i.filename.startswith("graphics/"))
+    if n > 16:
+        return ("too_many_files", "graphics/",
+                f"The bundle has {n} files in graphics/; bundles may have at most 16 there.")
+    return None
 
 
 def slot_out(s):
@@ -189,20 +221,23 @@ class GraphicsVectors(unittest.TestCase):
         self.assertGreaterEqual(checked, 45)
 
     def test_archive_answers_follow_the_rules(self):
-        """For each archive whose answer is a graphics_ code or valid: the step 10 and 16 checks, from the page."""
+        """For every archive: steps 4 and 5 as graphics/ meets them, then the step 10 and 16 checks, from the page."""
         checked = 0
         for c in self.cases:
             if c["op"] != "check_feature":
                 continue
             exp = c["expect"]["ok"]
-            if not exp["valid"] and not exp["code"].startswith("graphics_"):
-                continue
             name = c["input"]["archive_file"].split("/")[1]
             z = zipfile.ZipFile(io.BytesIO(self.zips[name]))
+            got = steps_4_and_5(z)
+            if got is not None:
+                with self.subTest(c["id"]):
+                    self.assertEqual((exp.get("code"), exp.get("where"), exp.get("message")), got)
+                checked += 1
+                continue
             files = {i.filename: z.read(i) for i in z.infolist()}
             doc = tomllib.loads(files["feature.toml"].decode())
             slots = doc.get("graphics_slot", [])
-            got = None
             for s in slots:
                 if "stock" in s and s["stock"] not in files:
                     got = ("graphics_missing", s["stock"],
@@ -237,7 +272,7 @@ class GraphicsVectors(unittest.TestCase):
                 else:
                     self.assertEqual((exp["code"], exp["where"], exp["message"]), got)
             checked += 1
-        self.assertGreaterEqual(checked, 13)
+        self.assertEqual(checked, sum(c["op"] == "check_feature" for c in self.cases))
 
     def test_zips_are_sound(self):
         """Every fixture opens, every entry's bytes match its CRC, and the oversize entry declares 1 MiB + 1."""
@@ -256,6 +291,10 @@ class GraphicsVectors(unittest.TestCase):
         idat = data[data.index(b"IDAT") + 4:data.index(b"IEND") - 8]
         self.assertEqual(len(zlib.decompress(idat)), 161 * 32)
         self.assertEqual(picture_size("x.bmp", gen.bmp(40, -96)), (40, 96))
+        self.assertEqual(picture_size("x.png", gen.png_head(0xFFFFFFFF, 8)), (4294967295, 8))
+        self.assertIsNone(picture_size("x.bmp", gen.bmp_head(40, 8, -2147483648)))
+        self.assertEqual(picture_size("x.bmp", gen.bmp_head(0xFFFFFFFF, 8, 8)), (8, 8))
+        self.assertEqual(len(gen.bmp_head(40, 8, 8)), 26)
         self.assertEqual(len(gen.bmp(96, 96)), 54 + 96 * 96 * 3)
 
     def test_pinned_by_hand(self):
