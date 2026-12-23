@@ -1,4 +1,4 @@
-"""The feature-bundle 0.12.0 graphics-slot vectors are up to date, and every one of their hand-written answers
+"""The feature-bundle graphics-slot vectors (0.12.0, with 0.12.1's) are up to date, and every one of their hand-written answers
 agrees with a reference reading of the page's rules, written here: the [[graphics_slot]] checks for each
 parse_feature case; and for each check_feature case, steps 4 and 5 as graphics/ meets them (a link, the path rules,
 file types, the 1 MiB limit, the count), steps 10 and 16 (missing and undeclared pictures, headers, sizes), or valid.
@@ -188,7 +188,7 @@ class GraphicsVectors(unittest.TestCase):
     def test_version_matches_page(self):
         page = (ROOT / "spec" / "feature-bundle.md").read_text()
         self.assertIn(f"\nversion: {gen.SPEC_VERSION}\n", page)
-        self.assertEqual(json.loads(self.text)["spec_version"], "0.12.0")
+        self.assertEqual(json.loads(self.text)["spec_version"], "0.12.1")
 
     def test_sheet_table_read(self):
         self.assertEqual(SHEETS["flag"], (160, 32))

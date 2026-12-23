@@ -166,6 +166,7 @@ RULES = {
     "wipe_arena_script_data": ("arena_scripts", False, ["zonelink_arenas"]),
     "install_arena_feature": ("arena_features", False, ["zonelink_features"]),
     "set_arena_feature_settings": ("arena_settings", False, ["zonelink_features"]),
+    "set_arena_feature_graphics": ("arena_settings", False, ["zonelink_features"]),
     "remove_arena_feature": ("arena_features", False, ["zonelink_arenas", "zonelink_features"]),
     "arena_controls": ("arena_controls", False, ["zonelink_arenas"]),
     "restart_arena": ("arena_controls", False, ["zonelink_arenas"]),
@@ -230,7 +231,7 @@ def may(inp):
         switch = UPLOAD[op] in ow
     elif op == "set_arena_script" or (op == "set_arena_script_enabled" and args.get("enabled") is True):
         switch = scripts_on
-    elif op in ("install_arena_feature", "set_arena_feature_settings"):
+    elif op in ("install_arena_feature", "set_arena_feature_settings", "set_arena_feature_graphics"):
         switch = listed
     elif op in CONTROL_SWITCH:
         switch = CONTROL_SWITCH[op] in oc
@@ -354,6 +355,7 @@ ARENA_OPS = [
     ("set_arena_script_enabled", {"script": "game", "enabled": False}),
     ("wipe_arena_script_data", {"confirm": True}),
     ("install_arena_feature", {"id": FEATURE}), ("set_arena_feature_settings", {"id": FEATURE, "settings": {}}),
+    ("set_arena_feature_graphics", {"id": FEATURE, "picks": {}}),
     ("remove_arena_feature", {"id": FEATURE}),
     ("arena_controls", {}), ("set_arena_privacy", {"privacy": "hidden"}), ("restart_arena", {"at": 0}),
     ("cancel_restart", {}), ("set_arena_messages", {"greeting": "Hi", "timed": []}),
@@ -428,7 +430,8 @@ OFF = {"owner_writes": "", "owner_controls": "", "owner_scripts": "off"}
 SWITCHED = [(op, args) for op, args in ARENA_OPS
             if op in ("set_arena_settings", "set_bots", "set_arena_script", "remove_arena_script",
                       "set_arena_script_enabled", "wipe_arena_script_data", "install_arena_feature",
-                      "set_arena_feature_settings", "remove_arena_feature", "set_arena_privacy", "restart_arena",
+                      "set_arena_feature_settings", "set_arena_feature_graphics", "remove_arena_feature",
+                      "set_arena_privacy", "restart_arena",
                       "cancel_restart", "set_arena_messages", "arena_controls") or op in UPLOAD]
 for actor in ["owner", "comod", "zone-mod", "zone-smod", "zone-sysop", "arena-smod", "arenastaff"]:
     who = ACTORS[actor][2]
@@ -449,8 +452,13 @@ for actor in ["owner", "zone-smod"]:
 # A feature not on OwnerList is forbidden to everyone, sysops included; remove_arena_feature is not.
 for actor in ["owner", "zone-smod", "zone-sysop", "featurestaff"]:
     who = ACTORS[actor][2]
-    for op in ("install_arena_feature", "set_arena_feature_settings", "remove_arena_feature"):
-        args = {"id": "example.other"} if op != "set_arena_feature_settings" else {"id": "example.other", "settings": {}}
+    for op in ("install_arena_feature", "set_arena_feature_settings", "set_arena_feature_graphics",
+               "remove_arena_feature"):
+        args = {"id": "example.other"}
+        if op == "set_arena_feature_settings":
+            args["settings"] = {}
+        elif op == "set_arena_feature_graphics":
+            args["picks"] = {}
         may_case(f"may-unlisted-{actor}-{slug(op)}",
                  f"{who[0].upper() + who[1:]}, {op} for a feature not on OwnerList: {{answer}}.",
                  actor, op, args, "skyhall", section="who-may-use-the-owner-feature-ops")

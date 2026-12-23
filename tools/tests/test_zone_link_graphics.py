@@ -1,0 +1,217 @@
+"""The zone-link 0.29.0 feature graphics vectors are up to date, and their hand-written answers agree with a reference
+reading of the page, written here: for each set_arena_feature_graphics case, the first refusal in the page's order
+(arguments, authorization, the record's state, WritesPerMinute, then the op's own steps 1 to 4, fetching, and
+feature-bundle's step 16 on each picture), or success with the picks it reports; slot clashes read from the two
+fixture bundles' manifests; and the graphics file's name derived from the feature's id. Every zone_info case in
+every vector file lists the new op after set_arena_feature_settings."""
+
+import hashlib
+import io
+import json
+import sys
+import tomllib
+import unittest
+import zipfile
+from pathlib import Path
+from urllib.parse import urlsplit
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "tools" / "tests"))
+import gen_zone_link_graphics as gen  # noqa: E402
+from test_feature_bundle_graphics import SHEETS, picture_size  # noqa: E402
+
+FIX = ROOT / "conformance" / "fixtures"
+VEC = ROOT / "conformance" / "vectors" / "zone-link"
+OP = "set_arena_feature_graphics"
+HEX = set("0123456789abcdef")
+
+
+def manifest(bundle_file):
+    with zipfile.ZipFile(io.BytesIO((FIX / bundle_file).read_bytes())) as z:
+        return tomllib.loads(z.read("feature.toml").decode())
+
+
+def bad_picks(picks):
+    if not isinstance(picks, dict) or not 1 <= len(picks) <= 16:
+        return True
+    for v in picks.values():
+        if v is None:
+            continue
+        if not isinstance(v, dict) or set(v) != {"url", "sha256", "size", "type"}:
+            return True
+        if not isinstance(v["url"], str) or v["type"] not in ("png", "bmp"):
+            return True
+        if not (isinstance(v["sha256"], str) and len(v["sha256"]) == 64 and set(v["sha256"]) <= HEX):
+            return True
+        if not (isinstance(v["size"], int) and not isinstance(v["size"], bool) and v["size"] >= 1):
+            return True
+    return False
+
+
+def may(inp, binding, fid):
+    """Owner of the arena's record, or zonelink_features zone-wide; and OwnerMay listed with the id on OwnerList."""
+    player = inp["bindings"][binding].lower()
+    owner = any(r["name"] == "duel" and r["owner"] == player for r in inp["records"])
+    staff = "zonelink_features" in inp["groups"].get(player, {}).get("global", [])
+    return (owner or staff) and inp.get("owner_may") == "listed" and fid in inp.get("owner_list", [])
+
+
+def answer(inp):
+    """The reference answer: ("ok", picks) or (code, stage, members)."""
+    args = inp["request"]["args"]
+    if set(args) != {"name", "id", "picks"} or bad_picks(args["picks"]):
+        return ("bad_request", None, {})
+    if not may(inp, inp["request"]["binding"], args["id"]):
+        return ("forbidden", None, {})
+    pol = inp.get("policy", {})
+    if "writes_per_minute" in pol:
+        recent = [t for t in inp.get("begun", {}).get("duel", []) if inp["now"] - t < 60]
+        if len(recent) >= pol["writes_per_minute"]:
+            return ("limit_reached", None, {"limit": "per_minute"})
+    mans = {}
+    for f in inp["installed"]:
+        m = manifest(f["bundle_file"])
+        mans[m["id"]] = (m, f)
+    if args["id"] not in mans or "duel" not in mans[args["id"]][1].get("owner_arenas", []):
+        return ("not_installed", None, {})
+    slots = {s["id"]: s for s in mans[args["id"]][0].get("graphics_slot", [])}
+    keys = sorted(args["picks"], key=lambda k: k.encode())
+    for k in keys:
+        if k not in slots:
+            return ("unknown_slot", None, {"slot": k})
+    for k in keys:
+        if args["picks"][k] and args["picks"][k]["size"] > 1048576:
+            return ("too_large", None, {"slot": k})
+    for k in keys:
+        if args["picks"][k] and "object" in slots[k]:
+            others = sorted(fid for fid, (m, f) in mans.items() if fid != args["id"] and "duel" in f["arenas"]
+                            and any(s.get("object") == slots[k]["object"] for s in m.get("graphics_slot", [])))
+            if others:
+                return ("slot_clash", None, {"slot": k, "object": slots[k]["object"], "with": others[0]})
+    data = {}
+    for k in keys:
+        p = args["picks"][k]
+        if p is None:
+            continue
+        u = urlsplit(p["url"])
+        if f"{u.scheme}://{u.netloc}" not in pol.get("sources", ["https://subspacefoundation.com"]):
+            return ("source_denied", "fetching", {"slot": k})
+        if p["url"] not in inp["fetch"]:
+            return ("fetch_failed", "fetching", {"slot": k})
+        d = bytes.fromhex(inp["fetch"][p["url"]]["data_hex"])
+        if len(d) != p["size"] or hashlib.sha256(d).hexdigest() != p["sha256"]:
+            return ("hash_mismatch", "fetching", {"slot": k})
+        data[k] = d
+    for k in keys:
+        if k not in data:
+            continue
+        path = f"graphics/{k}.{args['picks'][k]['type']}"
+        size = picture_size(path, data[k])
+        s = slots[k]
+        if size is None:
+            return ("invalid_file", "checking", {"slot": k, "code": "graphics_image", "where": path})
+        fits = (size == SHEETS[s["sheet"]] if "sheet" in s
+                else size[0] <= s["max_width"] and size[1] <= s["max_height"])
+        if not fits:
+            return ("invalid_file", "checking", {"slot": k, "code": "graphics_size", "where": path})
+    return ("ok", {k: (hashlib.sha256(data[k]).hexdigest() if k in data else None) for k in args["picks"]})
+
+
+class ZoneLinkGraphicsVectors(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.text, cls.zips = gen.render()
+        cls.cases = json.loads(cls.text)["cases"]
+
+    def test_up_to_date(self):
+        self.assertEqual(gen.OUT.read_text(), self.text, "run python3 tools/gen_zone_link_graphics.py")
+        for name, data in self.zips.items():
+            self.assertEqual((FIX / "zone-link" / name).read_bytes(), data, name)
+
+    def test_version_matches_page(self):
+        page = (ROOT / "spec" / "zone-link.md").read_text()
+        self.assertIn(f"\nversion: {gen.SPEC_VERSION}\n", page)
+
+    def test_graphics_name(self):
+        name = "zlgfx-" + hashlib.sha256(b"example.beacon-hunt").hexdigest()[:16] + ".lvz"
+        self.assertEqual(gen.gfx_name("example.beacon-hunt"), name)
+        for c in self.cases:
+            if c["id"].startswith("gfx-reserved"):
+                self.assertEqual(c["input"]["request"]["args"]["file"], name)
+                self.assertRegex(name, r"^[a-z0-9_-]{1,26}\.lvz$")
+
+    def test_answers_follow_the_page(self):
+        checked = 0
+        for c in self.cases:
+            inp = c["input"]
+            if inp["request"]["op"] != OP:
+                continue
+            checked += 1
+            ref = answer(inp)
+            res = c["expect"]["ok"]["frames"][0]
+            with self.subTest(c["id"]):
+                if ref[0] == "ok":
+                    self.assertIn("ok", res)
+                    self.assertEqual(c["expect"]["ok"]["frames"][1]["event"]["change"],
+                                     {"what": "feature_graphics", "id": inp["request"]["args"]["id"],
+                                      "picks": ref[1]})
+                    got = res["ok"]["feature"]["graphics"]
+                    for k, sha in ref[1].items():
+                        self.assertEqual(got[k]["sha256"] if got[k] else None, sha)
+                    self.assertEqual(res["ok"]["feature"]["graphics_name"], gen.gfx_name(inp["request"]["args"]["id"]))
+                    continue
+                code, stage, members = ref
+                err = res["error"]
+                self.assertEqual((err["code"], err["stage"]), (code, stage))
+                for k in ("slot", "object", "with", "limit"):
+                    self.assertEqual(err.get(k), members.get(k), k)
+                if code == "invalid_file":
+                    self.assertEqual((err["check"]["code"], err["check"]["where"]), (members["code"], members["where"]))
+                audit = c["expect"]["ok"]["after"]["audit"]
+                self.assertEqual([a["result"] for a in audit], [code] if stage else [])
+        self.assertEqual(checked, 28)
+
+    def test_install_clash_from_manifests(self):
+        hunt = manifest("zone-link/gfx-hunt-1.0.0.feature.zip")
+        relay = manifest("zone-link/gfx-relay-1.0.0.feature.zip")
+        shared = ({s["object"] for s in hunt["graphics_slot"] if "object" in s}
+                  & {s["object"] for s in relay["graphics_slot"] if "object" in s})
+        self.assertEqual(shared, {7000})
+        c = next(c for c in self.cases if c["id"] == "gfx-clash-install")
+        err = c["expect"]["ok"]["frames"][-1]["error"]
+        self.assertEqual((err["code"], err["stage"], err["object"], err["with"], err["slot"]),
+                         ("slot_clash", "checking", 7000, hunt["id"], "baton"))
+        self.assertEqual(hashlib.sha256((FIX / "zone-link/gfx-relay-1.0.0.feature.zip").read_bytes()).hexdigest(),
+                         c["input"]["request"]["args"]["sha256"])
+
+    def test_hostile_pictures_are_never_decoded(self):
+        """A picture whose header claims an enormous size is refused by reading the header alone."""
+        c = next(c for c in self.cases if c["id"] == "gfx-huge-width")
+        data = bytes.fromhex(next(iter(c["input"]["fetch"].values()))["data_hex"])
+        self.assertEqual(len(data), 33)
+        self.assertEqual(picture_size("graphics/beacon.png", data), (0xFFFFFFFF, 8))
+
+    def test_zone_info_lists_the_op(self):
+        seen = 0
+        for f in sorted(VEC.glob("*.json")):
+            for c in json.loads(f.read_text())["cases"]:
+                inp = c["input"]
+                if not isinstance(inp, dict) or inp.get("request", {}).get("op") != "zone_info":
+                    continue
+                ok = c["expect"].get("ok")
+                frames = ok.get("frames", [ok]) if isinstance(ok, dict) else []
+                for fr in frames:
+                    ops = fr.get("ok", {}).get("ops") if isinstance(fr.get("ok"), dict) else None
+                    if ops is None:
+                        continue
+                    seen += 1
+                    with self.subTest(f.name, case=c["id"]):
+                        i = ops.index("set_arena_feature_settings")
+                        self.assertEqual(ops[i + 1], OP)
+                        self.assertEqual(ops.count(OP), 1)
+        self.assertGreater(seen, 10)
+
+
+if __name__ == "__main__":
+    unittest.main()

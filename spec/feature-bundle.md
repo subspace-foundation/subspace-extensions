@@ -1,7 +1,7 @@
 ---
 id: feature-bundle
 title: Feature bundles
-version: 0.12.0
+version: 0.12.1
 status: draft
 ops: [parse_feature, check_feature, resolve, migrate, verify_signature]
 errors: []
@@ -1236,6 +1236,9 @@ result that says it is invalid. So this page defines no error codes.
 
 ## Changes
 
+- **0.12.1** — Vectors only: a PNG cut at 23 bytes and a PNG 0 pixels
+  high (`graphics_image`), and the two header cases that are valid (`png-exactly-24`,
+  `bmp-header-huge`) tagged `security` alone, since they are not refusals.
 - **0.12.0** — [Graphics slots](#graphics-slots): `[[graphics_slot]]` declares
   the pictures an arena may pick for a mode, each a stock sheet the arena
   wears (`sheet`) or a level-file object the module drives (`object`, with
