@@ -1805,7 +1805,14 @@ Triggers with their own state count per attempt and stage:
   A `ball_drop`, like a `flag_drop`, is only a deliberate drop or throw
   (since 0.19.0, said outright): a carrier who dies, changes ship or team,
   or leaves the arena loses the ball without dropping it, and a host
-  reports none of those as `ball_drop`.
+  reports none of those as `ball_drop`. Since 0.19.0 those four (a
+  `death`, `ship_change`, `freq_change` or `leave_arena` entry) end the
+  player's carry of any ball, spawned or the arena's own, as a
+  `ball_drop` or `ball_goal` entry does: from then on the player is no
+  ball's carrier, so `carried`, a `sustain` and `ball_carry` with `to`
+  stop counting them, until a `ball_carry` entry names them again.
+  A `ball_carry` with `to` and a `ball` ref that names no ball yet (its
+  spawn has not run) counts no ball, not every ball.
 - `ball_goal` with `at` (since 0.18.0): when the entry's `x` and `y` are
   inside `at`. The host reports the centre of the goal tile it scored in,
   16 × tile + 8 pixels on each axis. An entry missing either one does not
@@ -2442,8 +2449,15 @@ server's Lua sandbox, under its budgets.
   carry and `carried` with an arena ball. Said outright: `ball_drop`, like
   `flag_drop`, is only a deliberate drop or throw; a carrier's death, ship
   or team change, or leaving the arena is none, and a host reports none of
-  them as `ball_drop`. New `run-quests` vectors: a `ball_drop` goal not met
-  by a carrier's death, ship change or team change.
+  them as `ball_drop`. Those four now end the carry, of a spawned ball or
+  an arena one: before, the player stayed its carrier, so `carried`,
+  `sustain` and `ball_carry` with `to` went on counting. And a `ball_carry`
+  with `to` whose `ball` ref is not yet bound counts no ball; before, it
+  counted every ball. New vectors: a `ball_drop` goal not met by any of
+  the four, for both kinds of ball (`run-quests`); for each of the four
+  and both kinds, `ball_carry` with `to`, a `sustain` and `carried` no
+  longer counting (`run-quest-parts`); and an arena ball reaching `to`
+  before `@b` spawns (`run-quests`).
 - **0.18.1**: A `ball_goal` entry's `x`? and `y`? are the centre of the
   goal tile, 16 × tile + 8 pixels, which narrows what a host may report:
   0.18.0 said only where it scored. An entry with only one of them fires

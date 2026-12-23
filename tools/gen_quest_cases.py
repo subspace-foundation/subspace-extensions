@@ -327,6 +327,13 @@ def quest_only(text, extra=None, path="server/quests/q.quest.toml"):
     return files
 
 
+# since 0.19.0: the ways a carrier loses a ball without dropping it, each with what brings them back at tick 6
+LOSSES = (
+    ("death", "dies", [{"ev": "death", "pid": 1}, {"ev": "respawn", "pid": 1}]),
+    ("ship-change", "changes ship", [{"ev": "ship_change", "pid": 1, "ship": 2}]),
+    ("freq-change", "changes team", [{"ev": "freq_change", "pid": 1, "freq": 1}]),
+    ("leave", "leaves the arena", [{"ev": "leave_arena", "pid": 1}, {"ev": "enter_arena", "pid": 1}]))
+
 MINIQ = '''format = 1
 id = "q"
 name = "A Test"
@@ -1208,15 +1215,23 @@ goals = [ { id = "t", on = "signal", name = "never" } ]
                         {"tick": 6, "ev": "ball_carry", "pid": 1, "ball": 0},
                         {"tick": 8, "ev": "ball_drop", "pid": 1, "ball": 0}], quest=ball_q),
              lambda o: [e["tick"] for e in evs(o, "complete")] == [8])
-    # since 0.19.0, said outright: only a deliberate drop is a ball_drop
-    for cid, what, lost in (
-            ("death", "dies", {"ev": "death", "pid": 1}),
-            ("ship-change", "changes ship", {"ev": "ship_change", "pid": 1, "ship": 2}),
-            ("freq-change", "changes team", {"ev": "freq_change", "pid": 1, "freq": 1})):
+    # since 0.19.0, said outright: only a deliberate drop is a ball_drop, for either kind of ball
+    for cid, what, lost in LOSSES:
         run_case(R, f"ball-drop-not-on-{cid}", f"A carrier who {what} loses the ball without dropping it: a "
                  "ball_drop goal is not met (since 0.19.0).", "running-quests",
-                 ball_run('on = "ball_drop", ball = "@b"', dict(lost, tick=5)),
+                 ball_run('on = "ball_drop", ball = "@b"', dict(lost[0], tick=5)),
                  lambda o: evs(o, "start") and not evs(o, "complete"))
+        run_case(R, f"arena-ball-drop-not-on-{cid}", f"A carrier of an arena ball who {what} loses it without "
+                 "dropping it: a ball_drop goal is not met (since 0.19.0).", "running-quests",
+                 arena_run('on = "ball_drop"', [arena_carry, dict(lost[0], tick=5)]),
+                 lambda o: evs(o, "start") and not evs(o, "complete"))
+    # since 0.19.0: a ref not yet bound names no ball
+    later_b = MINIQ.replace('goals =', 'rules = [ { on = "elapsed", seconds = 1, do = [{ do = "spawn_ball", '
+                            'at = "needle_start", ref = "b" }] } ]\ngoals =')
+    run_case(R, "arena-ball-before-ref-spawns", "An arena ball carried into to before @b spawns does not meet a "
+             "ball_carry goal on @b: an unbound ref names no ball (since 0.19.0).", "running-quests",
+             arena_run('on = "ball_carry", ball = "@b", to = "fence"', [arena_carry], quest=later_b),
+             lambda o: evs(o, "start") and not evs(o, "complete"))
     # since 0.18.1: the ball filter, and a picked region as at
     two_balls = ball_q.replace('ref = "b" }]', 'ref = "a" }, { do = "spawn_ball", at = "needle_start", ref = "b" }]')
     run_case(R, "ball-drop-other-ball", "A ball_drop goal naming @b is not met by a drop of the other ball, @a, "
@@ -1412,6 +1427,29 @@ goals = [ {{ id = "dropped", on = "ball_drop", ball = "@b", at = "@spot" }} ]
                  {"files": carried_goal, "players": [track(1, [(0, 4700, 5000), (1, 4875, 5000), (10, 2000, 600)])],
                   "script": script, "ticks": 30},
                  lambda o, met=met: evs(o, "start") and bool(evs(o, "complete")) == met)
+    # since 0.19.0: a death, a ship or team change and leaving end the carry, of either kind of ball. The
+    # quest repeats, and the pilot leaves needle_start and comes back at tick 7, so one who left starts again
+    # and would be counted if they were still the carrier.
+    again = MINIQ.replace('start =', 'repeat = "always"\nstart =')
+    kinds = (("spawned", again.replace('goals =', 'on_enter = [{ do = "spawn_ball", at = "needle_start", ref = "b" }]'
+                                                  '\ngoals ='), {"ball": 0}),
+             ("arena", again, {"arena_ball": 3}))
+    back = [(0, 4700, 5000), (1, 4875, 5000), (6, 4700, 5000), (7, 4875, 5000), (16, 2000, 600)]
+    measures = (("to", "ball_carry with to", 'on = "ball_carry", to = "fence"', 30),
+                ("sustain", "a sustained ball_carry", 'on = "ball_carry", to = "fence", sustain = 1', 200),
+                ("carried", "carried", 'on = "enter", region = "fence", if = "carried > 0.05"', 30))
+    for kind, quest, ball in kinds:
+        for cid, what, lost in LOSSES:
+            script = [{"tick": 3, "ev": "ball_carry", "pid": 1} | ball, dict(lost[0], tick=5)] + [
+                dict(e, tick=6) for e in lost[1:]]
+            for mid, mwhat, goal in [m[:3] for m in measures]:
+                ticks = {m[0]: m[3] for m in measures}[mid]
+                run_case(P, f"carry-ends-on-{cid}-{kind}-{mid}", f"A carrier of a{'n' if kind == 'arena' else ''} "
+                         f"{kind} ball who {what} carries it no more: {mwhat} does not count them after "
+                         "(since 0.19.0).", "running-quests",
+                         {"files": quest_only(quest.replace('on = "enter", region = "fence"', goal)),
+                          "players": [track(1, back)], "script": script, "ticks": ticks},
+                         lambda o: evs(o, "start") and not evs(o, "complete"))
     run_case(P, "sustain-if", "One tick with a false if resets the streak in range.", "running-quests",
              {"files": sustain_goal(near + ', if = "world:calm"'), "players": [track(1, approach)],
               "world": ["calm"], "script": [{"tick": 51, "ev": "world", "flag": "calm", "set": False},

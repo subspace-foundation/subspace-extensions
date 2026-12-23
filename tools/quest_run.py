@@ -335,6 +335,12 @@ class World:
             if r["dead"]:
                 return []
             r["dead"] = True
+        # since 0.19.0: a death, a ship or team change and leaving end the player's carry, of a spawned
+        # ball or an arena one, with no ball_drop
+        if do in ("death", "ship_change", "freq_change", "leave_arena") and p:
+            for _, b in self.every_ball():
+                if b["carrier"] == p.pid:
+                    b["carrier"] = None
         if do == "death" and p:
             p.alive = False
         elif do == "respawn" and p:
@@ -845,7 +851,8 @@ class World:
             area = self.area_name(inst, trig.get("to"))
             out = []
             for bi, b in self.every_ball():
-                if want is not None and bi != want:
+                # since 0.19.0: a ref not yet bound names no ball, not any
+                if trig.get("ball") and bi != want:
                     continue
                 c = b["carrier"]
                 now = c in inst.members and self.inside(area, self.players[c])
