@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.20.0
+version: 0.20.1
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: [bad_input]
@@ -908,11 +908,12 @@ lines, can have several NPCs of one id at once. Without more, a run cannot
 tell them apart: it takes every NPC of the id for one NPC, so an `npc_hp`
 trigger reads the health last reported for any of them, a `near` centres on
 the position last reported for any of them, and after any of them dies the
-id is dead until an `npc_move` or an `npc_hp` above 0 brings it back. A host that reports several NPCs
-of one id this way SHOULD send an `npc_move` with an NPC's position just
-before it reports that NPC's death: the move brings the id back, so each
-death counts once. A death whose position it does not know it reports as
-it is, and that death counts only if the id is not dead already.
+id is dead until an `npc_move` or an `npc_hp` above 0 brings it back. A
+host that reports several NPCs of one id this way SHOULD send an
+`npc_move` with an NPC's position just before it reports that NPC's death:
+the move brings the id back, so each death counts once. A death whose
+position it does not know it reports as it is, and that death counts only
+if the id is not dead already.
 
 A host may tell them apart instead with **`instance`**, a whole number from
 0 to 2147483647 that it gives each NPC of the id, different from that of
@@ -920,10 +921,10 @@ every other living NPC of the id, on the `npc_move`, `npc_hp`, `kill` and
 `npc_death` entries naming the id. A host that gives `instance` on one
 `npc_move`, `npc_hp`, `kill` or `npc_death` entry naming an id gives it on
 every such entry naming that id; other entries naming the id, such as
-`talk`, `npc_arrive`, `npc_phase` and `npc_state`, take no `instance`
-and work as before. The run then keeps each instance's health (from 1),
-position and death apart, as for an id above, and reads the id from all of
-them:
+`talk`, `choice`, `npc_arrive`, `npc_phase` and `npc_state`, take no
+`instance` and work as before. The run then keeps each instance's health
+(from 1), position and death apart, as for an id above, and reads the id
+from all of them:
 
 - its health, for `npc_hp` triggers, is the lowest health among its
   instances that are alive, or 1 when none is; an `npc_hp` entry's old and
@@ -941,7 +942,7 @@ them:
   and the deaths of different instances each count. An entry that brings
   an instance back starts it afresh, as a new NPC with that number: its
   health is 1, or the `npc_hp`'s, and it has no position until an
-  `npc_move` gives one, the bringing one included.
+  `npc_move` gives one; a bringing `npc_move` gives its own position.
 
 Should a host mix them all the same, the first entry naming an id with
 `instance` ends the run's reading of it as one NPC: from then on an
@@ -2484,6 +2485,10 @@ goes through the zone's usual chat and name rules. Hooks run in the
 server's Lua sandbox, under its budgets.
 
 ## Changes
+
+- **0.20.1**: Wording only; no behaviour changes. In [Several NPCs of one
+  id](#triggers), `choice` is among the entries that take no `instance`,
+  and an `npc_move` that brings an instance back gives it its own position.
 
 - **0.20.0**: [Several NPCs of one id](#triggers). The page says what a run
   reads when a pack NPC id has several NPCs at once and the host does not

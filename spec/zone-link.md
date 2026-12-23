@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.30.0
+version: 0.30.1
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link, chat_token, check_chat_token, owner_script, rights, may]
 errors: [malformed, oversize, unknown_type, bad_token, bad_mac, not_bound, expired, too_far, before_start, replayed]
@@ -3245,7 +3245,8 @@ says, so two ops that each passed alone never both install; the `starting` stage
 op, and the [journal](#journal) covers them as it covers the feature ops.
 Their errors have the members of [feature
 errors](#errors-of-the-feature-ops). The [audit log](#audit-log) records an
-op that got past step 4, as it records the ops that change features: `from`
+op that got past step 4, as it records the ops that change features, except
+a [dry run](#feature-settings-dry-run): `from`
 is the version installed before it, or `null`; `to` is the version the arena
 runs after it, `null` after a removal, and for a failed install the version
 asked for; `sha256` is the request's archive, or the installed one.
@@ -4485,8 +4486,10 @@ it can check for itself.
   chat rules, at most one per `MessageMinSecs` each. A `hidden` arena only
   stays off the lists; it is not access control, which `invite` is. The
   public log says how many players an arena invites, never who.
-- **Audit.** A zone SHOULD log every request with the binding's player name,
-  the op and the arena, and every link, unlink, bind and unbind.
+- **Audit.** A zone SHOULD log every request, a dry run included, with the
+  binding's player name, the op and the arena, and every link, unlink, bind
+  and unbind, in its own server log. This is apart from the [audit
+  log](#audit-log), which keeps only the records that section lists.
 - **Features put code on the server.** Only a binding whose player's global
   group has `zonelink_features` (sysops) may change features, only in a zone
   that switched on the `features` scope, and never from arena rights. A
@@ -4616,6 +4619,10 @@ it can check for itself.
 
 ## Changes
 
+- **0.30.1** — Wording only; no behaviour changes. A [dry
+  run](#feature-settings-dry-run) is not in the audit log of the owner
+  feature ops either, and the security note on auditing says which log it
+  means: the zone's own server log, apart from the [audit log](#audit-log).
 - **0.30.0** — [`set_arena_feature_settings`](#set_arena_feature_settings)
   takes `dry_run`: a [feature settings dry run](#feature-settings-dry-run)
   checks the owner's settings as the write would, except `WritesPerMinute`,
