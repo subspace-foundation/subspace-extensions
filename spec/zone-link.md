@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.34.1
+version: 0.35.0
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link, chat_token, check_chat_token, owner_script, rights, may]
 errors: [malformed, oversize, unknown_type, bad_token, bad_mac, not_bound, expired, too_far, before_start, replayed]
@@ -1165,17 +1165,30 @@ them. Problems are listed in this order:
 2. For each arena the feature runs in, in name order, each declared setting
    in manifest order: a value that is there but not valid (`invalid`), or a
    map-bound setting with no valid value and no valid default (`unbound`).
+3. Since 0.35.0, for a feature with scope `"zone"`, each declared setting in
+   manifest order whose zone value holds in no arena, because every arena
+   the feature runs in sets its own, or it runs in none: a value that is
+   not valid (`invalid`, `arena` `null`). Step 2 never reads such a value,
+   but the zone writes it, so it is checked here, against the schema alone:
+   a map-bound value, read with no map, is never `invalid` here, and no
+   value is `unbound`.
 
 Since 0.34.1 a value that the zone [cannot keep as
 given](#configure_zone_pack), one its configuration would give back with
 other text once written, is also `invalid`, and is never written altered:
 a module setting, a [pack choice](#settings) or a [look
 setting](#look-settings), in the feature ops and the [owner feature
-ops](#owner-features) alike. Step 2 checks the values that hold in each
-arena, those the configuration already keeps included, so a kept value
-that the op writes again is checked as well. As for `configure_zone_pack`,
-what a zone can keep depends on how it keeps its configuration, so this
-has no vector.
+ops](#owner-features) alike. Steps 2 and 3 check the values that hold in
+each arena, and the zone values that hold in none, those the configuration
+already keeps included, so a kept value that the op writes again is
+checked as well. As for `configure_zone_pack`, what a zone can keep depends
+on how it keeps its configuration, so this has no vector.
+
+A zone that reads its configuration with the spaces around a value ignored,
+as [Setting types](lua-server-api.md#setting-types) allows, cannot keep a
+value with a space at either end as given: the link refuses such a value as
+`invalid` rather than writing it trimmed (said outright in 0.35.0). A value
+in a file edited by hand is still read with the spaces ignored.
 
 Any problem is `bad_settings`, and the error object lists all of them, each
 `{"arena", "key", "problem"}`, `key` as the request or the schema spells it.
@@ -4899,6 +4912,14 @@ it can check for itself.
 
 ## Changes
 
+- **0.35.0** — [Settings](#settings) step 3: for a feature with scope
+  `"zone"`, a zone value that holds in no arena, because every arena it
+  runs in sets its own, is still checked, a problem reported with `arena`
+  `null`. Settings also says outright that a value with a space at either
+  end, which [Setting types](lua-server-api.md#setting-types) lets a
+  reader ignore, is refused through the link by a zone that would read it
+  back trimmed, never written trimmed. Vectors in
+  `zone-value-overridden`.
 - **0.34.1** — [Settings](#settings): a feature setting (module setting,
   pack choice or look setting, owner feature ops included) that the zone
   cannot keep as given is `invalid` and never written altered, as for
