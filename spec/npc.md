@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.22.0
+version: 0.22.1
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: [bad_input]
@@ -872,13 +872,16 @@ names it; with neither, the quest is complete.
 
 An `npc` is an NPC id of the pack, or `@<ref>` for one the quest spawned
 with `ref`; a ball or flag ref is `@<ref>` from `spawn_ball` or
-`spawn_flag`. An area may be `@<ref>` for a picked region. The prize names
-are `recharge`, `energy`, `rotation`, `stealth`, `cloak`, `xradar`, `warp`,
-`guns`, `bombs`, `bounce`, `thrust`, `speed`, `full_charge`, `shutdown`,
-`multifire`, `proximity`, `super`, `shields`, `shrapnel`, `antiwarp`,
-`repel`, `burst`, `decoy`, `thor`, `multiprize`, `brick`, `rocket` and
-`portal`. Every trigger is built on what a server already knows, so
-classic players can do every quest.
+`spawn_flag`. A `ball_carry`, `ball_drop` or `ball_goal` with no `ball`
+also fires for the arena's own balls, which the host reports with
+`arena_ball`, as [Running quests](#running-quests) says. An area may be
+`@<ref>` for a picked region. The prize names are `recharge`, `energy`,
+`rotation`, `stealth`, `cloak`, `xradar`, `warp`, `guns`, `bombs`,
+`bounce`, `thrust`, `speed`, `full_charge`, `shutdown`, `multifire`,
+`proximity`, `super`, `shields`, `shrapnel`, `antiwarp`, `repel`, `burst`,
+`decoy`, `thor`, `multiprize`, `brick`, `rocket` and `portal`. Every
+trigger is built on what a server already knows, so classic players can do
+every quest.
 
 **An NPC named by its id** (since 0.12.0). A `near` naming an NPC id
 centres on the position the host last reported for that id with an
@@ -2411,7 +2414,9 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     `npc_state` (`npc`, `state`), `npc_move` (`npc`, `x`, `y`), `signal`
     (`name`), `world` (`flag`, `set`? default `true`). An `npc` is the
     index a quest's spawn reported, or an NPC id; a `ball` or `flag` is the
-    index its spawn reported. Since 0.21.0 a `ball_carry`, `ball_drop` or
+    index its spawn reported. Ball and flag indices are one sequence for the
+    whole run, counting up from 0, and like NPC indices are never reused in
+    a run. Since 0.21.0 a `ball_carry`, `ball_drop` or
     `ball_goal` entry whose `ball` is the index a `spawn_flag` reported does
     nothing: it fires no trigger and starts or ends no carry, as a ref not
     yet bound names nothing. It is not `bad_input`, so a host's mistake does
@@ -2504,6 +2509,12 @@ server's Lua sandbox, under its budgets.
 
 ## Changes
 
+- **0.22.1**: Wording only; no behaviour changes. By the trigger table, a
+  pointer to the arena's own balls (`arena_ball`) firing the ball triggers
+  that have no `ball`; ball and flag indices are one run-wide sequence and,
+  like NPC indices, never reused in a run; and the 0.22.0 entry says why
+  `ball-drop-start` uses `arena_ball` (nothing in that run spawned a ball).
+
 - **0.22.0**: A `run_quest` `ball_carry`, `ball_drop` or `ball_goal` entry
   whose `ball` is an index no spawn has reported yet does nothing, as one
   naming a flag's index has since 0.21.0. Before, it started or ended no
@@ -2511,9 +2522,9 @@ server's Lua sandbox, under its budgets.
   `bad_input`. A host reports the arena's own balls with `arena_ball`
   (since 0.19.0); one that reported them by a plain index no longer fires
   triggers with them. The vector `ball-drop-start` now reports its drops
-  with `arena_ball`, since a quest that starts on a `ball_drop` has spawned
-  no ball yet. New vectors in `run-quests`; every npc vector file moves to
-  0.22.0.
+  with `arena_ball`, since nothing in that run has spawned a ball (ball
+  indices are run-wide). New vectors in `run-quests`; every npc vector
+  file moves to 0.22.0.
 
 - **0.21.0**: A `run_quest` `ball_carry`, `ball_drop` or `ball_goal` entry
   whose `ball` is the index a `spawn_flag` reported does nothing: it fires
