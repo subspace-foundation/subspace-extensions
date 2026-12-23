@@ -49,6 +49,7 @@ EXPECTED_COMMANDS = {
     "owner-script-command-mod": [(7, R), (6, R), (10, R), (4, D), (5, D), (2, D), (1, D)],
     "owner-script-command-smod": [(6, R), (11, R), (7, D), (3, D)],
     "owner-script-command-sysop": [(10, D), (4, D)],
+    "owner-script-record-copy": [(6, R), (7, D)],
 }
 
 
@@ -83,6 +84,22 @@ class LuaServerApiLevels(unittest.TestCase):
             self.assertEqual(cases[cid]["expect"]["ok"]["load"]["values"], values, cid)
         self.assertEqual(cases["staff-numbered-copy"]["input"]["host"]["arena"], "duel2")
         self.assertEqual(cases["staff-public-arena"]["input"]["host"]["arena"], "1")
+
+    def test_record_covers_copies(self):
+        # Written by hand from the page (0.13.0): a record covers its arena's numbered copies, never another arena.
+        cases = {c["id"]: c for c in json.loads(gen.render())["cases"]}
+        copy, other = cases["record-numbered-copy"], cases["record-other-arena"]
+        self.assertEqual((copy["input"]["host"]["arena"], copy["input"]["host"]["record_arena"]), ("duel2", "duel"))
+        self.assertEqual(copy["expect"]["ok"]["load"]["values"], ["smod", "mod", True, True])
+        self.assertEqual(other["input"]["host"]["record_arena"], "meadow")
+        self.assertEqual(other["expect"]["ok"]["load"]["values"], ["default", "default", False, False])
+        grant = cases["record-grant-copy"]
+        self.assertEqual(grant["input"]["host"]["groups"]["arenaowner"], {"caps": []})
+        self.assertEqual(grant["input"]["host"]["groups"]["arenacomod"], {"caps": []})
+        self.assertEqual((grant["input"]["host"]["arena"], grant["input"]["host"]["record_arena"]), ("duel2", "duel"))
+        self.assertEqual(grant["expect"]["ok"]["load"]["values"], [True, True, False, False])
+        self.assertIn("record_arena", json.loads(gen.render())["description"])
+        self.assertIn("staff", json.loads(gen.render())["description"])
 
     def test_owner_script_has_no_calls(self):
         [c] = [c for c in json.loads(gen.render())["cases"] if c["id"] == "owner-script-no-calls"]
@@ -122,9 +139,9 @@ class LuaServerApiLevels(unittest.TestCase):
 
     def test_version(self):
         doc = json.loads(gen.render())
-        self.assertEqual(doc["spec_version"], "0.12.1")
+        self.assertEqual(doc["spec_version"], "0.13.0")
         page = (Path(gen.__file__).resolve().parents[1] / "spec" / "lua-server-api.md").read_text()
-        self.assertIn("\nversion: 0.12.1\n", page)
+        self.assertIn("\nversion: 0.13.0\n", page)
 
 
 if __name__ == "__main__":
