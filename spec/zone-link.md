@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.33.1
+version: 0.34.0
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link, chat_token, check_chat_token, owner_script, rights, may]
 errors: [malformed, oversize, unknown_type, bad_token, bad_mac, not_bound, expired, too_far, before_start, replayed]
@@ -982,6 +982,7 @@ Each entry of `arenas` is:
 | `level` | Its level. |
 | `from` | Where that group comes from: `"zone"` (the zone-wide group, which outranks the arena group), `"staff"` (the staff list's entry for the arena), `"owner"` or `"comod"` (a record). |
 | `record` | The state of the arena's record when the player owns it or is one of its co-mods, else `null`. |
+| `staff` | Since 0.34.0. The staff list's line for the player for this arena on its own, the entry for its base name ([Scopes](#scopes)), or `null` when there is none: `{"group", "level", "capabilities"}`, the line's group, its level, and the capabilities of this page that the group gives in an arena, in byte order. The zone-wide-only capabilities are never among them, since they count only in the zone-wide group, and neither are the zone-wide group's or a record's. |
 | `capabilities` | Every capability of this page that holds for an op naming this arena: the zone-wide-only ones the zone-wide group has, the others that any of the player's groups that count there has (the zone-wide group, the staff list's group for the arena, a record's group), and the [record grants](#record-grants) of an `active` record; in byte order. |
 
 Only this page's capability names are listed, never a group's other
@@ -996,6 +997,17 @@ the ops whose own checks take such a record: `arena_content`,
 `arena_controls`, the owner writes and control ops (which answer
 `wrong_state`), `remove_arena_comod`, and `revive_arena` on an `archived`
 record. A site offers those by the entry's `record`.
+
+An entry's `group`, `from` and `capabilities` merge every group that counts
+in the arena it names, a record's included, while a staff list line also
+covers the arena's numbered copies, where a record does not count. So since
+0.34.0 an entry also gives its staff line on its own, in `staff`: in a
+numbered copy that has no entry of its own, the capabilities that hold are
+exactly `zone`'s `capabilities` together with that `staff`'s, and with
+`staff` `null` only `zone`'s. A site no longer guesses them from an entry
+whose `from` is `"staff"` (its capabilities may include a record's grants),
+nor misses a staff line under an entry whose `from` is `"owner"` or
+`"comod"`.
 
 ## Feature operations
 
@@ -4354,7 +4366,9 @@ The vectors drive twelve pure functions, so a harness needs no network.
   - `records`: the zone's records, as for `answer` (default `[]`);
   - `player`: the player's name, in lower case.
 
-  Result: the `my_rights` result. It is never an error.
+  Result: the `my_rights` result. It is never an error. A `rights` result
+  or `my_rights` answer in a vector file written before 0.34.0 has no
+  `staff` in its entries, and is compared without it.
 - **`may`**: since 0.28.0, whether step 7 of [Authorizing a
   request](#authorizing-a-request), `forbidden`, lets a request through, by
   [Who may use each op](#who-may-use-each-op). Input: that of `rights`,
@@ -4874,6 +4888,14 @@ it can check for itself.
 
 ## Changes
 
+- **0.34.0** — [`my_rights`](#my_rights): each `arenas` entry has
+  `staff`, the player's staff list line for that arena on its own
+  (`{"group", "level", "capabilities"}`, arena capabilities only, or
+  `null`), so a site can tell what holds in a numbered copy: `zone`'s
+  capabilities with `staff`'s. The other members keep their meaning. The
+  `rights` harness gives `staff`; results in files written before 0.34.0
+  are compared without it. Vectors in `my-rights-staff.json`, written by
+  `tools/gen_zone_link_my_rights_staff.py`.
 - **0.33.1** — [`configure_zone_pack`](#configure_zone_pack): a value the
   zone cannot keep as given, one its configuration would give back with
   other text, is `invalid`, kept values included, and is never written
