@@ -1,7 +1,7 @@
 ---
 id: feature-bundle
 title: Feature bundles
-version: 0.12.1
+version: 0.12.2
 status: draft
 ops: [parse_feature, check_feature, resolve, migrate, verify_signature]
 errors: []
@@ -524,10 +524,13 @@ stock = "graphics/beacon.bmp"
 | `max_width`, `max_height` | both with `object`, and only there | whole number | 1–2048: the largest picture, in pixels, that the object takes. |
 | `stock` | no | text | The [bundle path](#paths) of the slot's own picture, directly in `graphics/` and ending `.png` or `.bmp`, worn while nothing else is picked. Without it, a `sheet` slot keeps the game's own sheet, and an `object` slot shows nothing until a picture is picked. |
 
-Object numbers are checked here only within one manifest. Whether they
-clash with another bundle's in the same arena, with the zone's own level
-files or with the mode's own `arena/` files is settled where the picks are
-applied and the objects driven (#331, #332).
+Object numbers are checked here only within one manifest. In an arena,
+the zone link refuses a second feature whose numbers or sheets clash with
+one already there, and does not check the arena's level files, the zone's
+own or the mode's `arena/` files ([Clashes](zone-link.md#feature-graphics)):
+a module that moves its object moves theirs with the same number too
+([Map objects](lua-server-api.md#map-objects)), so a publisher picks
+numbers its mode's own files do not use.
 
 A bundle has at most 16 slots. A slot with `object` needs a module
 (`bad_requires`), since the module is what drives the object; a bundle of
@@ -537,10 +540,9 @@ any kind may have `sheet` slots.
 slot, or at most `max_width` by `max_height`, for an `object` slot. A
 slot's `stock` must fit it, and so must any picture picked for it. How an
 arena wears its pictures is for the zone link's [Feature
-graphics](zone-link.md#feature-graphics) (zone link 0.29.0). How a module
-drives its objects is for the [Lua server module API](lua-server-api.md)
-(subspace-foundation/subspace-extensions#332); until that page defines it,
-a module has no call for them.
+graphics](zone-link.md#feature-graphics) (zone link 0.29.0). A module
+shows, hides and moves its objects with the [Lua server module
+API's](lua-server-api.md#map-objects) `lvz` calls (0.14.0).
 
 **Stock pictures.** Each `stock` must be in the bundle
 (`graphics_missing`), and each file in `graphics/` must be some slot's
@@ -1236,6 +1238,10 @@ result that says it is invalid. So this page defines no error codes.
 
 ## Changes
 
+- **0.12.2** — [Graphics slots](#graphics-slots) points to where object
+  numbers are settled in an arena, the zone link's Clashes and the Lua
+  server module API's Map objects, in place of the issues that were to
+  settle them. Wording only.
 - **0.12.1** — A PNG cut at 23 bytes and a PNG 0 pixels high
   (`graphics_image`), and the two header cases that are valid
   (`png-exactly-24`, `bmp-header-huge`) tagged `security` alone, since they

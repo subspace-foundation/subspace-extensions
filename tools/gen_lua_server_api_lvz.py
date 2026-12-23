@@ -19,11 +19,17 @@ PLAYERS = [{"pid": 1, "name": "Pilot One", "ship": 0, "freq": 0},
 OBJECTS = [7000, 7001]
 
 
-def host(objects=OBJECTS):
+def host(objects=OBJECTS, clashed=None):
     h = {"players": PLAYERS, "store": {}}
     if objects is not None:
         h["objects"] = list(objects)
+    if clashed is not None:
+        h["clashed"] = list(clashed)
     return h
+
+
+def restore(*objects):
+    return {"lvz_restore": sorted(objects)}
 
 
 def show(obj, to="arena"):
@@ -103,6 +109,16 @@ def build():
          "not in the arena is undeclared.", M,
          {"host": host(), "source": "return lvz.show(7002, 9)"},
          ok([None, "undeclared"]), ["negative"])
+    case("lvz-clash", "A number another feature in the arena declares too was left out of both graphics files: "
+         "calls for it answer clash and nothing is sent; the module's other objects are not affected.", M,
+         {"host": host(clashed=[7001]), "source": "local a, b = lvz.show(7001)\nlocal c, d = lvz.move(7001, 9, 9, 1)\n"
+                                                 "local e = lvz.show(7000)\nreturn a, b, c, d, e"},
+         ok([None, "clash", None, "clash", True], [show(7000)]), ["negative", "security"])
+    case("lvz-undeclared-before-clash", "The number is checked against the module's objects before the clashes: "
+         "with every object clashed, an undeclared number still answers undeclared.", M,
+         {"host": host(clashed=OBJECTS), "source": "local a, b = lvz.show(6000)\nlocal c, d = lvz.show(7000)\n"
+                                                   "return a, b, c, d"},
+         ok([None, "undeclared", None, "clash"]), ["negative"])
     for cid, src, why in (
             ("lvz-object-negative", "lvz.show(-1)", "an object number below 0"),
             ("lvz-object-high", "lvz.show(32768)", "an object number above 32767"),
@@ -142,12 +158,42 @@ def build():
          {"host": host(), "source": "for i = 1, 100 do score.add(1, 1) end\n"
                                     "local a, b = lvz.show(7002)\nlocal c, d = lvz.show(7000)\nreturn a, b, c, d"},
          ok([None, "undeclared", None, "quota"], [SCORE] * 100), ["negative"])
+    case("lvz-clash-free", "A call refused as clash is stopped before the quota and costs nothing: with the quota "
+         "used up it still answers clash.", Q,
+         {"host": host(clashed=[7001]), "source": "for i = 1, 100 do score.add(1, 1) end\n"
+                                                 "local a, b = lvz.show(7001)\nreturn a, b"},
+         ok([None, "clash"], [SCORE] * 100), ["negative"])
+    case("lvz-quota-before-pid", "The quota is checked before the player: with the quota used up, a pid not in the "
+         "arena answers quota.", Q,
+         {"host": host(), "source": "for i = 1, 100 do score.add(1, 1) end\n"
+                                    "local a, b = lvz.show(7000, 9)\nreturn a, b"},
+         ok([None, "quota"], [SCORE] * 100), ["negative"])
     case("lvz-unknown-costs", "A call refused as unknown still costs its unit: after 99 score changes and that "
          "refusal, the next call is quota.", Q,
          {"host": host(), "source": "for i = 1, 99 do score.add(1, 1) end\n"
                                     "local a, b = lvz.show(7000, 9)\nlocal c, d = lvz.show(7000)\n"
                                     "return a, b, c, d"},
          ok([None, "unknown", None, "quota"], [SCORE] * 99), ["negative"])
+
+    # --- the module stops ---
+    R = "map-objects"
+    case("lvz-restore", "A reload puts back what the old version changed, each object once and in order, after its "
+         "unload handlers; refused calls change nothing to put back.", R,
+         {"host": host(clashed=[7001]),
+          "source": "function changes()\n  lvz.move(7000, 40, 40)\n  lvz.hide(0)\n  lvz.show(7001)\n"
+                    "  lvz.show(7000, 9)\n  lvz.show(7000)\nend",
+          "steps": [{"call": "changes"}, {"reload": "return 'again'"}]},
+         ok([], [], [st([], [move(7000, 40, 40), show(7000)]), st(["again"], [restore(7000)])]))
+    case("lvz-restore-per-player", "A change made for one player is put back too.", R,
+         {"host": host(), "source": "function changes() lvz.move(7001, 1, 2, 2) lvz.show(7000, 1) end",
+          "steps": [{"call": "changes"}, {"reload": "return 'again'"}]},
+         ok([], [], [st([], [move(7001, 1, 2, 2), show(7000, 1)]), st(["again"], [restore(7000, 7001)])]))
+    case("lvz-restore-none", "A reload after no change records nothing to put back, and the new version starts "
+         "afresh: a second reload puts back only what it changed.", R,
+         {"host": host(), "source": "return 1",
+          "steps": [{"reload": "function changes() lvz.hide(7001) end"}, {"call": "changes"},
+                    {"reload": "return 2"}]},
+         ok([1], [], [st([], []), st([], [hide(7001)]), st([2], [restore(7001)])]))
 
     # --- the test host ---
     case("lvz-no-state", "The test host keeps no object state: showing an object twice records two effects.", H,

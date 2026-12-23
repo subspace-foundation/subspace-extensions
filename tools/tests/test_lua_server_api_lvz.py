@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 import gen_lua_server_api_lvz as gen  # noqa: E402
 
-REFUSALS = {"undeclared", "unknown", "quota"}
+REFUSALS = {"undeclared", "clash", "unknown", "quota"}
 KINDS = {"lvz_show", "lvz_hide", "lvz_move"}
 
 
@@ -51,15 +51,24 @@ class LuaServerApiLvz(unittest.TestCase):
         for c in self.cases:
             h = c["input"]["host"]
             objects = set(h.get("objects", []))
+            clashed = set(h.get("clashed", []))
+            self.assertLessEqual(clashed, objects, c["id"])
             pids = {p["pid"] for p in h["players"]}
             for e in effects(c):
                 kind = next(iter(e))
+                if kind == "lvz_restore":
+                    with self.subTest(c["id"], effect=e):
+                        nums = e[kind]
+                        self.assertEqual(nums, sorted(set(nums)))
+                        self.assertTrue(nums)
+                        self.assertLessEqual(set(nums), objects - clashed)
+                    continue
                 if kind not in KINDS:
                     continue
                 seen += 1
                 v = e[kind]
                 with self.subTest(c["id"], effect=e):
-                    self.assertIn(v["object"], objects)
+                    self.assertIn(v["object"], objects - clashed)
                     self.assertTrue(v["to"] == "arena" or v["to"] in pids)
                     if kind == "lvz_move":
                         self.assertTrue(0 <= v["x"] <= 16383 and 0 <= v["y"] <= 16383)
@@ -80,6 +89,26 @@ class LuaServerApiLvz(unittest.TestCase):
             with self.subTest(c["id"]):
                 self.assertTrue(undeclared)
                 checked += 1
+        self.assertGreaterEqual(checked, 4)
+
+    def test_restores_follow_the_changes(self):
+        """Each reload step puts back exactly the numbers that recorded an effect since the module last started."""
+        checked = 0
+        for c in self.cases:
+            steps = c["input"].get("steps", [])
+            if not any("reload" in s for s in steps):
+                continue
+            ok = c["expect"]["ok"]
+            changed = {next(iter(e.values()))["object"] for e in ok["load"]["effects"]
+                       if next(iter(e)) in KINDS}
+            for s, out in zip(steps, ok["steps"]):
+                if "reload" in s:
+                    want = [restore for restore in out["effects"] if "lvz_restore" in restore]
+                    with self.subTest(c["id"]):
+                        self.assertEqual(want, [{"lvz_restore": sorted(changed)}] if changed else [])
+                    changed = set()
+                    checked += 1
+                changed |= {next(iter(e.values()))["object"] for e in out["effects"] if next(iter(e)) in KINDS}
         self.assertGreaterEqual(checked, 4)
 
     def test_runtime_cases_are_bad_arguments(self):

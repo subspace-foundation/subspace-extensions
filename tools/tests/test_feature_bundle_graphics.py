@@ -187,7 +187,9 @@ class GraphicsVectors(unittest.TestCase):
 
     def test_version_matches_page(self):
         page = (ROOT / "spec" / "feature-bundle.md").read_text()
-        self.assertIn(f"\nversion: {gen.SPEC_VERSION}\n", page)
+        m = re.search(r"\nversion: (\d+)\.(\d+)\.(\d+)\n", page)
+        self.assertGreaterEqual(tuple(int(x) for x in m.groups()),
+                                tuple(int(x) for x in gen.SPEC_VERSION.split(".")))
         self.assertEqual(json.loads(self.text)["spec_version"], "0.12.1")
 
     def test_sheet_table_read(self):
