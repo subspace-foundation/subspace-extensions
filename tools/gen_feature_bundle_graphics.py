@@ -1,4 +1,4 @@
-"""Fixtures and vectors for feature-bundle 0.12.0: graphics slots ([[graphics_slot]]) and their stock pictures.
+"""Fixtures and vectors for feature-bundle 0.12.1: graphics slots ([[graphics_slot]]) and their stock pictures.
 
 Writes conformance/fixtures/feature-bundle/gs-*.feature.zip and conformance/vectors/feature-bundle/graphics.json.
 Every expected answer is written by hand from the page's Graphics slots section and problem tables. The zips are
@@ -19,7 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 FIX = ROOT / "conformance" / "fixtures" / "feature-bundle"
 OUT = ROOT / "conformance" / "vectors" / "feature-bundle" / "graphics.json"
-SPEC_VERSION = "0.12.0"
+SPEC_VERSION = "0.12.1"
 
 FID = "example.beacon-run"
 HEAD = ('id = "example.beacon-run"\nversion = "1.0.0"\nname = "Beacon run"\n'
@@ -390,7 +390,13 @@ def build():
     check_case("png-exactly-24", "Exactly the 24 bytes a PNG's size is read from, and nothing after: the size is read "
                "(96x96) and fits.", dict(base, **{"feature.toml": png_slot, "graphics/beacon.png": png(96, 96)[:24]}),
                {"valid": True, "feature": feature_out([png_slot_out]), "module": module_out, "pack": None,
-                "npc_pack": None}, S)
+                "npc_pack": None}, ["security"])
+    for cid, data, why in (("png-cut-23", png(96, 96)[:23], "a PNG cut at 23 bytes, one short of its height"),
+                           ("png-height-zero", png(8, 0), "a PNG 0 pixels high")):
+        check_case(cid, f"Stock pictures are read from their headers: {why} is not readable.",
+                   dict(base, **{"feature.toml": png_slot, "graphics/beacon.png": data}),
+                   bad("graphics_image", "graphics/beacon.png",
+                       "graphics/beacon.png is not a PNG image whose size can be read."), S)
     check_case("png-width-max", "A PNG's width is unsigned: 0xFFFFFFFF is read as 4294967295, and does not fit.",
                dict(base, **{"feature.toml": png_slot, "graphics/beacon.png": png_head(0xFFFFFFFF, 8)}),
                bad("graphics_size", "graphics/beacon.png",
@@ -406,7 +412,7 @@ def build():
     check_case("bmp-header-huge", "A BMP header size of 0xFFFFFFFF is at least 40, and is never used to read further: "
                "the 26 bytes give 8x8, which fits.", dict(base, **{"graphics/beacon.bmp": bmp_head(0xFFFFFFFF, 8, 8)}),
                {"valid": True, "feature": feature_out([BEACON_OUT]), "module": module_out, "pack": None,
-                "npc_pack": None}, S)
+                "npc_pack": None}, ["security"])
     check_case("graphics-symlink", "A stock picture that is a symbolic link.",
                dict(base, **{"graphics/beacon.bmp": ("link", "../feature.toml")}),
                bad("symlink", "graphics/beacon.bmp",
@@ -436,7 +442,7 @@ def render():
     ZIPS.clear()
     build()
     doc = {"$schema": "../../schema/vectors.schema.json", "spec": "feature-bundle", "spec_version": SPEC_VERSION,
-           "description": "Graphics slots (0.12.0): [[graphics_slot]] in feature.toml, and the stock pictures "
+           "description": "Graphics slots (0.12.0, vectors 0.12.1): [[graphics_slot]] in feature.toml, and the stock pictures "
                           "in graphics/ that slots name.", "cases": CASES}
     return json.dumps(doc, indent=2, ensure_ascii=False) + "\n", dict(ZIPS)
 

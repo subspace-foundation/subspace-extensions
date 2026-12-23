@@ -1,8 +1,8 @@
 {
   "$schema": "../../schema/vectors.schema.json",
   "spec": "feature-bundle",
-  "spec_version": "0.12.0",
-  "description": "Graphics slots (0.12.0): [[graphics_slot]] in feature.toml, and the stock pictures in graphics/ that slots name.",
+  "spec_version": "0.12.1",
+  "description": "Graphics slots (0.12.0, vectors 0.12.1): [[graphics_slot]] in feature.toml, and the stock pictures in graphics/ that slots name.",
   "cases": [
     {
       "id": "parse-slots",
@@ -1751,6 +1751,47 @@
         }
       },
       "tags": [
+        "security"
+      ]
+    },
+    {
+      "id": "png-cut-23",
+      "description": "Stock pictures are read from their headers: a PNG cut at 23 bytes, one short of its height is not readable.",
+      "section": "graphics-slots",
+      "op": "check_feature",
+      "input": {
+        "archive_file": "feature-bundle/gs-png-cut-23.feature.zip"
+      },
+      "expect": {
+        "ok": {
+          "valid": false,
+          "code": "graphics_image",
+          "where": "graphics/beacon.png",
+          "message": "graphics/beacon.png is not a PNG image whose size can be read."
+        }
+      },
+      "tags": [
+        "negative",
+        "security"
+      ]
+    },
+    {
+      "id": "png-height-zero",
+      "description": "Stock pictures are read from their headers: a PNG 0 pixels high is not readable.",
+      "section": "graphics-slots",
+      "op": "check_feature",
+      "input": {
+        "archive_file": "feature-bundle/gs-png-height-zero.feature.zip"
+      },
+      "expect": {
+        "ok": {
+          "valid": false,
+          "code": "graphics_image",
+          "where": "graphics/beacon.png",
+          "message": "graphics/beacon.png is not a PNG image whose size can be read."
+        }
+      },
+      "tags": [
         "negative",
         "security"
       ]
@@ -1903,7 +1944,6 @@
         }
       },
       "tags": [
-        "negative",
         "security"
       ]
     },

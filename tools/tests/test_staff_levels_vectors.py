@@ -13,22 +13,22 @@ import gen_zone_link_staff_levels as gen  # noqa: E402
 # Step 7 on the active owned arena skyhall with every switch on, written out by hand from the page's
 # "Who may use each op" table (A allowed, F forbidden), one column per op in gen.ARENA_OPS order:
 # reads (3), arena_content, set_arena_settings, uploads (5), script reads (3), set_arena_script,
-# remove_arena_script, enable, disable, wipe, install/settings/remove feature, arena_controls,
-# privacy, restart, cancel, messages, list_bots, set_bots, add comod, remove comod (the co-mod removes
+# remove_arena_script, enable, disable, wipe, install/settings/graphics/remove feature,
+# arena_controls, privacy, restart, cancel, messages, list_bots, set_bots, add comod, remove comod (the co-mod removes
 # themselves), revive (skyhall is active), suspend, transfer.
 EXPECTED = {
-    "owner":        "AAAAA" "AAAAA" "AAA" "AAAAA" "AAA" "AAAAA" "AA" "AA" "FFF",
-    "comod":        "AAAAA" "FFFFF" "AAA" "FFFFF" "FAF" "AFAAA" "AA" "FA" "FFF",
-    "zone-mod":     "AAAAA" "FFFFF" "AAA" "FFFFF" "FAF" "AFAAA" "AA" "FF" "FFF",
-    "zone-smod":    "AAAAA" "AAAAA" "AAA" "AAAAA" "AAA" "AAAAA" "AA" "AA" "FFF",
-    "zone-sysop":   "AAAAA" "AAAAA" "AAA" "AAAAA" "AAA" "AAAAA" "AA" "AA" "AAA",
-    "arena-mod":    "AAAAA" "FFFFF" "AAA" "FFFFF" "FAF" "AFAAA" "AA" "FF" "FFF",
-    "arena-smod":   "AAAAA" "AAAAA" "AAA" "AAAAA" "AAA" "AAAAA" "AA" "AA" "FFF",
-    "other-smod":   "FFFFF" "FFFFF" "FFF" "FFFFF" "FFF" "FFFFF" "FF" "FF" "FFF",
-    "plain":        "FFFFF" "FFFFF" "FFF" "FFFFF" "FFF" "FFFFF" "FF" "FF" "FFF",
-    "referee":      "FFFFF" "FFFFF" "FFF" "FFFFF" "FFF" "FFFFF" "FF" "FF" "FFF",
-    "arenastaff":   "FFFAA" "AAAAA" "AAA" "AAAAA" "FFA" "AAAAA" "AA" "AA" "AAA",
-    "featurestaff": "AAAFF" "FFFFF" "FFF" "FFFFF" "AAA" "FFFFF" "FF" "FF" "FFF",
+    "owner":        "AAAAA" "AAAAA" "AAA" "AAAAA" "AAAA" "AAAAA" "AA" "AA" "FFF",
+    "comod":        "AAAAA" "FFFFF" "AAA" "FFFFF" "FAAF" "AFAAA" "AA" "FA" "FFF",
+    "zone-mod":     "AAAAA" "FFFFF" "AAA" "FFFFF" "FAAF" "AFAAA" "AA" "FF" "FFF",
+    "zone-smod":    "AAAAA" "AAAAA" "AAA" "AAAAA" "AAAA" "AAAAA" "AA" "AA" "FFF",
+    "zone-sysop":   "AAAAA" "AAAAA" "AAA" "AAAAA" "AAAA" "AAAAA" "AA" "AA" "AAA",
+    "arena-mod":    "AAAAA" "FFFFF" "AAA" "FFFFF" "FAAF" "AFAAA" "AA" "FF" "FFF",
+    "arena-smod":   "AAAAA" "AAAAA" "AAA" "AAAAA" "AAAA" "AAAAA" "AA" "AA" "FFF",
+    "other-smod":   "FFFFF" "FFFFF" "FFF" "FFFFF" "FFFF" "FFFFF" "FF" "FF" "FFF",
+    "plain":        "FFFFF" "FFFFF" "FFF" "FFFFF" "FFFF" "FFFFF" "FF" "FF" "FFF",
+    "referee":      "FFFFF" "FFFFF" "FFF" "FFFFF" "FFFF" "FFFFF" "FF" "FF" "FFF",
+    "arenastaff":   "FFFAA" "AAAAA" "AAA" "AAAAA" "FFFA" "AAAAA" "AA" "AA" "AAA",
+    "featurestaff": "AAAFF" "FFFFF" "FFF" "FFFFF" "AAAA" "FFFFF" "FF" "FF" "FFF",
 }
 
 

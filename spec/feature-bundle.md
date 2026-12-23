@@ -1,7 +1,7 @@
 ---
 id: feature-bundle
 title: Feature bundles
-version: 0.12.0
+version: 0.12.1
 status: draft
 ops: [parse_feature, check_feature, resolve, migrate, verify_signature]
 errors: []
@@ -536,11 +536,11 @@ any kind may have `sheet` slots.
 **A picture fits a slot** when it is exactly its sheet's size, for a `sheet`
 slot, or at most `max_width` by `max_height`, for an `object` slot. A
 slot's `stock` must fit it, and so must any picture picked for it. How an
-arena wears its picks, and how a module drives its objects, are for the
-[zone link](zone-link.md) and the [Lua server module
-API](lua-server-api.md) (subspace-foundation/subspace-extensions#331 and
-#332). Until those pages define them, a zone reads the slots and applies
-nothing.
+arena wears its pictures is for the zone link's [Feature
+graphics](zone-link.md#feature-graphics) (zone link 0.29.0). How a module
+drives its objects is for the [Lua server module API](lua-server-api.md)
+(subspace-foundation/subspace-extensions#332); until that page defines it,
+a module has no call for them.
 
 **Stock pictures.** Each `stock` must be in the bundle
 (`graphics_missing`), and each file in `graphics/` must be some slot's
@@ -1236,6 +1236,11 @@ result that says it is invalid. So this page defines no error codes.
 
 ## Changes
 
+- **0.12.1** — A PNG cut at 23 bytes and a PNG 0 pixels high
+  (`graphics_image`), and the two header cases that are valid
+  (`png-exactly-24`, `bmp-header-huge`) tagged `security` alone, since they
+  are not refusals. [Graphics slots](#graphics-slots) points to the zone
+  link's Feature graphics, which now defines how an arena wears pictures.
 - **0.12.0** — [Graphics slots](#graphics-slots): `[[graphics_slot]]` declares
   the pictures an arena may pick for a mode, each a stock sheet the arena
   wears (`sheet`) or a level-file object the module drives (`object`, with
