@@ -1,7 +1,7 @@
 ---
 id: lua-server-api
 title: Lua server module API
-version: 0.11.1
+version: 0.12.0
 status: draft
 ops: [run, parse_settings]
 errors: [bad_manifest, unbound]
@@ -32,8 +32,10 @@ what a shop needs: [large sends](#large-sends), the catalogue's
 ledger changes all or nothing. Version 0.8.0 lets a module be a
 [matchmaking](#matchmaking) game mode: it plays the matches the zone's
 queues make, and the zone runs the queues, readiness, substitutes, ratings
-and the pack messages. Later versions add events and actions; existing ones
-keep their meaning.
+and the pack messages. Version 0.12.0 lets a module check a player's
+[staff level](#staff-levels) and capabilities, and give one of its commands a
+lowest level. Later versions add events and actions; existing ones keep their
+meaning.
 
 ## Compatibility
 
@@ -49,11 +51,11 @@ see nothing.
 | `on(event, fn)` | Register `fn` as a handler for `event`. |
 | `server` | `send`, `message`, `arena_message`, `players`, and since 0.3.0 `player`, `now`, `arena`, `prize_arena`; 0.7.0: `send_large` ([Large sends](#large-sends)) |
 | `store` | `get`, `set` |
-| `player` | 0.3.0: `set_freq`, `set_ship`, `warp`, `reset`, `prize` ([Teams and prizes](#teams-and-prizes)) |
+| `player` | 0.3.0: `set_freq`, `set_ship`, `warp`, `reset`, `prize` ([Teams and prizes](#teams-and-prizes)); 0.12.0: `level`, `has` ([Staff levels](#staff-levels)) |
 | `score` | 0.3.0: `add`, `get` ([Scores](#scores)) |
 | `flags` | 0.3.0: `take`, `list`, `place`, `give`, `remove` ([Flags](#flags)) |
 | `balls` | 0.3.0: `list`, `place` ([Balls](#balls)) |
-| `command` | 0.3.0: `add` ([Commands](#commands)) |
+| `command` | 0.3.0: `add`; 0.12.0: its `level` ([Commands](#commands)) |
 | `config` | 0.3.0: `get`, `int` ([Settings](#settings)) |
 | `hud` | 0.3.0: `state`, `banner`, `point`; 0.4.0: `marker`, `track` ([HUD](#hud)) |
 | `settings` | 0.4.0: the module's typed settings ([Reading settings](#reading-settings)) |
@@ -253,6 +255,69 @@ a bot, or a minimum number of players, needn't count them. The
 `not_allowed`, so a module can't pay, charge or give items to one, whatever
 its access.
 
+## Staff levels
+
+Since 0.12.0. A zone's staff have the four levels of the classic game
+servers, lowest first: `default` (every player), `mod`, `smod` and `sysop`.
+[Zone link](zone-link.md#staff-levels-and-scopes) defines them, with the
+groups a zone ranks at each level, their scopes and the capabilities. A
+module checks them in its own arena, by the rule zone link uses for a check
+that names an arena:
+
+- **`player.level(pid)`** returns the level of the player's **effective
+  group** in the module's arena: the highest-ranked of their zone-wide
+  group, the staff list's group for the arena, and the group an `active`
+  record of the arena gives them (`arenaowner` to its owner, ranked `smod`;
+  `arenacomod` to each co-mod, ranked `mod`). It is one of `"default"`,
+  `"mod"`, `"smod"` and `"sysop"`.
+- **`player.has(pid, cap)`** returns whether the capability `cap` holds for
+  the player in the module's arena: `true` when any of those groups has it,
+  or when the `active` record's [grant](zone-link.md#record-grants) gives it
+  (its owner the eight arena capabilities, a co-mod the three `mod` ones).
+  No group takes away what another gives. The zone-wide-only capabilities
+  (`zonelink_zone`, `zonelink_link`, `zonelink_features` and
+  `zonelink_arenas`) count only from the zone-wide group. A capability that
+  none of the player's groups has, one the zone has never heard of
+  included, is `false`.
+
+Both return `nil` for a pid not in the module's arena. A pid that is not an
+integer, or a `cap` that is not a string of 1–64 bytes of lower-case
+letters, digits and `_`, is a `runtime` error. They are reads: they are not
+actions and cost nothing against the [action quota](#action-quota).
+
+In a numbered copy of an arena (`duel2` of `duel`, as servers that group
+arenas by base name make them), the staff list's group is its entry for the
+base name, the name without its trailing digits, which covers every copy;
+a record counts only in the exact arena it names.
+
+They answer from the player's groups at the time of the call, so a
+`?setgroup`, or a change to the arena's record, shows in the next call. A
+module that needs a player's level later asks again rather than keeping it.
+
+`player.level` is the staff level, not the RPG level `rpg.level` returns. A
+bot has the groups the zone gives it, usually none, so `default`.
+
+A level only orders the groups; it is no power of its own. A module that
+guards something a zone's groups decide, such as a ban or a setting, checks
+`player.has` with the zone's capability. The level suits the module's own
+staff commands, which no group definition names
+([Commands](#commands)).
+
+**Owner scripts.** What an arena owner's script
+([zone link](zone-link.md#what-a-script-may-call)) prints reaches its author
+in the script log, and which players are a zone's staff is the zone's to
+show, not an arena owner's to read. So an owner script has neither
+`player.level` nor `player.has` (zone link's list of an owner script's
+`player` members names neither), and its `command.add` checks `level`
+against the arena's own record only: while the record is `active`, its
+owner is at `smod` and each co-mod at `mod`, and every other player is at
+`default`, whatever their zone-wide or staff list group. A zone's sysop
+who is not in the record is refused an owner script's `mod` command like
+any other player. A command with a level thus runs only for people the
+owner named themselves, and its function, which sees the player, can't be
+used to find out who the zone's staff are. Zone link's owner scripts have
+`command.add` as this page defines it, so this is their rule.
+
 ## Map regions
 
 Since 0.4.0. A map's named regions are its eLVL `REGN` chunks: each is a set
@@ -366,8 +431,8 @@ and the carrier's pid or `nil` for a free ball.
 
 ### Commands
 
-`command.add(name, help, fn)` adds the command `?name` for players in the
-module's arena. `fn(player, args)` runs when one uses it, `args` being the
+`command.add(name, help, fn[, level])` adds the command `?name` for players
+in the module's arena. `fn(player, args)` runs when one uses it, `args` being the
 text after the name and one space (an empty string if none). Its return
 value is ignored; it answers with `server.message`.
 
@@ -376,11 +441,21 @@ value is ignored; it answers with `server.message`.
 - A name the server already has, or that another module in the arena
   added, is a `runtime` error. Adding a name this module already added
   replaces its function and help.
+- Since 0.12.0, `level` is the lowest [staff level](#staff-levels) that may
+  use the command: `"default"`, `"mod"`, `"smod"` or `"sysop"`. Left out or
+  `nil`, it is `"default"`: every player. Any other value is a `runtime`
+  error. When a player whose [`player.level`](#staff-levels) in the arena is
+  below it uses the command, `fn` is not called, and the server answers them
+  as it answers a player who uses one of its own commands they may not run.
+  The level is checked each time the command is used, against the player's
+  level then. Adding the name again replaces its level with the new one.
 - A module adds at most 16 commands; a 17th is a `limit` error.
 - The commands go when the module stops; a reload's new version adds its
   own.
 - A server that implements [command discovery](commands.md) lists them,
-  with `help` as the summary, for players in the arena.
+  with `help` as the summary, for players in the arena; a command with a
+  `level` only to players at that level or above, since discovery lists
+  only what a player may run.
 
 It is not an action and does not count against the quota.
 
@@ -1651,6 +1726,38 @@ They record effects, with `item` in full and `reason` `null` when left out:
 
 A call that answers `false` or is refused records nothing.
 
+### Operations since 0.12.0
+
+`host` may also have **`groups`**, the zone's group definitions: group →
+`{ "level", "caps" }`, the group's level and its capabilities. Default `{}`.
+`mod`, `smod` and `sysop` rank as named, `arenaowner` as `smod` and
+`arenacomod` as `mod`: their entries give `caps` only, and a vector that
+gives one of them a `level` is invalid. Any other group ranks at its
+`level`, `"default"` when it has none or is not in `groups`; a group not in
+`groups` has no capabilities.
+
+`host.players[]` may also have:
+
+| Member | Meaning | Default |
+|---|---|---|
+| `group` | The zone-wide group. | `"default"` |
+| `arena_group` | The staff list's group for the module's arena. | none |
+| `record` | `"owner"` or `"comod"`: the player's place in the arena's `active` record. | none |
+
+`host` may also have **`owner_script`**, default `false`. When `true`,
+the module runs as an owner script would for staff levels: `player.level`
+and `player.has` are `nil`, and a command's `level` counts only each
+player's `record`, as [Owner scripts](#staff-levels) says. It changes
+nothing else in the test host.
+
+`player.level` and `player.has` answer from these, by the rules of
+[Staff levels](#staff-levels); nothing in a vector changes them. A
+`command` game step for a command added with a `level` that `from` is below
+runs nothing and records
+`{ "command_denied": { "to", "name" } }`, `to` being `from`'s pid; a
+`from` that `host.players` does not list is at `default`. The outcome is
+that of a notice.
+
 ### parse_settings
 
 **`parse_settings`** reads a module's settings by its manifest, as
@@ -1696,6 +1803,18 @@ implement, by the rule in [Module manifest](#module-manifest), is
   flooding players with warps, prizes or HUD messages.
 - Commands a module adds cannot replace the server's own, so a module
   cannot intercept staff commands.
+- `player.level` and `player.has` read a player's groups in the module's
+  arena only, and change nothing. A module can't raise anyone's level: a
+  command's `level` only narrows who may use it, and the server, not the
+  module, checks it before `fn` runs. A player below it is answered as for a
+  server command they may not run, and command discovery leaves the command
+  out of their list, so neither tells them the command exists.
+- An owner script has neither `player.level` nor `player.has`, and the
+  `level` of a command it adds counts only the arena's record, so an arena
+  owner can't learn through the script log which players are the zone's
+  staff: neither by asking, nor by a command whose function runs only for
+  staff. Its levelled commands run only for the record's owner and co-mods,
+  whom the owner already knows.
 - A manifest is data: the server parses it without running anything, and
   every length, count and range in it is bounded, so a wizard can show a
   form for a module it has not run.
@@ -1747,6 +1866,17 @@ implement, by the rule in [Module manifest](#module-manifest), is
   author chooses, and a zone owner installs modules knowingly.
 
 ## Changes
+
+- **0.12.0**: [Staff levels](#staff-levels): `player.level(pid)`, the
+  level of the player's effective group in the module's arena, and
+  `player.has(pid, cap)`, whether a capability holds for them there, both
+  by [zone link](zone-link.md#staff-levels-and-scopes)'s rule (0.28.0);
+  `command.add`'s optional `level`, the lowest level that may use the
+  command. An owner script has neither call, and its commands' levels
+  count only the arena's record. The staff list's entry for an arena's base
+  name covers its numbered copies; a record only its exact arena. The test
+  host's `groups` and `owner_script` members, `group`, `arena_group` and
+  `record` on `host.players[]`, and the `command_denied` effect.
 
 - **0.11.1**: [Grants](#grants) says that a grant is kept in the grant
   store under the player's name, and that a call refused as `unknown` or
