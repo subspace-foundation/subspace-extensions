@@ -68,6 +68,8 @@ class World:
         # ("gone") is forgotten at the end of a tick in which its attempt is not running
         self.npcs = []
         self.balls = []  # {ref, inst, carrier}
+        # since 0.19.0: the arena's own balls a script entry named by arena_ball: {id: {carrier}}
+        self.arena_balls = {}
         # since 0.12.0: NPCs the host reports by id (not quest spawns), kept for the pack's NPC ids, the only
         # plain ids a trigger may name: {id: {"hp": millionths, "pos": (x, y) once an npc_move reported one}}
         self.known_ids = set(pack.npcs)
@@ -333,6 +335,12 @@ class World:
             if r["dead"]:
                 return []
             r["dead"] = True
+        # since 0.19.0: a death, a ship or team change and leaving end the player's carry of a ball (spawned
+        # or the arena's own) or a flag, with no ball_drop or flag_drop
+        if do in ("death", "ship_change", "freq_change", "leave_arena") and p:
+            for _, b in self.every_ball():
+                if b["carrier"] == p.pid:
+                    b["carrier"] = None
         if do == "death" and p:
             p.alive = False
         elif do == "respawn" and p:
@@ -378,6 +386,11 @@ class World:
                 r = self.reported.setdefault(i, {"hp": PPM, "pos": None, "dead": False})
                 r["pos"], r["dead"] = (s["x"], s["y"]), False  # since 0.13.0: a move brings a dead id back
             return []
+        elif do in ("ball_carry", "ball_drop", "ball_goal") and s.get("arena_ball") is not None:
+            # since 0.19.0: one of the arena's own balls, by its id; no ball ref names it
+            n = s["arena_ball"]
+            self.arena_balls.setdefault(n, {})["carrier"] = s["pid"] if do == "ball_carry" else None
+            return [dict(s, on=do, ball=("arena", n))]
         elif do in ("ball_carry", "flag_pickup"):
             b = s.get("ball", s.get("flag"))
             if isinstance(b, int) and 0 <= b < len(self.balls):
@@ -396,6 +409,12 @@ class World:
                 self.clear_world(f)
             return []
         return [dict(s, on=do)]
+
+    def every_ball(self):
+        """The spawned balls by index, then (since 0.19.0) the arena's own by ("arena", id), in id order."""
+        yield from enumerate(self.balls)
+        for n in sorted(self.arena_balls):
+            yield ("arena", n), self.arena_balls[n]
 
     def set_world(self, f, until):
         was = f in self.world
@@ -575,7 +594,7 @@ class World:
                     x.quests[q["id"]] = "active"
                     self.emit("join", inst=inst.i, pid=x.pid)
         # carrying time, deaths and hits for this attempt
-        for b in self.balls:
+        for _, b in self.every_ball():
             if b["carrier"] in inst.members:
                 inst.carried[b["carrier"]] = inst.carried.get(b["carrier"], 0) + 1
         for e in evs:
@@ -831,8 +850,9 @@ class World:
             want = inst.balls.get(trig["ball"]) if trig.get("ball") else None
             area = self.area_name(inst, trig.get("to"))
             out = []
-            for bi, b in enumerate(self.balls):
-                if want is not None and bi != want:
+            for bi, b in self.every_ball():
+                # since 0.19.0: a ref not yet bound names no ball, not any
+                if trig.get("ball") and bi != want:
                     continue
                 c = b["carrier"]
                 now = c in inst.members and self.inside(area, self.players[c])
