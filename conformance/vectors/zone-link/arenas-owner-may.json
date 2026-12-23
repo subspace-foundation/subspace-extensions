@@ -1,6 +1,6 @@
 {
   "spec": "zone-link",
-  "spec_version": "0.27.0",
+  "spec_version": "0.28.0",
   "description": "Arena ownership, continued from arenas.json: owners' feature rights under OwnerMay listed.",
   "cases": [
     {
@@ -46347,6 +46347,7 @@
               "get_settings",
               "get_map",
               "list_files",
+              "my_rights",
               "list_features",
               "check_feature",
               "install_feature",
@@ -46746,6 +46747,7 @@
               "get_settings",
               "get_map",
               "list_files",
+              "my_rights",
               "list_features",
               "check_feature",
               "install_feature",

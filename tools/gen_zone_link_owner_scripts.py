@@ -1050,7 +1050,7 @@ def main():
     doc = {
         "$schema": "../../schema/vectors.schema.json",
         "spec": "zone-link",
-        "spec_version": "0.27.0",
+        "spec_version": "0.28.0",
         "description": "Owner scripts (the seven script ops, OwnerScripts and ScriptStoreMaxBytes) and "
                        "OwnerSettings = all, in the answer harness.",
         "cases": CASES,
