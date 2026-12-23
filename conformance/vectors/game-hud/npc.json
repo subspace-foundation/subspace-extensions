@@ -4200,12 +4200,12 @@
       }
     },
     {
-      "id": "decode-unknown-type-0e",
-      "description": "Type 0x0E is not on this page.",
+      "id": "decode-unknown-type-0f",
+      "description": "Type 0x0F is not on this page.",
       "section": "payload",
       "op": "decode",
       "input": {
-        "payload_hex": "0e"
+        "payload_hex": "0f"
       },
       "expect": {
         "error": "unknown_msg"
