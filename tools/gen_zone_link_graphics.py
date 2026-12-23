@@ -28,24 +28,38 @@ SPEC_VERSION = "0.29.0"
 TEST_KEY = ROOT / "conformance" / "test-keys" / "test-fixtures-look.key"
 TEST_PUB = "b35975e6bf4132db218df12e1f400b0fc4a522f281876a26b0ace680051da6be"
 SIGS = {
+    "765ac06e78a86eb22dd46b48ecee4a30225b67b33d7dfb838842e92d8ccc2241":
+        "4d2a89c8338211c8a556e4d573d763da70457816f59560f16b2ba0ba295f47981ac46f945cb891727579a8f445e1065997865b354e09a3a696994c98ce40ee0d",
     "b5ac22e83f5334d1e89e2246af2ec1b989418ca35c9e67d25813e202e3956175":
         "64256ff58b2e93320d4cae3a522f695023e79c8f011aec466172644099389a48fd1afaadaaf56200682f8eec67c3cbb194d08a41330085bfb3a2c81b9f693400",
+    "de39555937779993423ca2ae40710c7fadee6a7be52d6c1af0cfcaa054f99eb6":
+        "bf0c8097f152acad4ffd58e9a4bf51527b1eae3e902366bc25149427abd138c338dc911607f79466daf47fb0359719490928c0cce64183dedeb9b0b95ef9dc07",
 }
 
-HUNT, RELAY = "example.beacon-hunt", "example.relay-race"
+HUNT, RELAY, SIGNAL = "example.beacon-hunt", "example.relay-race", "example.signal-fire"
 SITE = "https://subspacefoundation.com"
 
 
-def hunt_zip():
-    toml = ('id = "example.beacon-hunt"\nversion = "1.0.0"\nname = "Beacon hunt"\n'
+def hunt_zip(version="1.0.0", most=96):
+    """Version 1.1.0 narrows the beacon slot to 64x64, so a bigger pick does not survive the update."""
+    toml = (f'id = "example.beacon-hunt"\nversion = "{version}"\nname = "Beacon hunt"\n'
             'summary = "Find the beacon and carry it home."\nlicense = "MIT"\nmodule = "server/"\n\n'
             '[requires]\nserver_api = ">=0.4"\n\n[uses]\nscope = ["arena"]\n\n[owner]\nsettings = {}\n'
             '\n[[graphics_slot]]\nid = "flag"\nlabel = "Flag"\nsheet = "flag"\nstock = "graphics/flag.png"\n'
-            '\n[[graphics_slot]]\nid = "beacon"\nlabel = "Beacon"\nobject = 7000\nmax_width = 96\nmax_height = 96\n'
-            'stock = "graphics/beacon.bmp"\n')
-    module = 'id = "beacon_hunt"\nname = "Beacon hunt"\nversion = "1.0.0"\napi = "0.4.0"\n'
+            f'\n[[graphics_slot]]\nid = "beacon"\nlabel = "Beacon"\nobject = 7000\nmax_width = {most}\n'
+            f'max_height = {most}\nstock = "graphics/beacon.bmp"\n')
+    module = f'id = "beacon_hunt"\nname = "Beacon hunt"\nversion = "{version}"\napi = "0.4.0"\n'
     return fb.build_zip({"feature.toml": toml, "server/module.toml": module, "server/main.lua": "-- hunt\n",
-                         "graphics/flag.png": fb.png(160, 32), "graphics/beacon.bmp": fb.bmp(96, 96)})
+                         "graphics/flag.png": fb.png(160, 32), "graphics/beacon.bmp": fb.bmp(most, most)})
+
+
+def signal_zip():
+    toml = ('id = "example.signal-fire"\nversion = "1.0.0"\nname = "Signal fire"\n'
+            'summary = "Light the fires along the ridge."\nlicense = "MIT"\nmodule = "server/"\n\n'
+            '[requires]\nserver_api = ">=0.4"\n\n[uses]\nscope = ["arena"]\n\n[owner]\nsettings = {}\n'
+            '\n[[graphics_slot]]\nid = "banner"\nlabel = "Banner"\nsheet = "flag"\n')
+    module = 'id = "signal_fire"\nname = "Signal fire"\nversion = "1.0.0"\napi = "0.4.0"\n'
+    return fb.build_zip({"feature.toml": toml, "server/module.toml": module, "server/main.lua": "-- signal\n"})
 
 
 def relay_zip():
@@ -57,9 +71,11 @@ def relay_zip():
     return fb.build_zip({"feature.toml": toml, "server/module.toml": module, "server/main.lua": "-- relay\n"})
 
 
-ZIPS = {"gfx-hunt-1.0.0.feature.zip": hunt_zip(), "gfx-relay-1.0.0.feature.zip": relay_zip()}
+ZIPS = {"gfx-hunt-1.0.0.feature.zip": hunt_zip(), "gfx-relay-1.0.0.feature.zip": relay_zip(),
+        "gfx-signal-1.0.0.feature.zip": signal_zip(), "gfx-hunt-1.1.0.feature.zip": hunt_zip("1.1.0", 64)}
 SHA = {n: hashlib.sha256(d).hexdigest() for n, d in ZIPS.items()}
 HUNT_SHA, RELAY_SHA = SHA["gfx-hunt-1.0.0.feature.zip"], SHA["gfx-relay-1.0.0.feature.zip"]
+SIGNAL_SHA, HUNT11_SHA = SHA["gfx-signal-1.0.0.feature.zip"], SHA["gfx-hunt-1.1.0.feature.zip"]
 
 
 def gfx_name(fid):
@@ -87,33 +103,50 @@ def base():
     inp["fetch"] = {}
     inp["installed"] = [{"bundle_file": "zone-link/gfx-hunt-1.0.0.feature.zip", "scope": "arena", "arenas": ["duel"],
                          "settings": {"duel": {}}, "pack_required": False, "owner_arenas": ["duel"]}]
+    duel(inp)["level_files"] = [{"name": "duel.lvz", "data_hex": ZONE_LVZ}]
     return inp
+
+
+def duel(inp):
+    return next(a for a in inp["zone"]["arenas"] if a["name"] == "duel")
+
+
+def _lvz(name):
+    cases = json.loads((VEC / "zone-link" / "arenas-owner-may.json").read_text())["cases"]
+    c = next(c for c in cases if c["id"] == "ow-file-remove-zone")
+    a = next(a for a in c["input"]["zone"]["arenas"] if a["name"] == "skyhall")
+    return next(f for f in a["level_files"] + a["owner_files"] if f["name"] == name)["data_hex"]
+
+
+ZONE_LVZ, OWNER_LVZ = _lvz("zone.lvz"), _lvz("owner.lvz")
 
 
 RELAY_STAFF = {"bundle_file": "zone-link/gfx-relay-1.0.0.feature.zip", "scope": "arena", "arenas": ["duel"],
                "settings": {"duel": {}}, "pack_required": False}
+SIGNAL_STAFF = dict(RELAY_STAFF, bundle_file="zone-link/gfx-signal-1.0.0.feature.zip")
 
 
 def pick_of(data, kind):
     return {"sha256": hashlib.sha256(data).hexdigest(), "size": len(data), "type": kind}
 
 
-def hunt_entry(picks=None, owner=True):
+def hunt_entry(picks=None, version="1.0.0", sha=HUNT_SHA, built=True):
     picks = picks or {}
-    return {"id": HUNT, "version": "1.0.0", "sha256": HUNT_SHA, "name": "Beacon hunt", "module": "beacon_hunt",
+    return {"id": HUNT, "version": version, "sha256": sha, "name": "Beacon hunt", "module": "beacon_hunt",
             "pack": None, "settings": {}, "state": "running", "error": None,
             "graphics": {"flag": picks.get("flag"), "beacon": picks.get("beacon")},
-            "graphics_name": gfx_name(HUNT)}
+            "graphics_name": gfx_name(HUNT) if built else None}
 
 
-def listed(fid, sha, name, module):
-    return {"id": fid, "version": "1.0.0", "sha256": sha, "name": name, "module": module, "pack": None,
+def listed(fid, sha, name, module, version="1.0.0"):
+    return {"id": fid, "version": version, "sha256": sha, "name": name, "module": module, "pack": None,
             "scope": "arena", "arenas": ["duel"], "uses": {"ledger": None, "store": "none", "scope": ["arena"]},
             "settings": {"duel": {}}, "status": [{"arena": "duel", "state": "running", "error": None}]}
 
 
 HUNT_LISTED = listed(HUNT, HUNT_SHA, "Beacon hunt", "beacon_hunt")
 RELAY_LISTED = listed(RELAY, RELAY_SHA, "Relay race", "relay_race")
+SIGNAL_LISTED = listed(SIGNAL, SIGNAL_SHA, "Signal fire", "signal_fire")
 
 
 def content(features):
@@ -156,9 +189,10 @@ def unchanged(inp, features, entries, audit=None, content_null=False):
             "audit": audit or [], "content": None if content_null else content(entries)}
 
 
-def audit(binding, name, result, op="set_arena_feature_graphics", frm="1.0.0", sha=None):
-    return [{"binding": binding, "name": name, "op": op, "id": HUNT if op != "install_arena_feature" else RELAY,
-             "from": frm, "to": "1.0.0", "sha256": sha or HUNT_SHA, "result": result}]
+def audit(binding, name, result, op="set_arena_feature_graphics", frm="1.0.0", sha=None, fid=None, to="1.0.0"):
+    fid = fid or (HUNT if op != "install_arena_feature" else RELAY)
+    return [{"binding": binding, "name": name, "op": op, "id": fid, "from": frm, "to": to,
+             "sha256": sha or HUNT_SHA, "result": result}]
 
 
 def ok_case(cid, description, inp, binding, player, picks_arg, entry_picks, tags=None):
@@ -170,7 +204,8 @@ def ok_case(cid, description, inp, binding, player, picks_arg, entry_picks, tags
     frames = [{"type": "res", "id": "r1", "ok": {"arena": "duel", "feature": entry}},
               {"type": "arena_event", "event": event, "record": duel_record(inp)}]
     after = {"records": sorted_records(inp), "events": [event], "features": [HUNT_LISTED], "blocked": False,
-             "audit": audit(binding, player, "done"), "content": content([entry])}
+             "audit": audit(binding, player, "done"), "content": content([entry]),
+             "level_files": {"duel": ["duel.lvz", gfx_name(HUNT)]}}
     case(cid, description, inp, frames, after, tags)
 
 
@@ -273,7 +308,8 @@ def build():
          [{"type": "res", "id": "r1", "ok": {"arena": "duel", "feature": entry}},
           {"type": "arena_event", "event": event, "record": duel_record(ok_inp)}],
          {"records": sorted_records(ok_inp), "events": [event], "features": [HUNT_LISTED, RELAY_LISTED],
-          "blocked": False, "audit": audit("b_owner", "duel owner", "done"), "content": content([entry])})
+          "blocked": False, "audit": audit("b_owner", "duel owner", "done"), "content": content([entry]),
+          "level_files": {"duel": ["duel.lvz", gfx_name(HUNT)]}})
 
     inp = base()
     url = f"{SITE}/features/relay-race-1.0.0.feature.zip"
@@ -330,6 +366,97 @@ def build():
                  check={"code": code, "where": f"graphics/{path}", "message": message}),
              unchanged(inp, [HUNT_LISTED], [hunt_entry()], audit("b_owner", "duel owner", "invalid_file")),
              ["negative", "security"])
+
+    # --- clashes by sheet ---
+    inp = base()
+    inp["installed"].append(SIGNAL_STAFF)
+    req(inp, "b_owner", {"name": "duel", "id": HUNT, "picks": {"flag": picture(inp, "f.png", fb.png(160, 32))}})
+    case("gfx-clash-sheet", "A sysop installed a second feature whose banner slot is for the flag sheet too: a "
+         "picture for the flag slot is refused, so the sheet's picture is never left to chance.", inp,
+         err("slot_clash", slot="flag", sheet="flag", **{"with": SIGNAL}),
+         unchanged(inp, [HUNT_LISTED, SIGNAL_LISTED], [hunt_entry()]), ["negative"])
+    inp = base()
+    url = f"{SITE}/features/signal-fire-1.0.0.feature.zip"
+    inp["fetch"][url] = {"archive_file": "zone-link/gfx-signal-1.0.0.feature.zip"}
+    inp["owner_list"].append(SIGNAL)
+    req(inp, "b_owner", {"name": "duel", "id": SIGNAL, "version": "1.0.0", "url": url, "sha256": SIGNAL_SHA,
+                         "signature": signature(SIGNAL_SHA)}, op="install_arena_feature")
+    case("gfx-clash-install-sheet", "Installing a feature with a slot for a sheet that an owner feature already "
+         "in the arena declares is refused at checking.", inp,
+         [{"type": "progress", "id": "r1", "stage": "fetching"}, {"type": "progress", "id": "r1", "stage": "checking"},
+          err("slot_clash", "checking", slot="banner", sheet="flag", **{"with": HUNT})[0]],
+         unchanged(inp, [HUNT_LISTED], [hunt_entry()],
+                   audit("b_owner", "duel owner", "slot_clash", op="install_arena_feature", frm=None, sha=SIGNAL_SHA,
+                         fid=SIGNAL)),
+         ["negative"], section="install_arena_feature")
+
+    # --- an older owner file with the graphics file's name ---
+    inp = base()
+    duel(inp)["owner_files"] = [{"name": gfx_name(HUNT), "data_hex": OWNER_LVZ}]
+    old = bytes.fromhex(OWNER_LVZ)
+    req(inp, "b_owner", {"name": "duel", "id": HUNT, "picks": {"beacon": picture(inp, "b.png", fb.png(8, 8))}})
+    after = unchanged(inp, [HUNT_LISTED], [hunt_entry(built=False)])
+    after["content"]["files"] = [{"name": gfx_name(HUNT), "size": len(old), "sha256": hashlib.sha256(old).hexdigest()}]
+    after["level_files"] = {"duel": ["duel.lvz", gfx_name(HUNT)]}
+    case("gfx-old-owner-file", "An owner file given the graphics file's name before 0.29.0 stays an owner file: the "
+         "zone builds no graphics file over it (graphics_name is null) and refuses picks, before any fetch.", inp,
+         err("name_taken"), after, ["negative"])
+
+    # --- the last picture goes: no file ---
+    inp = base()
+    relay = dict(RELAY_STAFF, owner_arenas=["duel"], graphics={"duel": {"baton": {"data_hex": fb.png(32, 32).hex(),
+                                                                                   "type": "png"}}})
+    inp["installed"] = [relay]
+    req(inp, "b_owner", {"name": "duel", "id": RELAY, "picks": {"baton": None}})
+    entry = {"id": RELAY, "version": "1.0.0", "sha256": RELAY_SHA, "name": "Relay race", "module": "relay_race",
+             "pack": None, "settings": {}, "state": "running", "error": None, "graphics": {"baton": None},
+             "graphics_name": None}
+    event = {"seq": 12, "at": inp["now"], "arena": "duel", "kind": "changed", "owner": "duel owner",
+             "by": "duel owner", "reason": None,
+             "change": {"what": "feature_graphics", "id": RELAY, "picks": {"baton": None}}}
+    case("gfx-null-name", "The baton slot has no stock picture: taking its pick back leaves the feature no "
+         "pictures, so the zone removes its graphics file and graphics_name is null.", inp,
+         [{"type": "res", "id": "r1", "ok": {"arena": "duel", "feature": entry}},
+          {"type": "arena_event", "event": event, "record": duel_record(inp)}],
+         {"records": sorted_records(inp), "events": [event], "features": [RELAY_LISTED], "blocked": False,
+          "audit": audit("b_owner", "duel owner", "done", fid=RELAY, sha=RELAY_SHA), "content": content([entry]),
+          "level_files": {"duel": ["duel.lvz"]}})
+
+    # --- removal takes the picks and the file ---
+    inp = base()
+    inp["installed"][0]["graphics"] = {"duel": {"beacon": {"data_hex": fb.bmp(80, 80).hex(), "type": "bmp"}}}
+    req(inp, "b_owner", {"name": "duel", "id": HUNT}, op="remove_arena_feature")
+    event = {"seq": 12, "at": inp["now"], "arena": "duel", "kind": "changed", "owner": "duel owner",
+             "by": "duel owner", "reason": None, "change": {"what": "feature_removed", "id": HUNT}}
+    case("gfx-remove", "Removing the feature takes its picks and its graphics file out of the arena in the same "
+         "transaction.", inp,
+         [{"type": "res", "id": "r1", "ok": {"arena": "duel", "removed": HUNT}},
+          {"type": "arena_event", "event": event, "record": duel_record(inp)}],
+         {"records": sorted_records(inp), "events": [event], "features": [], "blocked": False,
+          "audit": audit("b_owner", "duel owner", "done", op="remove_arena_feature", to=None),
+          "content": content([]), "level_files": {"duel": ["duel.lvz"]}},
+         section="feature-graphics")
+
+    # --- an update keeps the picks that still fit ---
+    inp = base()
+    flag = fb.png(160, 32)
+    inp["installed"][0]["graphics"] = {"duel": {"flag": {"data_hex": flag.hex(), "type": "png"},
+                                                "beacon": {"data_hex": fb.bmp(80, 80).hex(), "type": "bmp"}}}
+    url = f"{SITE}/features/beacon-hunt-1.1.0.feature.zip"
+    inp["fetch"][url] = {"archive_file": "zone-link/gfx-hunt-1.1.0.feature.zip"}
+    inp["content_arena"] = "duel"
+    req(inp, "b_sys", {"id": HUNT, "version": "1.1.0", "url": url, "sha256": HUNT11_SHA,
+                       "signature": signature(HUNT11_SHA)}, op="update_feature")
+    new = listed(HUNT, HUNT11_SHA, "Beacon hunt", "beacon_hunt", "1.1.0")
+    case("gfx-update", "An update keeps a pick for a slot of the same id and kind that it still fits (the flag) and "
+         "drops one it no longer fits (an 80x80 beacon, now at most 64x64), and rebuilds the file.", inp,
+         [{"type": "progress", "id": "r1", "stage": s} for s in ("fetching", "checking", "installing", "starting")]
+         + [{"type": "res", "id": "r1", "ok": {"feature": new}}],
+         {"features": [new], "blocked": False,
+          "audit": audit("b_sys", "zone sysop", "done", op="update_feature", sha=HUNT11_SHA, to="1.1.0"),
+          "content": content([hunt_entry({"flag": pick_of(flag, "png")}, "1.1.0", HUNT11_SHA)]),
+          "level_files": {"duel": ["duel.lvz", gfx_name(HUNT)]}},
+         section="feature-graphics")
 
     # --- the reserved name ---
     cases = json.loads((VEC / "zone-link" / "arenas-owner-may.json").read_text())["cases"]

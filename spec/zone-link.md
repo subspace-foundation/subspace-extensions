@@ -607,7 +607,7 @@ the arena the op names:
 
 | Capability | Level | What it allows over the link |
 |---|---|---|
-| `arena_settings` | `mod` | [`set_arena_settings`](#set_arena_settings), [`set_arena_feature_settings`](#set_arena_feature_settings), [`arena_content`](#arena_content), reading the arena's scripts ([`list_arena_scripts`](#list_arena_scripts), [`get_arena_script`](#get_arena_script), [`arena_script_log`](#arena_script_log)), and the read ops for the arena. |
+| `arena_settings` | `mod` | [`set_arena_settings`](#set_arena_settings), [`set_arena_feature_settings`](#set_arena_feature_settings), since 0.29.0 [`set_arena_feature_graphics`](#set_arena_feature_graphics), [`arena_content`](#arena_content), reading the arena's scripts ([`list_arena_scripts`](#list_arena_scripts), [`get_arena_script`](#get_arena_script), [`arena_script_log`](#arena_script_log)), and the read ops for the arena. |
 | `arena_bots` | `mod` | [`list_bots`](#list_bots), [`set_bots`](#set_bots). |
 | `arena_controls` | `mod` | [`arena_controls`](#arena_controls), [`restart_arena`](#restart_arena), [`cancel_restart`](#cancel_restart), [`set_arena_messages`](#set_arena_messages). |
 | `arena_upload` | `smod` | [`set_arena_map`](#set_arena_map), [`add_arena_file`](#add_arena_file), [`remove_arena_file`](#remove_arena_file), [`set_arena_pack`](#set_arena_pack), [`set_arena_npc_pack`](#set_arena_npc_pack). |
@@ -1383,7 +1383,7 @@ these members besides `code` and `message`:
 | `settings` | `bad_settings` | The [setting problems](#settings). |
 | `by` | `in_use` | The ids of installed features that require this one, in byte order. |
 | `slot` | since 0.29.0, `set_arena_feature_graphics`'s errors from its step 2 on, and every `slot_clash` | The slot id the error is about, as the request spelled it, or for `install_arena_feature` as the bundle does. |
-| `object`, `with` | since 0.29.0, `slot_clash` | The object number, and the id of the other feature that declares it. |
+| `object`, `sheet`, `with` | since 0.29.0, `slot_clash` | The object number, or the sheet's name, whichever clashes (the other is absent), and the id of the other feature that declares it. |
 | `check` | since 0.29.0 also `invalid_file` from `set_arena_feature_graphics` | The feature-bundle problem, `{"code", "where", "message"}`, as [Feature graphics](#feature-graphics) says. |
 
 `configure_feature` reports a settings problem at stage `checking` and a
@@ -2077,7 +2077,7 @@ too, though it does not apply while they are staff.
 Since 0.10.0. An arena's owner may name up to `CoModsMax` other players as
 its **co-moderators** (co-mods), who look after the arena with them. A
 co-mod may change what an owner may change in the arena's settings, its
-owner features' settings and its bots, but uploads nothing and decides
+owner features' settings and, since 0.29.0, pictures, and its bots, but uploads nothing and decides
 nothing about the arena itself:
 
 Since 0.28.0 the table is the [record grants](#record-grants): a co-mod
@@ -2087,7 +2087,7 @@ each row names its [capability](#capabilities).
 | A co-mod of an `active` record may | A co-mod may not |
 |---|---|
 | `arena_settings`: [`set_arena_settings`](#set_arena_settings) | `arena_upload`: [`set_arena_map`](#set_arena_map), [`add_arena_file`](#add_arena_file), [`remove_arena_file`](#remove_arena_file), [`set_arena_pack`](#set_arena_pack), [`set_arena_npc_pack`](#set_arena_npc_pack) |
-| `arena_settings`: [`set_arena_feature_settings`](#set_arena_feature_settings) | `arena_features`: [`install_arena_feature`](#install_arena_feature), [`remove_arena_feature`](#remove_arena_feature) |
+| `arena_settings`: [`set_arena_feature_settings`](#set_arena_feature_settings), and since 0.29.0 [`set_arena_feature_graphics`](#set_arena_feature_graphics) | `arena_features`: [`install_arena_feature`](#install_arena_feature), [`remove_arena_feature`](#remove_arena_feature) |
 | `arena_bots`: [`list_bots`](#list_bots), [`set_bots`](#set_bots) | `zonelink_arenas`: [`revive_arena`](#revive_arena), or any other arena op on the record |
 | `arena_controls`: since 0.16.0, [`arena_controls`](#arena_controls), [`restart_arena`](#restart_arena), [`cancel_restart`](#cancel_restart) and [`set_arena_messages`](#set_arena_messages) | `arena_privacy`: [`set_arena_privacy`](#set_arena_privacy) |
 | `arena_settings`: [`arena_content`](#arena_content), and the read ops [`get_settings`](#get_settings), [`get_map`](#get_map) and [`list_files`](#list_files) for the arena | `arena_comods`: [`add_arena_comod`](#add_arena_comod), or [`remove_arena_comod`](#remove_arena_comod) for anyone but themselves |
@@ -2169,8 +2169,9 @@ group has:
   (`arena_controls`, `set_arena_privacy`, `restart_arena`, `cancel_restart`
   and `set_arena_messages`) and, since 0.27.0, the [script
   ops](#owner-scripts);
-- `zonelink_features` may use `install_arena_feature` and
-  `set_arena_feature_settings`;
+- `zonelink_features` may use `install_arena_feature`,
+  `set_arena_feature_settings` and, since 0.29.0,
+  `set_arena_feature_graphics`;
 - `zonelink_arenas` or `zonelink_features` may use `remove_arena_feature`.
 
 Since 0.28.0 a player with the op's [capability](#capabilities) in the
@@ -3320,10 +3321,16 @@ arena, the arena's **graphics file**, and owns it:
 - **Its name** is `zlgfx-`, the first 16 hex digits of the SHA-256 of the
   feature's id (its UTF-8 bytes, in lower case), and `.lvz`, in that
   arena's own folder. Names beginning `zlgfx-` are the zone's: in
-  `add_arena_file` one is `name_taken`, and in `remove_arena_file`
-  `no_such_file`. No owner, site or request names the file, and no op
-  writes it into another arena or replaces a level file the zone did not
-  build for this purpose.
+  `add_arena_file` one is `name_taken`. A graphics file is not an owner
+  file, so `remove_arena_file` does not find it (`no_such_file`). No owner,
+  site or request names the file, and no op writes it into another arena or
+  replaces a level file the zone did not build for this purpose.
+- **An older owner file** that was given such a name before 0.29.0 stays
+  an owner file: `remove_arena_file` removes it as any other. While an
+  owner file has the name of a feature's graphics file in its arena, the
+  zone does not build that file there and tells its operator, and
+  `install_arena_feature` (at `checking`) and `set_arena_feature_graphics`
+  (its step 5) for that feature in that arena are `name_taken`.
 - **What it holds** is the zone's to decide, since every client reads level
   files: for a `sheet` slot, its picture as that stock sheet's replacement;
   for an `object` slot, its picture and one map object with the slot's
@@ -3334,7 +3341,13 @@ arena, the arena's **graphics file**, and owns it:
   `set_arena_feature_graphics`, or an update (a pick is kept for a slot of
   the same id and kind in the new version that it still fits, and dropped
   otherwise). It is removed, with the arena's picks, in the transaction
-  that takes the feature out of the arena.
+  that takes the feature out of the arena. In the transaction of any op that
+  adds a feature to the arena or takes one out of it, the zone also
+  rebuilds the graphics file of every other feature there that the change
+  makes or ends a [clash](#feature-graphics) with. It builds a feature's
+  file in an arena when the feature starts running there, a zone-scope
+  feature in an arena made later included, and builds every feature's
+  files when it first runs a version that implements 0.29.0.
 - **It is listed** after the arena's other level files, by the order the
   features were first installed there. Players who enter the arena
   afterwards get it as they get any level file; a zone MAY also send it to
@@ -3357,18 +3370,32 @@ with `check` the feature-bundle problem. Only the header is read; a zone
 that decodes a picture to build the file bounds that decoding, as for any
 image. Stock pictures were checked with the bundle.
 
-**Object numbers.** Feature-bundle checks object numbers within one
+The fetches and checks come before the op's turn, as for every [owner
+feature op](#carrying-out-an-owner-feature-op), so no feature change ever
+waits on them: at most 16 fetches of 30 seconds each, made one after
+another, before the zone takes its turn. At `installing` the zone checks the
+op's steps 1 to 5 again against the state then.
+
+**Clashes.** Feature-bundle checks object numbers and sheets within one
 manifest. In an arena, two features that both run there may not declare
-the same object number: `install_arena_feature` refuses a feature that
-would (`slot_clash`, before any pick is made), and
-`set_arena_feature_graphics` refuses a picture for an `object` slot whose
-number another feature running in the arena also declares (`slot_clash`).
+the same object number, nor slots for the same stock sheet (which would
+leave the sheet's picture to chance): `install_arena_feature` refuses a
+feature that would (`slot_clash`, before any pick is made), and
+`set_arena_feature_graphics` refuses a picture for a slot whose number or
+sheet another feature running in the arena also declares (`slot_clash`).
 A sysop's [feature ops](#feature-operations) do not check this: when two
-features in an arena declare the same number all the same, the zone leaves
-that number's object out of both graphics files there. Numbers used by the
-arena's other level files, the zone's or its owner's or a mode's own
-`arena/` files, are not checked: they show as the level files say, and a
-publisher picks numbers that its mode's own files do not use.
+features in an arena clash all the same, the zone leaves that object, or
+that sheet, out of both graphics files there until one of them goes.
+
+The arena's other level files, the zone's or its owner's or a mode's own
+`arena/` files, are not checked, and can clash all the same. A module that
+shows or hides its object number N shows or hides object N of those files
+too, and a picture for a `sheet` slot replaces whatever those files give
+that sheet, because the graphics file is listed after them. A publisher
+picks numbers that its mode's own files do not use; an operator whose own
+level files draw a sheet that a feature on `OwnerList` declares lets
+owners' pictures cover that art in their arenas, or leaves the feature off
+the list.
 
 #### `install_arena_feature`
 
@@ -3398,11 +3425,12 @@ Then the [stages](#stages), with a `progress` frame as each begins:
   resolves against the zone, only when the feature is not yet installed
   (`unmet`); the settings, as [Owner feature
   settings](#owner-feature-settings) says (`bad_settings`); since 0.29.0,
-  no object number of the bundle's graphics slots is one another feature
-  running in the arena declares ([Feature graphics](#feature-graphics),
-  `slot_clash`, for the bundle's first such slot in slot order, with
-  `slot`, `object` and `with` as for `set_arena_feature_graphics`); and the
-  throwaway load in this arena (`load_failed`).
+  no slot of the bundle's graphics slots has an object number or a sheet
+  that another feature running in the arena declares ([Feature
+  graphics](#feature-graphics), `slot_clash`, for the bundle's first such
+  slot in slot order, with `slot`, `object` or `sheet`, and `with` as for
+  `set_arena_feature_graphics`), and no owner file there has the name of
+  its graphics file (`name_taken`); and the throwaway load in this arena (`load_failed`).
 - **`installing`**: the config transaction names the module in the arena,
   writes `settings` to its section there, lists the pack in the arena under
   `Optional`, writes the feature's [graphics file](#feature-graphics) there
@@ -3445,10 +3473,13 @@ feature op](#carrying-out-an-owner-feature-op):
    bundle's graphics slots (`unknown_slot`, with `slot`);
 3. each picture's `size`, in byte order of the keys, is at most 1 048 576
    (`too_large`, with `slot`);
-4. each picture for an `object` slot, in byte order of the keys, has a
-   number no other feature running in the arena declares (`slot_clash`,
-   with `slot`, `object` the number and `with` the first such feature's
-   id in byte order).
+4. each picture, in byte order of the keys, is for a slot whose object
+   number, or sheet, no other feature running in the arena declares
+   (`slot_clash`, with `slot`; `object` the number, for an `object` slot,
+   or `sheet` the sheet's name, for a `sheet` slot; and `with` the first
+   such feature's id in byte order);
+5. no owner file in the arena has the name of the feature's graphics file
+   there (`name_taken`; see [Feature graphics](#feature-graphics)).
 
 Then, without `progress` frames:
 
@@ -3912,7 +3943,7 @@ Errors in `res` and the handshake, carried in [error objects](#error-objects):
 | `rollback_failed` | A rollback failed; the zone is now blocked. |
 | `blocked` | The zone is blocked after a failed rollback until its operator clears it. |
 | `name_refused` | The name is not a requestable name, or it is reserved. Since 0.3.0. |
-| `name_taken` | The name clashes with an arena or a record. |
+| `name_taken` | The name clashes with an arena or a record, or with a level file (`add_arena_file`), or since 0.29.0 an owner file has a feature's graphics file name ([Feature graphics](#feature-graphics)). |
 | `limit_reached` | A limit of the policy is reached; `limit` says which, `"per_player"` or `"per_day"`, since 0.4.0 `"per_minute"` or `"files"`, since 0.5.0 `"features"` or `"arenas"`, since 0.6.0 one of the [bots' limits](#set_bots), `"bots"`, `"bots_per_player"` or `"matches"`, since 0.10.0 `"comods"`, or since 0.16.0 one of the [control limits](#arena-controls), `"invites"`, `"messages"`, `"message_secs"` or `"restarts"`, or since 0.27.0 `"scripts"`. |
 | `wrong_state` | The record is not in a state the op acts on, a transfer names the owner, or since 0.10.0 `add_arena_comod` names the owner or a co-mod. |
 | `unknown_player` | The zone knows no player of that name. |
@@ -3941,7 +3972,7 @@ Errors in `res` and the handshake, carried in [error objects](#error-objects):
 | `compile_failed` | Since 0.27.0. A script's source does not compile; `errors` says where. |
 | `no_such_script` | Since 0.27.0. The arena has no script of that name. |
 | `unknown_slot` | Since 0.29.0. The feature has no graphics slot of that id; `slot` says which. |
-| `slot_clash` | Since 0.29.0. Another feature running in the arena declares the same object number; `object` and `with` say which. |
+| `slot_clash` | Since 0.29.0. Another feature running in the arena declares the same object number or stock sheet; `object` or `sheet`, and `with`, say which. |
 
 Errors the [harness operations](#harness-operations) report, as the
 conformance vectors expect them:
@@ -4253,7 +4284,14 @@ The vectors drive twelve pure functions, so a harness needs no network.
   since 0.29.0 `graphics`, `{arena: {slot id: {"data_hex", "type"}}}`,
   the picks before the op (default `{}`), from which the zone gives the
   picks' `sha256` and `size`; a picture is fetched through `fetch` as a
-  `{"data_hex"}` entry; and an
+  `{"data_hex"}` entry. The zone builds the graphics files the installed
+  features need before the op; an arena's `level_files` are only its
+  other level files. Since 0.29.0 a feature op case may give
+  `content_arena`, an arena name: then its `after` also has `content`
+  for that arena, as below. And a case's `after` may have `level_files`,
+  `{arena: [names]}`: the names of each arena's level files afterwards, in
+  the order the zone lists them, graphics files included; it is compared
+  only when the case gives it; and an
   arena's `regions` are its map's. The result is `{"frames": [...],
   "after": {"records", "events", "features", "blocked", "audit",
   "content"}}`, with `stores` as for the feature ops: the `progress`, `res`
@@ -4458,12 +4496,22 @@ it can check for itself.
   numbers and named by the zone, never by the owner. Each is limited per
   minute with the owner writes, fetches before its turn so staff never wait
   on it, rolls back whole, and is in the audit log and the public log.
+- **Owners' pictures.** Since 0.29.0 an owner or co-mod may give a feature
+  on `OwnerList` pictures for the slots its publisher declared: fetched
+  from `[Arenas] Sources` as an owner's files are, at most 1 MiB, read only
+  for their headers, and built into a file the zone names, in that arena
+  only. An operator has no switch for owners' pictures apart from
+  `OwnerList`: listing a feature allows pictures for its slots, and an
+  update of a listed feature that gains slots accepts pictures for them at
+  once. An operator who does not want them leaves the feature off the list.
 - **Co-moderators change, never upload.** A co-mod is named by the owner
   or staff, from players who logged in to the zone, at most `CoModsMax` per
   arena. They have no right the owner lacks and fewer than the owner has:
   settings, owner feature settings and bots, within the same operator
   limits and the same `WritesPerMinute` as the owner, and nothing that
-  fetches a file, installs code or changes the record. Their group works in
+  installs code or changes the record. The only thing a co-mod has the
+  zone fetch is, since 0.29.0, an owner feature's pictures, checked as
+  pictures. Their group works in
   that arena only and never carries `zonelink_features` or
   `zonelink_arenas`. Every change they make, and every change of who they
   are, is in the public log by name; a transfer removes them all, and a
@@ -4516,13 +4564,19 @@ it can check for itself.
   under a name of its own (`zlgfx-…`, refused to `add_arena_file`) in that
   arena's folder. The file is rebuilt on every change to the pictures and
   removed with the feature. Two features in one arena may not declare the
-  same object number: `install_arena_feature` and
-  `set_arena_feature_graphics` refuse it with `slot_clash`. New codes
-  `unknown_slot` and `slot_clash`, and error members `slot`, `object`,
-  `with`, and `check` on `invalid_file`; owner feature entries gain
-  `graphics` and `graphics_name`. `zone_info` lists fifty-four ops. New
-  vector file `graphics.json`; every `zone_info` case's `ops` gains the
-  op.
+  same object number, or slots for the same stock sheet:
+  `install_arena_feature` and `set_arena_feature_graphics` refuse it with
+  `slot_clash`, and a clash the sysop ops make leaves both out. The level
+  files' own clashes are not checked, and the page says what they do.
+  Co-mods may pick pictures (`arena_settings`), and `zonelink_features`
+  may in a zone arena. An owner file named `zlgfx-…` before 0.29.0 stays
+  an owner file, and blocks that feature's graphics file (`name_taken`).
+  New codes `unknown_slot` and `slot_clash`, and error members `slot`,
+  `object`, `sheet`, `with`, and `check` on `invalid_file`; owner feature
+  entries gain `graphics` and `graphics_name`. `zone_info` lists
+  fifty-four ops. Harness: `installed` `graphics`, `content_arena` and
+  `after.level_files`. New vector file `graphics.json`; every `zone_info`
+  case's `ops` gains the op, and the staff-level vectors cover it.
 
 - **0.28.1** — [Scopes](#scopes) says which staff list entry an arena
   takes: the one for its base name, which covers every numbered copy (an

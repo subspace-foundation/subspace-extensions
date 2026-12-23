@@ -27,6 +27,10 @@ OP = "set_arena_feature_graphics"
 HEX = set("0123456789abcdef")
 
 
+def graphics_name(fid):
+    return "zlgfx-" + hashlib.sha256(fid.encode()).hexdigest()[:16] + ".lvz"
+
+
 def manifest(bundle_file):
     with zipfile.ZipFile(io.BytesIO((FIX / bundle_file).read_bytes())) as z:
         return tomllib.loads(z.read("feature.toml").decode())
@@ -47,6 +51,18 @@ def bad_picks(picks):
         if not (isinstance(v["size"], int) and not isinstance(v["size"], bool) and v["size"] >= 1):
             return True
     return False
+
+
+def arena(inp):
+    return next(a for a in inp["zone"]["arenas"] if a["name"] == "duel")
+
+
+def slots_of(inp, fid):
+    for f in inp["installed"]:
+        m = manifest(f["bundle_file"])
+        if m["id"] == fid:
+            return m.get("graphics_slot", [])
+    return []
 
 
 def may(inp, binding, fid):
@@ -84,11 +100,15 @@ def answer(inp):
         if args["picks"][k] and args["picks"][k]["size"] > 1048576:
             return ("too_large", None, {"slot": k})
     for k in keys:
-        if args["picks"][k] and "object" in slots[k]:
+        if args["picks"][k]:
+            kind = "object" if "object" in slots[k] else "sheet"
             others = sorted(fid for fid, (m, f) in mans.items() if fid != args["id"] and "duel" in f["arenas"]
-                            and any(s.get("object") == slots[k]["object"] for s in m.get("graphics_slot", [])))
+                            and any(s.get(kind) == slots[k][kind] for s in m.get("graphics_slot", [])))
             if others:
-                return ("slot_clash", None, {"slot": k, "object": slots[k]["object"], "with": others[0]})
+                return ("slot_clash", None, {"slot": k, kind: slots[k][kind], "with": others[0]})
+    duel = next(a for a in inp["zone"]["arenas"] if a["name"] == "duel")
+    if any(f["name"] == graphics_name(args["id"]) for f in duel.get("owner_files", [])):
+        return ("name_taken", None, {})
     data = {}
     for k in keys:
         p = args["picks"][k]
@@ -159,18 +179,43 @@ class ZoneLinkGraphicsVectors(unittest.TestCase):
                     got = res["ok"]["feature"]["graphics"]
                     for k, sha in ref[1].items():
                         self.assertEqual(got[k]["sha256"] if got[k] else None, sha)
-                    self.assertEqual(res["ok"]["feature"]["graphics_name"], gen.gfx_name(inp["request"]["args"]["id"]))
+                    pictures = any(ref[1].get(s["id"]) or (s["id"] not in ref[1] and s.get("stock"))
+                                   for s in slots_of(inp, inp["request"]["args"]["id"]))
+                    want = graphics_name(inp["request"]["args"]["id"]) if pictures else None
+                    self.assertEqual(res["ok"]["feature"]["graphics_name"], want)
+                    self.assertEqual(c["expect"]["ok"]["after"]["level_files"]["duel"],
+                                     [f["name"] for f in arena(inp)["level_files"]] + ([want] if want else []))
                     continue
                 code, stage, members = ref
                 err = res["error"]
                 self.assertEqual((err["code"], err["stage"]), (code, stage))
-                for k in ("slot", "object", "with", "limit"):
+                for k in ("slot", "object", "sheet", "with", "limit"):
                     self.assertEqual(err.get(k), members.get(k), k)
                 if code == "invalid_file":
                     self.assertEqual((err["check"]["code"], err["check"]["where"]), (members["code"], members["where"]))
                 audit = c["expect"]["ok"]["after"]["audit"]
                 self.assertEqual([a["result"] for a in audit], [code] if stage else [])
-        self.assertEqual(checked, 28)
+        self.assertEqual(checked, 31)
+
+    def test_remove_and_update(self):
+        """Removal takes the file away; an update keeps only picks that still fit the new version's slot."""
+        by_id = {c["id"]: c for c in self.cases}
+        rm = by_id["gfx-remove"]["expect"]["ok"]["after"]
+        self.assertEqual((rm["content"]["features"], rm["level_files"]), ([], {"duel": ["duel.lvz"]}))
+        up = by_id["gfx-update"]
+        new = {s["id"]: s for s in manifest("zone-link/gfx-hunt-1.1.0.feature.zip")["graphics_slot"]}
+        kept = {}
+        for k, v in up["input"]["installed"][0]["graphics"]["duel"].items():
+            data = bytes.fromhex(v["data_hex"])
+            size = picture_size(f"graphics/{k}.{v['type']}", data)
+            s = new[k]
+            fits = size == SHEETS[s["sheet"]] if "sheet" in s else size[0] <= s["max_width"] and size[1] <= s["max_height"]
+            kept[k] = hashlib.sha256(data).hexdigest() if fits else None
+        got = up["expect"]["ok"]["after"]["content"]["features"][0]["graphics"]
+        self.assertEqual({k: (v["sha256"] if v else None) for k, v in got.items()}, kept)
+        self.assertEqual(kept["beacon"], None)
+        self.assertIsNotNone(kept["flag"])
+        self.assertEqual(up["input"]["content_arena"], "duel")
 
     def test_install_clash_from_manifests(self):
         hunt = manifest("zone-link/gfx-hunt-1.0.0.feature.zip")
@@ -184,6 +229,15 @@ class ZoneLinkGraphicsVectors(unittest.TestCase):
                          ("slot_clash", "checking", 7000, hunt["id"], "baton"))
         self.assertEqual(hashlib.sha256((FIX / "zone-link/gfx-relay-1.0.0.feature.zip").read_bytes()).hexdigest(),
                          c["input"]["request"]["args"]["sha256"])
+        signal = manifest("zone-link/gfx-signal-1.0.0.feature.zip")
+        sheets = ({s["sheet"] for s in hunt["graphics_slot"] if "sheet" in s}
+                  & {s["sheet"] for s in signal["graphics_slot"] if "sheet" in s})
+        self.assertEqual(sheets, {"flag"})
+        c = next(c for c in self.cases if c["id"] == "gfx-clash-install-sheet")
+        err = c["expect"]["ok"]["frames"][-1]["error"]
+        self.assertEqual((err["code"], err["stage"], err["sheet"], err["with"], err["slot"]),
+                         ("slot_clash", "checking", "flag", hunt["id"], "banner"))
+        self.assertNotIn("object", err)
 
     def test_hostile_pictures_are_never_decoded(self):
         """A picture whose header claims an enormous size is refused by reading the header alone."""
