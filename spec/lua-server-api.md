@@ -1,7 +1,7 @@
 ---
 id: lua-server-api
 title: Lua server module API
-version: 0.12.2
+version: 0.13.0
 status: draft
 ops: [run, parse_settings]
 errors: [bad_manifest, unbound]
@@ -262,7 +262,7 @@ servers, lowest first: `default` (every player), `mod`, `smod` and `sysop`.
 [Zone link](zone-link.md#staff-levels-and-scopes) defines them, with the
 groups a zone ranks at each level, their scopes and the capabilities. A
 module checks them in its own arena, by the rule zone link uses for a check
-that names an arena:
+that names an arena, except for records in numbered copies (below):
 
 - **`player.level(pid)`** returns the level of the player's **effective
   group** in the module's arena: the highest-ranked of their zone-wide
@@ -288,13 +288,19 @@ actions and cost nothing against the [action quota](#action-quota).
 In a numbered copy of an arena (`duel2` of `duel`, as servers that group
 arenas by base name make them), the staff list's group is its entry for the
 base name, the name without its trailing digits, which covers every copy.
-So does a record: a copy is overflow of the same arena, so the record of
-`duel` gives its owner and co-mods their groups in `duel2` too (zone link's
-ops, which name one arena, still count a record only in the arena it
-names). A public arena's name is
-all digits (`0`, `1`, …), so its base name would be empty: every public
-arena takes the staff list's entry for the zone's public arenas instead
-(`[(public)]` in ASSS-style servers' `staff.conf`).
+So does a record, since 0.13.0: a copy is overflow of the same arena, so
+the `active` record of `duel` gives its owner and co-mods in `duel2` both
+their groups and its [grant](zone-link.md#record-grants), for
+`player.level`, `player.has` and an owner script's command levels alike.
+Zone link says a record grant holds "in its arena only"; that is about its
+ops, which name one arena and count a record only in the arena they name.
+In the game a copy is that arena.
+
+A public arena's name is all digits (`0`, `1`, …), so its base name would
+be empty: every public arena takes the staff list's entry for the zone's
+public arenas instead (`[(public)]` in ASSS-style servers' `staff.conf`).
+No record names a public arena, since a name that can be requested for one
+starts with a letter.
 
 They answer from the player's groups at the time of the call, so a
 `?setgroup`, or a change to the arena's record, shows in the next call. A
@@ -1764,11 +1770,11 @@ digits, as [Staff levels](#staff-levels) says; an entry under any other
 name, the copy's own name included, does not count. A vector that gives a
 player both `arena_group` and a `staff` entry for the arena is invalid.
 
-Since 0.12.2, `host` may also have **`record_arena`**, the arena the
+Since 0.13.0, `host` may also have **`record_arena`**, the arena the
 `active` record names; default `host.arena`. Players' `record` counts only
 when `record_arena` is `host.arena` or its base name, as
-[Staff levels](#staff-levels) says; otherwise no player has a record's
-group or grant.
+[Staff levels](#staff-levels) says, and then gives both the record's group
+and its grant; otherwise no player has either.
 
 `host` may also have **`owner_script`**, default `false`. When `true`,
 the module runs as an owner script would for staff levels: `player.level`
@@ -1893,12 +1899,13 @@ implement, by the rule in [Module manifest](#module-manifest), is
 
 ## Changes
 
-- **0.12.2**: [Staff levels](#staff-levels): in the game a record covers
-  its arena's numbered copies, as the staff list's entry does, so the owner
-  of `duel` is at `smod` in `duel2`, for `player.level`, `player.has` and an
-  owner script's command levels alike. Zone link's ops still count a
-  record only in the arena they name. The test host's `record_arena`
-  member.
+- **0.13.0**: [Staff levels](#staff-levels): in the game a record covers
+  its arena's numbered copies, as the staff list's entry does: the owner of
+  `duel` has the record's group and grant in `duel2`, for `player.level`,
+  `player.has` and an owner script's command levels alike. 0.12 counted a
+  record only in the exact arena it names, so this changes an answer. Zone
+  link's ops still count a record only in the arena they name. No record
+  names a public arena. The test host's `record_arena` member.
 - **0.12.1**: [Staff levels](#staff-levels) says how a public arena, whose
   name is all digits, maps to the staff list: by the entry for the zone's
   public arenas. [Commands](#commands) points to Owner scripts for how an

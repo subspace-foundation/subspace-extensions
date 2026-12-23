@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 OUT = Path(__file__).resolve().parents[1] / "conformance" / "vectors" / "lua-server-api" / "staff-levels.json"
-SPEC_VERSION = "0.12.2"
+SPEC_VERSION = "0.13.0"
 
 LEVELS = ["default", "mod", "smod", "sysop"]
 FIXED_RANK = {"mod": "mod", "smod": "smod", "sysop": "sysop", "arenaowner": "smod", "arenacomod": "mod"}
@@ -320,6 +320,14 @@ def build():
          "for no one.", S,
          {"host": dict(host(players=rec_players), arena="duel2", record_arena="meadow"), "source": src},
          ok(["default", "default", False, False]), ["negative"])
+    bare = dict(GROUPS, arenaowner={"caps": []}, arenacomod={"caps": []})
+    src = ("return player.has(6, 'arena_scripts'), player.has(7, 'arena_controls'), player.has(7, 'arena_scripts'), "
+           "player.has(6, 'zonelink_arenas')")
+    case("record-grant-copy", "In a numbered copy the record's grant holds as well as its group: here arenaowner "
+         "and arenacomod have no capabilities, and in duel2 the owner of duel's record still has arena_scripts and "
+         "its co-mod arena_controls (but not arena_scripts); a grant is never a zone-wide-only capability.", S,
+         {"host": dict(host(groups=bare, players=rec_players), arena="duel2", record_arena="duel"), "source": src},
+         ok([True, True, False, False]))
     src = ("command.add('call', 'Calls the match', function(p) server.message(p.pid, 'called by ' .. p.name) end, "
            "'smod')")
     case("owner-script-record-copy", "An owner script's smod command in duel2 runs for the owner of duel's record, "
@@ -338,7 +346,7 @@ def render():
     CASES.clear()
     build()
     doc = {"$schema": "../../schema/vectors.schema.json", "spec": "lua-server-api", "spec_version": SPEC_VERSION,
-           "description": "Staff levels (0.12.2): player.level, player.has and command.add's level, against the "
+           "description": "Staff levels (0.13.0): player.level, player.has and command.add's level, against the "
                           "test host's groups, staff, record_arena and owner_script, and players' group, "
                           "arena_group and record.",
            "cases": CASES}
