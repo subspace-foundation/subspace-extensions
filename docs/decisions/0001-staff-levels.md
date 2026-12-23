@@ -26,9 +26,11 @@ and the levels decide who has which: `arena_settings`, `arena_bots` and `arena_c
    declining, suspending, transferring and adopting arenas, and players' limits, stay `sysop`.
 3. **Zone-wide features and the zone's own Lua modules stay `sysop`.** They put code on the server for
    every arena, so no arena group and no record ever grants them.
-4. **The higher level wins.** A player's effective group in an arena is the higher-ranked of their
-   zone-wide group and their arena group, so staff never lose their level by owning or co-modding an
-   arena.
+4. **The higher level wins.** A capability holds in an arena when any of the player's groups there has
+   it (their zone-wide group, the staff list's group for the arena, an owner or co-mod record), so staff
+   never lose their level by owning or co-modding an arena, and no arena group takes away what the
+   zone-wide group gives. The highest-ranked of those groups is the one reported. A rank picks only that;
+   it gives no power in the game, such as setting other players' groups.
 5. **The site reads rights and never holds them.** It asks the zone (`my_rights`) and offers tools by
    the answer; the zone checks every request afresh. Site administrators get no power in a zone from
    being site administrators. Setting groups from a site, limited to groups below the setter's own,
@@ -36,8 +38,10 @@ and the levels decide who has which: `arena_settings`, `arena_bots` and `arena_c
 
 ## Consequences
 
-- A zone whose groups have none of the new capabilities answers every request as before: zone-link
-  0.28.0 is a minor version, and every earlier vector still holds.
+- A zone whose groups have none of the new capabilities answers every request as before, with one
+  exception that decision 4 makes for every zone: a staff list group for one arena no longer replaces
+  the zone-wide group there, so it can no longer take a capability away in that arena. One earlier
+  vector pinned the old rule and now says so; every other still holds.
 - A zone that gives the recommended capabilities lets its mods and smods work from a site as they
   already do in the game, and staff the staff list names for one arena may use the owner ops there.
 - Servers implement the capability checks and `my_rights`; sites show tools by real rights; the Lua

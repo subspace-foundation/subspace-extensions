@@ -32,6 +32,34 @@ EXPECTED = {
 }
 
 
+# Earlier cases refused `forbidden` because a change names a setting that is not an owner setting, after the
+# who-may check passed. Listed by id so that no other forbidden case can turn allowed unnoticed.
+NOT_OWNER_SETTING = {
+    "arenas-owner-may.json:ow-settings-not-listed",
+    "arenas-owner-may.json:ow-settings-forbidden-before-state",
+    "arenas-owner-may.json:ow-settings-denied",
+    "owner-scripts.json:oall-denied",
+    "owner-scripts.json:oall-packs",
+    "owner-scripts.json:oall-modules",
+    "owner-scripts.json:oall-lua-modules",
+    "owner-scripts.json:oall-lua-npc",
+    "owner-scripts.json:oall-module-section",
+    "owner-scripts.json:oall-module-section-second",
+    "owner-scripts.json:oall-grants",
+    "owner-scripts.json:oall-security",
+    "owner-scripts.json:oall-policy",
+    "owner-scripts.json:oall-features",
+    "owner-scripts.json:oall-zonelink",
+    "owner-scripts.json:oall-setting-text",
+    "owner-scripts.json:oall-password",
+    "owner-scripts.json:oall-secret",
+    "owner-scripts.json:oall-token",
+    "owner-scripts.json:oall-npc",
+    "owner-scripts.json:oall-typed-locked",
+    "owner-scripts.json:oall-not-first",
+}
+
+
 def answers(doc, actor):
     out = []
     for op, args in gen.ARENA_OPS:
@@ -82,15 +110,17 @@ class StaffLevels(unittest.TestCase):
                     defs["zone"] = {"level": "default", "capabilities": groups["global"]}
                     staff["global"] = "zone"
                     for arena, held in groups.get("arenas", {}).items():
-                        defs["in " + arena] = {"level": "sysop", "capabilities": held}
+                        # An unranked 0.27 group is default, as the zone-wide one here: a tie at
+                        # best, so the arena group's capabilities count only because every group's do.
+                        defs["in " + arena] = {"level": "default", "capabilities": held}
                         staff["arenas"][arena] = "in " + arena
                 got = gen.may({"group_defs": defs, "staff": staff, "records": inp.get("records", []),
                                "player": player, "op": req["op"], "args": req.get("args", {}),
                                "policy": inp.get("policy", {}), "owner_may": inp.get("owner_may", "none"),
                                "owner_list": inp.get("owner_list", [])})
                 want = code if code in ("forbidden", "owner_route_removed") else "allowed"
-                if code == "forbidden" and req["op"] == "set_arena_settings" and got == "allowed":
-                    want = "allowed"  # refused for a setting that is not an owner setting
+                if f"{Path(f).name}:{c['id']}" in NOT_OWNER_SETTING:
+                    want = "allowed"  # step 7 lets it through; the change is refused as not an owner setting
                 self.assertEqual(got, want, f"{Path(f).name} {c['id']}")
                 checked += 1
         self.assertGreater(checked, 700)

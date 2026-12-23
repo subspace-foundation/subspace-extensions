@@ -60,13 +60,18 @@ Since 0.21.0 the arena [policy](#policy) limits players and not staff. A
 
 Since 0.28.0 every who-may rule is a [capability](#capabilities). A zone
 whose groups have none of the new `arena_` capabilities answers every
-request as 0.27 did: owners, co-mods and holders of `zonelink_arenas` or
-`zonelink_features` keep exactly their rights. What changes is what a zone
-gains by giving them: a zone-wide `mod` or `smod`, or staff the staff list
-names for one arena, may use the owner ops at their level, where before
-only owners, co-mods and sysops could; and a zone-wide group outranks an
-arena group, so a sysop who owns an arena is no longer only its owner
-there. A 0.27 site never sends the new op `my_rights`, and a 0.27 zone
+request as 0.27 did but one (below): owners, co-mods and holders of
+`zonelink_arenas` or `zonelink_features` keep exactly their rights. What
+changes is what a zone gains by giving them: a zone-wide `mod` or `smod`,
+or staff the staff list names for one arena, may use the owner ops at their
+level, where before only owners, co-mods and sysops could; and no arena
+group takes away a zone-wide group's capabilities, so a sysop who owns an
+arena is no longer only its owner there. The one answer that changes for
+every zone: a staff list group for an arena
+no longer replaces the zone-wide group there, so it cannot take away a
+capability the zone-wide group has (a player with `zonelink_arena`
+globally can read an arena whose staff list group lacks it, which 0.27
+refused). A 0.27 site never sends the new op `my_rights`, and a 0.27 zone
 answers it `unknown_op`, so a site that sees no `my_rights` in `zone_info`
 offers tools as before.
 
@@ -526,7 +531,10 @@ as named (a group above `sysop`, such as ASSS's `god`, ranks as `sysop`),
 definitions say, and any group of its own where its operator puts it,
 `default` when they say nothing. A zone may add groups of its own (in
 ASSS-style servers, groups such as event referees); this page builds in
-none.
+none. A rank only picks the group a player is reported in (below): ranking
+`arenaowner` as `smod` gives an owner no power in the game beyond what the
+group's definition says, and no rank over other players, such as the right
+to set their groups.
 
 ### Scopes
 
@@ -540,19 +548,30 @@ A player's group is either:
   [record](#records): the owner of an `active` record has `arenaowner` there
   and each of its co-mods `arenacomod`.
 
-The player's **arena group** is the higher-ranked of the staff list's group
-for that arena and the group a record gives them, the staff list's when
-both rank alike. Their **effective group** in an arena is the higher-ranked
-of their zone-wide group and their arena group, the zone-wide group when
-both rank alike: **the higher level wins**. A zone's sysop who owns an
-arena stays a sysop in it, and an owner whom the staff list makes a `mod`
-there keeps their record's rights.
+**The higher level wins**, and no group takes away what another gives:
 
-A check that names an arena uses the effective group in that arena; a check
-that names none uses the zone-wide group. `zonelink_zone`, `zonelink_link`,
-`zonelink_features` and `zonelink_arenas` are **zone-wide only**: they
-count only in the zone-wide group, never from an arena group, whatever the
-arena group's definition says.
+- a check that names an arena passes when **any** of the player's groups
+  that count there has the capability (their zone-wide group, the staff
+  list's group for that arena, or the group a record gives them there), or
+  a [record grant](#record-grants) gives it; a check that names none uses
+  the zone-wide group. So a zone's sysop who owns an arena keeps every
+  sysop capability in it, an owner whom the staff list makes a `mod` there
+  keeps their record's rights, and staff the staff list names for one arena
+  have their group's capabilities there whatever their zone-wide group is;
+- a player's **effective group** in an arena, the one
+  [`my_rights`](#my_rights) reports with its level, is the highest-ranked
+  of those groups: the zone-wide group when it ranks at least as high as
+  the others, else the staff list's group when it ranks at least as high as
+  the record's, else the record's.
+
+`zonelink_zone`, `zonelink_link`, `zonelink_features` and
+`zonelink_arenas` are **zone-wide only**: they count only in the zone-wide
+group, never from an arena group, whatever the arena group's definition
+says.
+
+Before 0.28.0 a staff list group for an arena replaced the zone-wide group
+there, so it could take a capability away in that arena; since then it only
+adds.
 
 ### Record grants
 
@@ -618,7 +637,8 @@ entry for one arena gives the same powers in that arena only.
 ### Who may use each op
 
 Every op that names an arena is allowed when its capability holds in that
-arena's scope, through the effective group or a record grant, or when the
+arena's scope, through any of the player's groups that count there or a
+record grant ([Scopes](#scopes)), or when the
 "also" column allows it, and then only within the operator's switches. A
 switch binds everyone it names, staff included, as each op's section says.
 
@@ -650,7 +670,7 @@ before, and `request_arena`, `arena_status`, `list_my_arenas`,
 `arena_log`, `my_rights` and the read ops that name no arena need only a
 binding. Anyone else is `forbidden`, at step 7 of [Authorizing a
 request](#authorizing-a-request). A [zone arena](#zone-arenas) has no
-record, so only the effective group and the "also" column count there.
+record, so only the player's groups and the "also" column count there.
 
 ## Authorizing a request
 
@@ -694,12 +714,11 @@ applies:
 
 The player of a binding may use a read op that names an arena when their group has
 `zonelink_zone` globally, or when their group **in that arena** has
-`zonelink_arena` or, since 0.28.0, `arena_settings`. A player's group in an arena is
-their [effective group](#scopes) there: since 0.28.0 the higher-ranked of
-their zone-wide group and the one the zone's staff list or a record gives
-them for that arena (before, the staff list's group for that arena, or else
-their global group), the way the zone decides groups for players who enter
-it. Read ops that name no arena need only a binding. The rules for every op
+`zonelink_arena` or, since 0.28.0, `arena_settings`. Before 0.28.0 a player's
+group in an arena was the one the zone's staff list gives that name for that
+arena, or else their global group; since 0.28.0 a capability holds in an
+arena when any of their groups that count there has it ([Scopes](#scopes)),
+so a group for one arena adds to the global group and never takes away. Read ops that name no arena need only a binding. The rules for every op
 are in [Who may use each op](#who-may-use-each-op). [Feature ops](#who-may-change-features) have their own rule,
 which ignores arena groups, whether or not the op names an arena, and so do
 the [arena ops](#who-may-use-the-arena-ops).
@@ -932,11 +951,11 @@ Each entry of `arenas` is:
 | Member | Meaning |
 |---|---|
 | `arena` | The arena's name, in lower case. |
-| `group` | The player's effective group there. |
+| `group` | The player's [effective group](#scopes) there, the highest-ranked of their groups. |
 | `level` | Its level. |
 | `from` | Where that group comes from: `"zone"` (the zone-wide group, which outranks the arena group), `"staff"` (the staff list's entry for the arena), `"owner"` or `"comod"` (a record). |
 | `record` | The state of the arena's record when the player owns it or is one of its co-mods, else `null`. |
-| `capabilities` | Every capability of this page that holds for an op naming this arena: the zone-wide-only ones the zone-wide group has, the others the effective group has, and the [record grants](#record-grants) of an `active` record; in byte order. |
+| `capabilities` | Every capability of this page that holds for an op naming this arena: the zone-wide-only ones the zone-wide group has, the others that any of the player's groups that count there has (the zone-wide group, the staff list's group for the arena, a record's group), and the [record grants](#record-grants) of an `active` record; in byte order. |
 
 Only this page's capability names are listed, never a group's other
 powers, and a zone lists no arena where the player has neither an arena
@@ -944,7 +963,12 @@ group nor such a record (their zone-wide group holds there). A site reads
 [Who may use each op](#who-may-use-each-op) with the answer to tell which
 ops to offer, and still lets the zone decide each request: a
 capability in `my_rights` does not make an op succeed, since the
-operator's switches and the op's own checks still apply.
+operator's switches and the op's own checks still apply. The owner of a
+record that is not `active` has no record grant listed, yet still reaches
+the ops whose own checks take such a record: `arena_content`,
+`arena_controls`, the owner writes and control ops (which answer
+`wrong_state`), `remove_arena_comod`, and `revive_arena` on an `archived`
+record. A site offers those by the entry's `record`.
 
 ## Feature operations
 
@@ -1731,11 +1755,11 @@ name replaces it.
   there, chosen by the operator, and never with `zonelink_features` or
   `zonelink_arenas`. In every other state the owner and co-moderators have
   no group from the record. Since 0.28.0 `arenaowner` ranks as an
-  arena-scoped `smod` and `arenacomod` as an arena-scoped `mod`; a staff
-  list group for the arena replaces the record's only when it ranks at
-  least as high, a zone-wide group that ranks higher outranks both ([Staff
-  levels and scopes](#scopes)), and the [record grants](#record-grants)
-  hold whichever group wins.
+  arena-scoped `smod` and `arenacomod` as an arena-scoped `mod`, and a
+  staff list group for the arena no longer replaces the record's: the
+  capabilities of every group the player has there count, the rank only
+  picks the group `my_rights` reports ([Scopes](#scopes)), and the [record
+  grants](#record-grants) hold whatever the groups are.
   Since 0.20.0 a zone SHOULD NOT let its staff give a player `arenaowner` or
   `arenacomod` by hand (in ASSS-style servers, with `?setgroup`): those
   groups come from records, and a hand-given one makes a player look like
@@ -2135,8 +2159,8 @@ group has:
   `set_arena_feature_settings`;
 - `zonelink_arenas` or `zonelink_features` may use `remove_arena_feature`.
 
-Since 0.28.0 a player whose effective group in the zone arena has the
-op's [capability](#capabilities) may use it too: a zone-wide `smod` any
+Since 0.28.0 a player with the op's [capability](#capabilities) in the
+zone arena, through any of their groups that count there, may use it too: a zone-wide `smod` any
 of them, a zone-wide `mod` those of `arena_settings`, `arena_bots` and
 `arena_controls`, and staff the staff list names for that arena the same
 there ([Who may use each op](#who-may-use-each-op)).
@@ -2424,7 +2448,8 @@ arena whose record they own; a player whose **global** group has
 `set_arena_settings` and `arena_content` for it, and no other owner write:
 since 0.27.0 not the [script ops](#owner-scripts) that change scripts
 either. Since 0.28.0 these are [capabilities](#capabilities), held through
-the effective group in the arena or a [record grant](#record-grants):
+any of the player's groups that count in the arena or a [record
+grant](#record-grants):
 `set_arena_settings` and `arena_content` need `arena_settings` (`mod` and
 up: an owner, a co-mod); `set_arena_map`, `add_arena_file`,
 `remove_arena_file`, `set_arena_pack` and `set_arena_npc_pack` need
@@ -3583,8 +3608,8 @@ answers no bots and no match sizes, and `set_bots` on one is `not_running`.
 - A player whose **global** group has `zonelink_arenas`, in any arena, owned
   or not, whatever `OwnerWrites` says: staff who look after arenas already
   manage bots in the game.
-- Since 0.28.0, a player whose effective group in the arena has
-  **`arena_bots`** (`mod` and up), owned or not. `set_bots` is then also
+- Since 0.28.0, a player with **`arena_bots`** (`mod` and up) in the
+  arena, through any of their groups that count there, owned or not. `set_bots` is then also
   `forbidden` unless `OwnerWrites` has `bots`, as for an owner, except when
   their **zone-wide** group has `arena_bots`: a zone-wide `mod` manages
   bots everywhere, whatever `OwnerWrites` says, while staff the staff list
@@ -4128,10 +4153,11 @@ The vectors drive twelve pure functions, so a harness needs no network.
   Since 0.28.0 a [`my_rights`](#my_rights) case has, in place of
   `groups`, the inputs `group_defs` and `staff` of the `rights` harness
   op, `staff` being the binding's player's, and `records`; its result is
-  the `res` frame with what `rights` answers. In every other case the
-  capabilities in `groups` are the player's effective group's: `global`
-  their zone-wide group's, and an arena's those of their effective group
-  there where it is not the zone-wide one; the [record
+  the `res` frame with what `rights` answers. In every other case
+  `global` is the player's zone-wide group's capabilities and an arena's
+  entry the staff list's group's for that arena; since 0.28.0 a capability
+  holds in an arena when either has it ([Scopes](#scopes)), the
+  zone-wide-only ones from `global` alone, and the [record
   grants](#record-grants) come from `records`.
 
   A [co-moderator op](#co-moderators) case has the inputs of the arena
@@ -4348,8 +4374,13 @@ it can check for itself.
 - **0.28.0** — [Staff levels and scopes](#staff-levels-and-scopes): the
   classic levels `default < mod < smod < sysop`, a group zone-wide or
   scoped to one arena (the staff list's entry for the arena, or a record),
-  and the effective group in an arena the higher-ranked of the two (the
-  higher level wins, so a sysop who owns an arena stays a sysop there). An
+  and the higher level wins: a capability holds in an arena when any of
+  the player's groups there has it, so no group takes away what another
+  gives (a sysop who owns an arena stays a sysop there, and a staff list
+  group for an arena no longer replaces the zone-wide group, the one
+  answer that changes for 0.27 zones: `answer.json`'s
+  `arena-group-overrides` now allows the read); the effective group, the
+  highest-ranked, is what `my_rights` reports. An
   owner counts as an arena-scoped `smod` and a co-mod as an arena-scoped
   `mod`, through [record grants](#record-grants) that hold whatever their
   groups say, still within `OwnerWrites`, `OwnerSettings`, `OwnerScripts`,
@@ -4361,6 +4392,7 @@ it can check for itself.
   co-moderator table and the who-may rules of the owner writes, script ops,
   owner feature ops, controls, bots and co-moderator ops name them, and
   [Who may use each op](#who-may-use-each-op) gathers them in one table.
+  A rank picks the reported group only, and gives no power in the game.
   A zone-wide `smod` may change any arena's content and a zone-wide `mod`
   its settings, bots and controls; staff the staff list names for one
   arena may use the owner ops there at their level. The read ops also
@@ -4370,8 +4402,9 @@ it can check for itself.
   `answer` harness takes `my_rights` cases. Vectors in `staff-levels.json`,
   generated by `tools/gen_zone_link_staff_levels.py`; the `zone_info`
   vectors elsewhere list `my_rights`. A minor version: a zone whose groups
-  have no `arena_` capability answers every 0.27 request as before, a 0.27
-  site never sends `my_rights`, and a 0.27 zone answers it `unknown_op`.
+  have no `arena_` capability answers every other 0.27 request as before,
+  a 0.27 site never sends `my_rights`, and a 0.27 zone answers it
+  `unknown_op`.
 - **0.27.0** — [Every setting](#every-setting): `OwnerSettings` may begin
   with `all`, making every setting of the arena an owner setting (typed
   entries after it narrow theirs; others are `text 1024`), except the

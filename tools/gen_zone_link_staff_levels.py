@@ -83,7 +83,11 @@ def record(records, name):
 
 
 def arena_view(inp, arena):
-    """(effective group, from, record, record grants) for `arena`."""
+    """((effective group, from), record, owner, co-mod, record grants, groups' capabilities) for `arena`.
+
+    The effective group only names the group and level my_rights reports. The capabilities that hold
+    are every group's: the zone-wide group's, the staff list's group for the arena and the record's
+    group, less the zone-wide-only ones, plus the record grants (kept apart, as `may` needs them)."""
     defs, staff, player = inp["group_defs"], inp["staff"], inp["player"]
     zg = staff.get("global") or "default"
     rec = record(inp.get("records", []), arena)
@@ -97,7 +101,8 @@ def arena_view(inp, arena):
         ag = rg
     eff = (zg, "zone") if ag is None or RANK[level(defs, zg)] >= RANK[level(defs, ag[0])] else ag
     grants = set(SMOD_CAPS) if owner and active else set(MOD_CAPS) if comod and active else set()
-    return eff, rec, owner, comod, grants
+    held = caps(defs, zg) | (caps(defs, sg[0]) if sg else set()) | (caps(defs, rg[0]) if rg else set())
+    return eff, rec, owner, comod, grants, held - ZONE_ONLY
 
 
 def rights(inp):
@@ -112,8 +117,8 @@ def rights(inp):
             names.add(r["name"])
     arenas = []
     for a in sorted(names, key=lambda n: n.encode()):
-        (group, src), rec, owner, comod, grants = arena_view(inp, a)
-        held = (zcaps & ZONE_ONLY) | ((caps(defs, group) & LINK_CAPS) - ZONE_ONLY) | grants
+        (group, src), rec, owner, comod, grants, groups_held = arena_view(inp, a)
+        held = (zcaps & ZONE_ONLY) | (groups_held & LINK_CAPS) | grants
         arenas.append({"arena": a, "group": group, "level": level(defs, group), "from": src,
                        "record": rec["state"] if rec is not None and (owner or comod) else None,
                        "capabilities": sorted(held, key=str.encode)})
@@ -188,8 +193,7 @@ def may(inp):
     if op in STAFF_OPS:
         return "allowed" if "zonelink_arenas" in G else "forbidden"
     arena = (args.get("arena") if op in READS else args.get("name")).lower()
-    (group, _), rec, owner, comod, grants = arena_view(inp, arena)
-    E = caps(defs, group) - ZONE_ONLY
+    _, rec, owner, comod, grants, E = arena_view(inp, arena)
     if op == "revive_arena":
         ok = "zonelink_arenas" in G or (owner and rec["state"] == "archived")
         return "allowed" if ok else "forbidden"
@@ -284,8 +288,15 @@ rights_case("rights-arena-sysop-zone-features", "Zone-wide-only capabilities tha
 rights_case("rights-unknown-group", "A group the zone does not define has level default and no capabilities.",
             {"global": "ghost", "arenas": {"meadow": "phantom"}}, "kite flyer")
 rights_case("rights-reader-arena", "zonelink_arena counts in an arena group, and an arena entry is listed even "
-            "when the zone-wide group is the effective one.", {"global": "mod", "arenas": {"meadow": "reader"}},
+            "when the zone-wide group is the reported one.", {"global": "mod", "arenas": {"meadow": "reader"}},
             "zone mod", section="scopes")
+rights_case("rights-tie-arena-mod", "A zone-wide group of the zone's own at level mod with no link capability, and a "
+            "staff list mod for one arena: the zone-wide group is reported (a tie), and the arena mod's "
+            "capabilities still hold there.", {"global": "referee", "arenas": {"meadow": "mod"}}, "whistle",
+            section="scopes")
+rights_case("rights-tie-reader", "A plain player whom the staff list puts in an unranked group with zonelink_arena "
+            "for one arena: default is reported (a tie), and zonelink_arena holds there.",
+            {"global": None, "arenas": {"meadow": "reader"}}, "kite flyer", section="scopes")
 rights_case("rights-arenaowner-level", "arenaowner ranks as smod whatever its definition's level says.",
             {"global": None, "arenas": {"skyhall": "mod"}}, "nova pilot", section="staff-levels-and-scopes",
             defs=dict(GROUP_DEFS, arenaowner={"level": "default", "capabilities": SMOD_CAPS}))
@@ -483,6 +494,29 @@ for actor, player, desc in [("comod", "ash vane", "A co-mod removes themselves: 
            "args": {"name": "skyhall", "player": player}, "policy": ALL_ON, "owner_may": "none", "owner_list": []}
     CASES.append({"id": f"may-step-down-{actor}", "description": desc, "section": "who-may-use-the-co-moderator-ops",
                   "op": "may", "input": inp, "expect": {"ok": {"answer": may(inp)}}})
+
+# Every group's capabilities hold in an arena, whichever group is reported: a tie, and an arena group that
+# ranks lower than the zone-wide one. Another arena gets none of them.
+ACTORS["tie-mod"] = ("whistle", {"global": "referee", "arenas": {"skyhall": "mod"}},
+                     "a zone-wide referee (level mod, no link capability) whom the staff list makes a mod in skyhall")
+ACTORS["tie-reader"] = ("kite flyer", {"global": None, "arenas": {"skyhall": "reader"}},
+                        "a plain player in the unranked group reader (zonelink_arena) for skyhall")
+ACTORS["smod-reader"] = ("zone smod", {"global": "smod", "arenas": {"skyhall": "reader"}},
+                         "a zone-wide smod whom the staff list puts in reader, ranked lower, for skyhall")
+GREET = {"changes": [{"section": "Misc", "key": "GreetMessage", "value": "Hi"}]}
+for actor, op, args, arena in [
+        ("tie-mod", "set_arena_settings", GREET, "skyhall"),
+        ("tie-mod", "list_bots", {}, "skyhall"),
+        ("tie-mod", "set_arena_settings", GREET, "meadow"),
+        ("tie-mod", "set_arena_map", {"url": None}, "skyhall"),
+        ("tie-reader", "get_settings", {}, "skyhall"),
+        ("tie-reader", "get_settings", {}, "meadow"),
+        ("tie-reader", "arena_content", {}, "skyhall"),
+        ("smod-reader", "set_arena_map", {"url": None}, "skyhall"),
+        ("smod-reader", "get_map", {}, "skyhall")]:
+    who = ACTORS[actor][2]
+    may_case(f"may-groups-{actor}-{slug(op)}-{arena}",
+             f"{who[0].upper() + who[1:]}, {op} on {arena}: {{answer}}.", actor, op, args, arena, section="scopes")
 
 # An op that is not of this page.
 CASES.append({"id": "may-unknown-op", "description": "An op this page does not define is malformed.",
