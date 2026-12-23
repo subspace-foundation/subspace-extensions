@@ -1,9 +1,9 @@
 ---
 id: pack-format
 title: Pack format, zone declaration, download and cache
-version: 0.14.0
+version: 0.15.0
 status: draft
-ops: [check_image, validate_manifest, validate_archive, content_hash, parse_packs_setting, personal_packs, load_layouts, load_hud, load_look, read_look_value, stock_sheets]
+ops: [check_image, validate_manifest, validate_archive, content_hash, parse_packs_setting, personal_packs, load_layouts, load_hud, load_look, read_look_value, stock_sheets, verify_pack_signature]
 errors: []
 ---
 
@@ -13,7 +13,8 @@ A **pack** is a zip archive of scripts, images and sounds that a zone offers
 and a client loads, so a zone can add features without a new client. This page
 defines what is in the archive, how its manifest is validated, how a pack is
 identified by hash, how a zone declares which packs an arena uses, how a
-client downloads and caches them, and when a player's own packs may run. The bytes that carry packs over the network
+client downloads and caches them, how a publisher signs a pack, and when a
+player's own packs may run. The bytes that carry packs over the network
 are on the [extension packet](extension-packet.md) page; the script API is on
 its own page.
 
@@ -1001,7 +1002,8 @@ an optional one is left out of the list. A required pack whose manifest says
 ## Download and cache
 
 1. After `CAPS_ACK`, the client knows each pack's id, version, archive hash and
-   whether it is required.
+   whether it is required, and, where the zone sent one, its
+   [signature](#signatures).
 2. For each pack it lacks in its cache, the client sends `PACK_WANT` with the
    hash. It SHOULD fetch required packs first. It MUST NOT send a second
    `PACK_WANT` for the same hash in the same session
@@ -1031,6 +1033,94 @@ player which pack failed and why (the message above, where there is one), and
 does not request the same hash again in that session. If the pack was required,
 the server keeps the player out of that arena, as [Compatibility](#compatibility)
 says.
+
+## Signatures
+
+Since 0.15.0. A publisher signs a pack with an Ed25519 key
+([RFC 8032](https://www.rfc-editor.org/rfc/rfc8032)), so a client can tell a
+pack from a publisher it trusts from one anyone could have built. The signature
+covers the pack's [identity](#pack-identity), its archive hash, so a pack is
+trusted on its own bytes, whichever zone served it and however it was stored.
+The signature is **detached**: a small text file published beside the archive,
+named `<pack_id>-<version>.pack.sig`, so signing never changes the archive or
+its hash.
+
+### Signature file
+
+The file is UTF-8, at most 512 bytes, and is exactly these three lines, each
+ending in a line feed, with nothing before, between or after them:
+
+```
+pack-signature 1
+key <public key>
+sig <signature>
+```
+
+`<public key>` is the publisher's 32-byte Ed25519 public key and
+`<signature>` the 64-byte signature, both in lower-case hex (64 and 128
+digits). Anything else is `bad_signature_file`. The format is the [feature
+bundle's](feature-bundle.md#signature-file) with its own first line.
+
+### What is signed
+
+The signed message is the UTF-8 bytes of
+
+```
+pack/1 sign\n<archive sha256>\n
+```
+
+where `<archive sha256>` is the pack's archive hash in 64 lower-case hex
+digits. Signing the hash rather than the contents means the signature is
+checked **before** anything in the archive is read. The `pack/1` prefix keeps
+a pack signature and a [feature bundle
+signature](feature-bundle.md#what-is-signed) apart: a publisher who signs a
+bundle and the pack inside it with one key makes two signatures over two
+different messages, and neither verifies as the other.
+
+### Verifying
+
+A checker holds a list of **trusted keys**, each a 32-byte public key. It
+verifies a signature in this order, stopping at the first problem:
+
+1. The file follows [Signature file](#signature-file): `bad_signature_file`.
+2. Its `key` is one of the trusted keys, compared as bytes (a list of
+   trusted keys may write their hex in either case): `untrusted_key`.
+3. The signature verifies for that key over [the message](#what-is-signed),
+   by RFC 8032 section 5.1.7, with `S` less than the group order and the
+   equation checked without the cofactor (`[S]B = R + [k]A`):
+   `bad_signature`.
+
+| Code | Message |
+|---|---|
+| `bad_signature_file` | The signature file is not a pack signature. |
+| `untrusted_key` | The pack is signed with a key that is not trusted here. |
+| `bad_signature` | The signature does not match the pack. |
+
+These problems report `where` as `null`.
+
+### Where a signature travels
+
+- **Publisher.** The publisher writes `<pack_id>-<version>.pack.sig` with the
+  key it signs its feature bundles with, or another, and publishes it beside
+  the pack or the bundle that carries it.
+- **Zone.** A zone that holds a pack signature file beside an archive it
+  serves (`<pack_id>-<version>.pack.sig` beside `<pack_id>-<version>.zip`, see
+  [Zone declaration](#zone-declaration)) MAY send it with the pack's entry, to
+  a client granted [`pack_signatures`](extension-packet.md#signed-pack-entries),
+  as the file's key and signature. A zone SHOULD verify the signature against
+  the archive's hash, with the key it carries as the one trusted key, when
+  it loads the arena, and send none that fails.
+- **Client.** A signed entry's key and signature are the file's, as bytes. A
+  client that wants to know whether a pack is signed by a key it trusts runs
+  [Verifying](#verifying) on them, with the archive hash from the entry and
+  its own trusted keys, before it relies on the answer. It does not trust a
+  signature because the zone sent it. A signature that fails is the same as
+  none.
+
+Which keys to trust, and what to do with an unsigned pack, is the client's
+choice. A client MAY let the player choose to run only the scripts of packs
+signed by a trusted key; the pack's other files still load. The zone is told
+nothing of that choice.
 
 ## Personal packs
 
@@ -1137,6 +1227,12 @@ cannot add, require or remove one. A zone's own packs stay the zone's choice.
 - **`content_hash`** — input `{ "files": [ { "path", "data_hex" } ] }`, the
   files except `manifest.toml`. Result `{ "files": { path: sha256 hex },
   "listing", "content_hash_hex" }`, where `listing` is the text that is hashed.
+- **`verify_pack_signature`** — input `{ "archive_file", "signature",
+  "keys" }`: the pack archive, the signature file's text, and the trusted
+  keys in hex, upper or lower case. Result `{ "valid": true, "key" }`, the key
+  that signed it in lower-case hex, or `{ "valid": false, "code", "where",
+  "message" }` with a [signature](#verifying) code. Like validation, it never
+  fails as an operation.
 - **`parse_packs_setting`** — input `{ "required", "optional" }`, the two
   setting values as text. Result `{ "valid": true, "required": [...],
   "optional": [...] }` with entries `{ "pack_id", "version" }` in order, or the
@@ -1259,8 +1355,13 @@ result that says it is invalid. So this page defines no error codes.
   whatever its pack holds, so a zone that grants the `hud_style` scope, or
   allows personal styles in `HUD_POLICY`, lets a player change only how
   their own HUD is drawn.
-- Signing is not in this version. A later version may add a signature over the
-  content hash.
+- A [signature](#signatures) says who published a pack, not that it is
+  safe: a signed pack is checked and sandboxed like any other. It covers the
+  archive hash, which covers every byte of the archive, so a signed pack
+  cannot be changed and stay signed. A zone can send a signature but cannot
+  make one: a client verifies it against keys it chose itself. Holding back
+  an unsigned pack's scripts protects only the player who chose it, and only
+  from scripts; the zone still decides what the arena does.
 - Personal packs come from the player's own disk, but are checked and
   sandboxed like any other pack: a pack the player was given by someone else
   is untrusted input. They cannot reach the zone, and the zone cannot see
@@ -1275,6 +1376,18 @@ result that says it is invalid. So this page defines no error codes.
   sheet's frames land anywhere the game does not expect.
 
 ## Changes
+
+- **0.15.0** — Adds [signatures](#signatures): a detached Ed25519 signature
+  file `<pack_id>-<version>.pack.sig` over the message `pack/1 sign`, the
+  pack's archive hash and a line feed. It is checked in the feature bundle's
+  order with the codes `bad_signature_file`, `untrusted_key` and
+  `bad_signature`, and has a new `verify_pack_signature` operation with its
+  vectors. A zone MAY send a pack's signature with its entry to a client
+  granted `pack_signatures` ([extension packet
+  0.17.0](extension-packet.md#signed-pack-entries)), and a client MAY run only
+  the scripts of packs signed by a key it trusts. Replaces the security note
+  that signing was not in this version. The content hash is unchanged and
+  still not used on the wire. No other operation or vector changes.
 
 - **0.14.0** — [Compatibility gates](#compatibility-gates) now say that a
   server lists a pack that fails a client's gates in that client's `CAPS_ACK`,
