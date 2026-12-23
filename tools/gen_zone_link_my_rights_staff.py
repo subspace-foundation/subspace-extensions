@@ -87,8 +87,25 @@ rights_case("no-staff-line", "An owner with no staff list line for the arena: st
             {"global": None, "arenas": {}}, "duel keeper")
 
 rights_case("zone-wide-and-staff", "A zone-wide referee (no link capability) whom the staff list makes an smod for "
-            "duel, with no record: from staff, and staff lists the smod arena capabilities; the zone-wide group's are "
-            "in zone, not in staff.", {"global": "referee", "arenas": {"duel": "smod"}}, "whistle")
+            "duel, with no record: the line outranks the zone-wide group, so the entry is from staff, and staff "
+            "lists the smod arena capabilities, the same as the entry's.", {"global": "referee", "arenas": {"duel": "smod"}}, "whistle")
+
+z = rights_case("zone-caps-not-in-staff", "A zone-wide mod whom the staff list puts in reader (zonelink_arena, ranked "
+                "lower) for duel: zone has the three mod capabilities and the entry is from zone with all four, but "
+                "staff has only reader's zonelink_arena, never the zone-wide group's.",
+                {"global": "mod", "arenas": {"duel": "reader"}}, "whistle")
+e = z["arenas"][0]
+assert z["zone"]["capabilities"] == sl.MOD_CAPS, z["zone"]
+assert e["from"] == "zone" and e["staff"]["capabilities"] == ["zonelink_arena"], e
+assert e["capabilities"] == sorted(sl.MOD_CAPS + ["zonelink_arena"], key=str.encode), e
+
+g = rights_case("staff-from-without-grants", "The owner of duel whom the staff list puts in arenastaff (level smod, only "
+                "the zone-wide-only zonelink_arenas) there: the line ties the record and wins, so the entry is from "
+                "staff, yet its capabilities are the record's eight grants, and staff's are [] (a line, not null).",
+                {"global": None, "arenas": {"duel": "arenastaff"}}, "duel keeper")
+e = g["arenas"][0]
+assert e["from"] == "staff" and e["staff"] == {"group": "arenastaff", "level": "smod", "capabilities": []}, e
+assert e["capabilities"] == sl.SMOD_CAPS, e
 
 # A numbered copy: a record's grants hold only in duel itself, the staff line in every copy. A site computes
 # duel2 from zone and the duel entry's staff alone; the may cases check that against step 7.
