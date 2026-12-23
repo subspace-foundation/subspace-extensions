@@ -1,7 +1,7 @@
 ---
 id: lua-server-api
 title: Lua server module API
-version: 0.13.0
+version: 0.14.0
 status: draft
 ops: [run, parse_settings]
 errors: [bad_manifest, unbound]
@@ -34,7 +34,8 @@ ledger changes all or nothing. Version 0.8.0 lets a module be a
 queues make, and the zone runs the queues, readiness, substitutes, ratings
 and the pack messages. Version 0.12.0 lets a module check a player's
 [staff level](#staff-levels) and capabilities, and give one of its commands a
-lowest level. Later versions add events and actions; existing ones keep their
+lowest level. Version 0.14.0 lets a mode show, hide and move the [map
+objects](#map-objects) its bundle declares. Later versions add events and actions; existing ones keep their
 meaning.
 
 ## Compatibility
@@ -580,6 +581,62 @@ pack, as it drops its HUD state.
   error. `hud.track(nil)` removes the track. More than 16 stops is a `limit`
   error; any other wrong value a `runtime` error.
 
+### Map objects
+
+Since 0.14.0. A mode whose [feature bundle](feature-bundle.md#graphics-slots)
+declares `object` graphics slots has those map objects in each arena it runs
+in: the zone builds them into the arena's [graphics
+file](zone-link.md#feature-graphics), hidden, each at the position the zone
+gives it there. `lvz` lets the module show, hide and move them.
+
+**Its objects** are the `object` numbers of the graphics slots of the
+feature bundle the zone installed to run the module in that arena (one
+installed in the arena before one installed zone-wide, as for the [HUD
+pack](#hud)). A module that no bundle runs, or whose bundle declares no
+`object` slot, has none: every call answers `undeclared`. A module drives
+only its own objects, so it never moves the zone's level files' objects or
+another mode's.
+
+- `lvz.show(object[, pid])` shows the object.
+- `lvz.hide(object[, pid])` hides it.
+- `lvz.move(object, x, y[, pid])` puts its top-left corner at `x`, `y`,
+  world pixels, 0–16383. A hidden object moves too, and shows there when
+  it is next shown.
+
+Without `pid` a call changes the object for everyone in the arena, players
+who enter later included, and ends any change made for one player. With
+`pid` it changes the object for that player only, until they leave the
+arena or a call without `pid` changes that object.
+
+**Answers.** A call answers `true`, or `nil` and a code and changes nothing:
+
+| Code | Meaning |
+|---|---|
+| `undeclared` | The number is not one of the module's objects. |
+| `unknown` | No such player in the arena. |
+| `quota` | Over the [action quota](#action-quota). |
+
+An `object` that is not an integer 0–32767, an `x` or `y` that is not an
+integer 0–16383, or a `pid` that is not an integer is a `runtime` error. A
+call is checked in this order: its arguments, the number against the
+module's objects, the quota, then the player. Each call costs 1 against the
+[action quota](#action-quota) once past the number, so one refused as
+`unknown` costs its unit too, and one refused as `undeclared` costs nothing.
+A bot is a player in the arena: a call for it answers `true` and nothing
+reaches it.
+
+**What players see** is the zone's to send. An object with no picture (its
+slot has neither a stock picture nor a pick), or one the zone left out of
+the graphics file because two features in the arena clash over it, shows
+nothing, and calls for it still answer `true`. A server sends the changes
+as the game's own map object messages, at once and in order. A client that
+cannot move map objects is the server's to serve: it SHOULD keep an object
+hidden from that client while the object is anywhere but where the
+graphics file put it, rather than show it in the wrong place. When the
+module stops, the server hides its objects for everyone and forgets every
+change, so a reloaded module starts with its objects hidden where the file
+put them.
+
 ### Action quota
 
 `player.*`, `server.prize_arena`, `score.add`, `flags.place`, `flags.give`,
@@ -587,9 +644,10 @@ pack, as it drops its HUD state.
 included) and, since 0.8.0, `mm.score`, `mm.lives` and `mm.finish` share a
 quota of **100 calls per second** of host time, which since 0.10.0 the
 changing NPC calls share too, at their [costs](#costs), and since 0.11.0
-`grants.give` and `grants.take` ([Grants](#grants)), counted as for
+`grants.give` and `grants.take` ([Grants](#grants)), and since 0.14.0
+`lvz.show`, `lvz.hide` and `lvz.move` ([Map objects](#map-objects)), counted as for
 sends: in whole seconds (0–999 ms, 1000–1999 ms, …). A call over it returns
-`false` (an NPC call or a grants call, `nil, "quota"`) and does nothing. `server.send` keeps
+`false` (an NPC call, a grants call or an `lvz` call, `nil, "quota"`) and does nothing. `server.send` keeps
 its own quota.
 
 ## Saved data
@@ -1790,6 +1848,20 @@ runs nothing and records
 `from` that `host.players` does not list is at `default`. The outcome is
 that of a notice.
 
+### Operations since 0.14.0
+
+`host` may also have **`objects`**, the module's objects: the `object`
+numbers its bundle's graphics slots declare, in any order. Default `[]`.
+An `lvz` call that changes an object records one effect:
+
+- `{ "lvz_show": { "object", "to" } }`, `{ "lvz_hide": { "object", "to" } }`
+- `{ "lvz_move": { "object", "x", "y", "to" } }`
+
+`to` is the pid, or `"arena"` for a call without one. A refused call
+records nothing. The test host keeps no object state: every call that
+answers `true` records its effect, even one that changes nothing a player
+would see.
+
 ### parse_settings
 
 **`parse_settings`** reads a module's settings by its manifest, as
@@ -1833,6 +1905,11 @@ implement, by the rule in [Module manifest](#module-manifest), is
 - Game actions are bounded: ranges are checked, a module reaches only its
   own arena, and the [action quota](#action-quota) stops a module from
   flooding players with warps, prizes or HUD messages.
+- A module moves only the map objects its own bundle declares
+  ([Map objects](#map-objects)): never the zone's level files' objects nor
+  another mode's, and a number it was not given is refused, never ignored.
+  The pictures are checked by the zone, so a module only shows, hides and
+  places them.
 - Commands a module adds cannot replace the server's own, so a module
   cannot intercept staff commands.
 - `player.level` and `player.has` read a player's groups in the module's
@@ -1899,6 +1976,14 @@ implement, by the rule in [Module manifest](#module-manifest), is
 
 ## Changes
 
+- **0.14.0**: [Map objects](#map-objects): `lvz.show`, `lvz.hide` and
+  `lvz.move` show, hide and move the map objects that the module's
+  feature bundle declares as graphics slots (feature-bundle 0.12.0, built
+  by the zone link's Feature graphics, 0.29.0), for the arena or for one
+  player. A number the bundle does not declare answers `nil, "undeclared"`;
+  a pid not in the arena `unknown`; each call costs 1 against the action
+  quota. A client that cannot move objects is kept from seeing one in the
+  wrong place. The test host's `objects` member and `lvz_*` effects.
 - **0.13.0**: [Staff levels](#staff-levels): in the game a record covers
   its arena's numbered copies, as the staff list's entry does: the owner of
   `duel` has the record's group and grant in `duel2`, for `player.level`,

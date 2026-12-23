@@ -1,0 +1,3922 @@
+{
+  "$schema": "../../schema/vectors.schema.json",
+  "spec": "lua-server-api",
+  "spec_version": "0.14.0",
+  "description": "Map objects (0.14.0): lvz.show, lvz.hide and lvz.move for the object numbers a mode's bundle declares.",
+  "cases": [
+    {
+      "id": "lvz-table",
+      "description": "lvz is a table of show, hide and move.",
+      "section": "map-objects",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 0,
+              "freq": 0
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 3,
+              "freq": 1
+            },
+            {
+              "pid": 7,
+              "name": "Practice Bot",
+              "ship": 1,
+              "freq": 2,
+              "bot": true
+            }
+          ],
+          "store": {},
+          "objects": [
+            7000,
+            7001
+          ]
+        },
+        "source": "return type(lvz), type(lvz.show), type(lvz.hide), type(lvz.move)"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [
+              "table",
+              "function",
+              "function",
+              "function"
+            ],
+            "effects": []
+          },
+          "steps": []
+        }
+      }
+    },
+    {
+      "id": "lvz-arena",
+      "description": "Without a pid each call is for the whole arena: show, move and hide a declared object.",
+      "section": "map-objects",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 0,
+              "freq": 0
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 3,
+              "freq": 1
+            },
+            {
+              "pid": 7,
+              "name": "Practice Bot",
+              "ship": 1,
+              "freq": 2,
+              "bot": true
+            }
+          ],
+          "store": {},
+          "objects": [
+            7000,
+            7001
+          ]
+        },
+        "source": "return lvz.show(7000), lvz.move(7000, 512, 1040), lvz.hide(7000)"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [
+              true,
+              true,
+              true
+            ],
+            "effects": [
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_move": {
+                  "object": 7000,
+                  "x": 512,
+                  "y": 1040,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              }
+            ]
+          },
+          "steps": []
+        }
+      }
+    },
+    {
+      "id": "lvz-one-player",
+      "description": "With a pid a call is for that player only.",
+      "section": "map-objects",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 0,
+              "freq": 0
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 3,
+              "freq": 1
+            },
+            {
+              "pid": 7,
+              "name": "Practice Bot",
+              "ship": 1,
+              "freq": 2,
+              "bot": true
+            }
+          ],
+          "store": {},
+          "objects": [
+            7000,
+            7001
+          ]
+        },
+        "source": "return lvz.show(7001, 2), lvz.move(7001, 0, 16383, 2), lvz.hide(7001, 1)"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [
+              true,
+              true,
+              true
+            ],
+            "effects": [
+              {
+                "lvz_show": {
+                  "object": 7001,
+                  "to": 2
+                }
+              },
+              {
+                "lvz_move": {
+                  "object": 7001,
+                  "x": 0,
+                  "y": 16383,
+                  "to": 2
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7001,
+                  "to": 1
+                }
+              }
+            ]
+          },
+          "steps": []
+        }
+      }
+    },
+    {
+      "id": "lvz-nil-pid",
+      "description": "A pid of nil is the same as none: the whole arena.",
+      "section": "map-objects",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 0,
+              "freq": 0
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 3,
+              "freq": 1
+            },
+            {
+              "pid": 7,
+              "name": "Practice Bot",
+              "ship": 1,
+              "freq": 2,
+              "bot": true
+            }
+          ],
+          "store": {},
+          "objects": [
+            7000,
+            7001
+          ]
+        },
+        "source": "return lvz.show(7000, nil), lvz.move(7000, 16, 16, nil)"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [
+              true,
+              true
+            ],
+            "effects": [
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_move": {
+                  "object": 7000,
+                  "x": 16,
+                  "y": 16,
+                  "to": "arena"
+                }
+              }
+            ]
+          },
+          "steps": []
+        }
+      }
+    },
+    {
+      "id": "lvz-move-hidden",
+      "description": "A hidden object moves too: move before show is recorded as asked.",
+      "section": "map-objects",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 0,
+              "freq": 0
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 3,
+              "freq": 1
+            },
+            {
+              "pid": 7,
+              "name": "Practice Bot",
+              "ship": 1,
+              "freq": 2,
+              "bot": true
+            }
+          ],
+          "store": {},
+          "objects": [
+            7000,
+            7001
+          ]
+        },
+        "source": "return lvz.move(7001, 8000, 8000), lvz.show(7001)"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [
+              true,
+              true
+            ],
+            "effects": [
+              {
+                "lvz_move": {
+                  "object": 7001,
+                  "x": 8000,
+                  "y": 8000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7001,
+                  "to": "arena"
+                }
+              }
+            ]
+          },
+          "steps": []
+        }
+      }
+    },
+    {
+      "id": "lvz-ranges",
+      "description": "The ends of the ranges: objects 0 and 32767, positions 0 and 16383.",
+      "section": "map-objects",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 0,
+              "freq": 0
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 3,
+              "freq": 1
+            },
+            {
+              "pid": 7,
+              "name": "Practice Bot",
+              "ship": 1,
+              "freq": 2,
+              "bot": true
+            }
+          ],
+          "store": {},
+          "objects": [
+            0,
+            32767
+          ]
+        },
+        "source": "return lvz.move(0, 0, 0), lvz.move(32767, 16383, 16383), lvz.show(32767)"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [
+              true,
+              true,
+              true
+            ],
+            "effects": [
+              {
+                "lvz_move": {
+                  "object": 0,
+                  "x": 0,
+                  "y": 0,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_move": {
+                  "object": 32767,
+                  "x": 16383,
+                  "y": 16383,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 32767,
+                  "to": "arena"
+                }
+              }
+            ]
+          },
+          "steps": []
+        }
+      }
+    },
+    {
+      "id": "lvz-bot",
+      "description": "A bot is a player in the arena: a call for it answers true.",
+      "section": "map-objects",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 0,
+              "freq": 0
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 3,
+              "freq": 1
+            },
+            {
+              "pid": 7,
+              "name": "Practice Bot",
+              "ship": 1,
+              "freq": 2,
+              "bot": true
+            }
+          ],
+          "store": {},
+          "objects": [
+            7000,
+            7001
+          ]
+        },
+        "source": "return lvz.show(7000, 7)"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [
+              true
+            ],
+            "effects": [
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": 7
+                }
+              }
+            ]
+          },
+          "steps": []
+        }
+      }
+    },
+    {
+      "id": "lvz-undeclared",
+      "description": "A number the module's bundle does not declare is refused, not ignored, and nothing is recorded.",
+      "section": "map-objects",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 0,
+              "freq": 0
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 3,
+              "freq": 1
+            },
+            {
+              "pid": 7,
+              "name": "Practice Bot",
+              "ship": 1,
+              "freq": 2,
+              "bot": true
+            }
+          ],
+          "store": {},
+          "objects": [
+            7000,
+            7001
+          ]
+        },
+        "source": "local a, b = lvz.show(7002)\nlocal c, d = lvz.move(6999, 10, 10, 1)\nlocal e, f = lvz.hide(0)\nreturn a, b, c, d, e, f"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [
+              null,
+              "undeclared",
+              null,
+              "undeclared",
+              null,
+              "undeclared"
+            ],
+            "effects": []
+          },
+          "steps": []
+        }
+      },
+      "tags": [
+        "negative",
+        "security"
+      ]
+    },
+    {
+      "id": "lvz-no-objects",
+      "description": "A module whose bundle declares no object slot has no objects: every call is undeclared.",
+      "section": "map-objects",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 0,
+              "freq": 0
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 3,
+              "freq": 1
+            },
+            {
+              "pid": 7,
+              "name": "Practice Bot",
+              "ship": 1,
+              "freq": 2,
+              "bot": true
+            }
+          ],
+          "store": {}
+        },
+        "source": "local a, b = lvz.show(7000)\nlocal c, d = lvz.hide(7000, 1)\nreturn a, b, c, d"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [
+              null,
+              "undeclared",
+              null,
+              "undeclared"
+            ],
+            "effects": []
+          },
+          "steps": []
+        }
+      },
+      "tags": [
+        "negative",
+        "security"
+      ]
+    },
+    {
+      "id": "lvz-unknown-pid",
+      "description": "A pid not in the arena is unknown, and nothing is recorded.",
+      "section": "map-objects",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 0,
+              "freq": 0
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 3,
+              "freq": 1
+            },
+            {
+              "pid": 7,
+              "name": "Practice Bot",
+              "ship": 1,
+              "freq": 2,
+              "bot": true
+            }
+          ],
+          "store": {},
+          "objects": [
+            7000,
+            7001
+          ]
+        },
+        "source": "local a, b = lvz.show(7000, 9)\nlocal c, d = lvz.move(7000, 1, 1, 65534)\nreturn a, b, c, d"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [
+              null,
+              "unknown",
+              null,
+              "unknown"
+            ],
+            "effects": []
+          },
+          "steps": []
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "lvz-undeclared-before-pid",
+      "description": "The number is checked before the player: an undeclared number for a pid not in the arena is undeclared.",
+      "section": "map-objects",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 0,
+              "freq": 0
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 3,
+              "freq": 1
+            },
+            {
+              "pid": 7,
+              "name": "Practice Bot",
+              "ship": 1,
+              "freq": 2,
+              "bot": true
+            }
+          ],
+          "store": {},
+          "objects": [
+            7000,
+            7001
+          ]
+        },
+        "source": "return lvz.show(7002, 9)"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [
+              null,
+              "undeclared"
+            ],
+            "effects": []
+          },
+          "steps": []
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "lvz-object-negative",
+      "description": "Arguments are checked first: an object number below 0 is a runtime error.",
+      "section": "map-objects",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 0,
+              "freq": 0
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 3,
+              "freq": 1
+            },
+            {
+              "pid": 7,
+              "name": "Practice Bot",
+              "ship": 1,
+              "freq": 2,
+              "bot": true
+            }
+          ],
+          "store": {},
+          "objects": [
+            7000,
+            7001
+          ]
+        },
+        "source": "return lvz.show(-1)"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "error": "runtime"
+          },
+          "steps": []
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "lvz-object-high",
+      "description": "Arguments are checked first: an object number above 32767 is a runtime error.",
+      "section": "map-objects",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 0,
+              "freq": 0
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 3,
+              "freq": 1
+            },
+            {
+              "pid": 7,
+              "name": "Practice Bot",
+              "ship": 1,
+              "freq": 2,
+              "bot": true
+            }
+          ],
+          "store": {},
+          "objects": [
+            7000,
+            7001
+          ]
+        },
+        "source": "return lvz.show(32768)"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "error": "runtime"
+          },
+          "steps": []
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "lvz-object-float",
+      "description": "Arguments are checked first: an object number that is not an integer is a runtime error.",
+      "section": "map-objects",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 0,
+              "freq": 0
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 3,
+              "freq": 1
+            },
+            {
+              "pid": 7,
+              "name": "Practice Bot",
+              "ship": 1,
+              "freq": 2,
+              "bot": true
+            }
+          ],
+          "store": {},
+          "objects": [
+            7000,
+            7001
+          ]
+        },
+        "source": "return lvz.hide(7000.5)"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "error": "runtime"
+          },
+          "steps": []
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "lvz-object-string",
+      "description": "Arguments are checked first: an object number given as a string is a runtime error.",
+      "section": "map-objects",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 0,
+              "freq": 0
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 3,
+              "freq": 1
+            },
+            {
+              "pid": 7,
+              "name": "Practice Bot",
+              "ship": 1,
+              "freq": 2,
+              "bot": true
+            }
+          ],
+          "store": {},
+          "objects": [
+            7000,
+            7001
+          ]
+        },
+        "source": "return lvz.show('7000')"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "error": "runtime"
+          },
+          "steps": []
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "lvz-object-missing",
+      "description": "Arguments are checked first: no object number is a runtime error.",
+      "section": "map-objects",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 0,
+              "freq": 0
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 3,
+              "freq": 1
+            },
+            {
+              "pid": 7,
+              "name": "Practice Bot",
+              "ship": 1,
+              "freq": 2,
+              "bot": true
+            }
+          ],
+          "store": {},
+          "objects": [
+            7000,
+            7001
+          ]
+        },
+        "source": "return lvz.show()"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "error": "runtime"
+          },
+          "steps": []
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "lvz-x-high",
+      "description": "Arguments are checked first: an x above 16383 is a runtime error.",
+      "section": "map-objects",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 0,
+              "freq": 0
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 3,
+              "freq": 1
+            },
+            {
+              "pid": 7,
+              "name": "Practice Bot",
+              "ship": 1,
+              "freq": 2,
+              "bot": true
+            }
+          ],
+          "store": {},
+          "objects": [
+            7000,
+            7001
+          ]
+        },
+        "source": "return lvz.move(7000, 16384, 0)"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "error": "runtime"
+          },
+          "steps": []
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "lvz-y-negative",
+      "description": "Arguments are checked first: a y below 0 is a runtime error.",
+      "section": "map-objects",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 0,
+              "freq": 0
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 3,
+              "freq": 1
+            },
+            {
+              "pid": 7,
+              "name": "Practice Bot",
+              "ship": 1,
+              "freq": 2,
+              "bot": true
+            }
+          ],
+          "store": {},
+          "objects": [
+            7000,
+            7001
+          ]
+        },
+        "source": "return lvz.move(7000, 0, -1)"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "error": "runtime"
+          },
+          "steps": []
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "lvz-move-no-y",
+      "description": "Arguments are checked first: a move without y is a runtime error.",
+      "section": "map-objects",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 0,
+              "freq": 0
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 3,
+              "freq": 1
+            },
+            {
+              "pid": 7,
+              "name": "Practice Bot",
+              "ship": 1,
+              "freq": 2,
+              "bot": true
+            }
+          ],
+          "store": {},
+          "objects": [
+            7000,
+            7001
+          ]
+        },
+        "source": "return lvz.move(7000, 10)"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "error": "runtime"
+          },
+          "steps": []
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "lvz-pid-string",
+      "description": "Arguments are checked first: a pid that is not an integer is a runtime error.",
+      "section": "map-objects",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 0,
+              "freq": 0
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 3,
+              "freq": 1
+            },
+            {
+              "pid": 7,
+              "name": "Practice Bot",
+              "ship": 1,
+              "freq": 2,
+              "bot": true
+            }
+          ],
+          "store": {},
+          "objects": [
+            7000,
+            7001
+          ]
+        },
+        "source": "return lvz.show(7000, '1')"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "error": "runtime"
+          },
+          "steps": []
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "lvz-pid-float",
+      "description": "Arguments are checked first: a pid that is not an integer is a runtime error.",
+      "section": "map-objects",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 0,
+              "freq": 0
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 3,
+              "freq": 1
+            },
+            {
+              "pid": 7,
+              "name": "Practice Bot",
+              "ship": 1,
+              "freq": 2,
+              "bot": true
+            }
+          ],
+          "store": {},
+          "objects": [
+            7000,
+            7001
+          ]
+        },
+        "source": "return lvz.hide(7000, 1.5)"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "error": "runtime"
+          },
+          "steps": []
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "lvz-undeclared-bad-x",
+      "description": "Arguments are checked first: a bad x with an undeclared number: arguments come first is a runtime error.",
+      "section": "map-objects",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 0,
+              "freq": 0
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 3,
+              "freq": 1
+            },
+            {
+              "pid": 7,
+              "name": "Practice Bot",
+              "ship": 1,
+              "freq": 2,
+              "bot": true
+            }
+          ],
+          "store": {},
+          "objects": [
+            7000,
+            7001
+          ]
+        },
+        "source": "return lvz.move(7002, 99999, 0)"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "error": "runtime"
+          },
+          "steps": []
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "lvz-quota",
+      "description": "Each call costs 1: after 100 in one second the next is quota and records nothing, and the next second it goes through.",
+      "section": "action-quota",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 0,
+              "freq": 0
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 3,
+              "freq": 1
+            },
+            {
+              "pid": 7,
+              "name": "Practice Bot",
+              "ship": 1,
+              "freq": 2,
+              "bot": true
+            }
+          ],
+          "store": {},
+          "objects": [
+            7000,
+            7001
+          ]
+        },
+        "source": "local n = 0\nfor i = 1, 100 do\n  local done\n  if i % 2 == 1 then done = lvz.show(7000) else done = lvz.hide(7000) end\n  if done then n = n + 1 end\nend\nlocal a, b = lvz.move(7000, 5, 5)\nfunction later() return lvz.move(7000, 5, 5) end\nreturn n, a, b",
+        "steps": [
+          {
+            "at_ms": 1000,
+            "call": "later"
+          }
+        ]
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [
+              100,
+              null,
+              "quota"
+            ],
+            "effects": [
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_hide": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              }
+            ]
+          },
+          "steps": [
+            {
+              "values": [
+                true
+              ],
+              "effects": [
+                {
+                  "lvz_move": {
+                    "object": 7000,
+                    "x": 5,
+                    "y": 5,
+                    "to": "arena"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "lvz-quota-shared",
+      "description": "The quota is shared with the other actions: 99 score changes leave room for one call.",
+      "section": "action-quota",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 0,
+              "freq": 0
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 3,
+              "freq": 1
+            },
+            {
+              "pid": 7,
+              "name": "Practice Bot",
+              "ship": 1,
+              "freq": 2,
+              "bot": true
+            }
+          ],
+          "store": {},
+          "objects": [
+            7000,
+            7001
+          ]
+        },
+        "source": "for i = 1, 99 do score.add(1, 1) end\nlocal a = lvz.show(7000)\nlocal b, c = lvz.show(7001)\nreturn a, b, c"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [
+              true,
+              null,
+              "quota"
+            ],
+            "effects": [
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              }
+            ]
+          },
+          "steps": []
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "lvz-undeclared-free",
+      "description": "A call refused as undeclared is stopped before the quota and costs nothing: with the quota used up it still answers undeclared.",
+      "section": "action-quota",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 0,
+              "freq": 0
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 3,
+              "freq": 1
+            },
+            {
+              "pid": 7,
+              "name": "Practice Bot",
+              "ship": 1,
+              "freq": 2,
+              "bot": true
+            }
+          ],
+          "store": {},
+          "objects": [
+            7000,
+            7001
+          ]
+        },
+        "source": "for i = 1, 100 do score.add(1, 1) end\nlocal a, b = lvz.show(7002)\nlocal c, d = lvz.show(7000)\nreturn a, b, c, d"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [
+              null,
+              "undeclared",
+              null,
+              "quota"
+            ],
+            "effects": [
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              }
+            ]
+          },
+          "steps": []
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "lvz-unknown-costs",
+      "description": "A call refused as unknown still costs its unit: after 99 score changes and that refusal, the next call is quota.",
+      "section": "action-quota",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 0,
+              "freq": 0
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 3,
+              "freq": 1
+            },
+            {
+              "pid": 7,
+              "name": "Practice Bot",
+              "ship": 1,
+              "freq": 2,
+              "bot": true
+            }
+          ],
+          "store": {},
+          "objects": [
+            7000,
+            7001
+          ]
+        },
+        "source": "for i = 1, 99 do score.add(1, 1) end\nlocal a, b = lvz.show(7000, 9)\nlocal c, d = lvz.show(7000)\nreturn a, b, c, d"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [
+              null,
+              "unknown",
+              null,
+              "quota"
+            ],
+            "effects": [
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              },
+              {
+                "score": {
+                  "pid": 1,
+                  "points": 1
+                }
+              }
+            ]
+          },
+          "steps": []
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "lvz-no-state",
+      "description": "The test host keeps no object state: showing an object twice records two effects.",
+      "section": "operations-since-0140",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 0,
+              "freq": 0
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 3,
+              "freq": 1
+            },
+            {
+              "pid": 7,
+              "name": "Practice Bot",
+              "ship": 1,
+              "freq": 2,
+              "bot": true
+            }
+          ],
+          "store": {},
+          "objects": [
+            7000,
+            7001
+          ]
+        },
+        "source": "return lvz.show(7000), lvz.show(7000)"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [
+              true,
+              true
+            ],
+            "effects": [
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              }
+            ]
+          },
+          "steps": []
+        }
+      }
+    }
+  ]
+}

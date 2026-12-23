@@ -1,6 +1,7 @@
 """The lua-server-api 0.13.0 staff-level vectors are up to date, and their answers match a table written by hand."""
 
 import json
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -138,10 +139,13 @@ class LuaServerApiLevels(unittest.TestCase):
             self.assertNotIn("level", gen.GROUPS.get(name, {}), name)
 
     def test_version(self):
+        """The vectors are written at 0.13.0, and the page is at that version or a later one that keeps them."""
         doc = json.loads(gen.render())
         self.assertEqual(doc["spec_version"], "0.13.0")
         page = (Path(gen.__file__).resolve().parents[1] / "spec" / "lua-server-api.md").read_text()
-        self.assertIn("\nversion: 0.13.0\n", page)
+        m = re.search(r"\nversion: (\d+)\.(\d+)\.(\d+)\n", page)
+        self.assertIsNotNone(m)
+        self.assertGreaterEqual(tuple(int(x) for x in m.groups()), (0, 13, 0))
 
 
 if __name__ == "__main__":

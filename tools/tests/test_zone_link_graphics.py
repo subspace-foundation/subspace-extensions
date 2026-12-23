@@ -74,7 +74,18 @@ def may(inp, binding, fid):
 
 
 def answer(inp):
-    """The reference answer: ("ok", picks) or (code, stage, members)."""
+    """The reference answer: ("ok", picks) or (code, stage, members). With installed_at_turn, an op that passes
+    against installed is checked again, steps and pictures, against the features at its turn, at installing."""
+    first = answer_against(inp, inp["installed"])
+    if first[0] != "ok" or "installed_at_turn" not in inp:
+        return first
+    again = answer_against(inp, inp["installed_at_turn"])
+    if again[0] == "ok":
+        return again
+    return (again[0], "installing", again[2])
+
+
+def answer_against(inp, installed):
     args = inp["request"]["args"]
     if set(args) != {"name", "id", "picks"} or bad_picks(args["picks"]):
         return ("bad_request", None, {})
@@ -86,7 +97,7 @@ def answer(inp):
         if len(recent) >= pol["writes_per_minute"]:
             return ("limit_reached", None, {"limit": "per_minute"})
     mans = {}
-    for f in inp["installed"]:
+    for f in installed:
         m = manifest(f["bundle_file"])
         mans[m["id"]] = (m, f)
     if args["id"] not in mans or "duel" not in mans[args["id"]][1].get("owner_arenas", []):
@@ -195,7 +206,7 @@ class ZoneLinkGraphicsVectors(unittest.TestCase):
                     self.assertEqual((err["check"]["code"], err["check"]["where"]), (members["code"], members["where"]))
                 audit = c["expect"]["ok"]["after"]["audit"]
                 self.assertEqual([a["result"] for a in audit], [code] if stage else [])
-        self.assertEqual(checked, 32)
+        self.assertEqual(checked, 33)
 
     def test_remove_and_update(self):
         """Removal takes the file away; an update keeps only picks that still fit the new version's slot."""

@@ -1,0 +1,175 @@
+"""Vectors for lua-server-api 0.14.0: lvz.show, lvz.hide and lvz.move for a mode's declared map objects.
+
+The expectations are written by hand from the page, as the page's other vectors are; this file only keeps
+them in one place and writes conformance/vectors/lua-server-api/lvz.json. Every name and number is invented.
+
+    python3 tools/gen_lua_server_api_lvz.py [--check]
+"""
+
+import json
+import sys
+from pathlib import Path
+
+OUT = Path(__file__).resolve().parents[1] / "conformance" / "vectors" / "lua-server-api" / "lvz.json"
+SPEC_VERSION = "0.14.0"
+
+PLAYERS = [{"pid": 1, "name": "Pilot One", "ship": 0, "freq": 0},
+           {"pid": 2, "name": "Pilot Two", "ship": 3, "freq": 1},
+           {"pid": 7, "name": "Practice Bot", "ship": 1, "freq": 2, "bot": True}]
+OBJECTS = [7000, 7001]
+
+
+def host(objects=OBJECTS):
+    h = {"players": PLAYERS, "store": {}}
+    if objects is not None:
+        h["objects"] = list(objects)
+    return h
+
+
+def show(obj, to="arena"):
+    return {"lvz_show": {"object": obj, "to": to}}
+
+
+def hide(obj, to="arena"):
+    return {"lvz_hide": {"object": obj, "to": to}}
+
+
+def move(obj, x, y, to="arena"):
+    return {"lvz_move": {"object": obj, "x": x, "y": y, "to": to}}
+
+
+def ok(load_values, load_effects=None, steps=None):
+    return {"ok": {"load": {"values": load_values, "effects": load_effects or []}, "steps": steps or []}}
+
+
+def st(values=None, effects=None):
+    return {"values": values or [], "effects": effects or []}
+
+
+RUNTIME = {"ok": {"load": {"error": "runtime"}, "steps": []}}
+SCORE = {"score": {"pid": 1, "points": 1}}
+CASES = []
+
+
+def case(cid, description, section, inp, expect, tags=None):
+    c = {"id": cid, "description": description, "section": section, "op": "run",
+         "input": dict({"profile": "server"}, **inp), "expect": expect}
+    if tags:
+        c["tags"] = tags
+    CASES.append(c)
+
+
+def build():
+    M, Q, H = "map-objects", "action-quota", "operations-since-0140"
+    case("lvz-table", "lvz is a table of show, hide and move.", M,
+         {"host": host(), "source": "return type(lvz), type(lvz.show), type(lvz.hide), type(lvz.move)"},
+         ok(["table", "function", "function", "function"]))
+    case("lvz-arena", "Without a pid each call is for the whole arena: show, move and hide a declared object.", M,
+         {"host": host(), "source": "return lvz.show(7000), lvz.move(7000, 512, 1040), lvz.hide(7000)"},
+         ok([True, True, True], [show(7000), move(7000, 512, 1040), hide(7000)]))
+    case("lvz-one-player", "With a pid a call is for that player only.", M,
+         {"host": host(), "source": "return lvz.show(7001, 2), lvz.move(7001, 0, 16383, 2), lvz.hide(7001, 1)"},
+         ok([True, True, True], [show(7001, 2), move(7001, 0, 16383, 2), hide(7001, 1)]))
+    case("lvz-nil-pid", "A pid of nil is the same as none: the whole arena.", M,
+         {"host": host(), "source": "return lvz.show(7000, nil), lvz.move(7000, 16, 16, nil)"},
+         ok([True, True], [show(7000), move(7000, 16, 16)]))
+    case("lvz-move-hidden", "A hidden object moves too: move before show is recorded as asked.", M,
+         {"host": host(), "source": "return lvz.move(7001, 8000, 8000), lvz.show(7001)"},
+         ok([True, True], [move(7001, 8000, 8000), show(7001)]))
+    case("lvz-ranges", "The ends of the ranges: objects 0 and 32767, positions 0 and 16383.", M,
+         {"host": host([0, 32767]),
+          "source": "return lvz.move(0, 0, 0), lvz.move(32767, 16383, 16383), lvz.show(32767)"},
+         ok([True, True, True], [move(0, 0, 0), move(32767, 16383, 16383), show(32767)]))
+    case("lvz-bot", "A bot is a player in the arena: a call for it answers true.", M,
+         {"host": host(), "source": "return lvz.show(7000, 7)"},
+         ok([True], [show(7000, 7)]))
+
+    # --- refusals ---
+    case("lvz-undeclared", "A number the module's bundle does not declare is refused, not ignored, and nothing is "
+         "recorded.", M,
+         {"host": host(), "source": "local a, b = lvz.show(7002)\nlocal c, d = lvz.move(6999, 10, 10, 1)\n"
+                                    "local e, f = lvz.hide(0)\nreturn a, b, c, d, e, f"},
+         ok([None, "undeclared", None, "undeclared", None, "undeclared"]), ["negative", "security"])
+    case("lvz-no-objects", "A module whose bundle declares no object slot has no objects: every call is "
+         "undeclared.", M,
+         {"host": host(None), "source": "local a, b = lvz.show(7000)\nlocal c, d = lvz.hide(7000, 1)\n"
+                                        "return a, b, c, d"},
+         ok([None, "undeclared", None, "undeclared"]), ["negative", "security"])
+    case("lvz-unknown-pid", "A pid not in the arena is unknown, and nothing is recorded.", M,
+         {"host": host(), "source": "local a, b = lvz.show(7000, 9)\nlocal c, d = lvz.move(7000, 1, 1, 65534)\n"
+                                    "return a, b, c, d"},
+         ok([None, "unknown", None, "unknown"]), ["negative"])
+    case("lvz-undeclared-before-pid", "The number is checked before the player: an undeclared number for a pid "
+         "not in the arena is undeclared.", M,
+         {"host": host(), "source": "return lvz.show(7002, 9)"},
+         ok([None, "undeclared"]), ["negative"])
+    for cid, src, why in (
+            ("lvz-object-negative", "lvz.show(-1)", "an object number below 0"),
+            ("lvz-object-high", "lvz.show(32768)", "an object number above 32767"),
+            ("lvz-object-float", "lvz.hide(7000.5)", "an object number that is not an integer"),
+            ("lvz-object-string", "lvz.show('7000')", "an object number given as a string"),
+            ("lvz-object-missing", "lvz.show()", "no object number"),
+            ("lvz-x-high", "lvz.move(7000, 16384, 0)", "an x above 16383"),
+            ("lvz-y-negative", "lvz.move(7000, 0, -1)", "a y below 0"),
+            ("lvz-move-no-y", "lvz.move(7000, 10)", "a move without y"),
+            ("lvz-pid-string", "lvz.show(7000, '1')", "a pid that is not an integer"),
+            ("lvz-pid-float", "lvz.hide(7000, 1.5)", "a pid that is not an integer"),
+            ("lvz-undeclared-bad-x", "lvz.move(7002, 99999, 0)", "a bad x with an undeclared number: arguments "
+                                                                  "come first")):
+        case(cid, f"Arguments are checked first: {why} is a runtime error.", M,
+             {"host": host(), "source": f"return {src}"}, RUNTIME, ["negative"])
+
+    # --- the action quota ---
+    case("lvz-quota", "Each call costs 1: after 100 in one second the next is quota and records nothing, and the "
+         "next second it goes through.", Q,
+         {"host": host(), "source": "local n = 0\nfor i = 1, 100 do\n"
+                                    "  local done\n"
+                                    "  if i % 2 == 1 then done = lvz.show(7000) else done = lvz.hide(7000) end\n"
+                                    "  if done then n = n + 1 end\nend\n"
+                                    "local a, b = lvz.move(7000, 5, 5)\n"
+                                    "function later() return lvz.move(7000, 5, 5) end\n"
+                                    "return n, a, b",
+          "steps": [{"at_ms": 1000, "call": "later"}]},
+         ok([100, None, "quota"], [show(7000) if i % 2 == 1 else hide(7000) for i in range(1, 101)],
+            [st([True], [move(7000, 5, 5)])]), ["negative"])
+    case("lvz-quota-shared", "The quota is shared with the other actions: 99 score changes leave room for one "
+         "call.", Q,
+         {"host": host(), "source": "for i = 1, 99 do score.add(1, 1) end\n"
+                                    "local a = lvz.show(7000)\nlocal b, c = lvz.show(7001)\nreturn a, b, c"},
+         ok([True, None, "quota"], [SCORE] * 99 + [show(7000)]), ["negative"])
+    case("lvz-undeclared-free", "A call refused as undeclared is stopped before the quota and costs nothing: with "
+         "the quota used up it still answers undeclared.", Q,
+         {"host": host(), "source": "for i = 1, 100 do score.add(1, 1) end\n"
+                                    "local a, b = lvz.show(7002)\nlocal c, d = lvz.show(7000)\nreturn a, b, c, d"},
+         ok([None, "undeclared", None, "quota"], [SCORE] * 100), ["negative"])
+    case("lvz-unknown-costs", "A call refused as unknown still costs its unit: after 99 score changes and that "
+         "refusal, the next call is quota.", Q,
+         {"host": host(), "source": "for i = 1, 99 do score.add(1, 1) end\n"
+                                    "local a, b = lvz.show(7000, 9)\nlocal c, d = lvz.show(7000)\n"
+                                    "return a, b, c, d"},
+         ok([None, "unknown", None, "quota"], [SCORE] * 99), ["negative"])
+
+    # --- the test host ---
+    case("lvz-no-state", "The test host keeps no object state: showing an object twice records two effects.", H,
+         {"host": host(), "source": "return lvz.show(7000), lvz.show(7000)"},
+         ok([True, True], [show(7000), show(7000)]))
+
+
+def render():
+    CASES.clear()
+    build()
+    doc = {"$schema": "../../schema/vectors.schema.json", "spec": "lua-server-api", "spec_version": SPEC_VERSION,
+           "description": "Map objects (0.14.0): lvz.show, lvz.hide and lvz.move for the object numbers a mode's "
+                          "bundle declares.", "cases": CASES}
+    return json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
+
+
+if __name__ == "__main__":
+    text = render()
+    if "--check" in sys.argv:
+        if not OUT.exists() or OUT.read_text() != text:
+            sys.exit("lvz.json is out of date: run python3 tools/gen_lua_server_api_lvz.py")
+        print("ok")
+    else:
+        OUT.write_text(text)
+        print(f"wrote {OUT.name}, {len(CASES)} cases")
