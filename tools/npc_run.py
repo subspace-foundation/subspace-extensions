@@ -213,7 +213,9 @@ QUEST_SCRIPT_FORMS = {
     "hp": lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v <= 1, "phase": _text, "state": _text,
     "x": _whole, "y": _whole, "name": _text,
     # since 0.19.0: one of the arena's own balls, by its id
-    "arena_ball": lambda v: _whole(v) and 0 <= v <= 255}
+    "arena_ball": lambda v: _whole(v) and 0 <= v <= 255,
+    # since 0.20.0: one of several NPCs of one id, by the host's number for it
+    "instance": lambda v: _whole(v) and 0 <= v <= 2147483647}
 # since 0.19.0: entries that name a ball by its spawn's index or by arena_ball, exactly one
 QUEST_BALL_ENTRIES = ("ball_carry", "ball_drop", "ball_goal")
 
@@ -274,6 +276,9 @@ def check_run_input(inp, quest=False):
             bad(f"a {kind} entry needs " + ", ".join(needs[kind]))
         if quest and kind in QUEST_BALL_ENTRIES and (e.get("ball") is None) == (e.get("arena_ball") is None):
             bad(f"a {kind} entry gives ball or arena_ball, exactly one")
+        if quest and e.get("instance") is not None and (
+                kind not in ("npc_move", "npc_hp", "kill", "npc_death") or not isinstance(e.get("npc"), str)):
+            bad("instance is only on an npc_move, npc_hp, kill or npc_death entry naming an NPC id")
         # an optional member given as null is as if absent
         if e.get("pid") is not None and not whole(e["pid"]):
             bad("a script entry's pid is a whole number")
