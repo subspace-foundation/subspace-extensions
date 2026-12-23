@@ -1,4 +1,4 @@
-"""Vectors for zone-link 0.28.0: staff levels and scopes, a capability per who-may rule, and my_rights.
+"""Vectors for zone-link 0.28.1: staff levels and scopes, a capability per who-may rule, and my_rights.
 
 Writes conformance/vectors/zone-link/staff-levels.json:
 
@@ -82,6 +82,16 @@ def record(records, name):
     return next((r for r in records if r["name"] == name and r["state"] != "declined"), None)
 
 
+def base_name(name):
+    """The staff list's entry an arena takes (0.28.1): its name without trailing digits, (public) if none is left."""
+    return name.rstrip("0123456789") or "(public)"
+
+
+def staff_entries(staff):
+    """The staff list's arena entries that can count: those under a base name."""
+    return {k: g for k, g in staff.get("arenas", {}).items() if base_name(k) == k}
+
+
 def arena_view(inp, arena):
     """((effective group, from), record, owner, co-mod, record grants, groups' capabilities) for `arena`.
 
@@ -95,7 +105,8 @@ def arena_view(inp, arena):
     comod = rec is not None and player in rec.get("comods", [])
     active = rec is not None and rec["state"] == "active"
     rg = ("arenaowner", "owner") if owner and active else ("arenacomod", "comod") if comod and active else None
-    sg = (staff.get("arenas", {})[arena], "staff") if arena in staff.get("arenas", {}) else None
+    entries = staff_entries(staff)
+    sg = (entries[base_name(arena)], "staff") if base_name(arena) in entries else None
     ag = sg
     if rg is not None and (ag is None or RANK[level(defs, rg[0])] > RANK[level(defs, ag[0])]):
         ag = rg
@@ -109,7 +120,7 @@ def rights(inp):
     defs, staff, player = inp["group_defs"], inp["staff"], inp["player"]
     zg = staff.get("global") or "default"
     zcaps = caps(defs, zg)
-    names = set(staff.get("arenas", {}))
+    names = set(staff_entries(staff))
     for r in inp.get("records", []):
         if r["state"] == "declined":
             continue
@@ -317,9 +328,9 @@ ACTORS = {
     "zone-mod": ("zone mod", {"global": "mod", "arenas": {}}, "a zone-wide mod"),
     "zone-smod": ("zone smod", {"global": "smod", "arenas": {}}, "a zone-wide smod"),
     "zone-sysop": ("zone sysop", {"global": "sysop", "arenas": {}}, "a zone-wide sysop"),
-    "arena-mod": ("arena mod", {"global": None, "arenas": {"skyhall": "mod", "0": "mod"}},
+    "arena-mod": ("arena mod", {"global": None, "arenas": {"skyhall": "mod", "(public)": "mod"}},
                   "a staff list mod for the arena"),
-    "arena-smod": ("arena smod", {"global": None, "arenas": {"skyhall": "smod", "0": "smod"}},
+    "arena-smod": ("arena smod", {"global": None, "arenas": {"skyhall": "smod", "(public)": "smod"}},
                    "a staff list smod for the arena"),
     "other-smod": ("meadow keeper", {"global": None, "arenas": {"meadow": "smod"}},
                    "a staff list smod for another arena"),
@@ -497,6 +508,27 @@ for actor, player, desc in [("comod", "ash vane", "A co-mod removes themselves: 
 
 # Every group's capabilities hold in an arena, whichever group is reported: a tie, and an arena group that
 # ranks lower than the zone-wide one. Another arena gets none of them.
+# 0.28.1: numbered copies and public arenas take the staff list's entry for their base name.
+COPY_STAFF = {"global": None, "arenas": {"duel": "smod", "duel2": "sysop", "(public)": "mod"}}
+rights_case("rights-staff-base-names", "my_rights names a staff list entry by the base name it covers: duel and "
+            "(public) are listed; the entry duel2, under a copy's own name, never counts and is not listed.",
+            COPY_STAFF, "copy keeper", section="scopes")
+ACTORS["copy-keeper"] = ("copy keeper", COPY_STAFF, "a staff list smod for duel and mod for the public arenas")
+ACTORS["copy-only"] = ("copy only", {"global": None, "arenas": {"duel2": "smod", "1": "mod"}},
+                       "a player whose staff list entries are under a copy's own name and a public arena's number")
+for actor, op, args, arena, why in [
+        ("copy-keeper", "get_settings", {}, "duel2", "the entry duel covers its copy duel2"),
+        ("copy-keeper", "set_arena_map", {"url": "https://subspacefoundation.com/m.lvl", "sha256": "0" * 64,
+                                          "size": 4}, "duel2", "the duel entry's smod reaches duel2, not the "
+                                                               "ignored duel2 entry's sysop"),
+        ("copy-keeper", "get_settings", {}, "1", "public arena 1 takes the (public) entry"),
+        ("copy-keeper", "set_arena_map", {"url": "https://subspacefoundation.com/m.lvl", "sha256": "0" * 64,
+                                          "size": 4}, "1", "the (public) entry is mod, below arena_upload"),
+        ("copy-only", "get_settings", {}, "duel2", "an entry under the copy's own name never counts"),
+        ("copy-only", "get_settings", {}, "1", "an entry under a public arena's number never counts")]:
+    may_case(f"may-base-{actor}-{slug(op)}-{slug(arena)}", f"{ACTORS[actor][2][0].upper() + ACTORS[actor][2][1:]}, "
+             f"{op} on {arena}: {{answer}}, since {why}.", actor, op, args, arena, section="scopes")
+
 ACTORS["tie-mod"] = ("whistle", {"global": "referee", "arenas": {"skyhall": "mod"}},
                      "a zone-wide referee (level mod, no link capability) whom the staff list makes a mod in skyhall")
 ACTORS["tie-reader"] = ("kite flyer", {"global": None, "arenas": {"skyhall": "reader"}},
@@ -609,7 +641,7 @@ def render():
     doc = {
         "$schema": "../../schema/vectors.schema.json",
         "spec": "zone-link",
-        "spec_version": "0.28.0",
+        "spec_version": "0.28.1",
         "description": "Staff levels and scopes (0.28.0): rights and my_rights, step 7 of Authorizing a request "
                        "for every op by capability, and staff cases replayed with arena capabilities.",
         "cases": CASES,

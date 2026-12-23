@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.28.0
+version: 0.28.1
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link, chat_token, check_chat_token, owner_script, rights, may]
 errors: [malformed, oversize, unknown_type, bad_token, bad_mac, not_bound, expired, too_far, before_start, replayed]
@@ -550,6 +550,15 @@ A player's group is either:
   [record](#records): the owner of an `active` record has `arenaowner` there
   and each of its co-mods `arenacomod`.
 
+Since 0.28.1, the staff list's entry for an arena is the one for its
+**base name**, the name without its trailing digits, as servers that group
+arenas by base name keep it: one entry for `duel` covers `duel`, `duel2`
+and every other numbered copy, and an entry under a copy's own name, such
+as `duel2`, never counts. A public arena's name is all digits (`0`, `1`,
+…), so its base name would be empty: every public arena takes the entry
+for the zone's public arenas instead (`[(public)]` in ASSS-style servers).
+A record counts over the link only in the arena it names, as before.
+
 **The higher level wins**, and no group takes away what another gives:
 
 - a check that names an arena passes when **any** of the player's groups
@@ -952,7 +961,7 @@ Each entry of `arenas` is:
 
 | Member | Meaning |
 |---|---|
-| `arena` | The arena's name, in lower case. |
+| `arena` | The arena's name, in lower case. For an arena the staff list has an entry for, the base name that entry covers ([Scopes](#scopes)), `(public)` for the public arenas. |
 | `group` | The player's [effective group](#scopes) there, the highest-ranked of their groups. |
 | `level` | Its level. |
 | `from` | Where that group comes from: `"zone"` (the zone-wide group, which outranks the arena group), `"staff"` (the staff list's entry for the arena), `"owner"` or `"comod"` (a record). |
@@ -3901,7 +3910,9 @@ The vectors drive twelve pure functions, so a harness needs no network.
     `level`;
   - `staff`: `{"global", "arenas"}`, the staff list's entries for the
     player: `global` a group name or `null` (then `default`), `arenas`
-    arena name → group name (default `{}`);
+    arena name → group name (default `{}`). Since 0.28.1 an arena takes the
+    entry for its base name, `(public)` for an all-digit name, and an entry
+    under a name that ends in a digit never counts ([Scopes](#scopes));
   - `records`: the zone's records, as for `answer` (default `[]`);
   - `player`: the player's name, in lower case.
 
@@ -4373,6 +4384,15 @@ it can check for itself.
 
 ## Changes
 
+- **0.28.1** — [Scopes](#scopes) says which staff list entry an arena
+  takes: the one for its base name, which covers every numbered copy (an
+  entry under a copy's own name never counts), and for a public arena, whose
+  name is all digits, the entry for the zone's public arenas. `my_rights`
+  names such an entry by its base name, and the `rights` and `may` harness
+  ops resolve `staff` the same way. Records still count only in the arena
+  they name. New vectors for a numbered copy and a public arena; the
+  vectors' staff list mod and smod for zone arena `0` move from an entry
+  `0` to `(public)`, with the same answers.
 - **0.28.0** — [Staff levels and scopes](#staff-levels-and-scopes): the
   classic levels `default < mod < smod < sysop`, a group zone-wide or
   scoped to one arena (the staff list's entry for the arena, or a record),
