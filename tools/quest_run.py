@@ -348,6 +348,11 @@ class World:
             return []
         elif do == "ship_change" and p:
             p.ship = s["ship"]
+        elif do == "freq_change":
+            # since 0.17.0: the frequency party reads from now on; not a trigger
+            if p:
+                p.freq = s["freq"]
+            return []
         elif do == "npc_hp":
             i = s["npc"]
             if isinstance(i, int) and 0 <= i < len(self.npcs):

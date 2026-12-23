@@ -689,6 +689,12 @@ def build_quests(case, run_case, dock_files, bad_run_case):
                 ("x", {"tick": 5, "ev": "npc_move", "npc": 0, "x": 1.5, "y": 0}),
                 ("name", {"tick": 5, "ev": "signal", "name": 1}))):
         bad_run_case(R, cid, f"{what} is refused (since 0.10.0).", "errors", corner | change)
+    # since 0.17.0: freq_change needs its freq, a whole number as a player's
+    bad_run_case(R, "input-script-freq-change-freq-missing", "a freq_change entry without its freq is refused "
+                 "(since 0.17.0).", "errors", corner | {"script": [{"tick": 5, "ev": "freq_change", "pid": 1}]})
+    bad_run_case(R, "input-script-freq-change-freq-wrong-form", "a freq_change entry whose freq is '1' is refused "
+                 "(since 0.17.0).", "errors",
+                 corner | {"script": [{"tick": 5, "ev": "freq_change", "pid": 1, "freq": "1"}]})
     bad_run_case(R, "input-script-npc-hp-hp-above-one", "an npc_hp entry whose hp is 1.5, above the whole of the "
                  "NPC's health, is refused (since 0.10.0).", "errors",
                  corner | {"script": [{"tick": 5, "ev": "npc_hp", "npc": 0, "hp": 1.5}]})
@@ -1090,6 +1096,19 @@ goals = [ { id = "t", on = "signal", name = "never" } ]
              dict(lantern, players=party[:1], script=[
                  {"tick": 5, "ev": "talk", "pid": 1, "npc": "ilse", "node": "thanks"}], ticks=42010),
              lambda o: evs(o, "fail", why="time"))
+    # since 0.17.0: party reads the frequency a player has now
+    run_case(R, "party-after-freq-change-left", "Pilot2 leaves the starter's frequency before the start: the "
+             "party is the starter alone, though Pilot2 entered on it (since 0.17.0).", "running-quests",
+             dict(lantern, players=[party[0], party[1], party[3]], script=[
+                 {"tick": 2, "ev": "freq_change", "pid": 2, "freq": 1},
+                 {"tick": 5, "ev": "talk", "pid": 1, "npc": "ilse", "node": "thanks"}], ticks=10),
+             lambda o: [e["pids"] for e in evs(o, "start")] == [[1]])
+    run_case(R, "party-after-freq-change-joined", "Pilot4 comes onto the starter's frequency before the start: "
+             "the party picks them, in pid order (since 0.17.0).", "running-quests",
+             dict(lantern, players=[party[0], party[1], party[3]], script=[
+                 {"tick": 2, "ev": "freq_change", "pid": 4, "freq": 0},
+                 {"tick": 5, "ev": "talk", "pid": 1, "npc": "ilse", "node": "thanks"}], ticks=10),
+             lambda o: [e["pids"] for e in evs(o, "start")] == [[1, 2, 4]])
 
     # zone-wide results
     Z = "run-quest-zone"

@@ -166,7 +166,7 @@ QUEST_SCRIPT_NEEDS = {
     "talk": ("pid", "npc", "node"), "choice": ("pid", "npc", "node", "option"), "start_quest": ("pid", "quest"),
     "prize": ("pid", "kind"), "attach": ("pid",), "hit_taken": ("pid",), "death": ("pid",), "respawn": ("pid",),
     "leave_arena": ("pid",), "enter_arena": ("pid",), "kill": ("pid", "npc"), "ship_change": ("pid", "ship"),
-    "ball_carry": ("pid", "ball"), "ball_drop": ("pid", "ball"), "ball_goal": ("ball",),
+    "freq_change": ("pid", "freq"), "ball_carry": ("pid", "ball"), "ball_drop": ("pid", "ball"), "ball_goal": ("ball",),
     "flag_pickup": ("pid", "flag"), "flag_drop": ("pid", "flag"), "npc_arrive": ("npc", "at"),
     "npc_hp": ("npc", "hp"), "npc_death": ("npc",), "npc_phase": ("npc", "phase"), "npc_state": ("npc", "state"),
     "npc_move": ("npc", "x", "y"), "signal": ("name",), "world": ("flag",)}
@@ -209,7 +209,7 @@ SCRIPT_FORMS = {
     "option": _count}
 QUEST_SCRIPT_FORMS = {
     "npc": lambda v: _count(v) or _text(v), "node": _text, "option": _count, "quest": _text, "kind": _text,
-    "ship": PLAYER_FORMS["ship"], "ball": _count, "at": _text,
+    "ship": PLAYER_FORMS["ship"], "freq": PLAYER_FORMS["freq"], "ball": _count, "at": _text,
     "hp": lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v <= 1, "phase": _text, "state": _text,
     "x": _whole, "y": _whole, "name": _text}
 
