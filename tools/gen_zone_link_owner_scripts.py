@@ -515,9 +515,9 @@ add("osc-wipe-confirm", "A confirm that is not the arena's name is bad_request."
 
 inp, after = setup()
 arena(inp, "skyhall")["script_data"] = {}
-add("osc-wipe-empty", "Wiping empty data succeeds.",
+add("osc-wipe-empty", "Wiping empty data succeeds but appends no event.",
     inp, after, "wipe_arena_script_data", {"name": "skyhall", "confirm": "skyhall"},
-    ok={"arena": "skyhall", "store_bytes": 0}, change={"what": "script_data"})
+    ok={"arena": "skyhall", "store_bytes": 0})
 
 inp, after = setup(owner_scripts="off")
 add("osc-wipe-off", "With owner scripts off, wiping the data still works.",
@@ -552,6 +552,44 @@ def transfer_case():
 
 CASES.append(transfer_case())
 
+
+def install_clears_case():
+    cases = json.loads((VEC / "zone-link" / "owner-features.json").read_text())["cases"]
+    c = copy.deepcopy(next(c for c in cases if c["id"] == "install"))
+    c["id"] = "osc-install-clears-section"
+    c["description"] = ("With OwnerSettings all, an owner had written keys into a module's section before installing "
+                        "the feature; installing it clears the section, so only the settings the install writes "
+                        "are left: the seeded key is gone and the seeded value replaced.")
+    c["section"] = "applying"
+    inp = c["input"]
+    inp["policy"]["owner_settings"] = "all"
+    duel = arena(inp, "duel")
+    assert not duel.get("settings")
+    duel["settings"] = [{"section": "flag_duel", "key": "Extra", "value": "99"},
+                        {"section": "Flag_Duel", "key": "RoundSecs", "value": "9999"}]
+    assert c["expect"]["ok"]["after"]["content"]["features"][0]["settings"] == {"Base": "base_a", "RoundSecs": "600"}
+    return c
+
+
+CASES.append(install_clears_case())
+
+
+def settings_secret_case():
+    cases = json.loads((VEC / "zone-link" / "answer.json").read_text())["cases"]
+    c = copy.deepcopy(next(c for c in cases if c["id"] == "settings-owner"))
+    c["id"] = "osc-get-settings-secret"
+    c["description"] = "get_settings leaves out every key named for a password, a secret or a token, in any section."
+    c["section"] = "get_settings"
+    duel = arena(c["input"], "duel")
+    duel["settings"] = duel["settings"] + [{"section": "Misc", "key": "AdminPassword", "value": "hunter-two"},
+                                           {"section": "Chat", "key": "botsecret", "value": "x"},
+                                           {"section": "Relay", "key": "ApiToken", "value": "y"},
+                                           {"section": "Relay", "key": "Passwd", "value": "z"}]
+    return c
+
+
+CASES.append(settings_secret_case())
+
 # ------------------------------------------------------------------------------------------ OwnerSettings = all
 
 ALL = "all, Ship1:InitialSpeed int 0 5000"
@@ -564,7 +602,7 @@ def all_setup(owner_settings=ALL):
 
 
 DENIED = {("general", "map"), ("general", "levelfiles"), ("general", "scoregroup"), ("general", "needcap")}
-LOCKED_SECTIONS = {"packs", "modules", "lua", "grants", "security", "features", "zonelink", "ownersettingtext",
+LOCKED_SECTIONS = {"packs", "modules", "lua", "npc", "grants", "security", "features", "zonelink", "ownersettingtext",
                    "arenas"}
 
 
@@ -708,7 +746,8 @@ for cid, sec, key, value, why in [
         ("oall-setting-text", "OwnerSettingText", "Misc.GreetMessage.Label", "Hi", "Section OwnerSettingText"),
         ("oall-password", "Misc", "AdminPassword", "x", "A key holding password, in any section"),
         ("oall-secret", "Chat", "BotSecret", "x", "A key holding secret"),
-        ("oall-token", "Misc", "ApiToken", "x", "A key holding token")]:
+        ("oall-token", "Misc", "ApiToken", "x", "A key holding token"),
+        ("oall-npc", "Npc", "MaxPerArena", "64", "Section Npc, whose zone limits no owner may raise")]:
     add_all(cid, f"{why}: a locked setting, forbidden with all.", [{"section": sec, "key": key, "value": value}],
             error=("forbidden", {}), extra=LOCKED_EXTRA)
 

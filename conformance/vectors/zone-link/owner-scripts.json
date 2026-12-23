@@ -30558,7 +30558,7 @@
     },
     {
       "id": "osc-wipe-empty",
-      "description": "Wiping empty data succeeds.",
+      "description": "Wiping empty data succeeds but appends no event.",
       "section": "wipe_arena_script_data",
       "op": "answer",
       "input": {
@@ -30970,29 +30970,6 @@
                 "arena": "skyhall",
                 "store_bytes": 0
               }
-            },
-            {
-              "type": "arena_event",
-              "event": {
-                "seq": 15,
-                "at": 1765300000,
-                "arena": "skyhall",
-                "kind": "changed",
-                "owner": "nova pilot",
-                "by": "nova pilot",
-                "reason": null,
-                "change": {
-                  "what": "script_data"
-                }
-              },
-              "record": {
-                "name": "skyhall",
-                "owner": "nova pilot",
-                "state": "active",
-                "template": "default",
-                "pitch": "Open sky, long lanes.",
-                "reason": null
-              }
             }
           ],
           "after": {
@@ -31046,20 +31023,7 @@
                 "reason": null
               }
             ],
-            "events": [
-              {
-                "seq": 15,
-                "at": 1765300000,
-                "arena": "skyhall",
-                "kind": "changed",
-                "owner": "nova pilot",
-                "by": "nova pilot",
-                "reason": null,
-                "change": {
-                  "what": "script_data"
-                }
-              }
-            ],
+            "events": [],
             "scripts": {
               "arena": "skyhall",
               "scripts": [
@@ -32553,6 +32517,705 @@
       }
     },
     {
+      "id": "osc-install-clears-section",
+      "description": "With OwnerSettings all, an owner had written keys into a module's section before installing the feature; installing it clears the section, so only the settings the install writes are left: the seeded key is gone and the seeded value replaced.",
+      "section": "applying",
+      "op": "answer",
+      "input": {
+        "zone": {
+          "name": "Example Zone",
+          "software": {
+            "name": "example-server",
+            "version": "1.5.0"
+          },
+          "players": 4,
+          "arenas": [
+            {
+              "name": "0",
+              "live": true,
+              "players": 3,
+              "public": true,
+              "regions": [
+                "base_a"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "cove",
+              "live": false,
+              "players": 0,
+              "regions": [],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "duel",
+              "live": true,
+              "players": 1,
+              "regions": [
+                "base_a",
+                "base_b"
+              ],
+              "settings": [
+                {
+                  "section": "flag_duel",
+                  "key": "Extra",
+                  "value": "99"
+                },
+                {
+                  "section": "Flag_Duel",
+                  "key": "RoundSecs",
+                  "value": "9999"
+                }
+              ],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "race",
+              "live": true,
+              "players": 0,
+              "regions": [],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            }
+          ]
+        },
+        "scopes": [
+          "read",
+          "arenas"
+        ],
+        "bindings": {
+          "b_owner": "Duel Owner",
+          "b_race": "Race Owner",
+          "b_cove": "Cove Owner",
+          "b_nest": "Nest Owner",
+          "b_mod": "Zone Mod",
+          "b_sys": "Zone Sysop",
+          "b_none": "Some Player"
+        },
+        "groups": {
+          "zone mod": {
+            "global": [
+              "zonelink_arenas"
+            ],
+            "arenas": {}
+          },
+          "zone sysop": {
+            "global": [
+              "zonelink_zone",
+              "zonelink_features"
+            ],
+            "arenas": {}
+          },
+          "duel owner": {
+            "global": [],
+            "arenas": {
+              "duel": [
+                "zonelink_arena",
+                "zonelink_features"
+              ]
+            }
+          }
+        },
+        "server": {
+          "server_api": "0.4.2",
+          "capabilities": {
+            "ledger": 1
+          }
+        },
+        "keys": [
+          "77e9b1f28bdd43e00b7dec7fe5f058162e089a3b6bf3c4069670a878203be468",
+          "5e2e0aa6f5fa6cf91192bf0a45635bfbdc18ab607f28456c63e79ca7aa084601"
+        ],
+        "fetch": {
+          "https://subspacefoundation.com/features/flag-duel-1.0.0.feature.zip": {
+            "archive_file": "zone-link/flag-duel-1.0.0.feature.zip"
+          },
+          "https://subspacefoundation.com/features/beacon-run-0.2.0.feature.zip": {
+            "archive_file": "zone-link/beacon-run-0.2.0.feature.zip"
+          }
+        },
+        "owner_may": "listed",
+        "owner_list": [
+          "example.beacon-run",
+          "example.flag-duel"
+        ],
+        "policy": {
+          "owner_settings": "all"
+        },
+        "records": [
+          {
+            "name": "duel",
+            "owner": "duel owner",
+            "state": "active",
+            "template": "default",
+            "pitch": "Two ships, one lane.",
+            "reason": null
+          },
+          {
+            "name": "race",
+            "owner": "race owner",
+            "state": "active",
+            "template": "default",
+            "pitch": "Laps around the rocks.",
+            "reason": null
+          },
+          {
+            "name": "cove",
+            "owner": "cove owner",
+            "state": "suspended",
+            "template": "default",
+            "pitch": "A quiet bay.",
+            "reason": "Pitch broke the zone rules."
+          },
+          {
+            "name": "nest",
+            "owner": "nest owner",
+            "state": "requested",
+            "template": "default",
+            "pitch": "High ledges.",
+            "reason": null
+          }
+        ],
+        "log": [
+          {
+            "seq": 1,
+            "at": 1765000000,
+            "arena": "duel",
+            "kind": "requested",
+            "owner": "duel owner",
+            "by": "duel owner",
+            "reason": null
+          },
+          {
+            "seq": 2,
+            "at": 1765000000,
+            "arena": "duel",
+            "kind": "approved",
+            "owner": "duel owner",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 3,
+            "at": 1765000000,
+            "arena": "duel",
+            "kind": "created",
+            "owner": "duel owner",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 4,
+            "at": 1765100000,
+            "arena": "race",
+            "kind": "requested",
+            "owner": "race owner",
+            "by": "race owner",
+            "reason": null
+          },
+          {
+            "seq": 5,
+            "at": 1765100000,
+            "arena": "race",
+            "kind": "approved",
+            "owner": "race owner",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 6,
+            "at": 1765100000,
+            "arena": "race",
+            "kind": "created",
+            "owner": "race owner",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 7,
+            "at": 1765200000,
+            "arena": "cove",
+            "kind": "requested",
+            "owner": "cove owner",
+            "by": "cove owner",
+            "reason": null
+          },
+          {
+            "seq": 8,
+            "at": 1765200000,
+            "arena": "cove",
+            "kind": "approved",
+            "owner": "cove owner",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 9,
+            "at": 1765200000,
+            "arena": "cove",
+            "kind": "created",
+            "owner": "cove owner",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 10,
+            "at": 1765300000,
+            "arena": "cove",
+            "kind": "suspended",
+            "owner": "cove owner",
+            "by": "zone mod",
+            "reason": "Pitch broke the zone rules."
+          },
+          {
+            "seq": 11,
+            "at": 1765400000,
+            "arena": "nest",
+            "kind": "requested",
+            "owner": "nest owner",
+            "by": "nest owner",
+            "reason": null
+          }
+        ],
+        "now": 1766000000,
+        "arena_changes": true,
+        "installed": [],
+        "request": {
+          "type": "req",
+          "id": "r1",
+          "op": "install_arena_feature",
+          "binding": "b_owner",
+          "args": {
+            "name": "duel",
+            "id": "example.flag-duel",
+            "version": "1.0.0",
+            "url": "https://subspacefoundation.com/features/flag-duel-1.0.0.feature.zip",
+            "sha256": "ef2bcefe0237b1c32638f7b2125840e9e42584a94c285eac3c4ccc7571fc836e",
+            "signature": "feature-bundle-signature 1\nkey 77e9b1f28bdd43e00b7dec7fe5f058162e089a3b6bf3c4069670a878203be468\nsig c895abb7a7bd57639a8ea86ddf9168f2a6b813f83127351814e4a005609ec33b3bf11ad3577249dc93c205dd312b6859d6b770bd91b48bb8899bf14d16cbc60d\n",
+            "settings": {
+              "Base": "base_a",
+              "RoundSecs": "600"
+            }
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "frames": [
+            {
+              "type": "progress",
+              "id": "r1",
+              "stage": "fetching"
+            },
+            {
+              "type": "progress",
+              "id": "r1",
+              "stage": "checking"
+            },
+            {
+              "type": "progress",
+              "id": "r1",
+              "stage": "installing"
+            },
+            {
+              "type": "progress",
+              "id": "r1",
+              "stage": "starting"
+            },
+            {
+              "type": "res",
+              "id": "r1",
+              "ok": {
+                "arena": "duel",
+                "feature": {
+                  "id": "example.flag-duel",
+                  "version": "1.0.0",
+                  "sha256": "ef2bcefe0237b1c32638f7b2125840e9e42584a94c285eac3c4ccc7571fc836e",
+                  "name": "Flag duel",
+                  "module": "flag_duel",
+                  "pack": {
+                    "id": "example.beacon-hud",
+                    "version": "0.2.0",
+                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35",
+                    "required": false
+                  },
+                  "settings": {
+                    "Base": "base_a",
+                    "RoundSecs": "600"
+                  },
+                  "state": "running",
+                  "error": null
+                }
+              }
+            },
+            {
+              "type": "arena_event",
+              "event": {
+                "seq": 12,
+                "at": 1766000000,
+                "arena": "duel",
+                "kind": "changed",
+                "owner": "duel owner",
+                "by": "duel owner",
+                "reason": null,
+                "change": {
+                  "what": "feature_installed",
+                  "id": "example.flag-duel",
+                  "version": "1.0.0"
+                }
+              },
+              "record": {
+                "name": "duel",
+                "owner": "duel owner",
+                "state": "active",
+                "template": "default",
+                "pitch": "Two ships, one lane.",
+                "reason": null
+              }
+            }
+          ],
+          "after": {
+            "records": [
+              {
+                "name": "cove",
+                "owner": "cove owner",
+                "state": "suspended",
+                "template": "default",
+                "pitch": "A quiet bay.",
+                "reason": "Pitch broke the zone rules."
+              },
+              {
+                "name": "duel",
+                "owner": "duel owner",
+                "state": "active",
+                "template": "default",
+                "pitch": "Two ships, one lane.",
+                "reason": null
+              },
+              {
+                "name": "nest",
+                "owner": "nest owner",
+                "state": "requested",
+                "template": "default",
+                "pitch": "High ledges.",
+                "reason": null
+              },
+              {
+                "name": "race",
+                "owner": "race owner",
+                "state": "active",
+                "template": "default",
+                "pitch": "Laps around the rocks.",
+                "reason": null
+              }
+            ],
+            "events": [
+              {
+                "seq": 12,
+                "at": 1766000000,
+                "arena": "duel",
+                "kind": "changed",
+                "owner": "duel owner",
+                "by": "duel owner",
+                "reason": null,
+                "change": {
+                  "what": "feature_installed",
+                  "id": "example.flag-duel",
+                  "version": "1.0.0"
+                }
+              }
+            ],
+            "features": [
+              {
+                "id": "example.flag-duel",
+                "version": "1.0.0",
+                "sha256": "ef2bcefe0237b1c32638f7b2125840e9e42584a94c285eac3c4ccc7571fc836e",
+                "name": "Flag duel",
+                "module": "flag_duel",
+                "pack": {
+                  "id": "example.beacon-hud",
+                  "version": "0.2.0",
+                  "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35",
+                  "required": false
+                },
+                "scope": "arena",
+                "arenas": [
+                  "duel"
+                ],
+                "uses": {
+                  "ledger": null,
+                  "store": "none",
+                  "scope": [
+                    "arena"
+                  ]
+                },
+                "settings": {
+                  "duel": {
+                    "Base": "base_a",
+                    "RoundSecs": "600"
+                  }
+                },
+                "status": [
+                  {
+                    "arena": "duel",
+                    "state": "running",
+                    "error": null
+                  }
+                ]
+              }
+            ],
+            "blocked": false,
+            "audit": [
+              {
+                "binding": "b_owner",
+                "name": "duel owner",
+                "op": "install_arena_feature",
+                "id": "example.flag-duel",
+                "from": null,
+                "to": "1.0.0",
+                "sha256": "ef2bcefe0237b1c32638f7b2125840e9e42584a94c285eac3c4ccc7571fc836e",
+                "result": "done"
+              }
+            ],
+            "content": {
+              "arena": "duel",
+              "settings": [],
+              "map": null,
+              "pending_map": null,
+              "files": [],
+              "pack": null,
+              "features": [
+                {
+                  "id": "example.flag-duel",
+                  "version": "1.0.0",
+                  "sha256": "ef2bcefe0237b1c32638f7b2125840e9e42584a94c285eac3c4ccc7571fc836e",
+                  "name": "Flag duel",
+                  "module": "flag_duel",
+                  "pack": {
+                    "id": "example.beacon-hud",
+                    "version": "0.2.0",
+                    "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35",
+                    "required": false
+                  },
+                  "settings": {
+                    "Base": "base_a",
+                    "RoundSecs": "600"
+                  },
+                  "state": "running",
+                  "error": null
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "osc-get-settings-secret",
+      "description": "get_settings leaves out every key named for a password, a secret or a token, in any section.",
+      "section": "get_settings",
+      "op": "answer",
+      "input": {
+        "zone": {
+          "name": "Example Zone",
+          "software": {
+            "name": "example-server",
+            "version": "1.2.0"
+          },
+          "players": 5,
+          "arenas": [
+            {
+              "name": "duel",
+              "live": true,
+              "players": 2,
+              "settings": [
+                {
+                  "section": "Misc",
+                  "key": "TeleportDelay",
+                  "value": "250"
+                },
+                {
+                  "section": "General",
+                  "key": "Map",
+                  "value": "duel.lvl"
+                },
+                {
+                  "section": "Modules",
+                  "key": "AttachModules",
+                  "value": "fg_wz"
+                },
+                {
+                  "section": "General",
+                  "key": "LevelFiles",
+                  "value": "duel.lvz"
+                },
+                {
+                  "section": "General",
+                  "key": "ScoreGroup",
+                  "value": "pub"
+                },
+                {
+                  "section": "general",
+                  "key": "needcap",
+                  "value": "privarena"
+                },
+                {
+                  "section": "General",
+                  "key": "MaxPlayers",
+                  "value": "16"
+                },
+                {
+                  "section": "Bullet",
+                  "key": "BulletDamageLevel",
+                  "value": "200"
+                },
+                {
+                  "section": "Bullet",
+                  "key": "BulletAliveTime",
+                  "value": "550"
+                },
+                {
+                  "section": "Misc",
+                  "key": "AdminPassword",
+                  "value": "hunter-two"
+                },
+                {
+                  "section": "Chat",
+                  "key": "botsecret",
+                  "value": "x"
+                },
+                {
+                  "section": "Relay",
+                  "key": "ApiToken",
+                  "value": "y"
+                },
+                {
+                  "section": "Relay",
+                  "key": "Passwd",
+                  "value": "z"
+                }
+              ],
+              "map": {
+                "name": "duel.lvl",
+                "data_hex": "000000000100100402001104"
+              },
+              "level_files": [
+                {
+                  "name": "duel.lvz",
+                  "data_hex": "696e76656e746564206c6576656c2066696c65206f6e65"
+                },
+                {
+                  "name": "gone.lvz",
+                  "missing": true
+                }
+              ]
+            },
+            {
+              "name": "Pub",
+              "live": false,
+              "players": 0,
+              "settings": [
+                {
+                  "section": "Misc",
+                  "key": "GreetMessage",
+                  "value": "Hi"
+                }
+              ],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "base",
+              "live": true,
+              "players": 3,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            }
+          ]
+        },
+        "scopes": [
+          "read"
+        ],
+        "bindings": {
+          "b_owner": "Duel Owner",
+          "b_sys": "Zone Sysop",
+          "b_none": "Some Player"
+        },
+        "groups": {
+          "duel owner": {
+            "global": [],
+            "arenas": {
+              "duel": [
+                "zonelink_arena"
+              ]
+            }
+          },
+          "zone sysop": {
+            "global": [
+              "zonelink_zone",
+              "zonelink_arena",
+              "zonelink_link"
+            ],
+            "arenas": {}
+          },
+          "some player": {
+            "global": [],
+            "arenas": {}
+          }
+        },
+        "request": {
+          "type": "req",
+          "id": "4",
+          "op": "get_settings",
+          "binding": "b_owner",
+          "args": {
+            "arena": "duel"
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "type": "res",
+          "id": "4",
+          "ok": {
+            "arena": "duel",
+            "settings": [
+              {
+                "section": "Bullet",
+                "key": "BulletAliveTime",
+                "value": "550"
+              },
+              {
+                "section": "Bullet",
+                "key": "BulletDamageLevel",
+                "value": "200"
+              },
+              {
+                "section": "General",
+                "key": "MaxPlayers",
+                "value": "16"
+              },
+              {
+                "section": "Misc",
+                "key": "TeleportDelay",
+                "value": "250"
+              }
+            ]
+          }
+        }
+      },
+      "tags": [
+        "security"
+      ]
+    },
+    {
       "id": "oall-content",
       "description": "With all, arena_content lists the typed entries, then the arena's other settings as text 1024, leaving out the denied ones.",
       "section": "every-setting",
@@ -32904,7 +33567,7 @@
         "now": 1765300000,
         "request": {
           "type": "req",
-          "id": "s64",
+          "id": "s66",
           "binding": "b_nova",
           "op": "arena_content",
           "args": {
@@ -32923,7 +33586,7 @@
           "frames": [
             {
               "type": "res",
-              "id": "s64",
+              "id": "s66",
               "ok": {
                 "arena": "skyhall",
                 "settings": [
@@ -33430,7 +34093,7 @@
         "now": 1765300000,
         "request": {
           "type": "req",
-          "id": "s65",
+          "id": "s67",
           "binding": "b_nova",
           "op": "set_arena_settings",
           "args": {
@@ -33456,7 +34119,7 @@
           "frames": [
             {
               "type": "res",
-              "id": "s65",
+              "id": "s67",
               "ok": {
                 "arena": "skyhall",
                 "settings": [
@@ -33975,7 +34638,7 @@
         "now": 1765300000,
         "request": {
           "type": "req",
-          "id": "s66",
+          "id": "s68",
           "binding": "b_nova",
           "op": "set_arena_settings",
           "args": {
@@ -34001,7 +34664,7 @@
           "frames": [
             {
               "type": "res",
-              "id": "s66",
+              "id": "s68",
               "ok": {
                 "arena": "skyhall",
                 "settings": [
@@ -34529,7 +35192,7 @@
         "now": 1765300000,
         "request": {
           "type": "req",
-          "id": "s67",
+          "id": "s69",
           "binding": "b_nova",
           "op": "set_arena_settings",
           "args": {
@@ -34555,7 +35218,7 @@
           "frames": [
             {
               "type": "res",
-              "id": "s67",
+              "id": "s69",
               "ok": {
                 "arena": "skyhall",
                 "settings": [
@@ -35074,7 +35737,7 @@
         "now": 1765300000,
         "request": {
           "type": "req",
-          "id": "s68",
+          "id": "s70",
           "binding": "b_nova",
           "op": "set_arena_settings",
           "args": {
@@ -35100,7 +35763,7 @@
           "frames": [
             {
               "type": "res",
-              "id": "s68",
+              "id": "s70",
               "error": {
                 "code": "bad_value",
                 "message": "",
@@ -35565,7 +36228,7 @@
         "now": 1765300000,
         "request": {
           "type": "req",
-          "id": "s69",
+          "id": "s71",
           "binding": "b_nova",
           "op": "set_arena_settings",
           "args": {
@@ -35591,7 +36254,7 @@
           "frames": [
             {
               "type": "res",
-              "id": "s69",
+              "id": "s71",
               "error": {
                 "code": "bad_value",
                 "message": "",
@@ -36056,7 +36719,7 @@
         "now": 1765300000,
         "request": {
           "type": "req",
-          "id": "s70",
+          "id": "s72",
           "binding": "b_nova",
           "op": "set_arena_settings",
           "args": {
@@ -36082,7 +36745,7 @@
           "frames": [
             {
               "type": "res",
-              "id": "s70",
+              "id": "s72",
               "error": {
                 "code": "forbidden",
                 "message": ""
@@ -36545,7 +37208,7 @@
         "now": 1765300000,
         "request": {
           "type": "req",
-          "id": "s71",
+          "id": "s73",
           "binding": "b_nova",
           "op": "set_arena_settings",
           "args": {
@@ -36571,7 +37234,7 @@
           "frames": [
             {
               "type": "res",
-              "id": "s71",
+              "id": "s73",
               "error": {
                 "code": "forbidden",
                 "message": ""
@@ -37034,7 +37697,7 @@
         "now": 1765300000,
         "request": {
           "type": "req",
-          "id": "s72",
+          "id": "s74",
           "binding": "b_nova",
           "op": "set_arena_settings",
           "args": {
@@ -37060,7 +37723,7 @@
           "frames": [
             {
               "type": "res",
-              "id": "s72",
+              "id": "s74",
               "error": {
                 "code": "forbidden",
                 "message": ""
@@ -37538,7 +38201,7 @@
         "now": 1765300000,
         "request": {
           "type": "req",
-          "id": "s73",
+          "id": "s75",
           "binding": "b_nova",
           "op": "arena_content",
           "args": {
@@ -37557,7 +38220,7 @@
           "frames": [
             {
               "type": "res",
-              "id": "s73",
+              "id": "s75",
               "ok": {
                 "arena": "skyhall",
                 "settings": [
@@ -38079,7 +38742,7 @@
         "now": 1765300000,
         "request": {
           "type": "req",
-          "id": "s74",
+          "id": "s76",
           "binding": "b_nova",
           "op": "set_arena_settings",
           "args": {
@@ -38105,7 +38768,7 @@
           "frames": [
             {
               "type": "res",
-              "id": "s74",
+              "id": "s76",
               "error": {
                 "code": "forbidden",
                 "message": ""
@@ -38583,7 +39246,7 @@
         "now": 1765300000,
         "request": {
           "type": "req",
-          "id": "s75",
+          "id": "s77",
           "binding": "b_nova",
           "op": "set_arena_settings",
           "args": {
@@ -38609,7 +39272,7 @@
           "frames": [
             {
               "type": "res",
-              "id": "s75",
+              "id": "s77",
               "error": {
                 "code": "forbidden",
                 "message": ""
@@ -39087,7 +39750,7 @@
         "now": 1765300000,
         "request": {
           "type": "req",
-          "id": "s76",
+          "id": "s78",
           "binding": "b_nova",
           "op": "set_arena_settings",
           "args": {
@@ -39113,7 +39776,7 @@
           "frames": [
             {
               "type": "res",
-              "id": "s76",
+              "id": "s78",
               "error": {
                 "code": "forbidden",
                 "message": ""
@@ -39591,7 +40254,7 @@
         "now": 1765300000,
         "request": {
           "type": "req",
-          "id": "s77",
+          "id": "s79",
           "binding": "b_nova",
           "op": "set_arena_settings",
           "args": {
@@ -39617,7 +40280,7 @@
           "frames": [
             {
               "type": "res",
-              "id": "s77",
+              "id": "s79",
               "error": {
                 "code": "forbidden",
                 "message": ""
@@ -40095,7 +40758,7 @@
         "now": 1765300000,
         "request": {
           "type": "req",
-          "id": "s78",
+          "id": "s80",
           "binding": "b_nova",
           "op": "set_arena_settings",
           "args": {
@@ -40121,7 +40784,7 @@
           "frames": [
             {
               "type": "res",
-              "id": "s78",
+              "id": "s80",
               "error": {
                 "code": "forbidden",
                 "message": ""
@@ -40599,7 +41262,7 @@
         "now": 1765300000,
         "request": {
           "type": "req",
-          "id": "s79",
+          "id": "s81",
           "binding": "b_nova",
           "op": "set_arena_settings",
           "args": {
@@ -40625,7 +41288,7 @@
           "frames": [
             {
               "type": "res",
-              "id": "s79",
+              "id": "s81",
               "error": {
                 "code": "forbidden",
                 "message": ""
@@ -41103,7 +41766,7 @@
         "now": 1765300000,
         "request": {
           "type": "req",
-          "id": "s80",
+          "id": "s82",
           "binding": "b_nova",
           "op": "set_arena_settings",
           "args": {
@@ -41129,7 +41792,7 @@
           "frames": [
             {
               "type": "res",
-              "id": "s80",
+              "id": "s82",
               "error": {
                 "code": "forbidden",
                 "message": ""
@@ -41607,7 +42270,7 @@
         "now": 1765300000,
         "request": {
           "type": "req",
-          "id": "s81",
+          "id": "s83",
           "binding": "b_nova",
           "op": "set_arena_settings",
           "args": {
@@ -41633,7 +42296,7 @@
           "frames": [
             {
               "type": "res",
-              "id": "s81",
+              "id": "s83",
               "error": {
                 "code": "forbidden",
                 "message": ""
@@ -42111,7 +42774,7 @@
         "now": 1765300000,
         "request": {
           "type": "req",
-          "id": "s82",
+          "id": "s84",
           "binding": "b_nova",
           "op": "set_arena_settings",
           "args": {
@@ -42137,7 +42800,7 @@
           "frames": [
             {
               "type": "res",
-              "id": "s82",
+              "id": "s84",
               "error": {
                 "code": "forbidden",
                 "message": ""
@@ -42615,7 +43278,7 @@
         "now": 1765300000,
         "request": {
           "type": "req",
-          "id": "s83",
+          "id": "s85",
           "binding": "b_nova",
           "op": "set_arena_settings",
           "args": {
@@ -42641,7 +43304,7 @@
           "frames": [
             {
               "type": "res",
-              "id": "s83",
+              "id": "s85",
               "error": {
                 "code": "forbidden",
                 "message": ""
@@ -43119,7 +43782,7 @@
         "now": 1765300000,
         "request": {
           "type": "req",
-          "id": "s84",
+          "id": "s86",
           "binding": "b_nova",
           "op": "set_arena_settings",
           "args": {
@@ -43145,7 +43808,7 @@
           "frames": [
             {
               "type": "res",
-              "id": "s84",
+              "id": "s86",
               "error": {
                 "code": "forbidden",
                 "message": ""
@@ -43623,7 +44286,7 @@
         "now": 1765300000,
         "request": {
           "type": "req",
-          "id": "s85",
+          "id": "s87",
           "binding": "b_nova",
           "op": "set_arena_settings",
           "args": {
@@ -43649,7 +44312,7 @@
           "frames": [
             {
               "type": "res",
-              "id": "s85",
+              "id": "s87",
               "error": {
                 "code": "forbidden",
                 "message": ""
@@ -44127,7 +44790,7 @@
         "now": 1765300000,
         "request": {
           "type": "req",
-          "id": "s86",
+          "id": "s88",
           "binding": "b_nova",
           "op": "set_arena_settings",
           "args": {
@@ -44153,7 +44816,511 @@
           "frames": [
             {
               "type": "res",
-              "id": "s86",
+              "id": "s88",
+              "error": {
+                "code": "forbidden",
+                "message": ""
+              }
+            }
+          ],
+          "after": {
+            "records": [
+              {
+                "name": "frostbite",
+                "owner": "frost byte",
+                "state": "suspended",
+                "template": "default",
+                "pitch": "Ice map.",
+                "reason": "Pitch broke the zone rules."
+              },
+              {
+                "name": "meadow",
+                "owner": "frost byte",
+                "state": "active",
+                "template": "default",
+                "pitch": "Grass and a few walls.",
+                "reason": null
+              },
+              {
+                "name": "mossden",
+                "owner": "kite flyer",
+                "state": "declined",
+                "template": "default",
+                "pitch": "Moss everywhere.",
+                "reason": "Too close to an existing arena."
+              },
+              {
+                "name": "oldyard",
+                "owner": "ash vane",
+                "state": "archived",
+                "template": "default",
+                "pitch": "Old base, still standing.",
+                "reason": null
+              },
+              {
+                "name": "rockpit",
+                "owner": "gale runner",
+                "state": "requested",
+                "template": "default",
+                "pitch": "A tight cave for duels.",
+                "reason": null
+              },
+              {
+                "name": "skyhall",
+                "owner": "nova pilot",
+                "state": "active",
+                "template": "default",
+                "pitch": "Open sky, long lanes.",
+                "reason": null
+              }
+            ],
+            "events": [],
+            "content": {
+              "arena": "skyhall",
+              "settings": [
+                {
+                  "section": "Ship1",
+                  "key": "InitialSpeed",
+                  "type": {
+                    "type": "int",
+                    "min": 0,
+                    "max": 5000
+                  },
+                  "value": "2000"
+                },
+                {
+                  "section": "Misc",
+                  "key": "GreetMessage",
+                  "type": {
+                    "type": "text",
+                    "max": 1024
+                  },
+                  "value": "Welcome to Skyhall."
+                },
+                {
+                  "section": "Team",
+                  "key": "MaxPerTeam",
+                  "type": {
+                    "type": "text",
+                    "max": 1024
+                  },
+                  "value": "8"
+                }
+              ],
+              "map": {
+                "name": "sky.lvl",
+                "size": 12,
+                "sha256": "512dc88032cf9fdd48390f5c7e50e94437f902ba1aadc78b62a513a8517ea05e"
+              },
+              "pending_map": null,
+              "files": [
+                {
+                  "name": "owner.lvz",
+                  "size": 57,
+                  "sha256": "8bc2b19200220799b3e3e59fb2d398aca6a123638e04b7361bcf73545b18f4c7"
+                }
+              ],
+              "pack": null,
+              "features": []
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "oall-npc",
+      "description": "Section Npc, whose zone limits no owner may raise: a locked setting, forbidden with all.",
+      "section": "every-setting",
+      "op": "answer",
+      "input": {
+        "zone": {
+          "name": "Example Zone",
+          "software": {
+            "name": "example-server",
+            "version": "1.4.0"
+          },
+          "players": 6,
+          "arenas": [
+            {
+              "name": "0",
+              "live": true,
+              "players": 3,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "base",
+              "live": true,
+              "players": 1,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "duel7",
+              "live": false,
+              "players": 0,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "skyhall",
+              "live": true,
+              "players": 2,
+              "settings": [
+                {
+                  "section": "Misc",
+                  "key": "GreetMessage",
+                  "value": "Welcome to Skyhall."
+                },
+                {
+                  "section": "Ship1",
+                  "key": "InitialSpeed",
+                  "value": "2000"
+                },
+                {
+                  "section": "General",
+                  "key": "Map",
+                  "value": "sky.lvl"
+                },
+                {
+                  "section": "Team",
+                  "key": "MaxPerTeam",
+                  "value": "8"
+                },
+                {
+                  "section": "Lua",
+                  "key": "Modules",
+                  "value": "ctf_lite, relay"
+                },
+                {
+                  "section": "ctf_lite",
+                  "key": "WinScore",
+                  "value": "5"
+                },
+                {
+                  "section": "Misc",
+                  "key": "AdminPassword",
+                  "value": "hunter-two"
+                }
+              ],
+              "map": {
+                "name": "sky.lvl",
+                "data_hex": "0a4001010b400101000220aa"
+              },
+              "level_files": [
+                {
+                  "name": "zone.lvz",
+                  "data_hex": "434f4e5401000000434f4e5415000000000000001100000000789ccb4fca4a4d2e29ce47a1005fc408bf"
+                }
+              ],
+              "owner_files": [
+                {
+                  "name": "owner.lvz",
+                  "data_hex": "434f4e5401000000434f4e543000000000000000170000006f776e65722e626d3200789c73f2d5cd2fcf4b2dd24d2c2a7122820d00a41b116d"
+                }
+              ],
+              "packs": [
+                "example.zone-hud"
+              ],
+              "owner_pack": null
+            },
+            {
+              "name": "oldyard",
+              "live": false,
+              "players": 0,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "frostbite",
+              "live": false,
+              "players": 0,
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "meadow",
+              "live": false,
+              "players": 0,
+              "settings": [
+                {
+                  "section": "Misc",
+                  "key": "GreetMessage",
+                  "value": "Meadow."
+                }
+              ],
+              "map": {
+                "name": "meadow.lvl",
+                "data_hex": "0a4001010b400101000220aa"
+              },
+              "pending_map": {
+                "name": "next.lvl",
+                "data_hex": "fff33fff"
+              },
+              "level_files": [],
+              "owner_files": [],
+              "packs": [],
+              "owner_pack": null
+            }
+          ]
+        },
+        "scopes": [
+          "read",
+          "arenas"
+        ],
+        "bindings": {
+          "b_new": "Kite Flyer",
+          "b_nova": "Nova Pilot",
+          "b_gale": "Gale Runner",
+          "b_ash": "Ash Vane",
+          "b_frost": "Frost Byte",
+          "b_mod": "Zone Mod",
+          "b_sys": "Zone Sysop"
+        },
+        "groups": {
+          "zone mod": {
+            "global": [
+              "zonelink_arenas"
+            ],
+            "arenas": {}
+          },
+          "zone sysop": {
+            "global": [
+              "zonelink_zone",
+              "zonelink_features"
+            ],
+            "arenas": {}
+          },
+          "nova pilot": {
+            "global": [],
+            "arenas": {
+              "skyhall": [
+                "zonelink_arena",
+                "zonelink_arenas"
+              ]
+            }
+          }
+        },
+        "policy": {
+          "owner_writes": "settings, map, files, pack",
+          "owner_settings": "all, Ship1:InitialSpeed int 0 5000"
+        },
+        "records": [
+          {
+            "name": "skyhall",
+            "owner": "nova pilot",
+            "state": "active",
+            "template": "default",
+            "pitch": "Open sky, long lanes.",
+            "reason": null
+          },
+          {
+            "name": "rockpit",
+            "owner": "gale runner",
+            "state": "requested",
+            "template": "default",
+            "pitch": "A tight cave for duels.",
+            "reason": null
+          },
+          {
+            "name": "oldyard",
+            "owner": "ash vane",
+            "state": "archived",
+            "template": "default",
+            "pitch": "Old base, still standing.",
+            "reason": null
+          },
+          {
+            "name": "frostbite",
+            "owner": "frost byte",
+            "state": "suspended",
+            "template": "default",
+            "pitch": "Ice map.",
+            "reason": "Pitch broke the zone rules."
+          },
+          {
+            "name": "mossden",
+            "owner": "kite flyer",
+            "state": "declined",
+            "template": "default",
+            "pitch": "Moss everywhere.",
+            "reason": "Too close to an existing arena."
+          },
+          {
+            "name": "meadow",
+            "owner": "frost byte",
+            "state": "active",
+            "template": "default",
+            "pitch": "Grass and a few walls.",
+            "reason": null
+          }
+        ],
+        "log": [
+          {
+            "seq": 1,
+            "at": 1764400000,
+            "arena": "skyhall",
+            "kind": "requested",
+            "owner": "nova pilot",
+            "by": "nova pilot",
+            "reason": null
+          },
+          {
+            "seq": 2,
+            "at": 1764400000,
+            "arena": "skyhall",
+            "kind": "approved",
+            "owner": "nova pilot",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 3,
+            "at": 1764400000,
+            "arena": "skyhall",
+            "kind": "created",
+            "owner": "nova pilot",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 4,
+            "at": 1764500000,
+            "arena": "oldyard",
+            "kind": "requested",
+            "owner": "ash vane",
+            "by": "ash vane",
+            "reason": null
+          },
+          {
+            "seq": 5,
+            "at": 1764500000,
+            "arena": "oldyard",
+            "kind": "approved",
+            "owner": "ash vane",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 6,
+            "at": 1764500000,
+            "arena": "oldyard",
+            "kind": "created",
+            "owner": "ash vane",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 7,
+            "at": 1764800000,
+            "arena": "oldyard",
+            "kind": "archived",
+            "owner": "ash vane",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 8,
+            "at": 1764900000,
+            "arena": "frostbite",
+            "kind": "requested",
+            "owner": "frost byte",
+            "by": "frost byte",
+            "reason": null
+          },
+          {
+            "seq": 9,
+            "at": 1764900000,
+            "arena": "frostbite",
+            "kind": "approved",
+            "owner": "frost byte",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 10,
+            "at": 1764900000,
+            "arena": "frostbite",
+            "kind": "created",
+            "owner": "frost byte",
+            "by": null,
+            "reason": null
+          },
+          {
+            "seq": 11,
+            "at": 1765000000,
+            "arena": "frostbite",
+            "kind": "suspended",
+            "owner": "frost byte",
+            "by": "zone mod",
+            "reason": "Pitch broke the zone rules."
+          },
+          {
+            "seq": 12,
+            "at": 1765100000,
+            "arena": "mossden",
+            "kind": "requested",
+            "owner": "kite flyer",
+            "by": "kite flyer",
+            "reason": null
+          },
+          {
+            "seq": 13,
+            "at": 1765200000,
+            "arena": "mossden",
+            "kind": "declined",
+            "owner": "kite flyer",
+            "by": "zone mod",
+            "reason": "Too close to an existing arena."
+          },
+          {
+            "seq": 14,
+            "at": 1765250000,
+            "arena": "rockpit",
+            "kind": "requested",
+            "owner": "gale runner",
+            "by": "gale runner",
+            "reason": null
+          }
+        ],
+        "known": [
+          "river wren"
+        ],
+        "now": 1765300000,
+        "request": {
+          "type": "req",
+          "id": "s89",
+          "binding": "b_nova",
+          "op": "set_arena_settings",
+          "args": {
+            "name": "skyhall",
+            "changes": [
+              {
+                "section": "Npc",
+                "key": "MaxPerArena",
+                "value": "64"
+              }
+            ]
+          }
+        },
+        "arena_changes": true,
+        "fetch": {
+          "https://subspacefoundation.com/uploads/skin.zip": {
+            "archive_file": "zone-link/example.owner-skin-1.0.0.zip"
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "frames": [
+            {
+              "type": "res",
+              "id": "s89",
               "error": {
                 "code": "forbidden",
                 "message": ""
@@ -44631,7 +45798,7 @@
         "now": 1765300000,
         "request": {
           "type": "req",
-          "id": "s87",
+          "id": "s90",
           "binding": "b_nova",
           "op": "set_arena_settings",
           "args": {
@@ -44657,7 +45824,7 @@
           "frames": [
             {
               "type": "res",
-              "id": "s87",
+              "id": "s90",
               "error": {
                 "code": "forbidden",
                 "message": ""
@@ -45117,7 +46284,7 @@
         "now": 1765300000,
         "request": {
           "type": "req",
-          "id": "s88",
+          "id": "s91",
           "binding": "b_nova",
           "op": "set_arena_settings",
           "args": {
@@ -45143,7 +46310,7 @@
           "frames": [
             {
               "type": "res",
-              "id": "s88",
+              "id": "s91",
               "ok": {
                 "arena": "skyhall",
                 "settings": [
@@ -45671,7 +46838,7 @@
         "now": 1765300000,
         "request": {
           "type": "req",
-          "id": "s89",
+          "id": "s92",
           "binding": "b_nova",
           "op": "set_arena_settings",
           "args": {
@@ -45697,7 +46864,7 @@
           "frames": [
             {
               "type": "res",
-              "id": "s89",
+              "id": "s92",
               "error": {
                 "code": "bad_request",
                 "message": ""
@@ -46113,7 +47280,7 @@
         "now": 1765300000,
         "request": {
           "type": "req",
-          "id": "s90",
+          "id": "s93",
           "binding": "b_nova",
           "op": "set_arena_settings",
           "args": {
@@ -46139,7 +47306,7 @@
           "frames": [
             {
               "type": "res",
-              "id": "s90",
+              "id": "s93",
               "error": {
                 "code": "forbidden",
                 "message": ""
@@ -46584,7 +47751,7 @@
         "now": 1765300000,
         "request": {
           "type": "req",
-          "id": "s91",
+          "id": "s94",
           "binding": "b_nova",
           "op": "set_arena_settings",
           "args": {
@@ -46621,7 +47788,7 @@
           "frames": [
             {
               "type": "res",
-              "id": "s91",
+              "id": "s94",
               "ok": {
                 "arena": "skyhall",
                 "dry_run": true,

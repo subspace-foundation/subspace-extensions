@@ -719,8 +719,9 @@ every setting the arena's configuration holds, after its includes, as
 `{"section", "key", "value"}` strings, sorted by section and then by key, each
 compared in lower case. **Denied settings** are left out: every key in section
 `Modules`, and `Map`, `LevelFiles`, `ScoreGroup` and `NeedCap` in section
-`General` (section and key compared without regard to case). A zone MAY leave
-out more, never fewer.
+`General`, and since 0.27.0 every key whose name holds `password`, `passwd`,
+`secret` or `token`, in any section (section and key compared without regard
+to case). A zone MAY leave out more, never fewer.
 
 ### `get_map`
 
@@ -1023,6 +1024,17 @@ without restarting.
   `[Lua] Modules`), and its settings are written to the arena's
   `[<module id>]` section, or for scope `"zone"` to that section in the
   zone's defaults.
+- Since 0.27.0, for each arena the module is **added** to (one it did not
+  run in before: every arena of an `install_feature`, each arena a scope
+  `"zone"` install covers, or the arena of an `install_arena_feature`), the
+  arena's own configuration first loses every key of the module's section,
+  in this same transaction, and then gets the settings the op writes. While
+  a module did not run there, that section was not
+  [locked](#locked-settings), so an owner may have written keys into it
+  with `OwnerSettings = all`; clearing it means the module only ever reads
+  settings its installer wrote, within the publisher's limits and
+  `OwnerMay`. An update, `configure_feature` and
+  `set_arena_feature_settings` add no module and clear nothing.
 - The feature's record (id, version, hash, scope, arenas, pack, and its
   [`[uses]`](feature-bundle.md#uses), which the zone enforces from the
   record) and, for an update, the [migrated](feature-bundle.md#migrate)
@@ -2017,7 +2029,8 @@ regard to case. The locked settings are:
 
 - every [denied setting](#get_settings), including any more the zone leaves
   out of `get_settings`;
-- every key in the sections `Packs`, `Modules`, `Lua`, `Grants`,
+- every key in the sections `Packs`, `Modules`, `Lua`, `Npc` (whose
+  [zone limits](npc.md#zone-limits) no owner may raise), `Grants`,
   `Security`, `Features`, `ZoneLink`, `OwnerSettingText`, and the section
   that holds the [policy](#policy) (in ASSS-style servers, `Arenas`);
 - every key in a section named after a module the arena runs: a module its
@@ -2026,9 +2039,15 @@ regard to case. The locked settings are:
   feature](#owner-features) (whose settings change only through
   [`set_arena_feature_settings`](#set_arena_feature_settings), within its
   publisher's limits), and any other module of the zone's own that reads
-  its settings from a section of the arena's configuration;
+  its settings from a section of the arena's configuration. A module's
+  section is locked only while the arena runs the module, so the ops that
+  add a module to an arena [clear its section](#applying) first, and staff
+  who add a module to an owned arena by hand clear its section in that
+  arena themselves: a zone that starts a module, in an arena with a record,
+  whose section the arena's own configuration already held before the module
+  was named there MUST tell its operator, and SHOULD offer to clear it;
 - every key whose name holds `password`, `passwd`, `secret` or `token`, in
-  any section;
+  any section (a denied setting too, so `get_settings` never sends one);
 - every setting in which the zone keeps what another op changes, if it
   keeps it in the arena's configuration: the arena's controls, privacy and
   invite list, its bots, co-mods, owner features, owner files and pack, and
@@ -2654,9 +2673,13 @@ each call. Beyond those, an arena's scripts share, all together:
   together went over either is an [overrun](lua-sandbox.md#overruns-and-disabling)
   of every script of the arena that ran in that second;
 - one [action quota](lua-server-api.md#action-quota) of 100 calls a second;
+- one memory total: together the arena's scripts hold at most twice the
+  [memory cap](lua-sandbox.md#memory-cap) of one script (about 16 MiB). A
+  call that takes them over it ends as `memory`, an overrun of the script
+  that made it;
 - the message limits above.
 
-So 8 scripts cost the zone no more than one. A script disabled by its
+So 8 scripts cost the zone no more than one, or two in memory. A script disabled by its
 overruns is failed. The zone MUST NOT let owner scripts slow the game or
 its own modules: when it cannot keep up, it stops owner scripts first (each
 failed, with a line in its script log), before anything else waits.
@@ -2759,8 +2782,10 @@ a write](#carrying-out-a-write), a `confirm` that is not the arena's name,
 compared without regard to case, is `bad_request`, so a site cannot wipe by
 accident. The zone empties the
 arena's script data. Running scripts keep running and see an empty store.
-Wiping data that is already empty succeeds. Result `{"arena": <name>,
-"store_bytes": 0}`. The event's `change` is `{"what": "script_data"}`.
+Result `{"arena": <name>, "store_bytes": 0}`. The event's `change` is
+`{"what": "script_data"}`. Wiping data that is already empty succeeds and
+counts towards `WritesPerMinute`, but changes nothing and, unlike other
+owner writes, appends no event, so empty wipes cannot fill the public log.
 
 ### Owner features
 
@@ -3865,14 +3890,16 @@ it can check for itself.
   scripts](#owner-scripts) on lets any owner run unsigned Lua in their own
   arena. The zone runs each script in the [sandbox](lua-sandbox.md) with
   the `server` profile's budgets and a surface with no wallets, items,
-  per-player data, other arenas or zone-wide calls, no files and no network;
-  what a script can do is what an owner could do in that arena by hand,
-  faster. Only owners and staff upload scripts, never co-mods. A script
+  per-player data, other arenas or zone-wide calls, no files and no network.
+  It can still change play in its arena in ways an owner cannot by hand
+  (warping players, giving prizes, moving flags and balls, setting teams
+  and ships), so an operator turns scripts on only for owners they would
+  trust with that. Only owners and staff upload scripts, never co-mods. A script
   hears only public chat, since its author reads its log; it reads no
   [locked setting](#locked-settings); its `score.add` does nothing where
   points reach other arenas; and it has no timers or `require`. An arena's
   scripts together have one script's per-second budget and action quota,
-  send at most 5 messages a second and play at most one sound per 10
+  twice one script's memory, send at most 5 messages a second and play at most one sound per 10
   seconds, so neither 8 scripts nor a busy loop of messages floods an
   arena or the zone, and a zone sheds owner scripts before it slows the
   game. A zone MUST be able to stop every owner script at once: turning `OwnerScripts` off, or taking `scripts` off `OwnerWrites`,
@@ -3997,11 +4024,14 @@ it can check for itself.
 - **`all` stops at the locked settings.** With `OwnerSettings = all` an
   owner changes their arena's game settings, never a [locked
   setting](#locked-settings): nothing that loads or configures a module
-  (sections `Modules` and `Lua`, and each module's own section, so a
-  feature's settings stay within its publisher's limits and `OwnerMay`),
-  gives rights (`Grants`, `Security`), holds a secret (a key named for a
-  password, secret or token), or sets the zone's own policy (`Arenas`,
-  `Features`, `ZoneLink`).
+  (sections `Modules` and `Lua`, and each module's own section while the
+  arena runs the module; every op that adds a module to an arena [clears
+  its section](#applying) first, so keys an owner wrote there earlier never
+  reach it, and a feature's settings stay within its publisher's limits and
+  `OwnerMay`), raises a zone limit (`Npc`), gives rights (`Grants`,
+  `Security`), holds a secret (a key named for a password, secret or token,
+  which `get_settings` leaves out too), or sets the zone's own policy
+  (`Arenas`, `Features`, `ZoneLink`).
 
 ## Changes
 
@@ -4019,7 +4049,10 @@ it can check for itself.
   chat; `config.get(section, key)`; message and sound limits), within one
   budget, action quota and store per arena (`ScriptStoreMaxBytes`); co-mods
   read them, and `transfer_arena` disables them. A new harness op
-  `owner_script` runs one. Seven ops in scope `arenas`: `list_arena_scripts`,
+  `owner_script` runs one. Every op that adds a module to an arena first
+  clears the arena's own keys in its section ([Applying](#applying)).
+  `get_settings` also leaves out keys named for a password, secret or
+  token. Wiping empty script data appends no event. Seven ops in scope `arenas`: `list_arena_scripts`,
   `get_arena_script`, `set_arena_script`, `remove_arena_script`,
   `set_arena_script_enabled`, `arena_script_log` and
   `wipe_arena_script_data`; the four that change scripts are owner writes
