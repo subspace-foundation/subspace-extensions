@@ -1160,6 +1160,10 @@ goals = [ { id = "t", on = "signal", name = "never" } ]
     run_case(R, "ball-goal-no-position", "A ball_goal entry with no x and y never meets a goal with at (since "
              "0.18.0).", "running-quests", ball_run(goal_at, {"tick": 20, "ev": "ball_goal", "ball": 0}),
              lambda o: evs(o, "start") and not evs(o, "complete"))
+    run_case(R, "ball-goal-one-coordinate", "A ball_goal entry with x but no y never meets a goal with at "
+             "(since 0.18.1).", "running-quests",
+             ball_run(goal_at, {"tick": 5, "ev": "ball_goal", "ball": 0, "x": 2000}),
+             lambda o: evs(o, "start") and not evs(o, "complete"))
     # since 0.18.1: the ball filter, and a picked region as at
     two_balls = ball_q.replace('ref = "b" }]', 'ref = "a" }, { do = "spawn_ball", at = "needle_start", ref = "b" }]')
     run_case(R, "ball-drop-other-ball", "A ball_drop goal naming @b is not met by a drop of the other ball, @a, "
@@ -1184,18 +1188,20 @@ id = "drop"
 on_enter = [ {{ do = "spawn_ball", at = "@spot", ref = "b" }} ]
 goals = [ {{ id = "dropped", on = "ball_drop", ball = "@b", at = "@spot" }} ]
 '''
-    at_fence = [pl(1, 2000, 600)]
     for cid, region, met in (("in", "fence", True), ("outside", "wreck_hold", False)):
         inp = {"files": quest_only(picked(region), path="server/quests/drop-zone.quest.toml"), "clock": 0,
-               "players": at_fence}
+               "players": [pl(1, 2000, 600)]}
         t0 = World(dict(inp, ticks=0)).schedule["drop-zone"]
+        if not met:
+            # joins at the wreck when it starts, then drops at the fence
+            inp["players"] = [track(1, [(0, 2000, 2000), (t0 + 1, 2000, 2000), (t0 + 7, 2000, 600)])]
         run_case(R, f"ball-drop-picked-region-{cid}", f"An event's ball_drop goal whose at is its picked region "
-                 f"@spot ({region}): a drop at the fence {'meets' if met else 'does not meet'} it (since 0.18.1).",
-                 "running-quests",
+                 f"@spot ({region}): a participant's drop at the fence {'meets' if met else 'does not meet'} it "
+                 "(since 0.18.1).", "running-quests",
                  dict(inp, script=[{"tick": t0 + 5, "ev": "ball_carry", "pid": 1, "ball": 0},
                                    {"tick": t0 + 10, "ev": "ball_drop", "pid": 1, "ball": 0}], ticks=t0 + 20),
-                 (lambda o: evs(o, "start") and evs(o, "complete")) if met
-                 else (lambda o: evs(o, "start") and not evs(o, "complete")))
+                 lambda o, met=met: [e["pids"] for e in evs(o, "start")] == [[1]]
+                 and bool(evs(o, "complete")) == met)
     drop_start = MINIQ.replace('start = { on = "enter", region = "needle_start" }',
                                'start = { on = "ball_drop", at = "fence" }')
     run_case(R, "ball-drop-start", "A quest starts on a ball_drop in its area: the drop at the start of the run "
