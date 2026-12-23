@@ -1,7 +1,7 @@
 {
   "$schema": "../../schema/vectors.schema.json",
   "spec": "zone-link",
-  "spec_version": "0.24.0",
+  "spec_version": "0.27.0",
   "description": "The bot ops (list_bots, set_bots) in the answer harness: who may, the bots' limits, names, regions and match sizes over the link, placement, all or nothing, and the changed event.",
   "cases": [
     {
@@ -58809,6 +58809,13 @@
               "set_arena_pack",
               "set_arena_npc_pack",
               "arena_content",
+              "list_arena_scripts",
+              "get_arena_script",
+              "set_arena_script",
+              "remove_arena_script",
+              "set_arena_script_enabled",
+              "arena_script_log",
+              "wipe_arena_script_data",
               "install_arena_feature",
               "set_arena_feature_settings",
               "remove_arena_feature",
@@ -58841,6 +58848,9 @@
                 "bots"
               ],
               "owner_settings": [],
+              "owner_settings_all": false,
+              "owner_scripts": "off",
+              "script_store_max_bytes": 65536,
               "writes_per_minute": 20,
               "map_max_bytes": 2097152,
               "files_max": 10,
