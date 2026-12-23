@@ -19,6 +19,16 @@ PLAYER_DOS = {"set_flag", "clear_flag", "unlock", "give_xp", "give_credits", "gi
               "title", "look", "grant_banner", "record", "loot"}
 
 
+# since 0.20.0: the entries naming an NPC id that may give instance
+ID_ENTRIES = ("npc_move", "npc_hp", "kill", "npc_death")
+
+
+def id_health(r):
+    """Since 0.20.0: an id read by its instances has the lowest health among the living ones, or 1 with none."""
+    alive = [o["hp"] for o in r["insts"].values() if not o["dead"]]
+    return min(alive) if alive else PPM
+
+
 class QPlayer(Player):
     def __init__(self, d):
         super().__init__(d)
@@ -328,7 +338,30 @@ class World:
                 if self.npcs[s["npc"]]["dead"]:
                     return []
                 self.npcs[s["npc"]]["gone"] = self.npcs[s["npc"]]["dead"] = True
-        if do in ("npc_death", "kill") and isinstance(s.get("npc"), str) and s["npc"] in self.known_ids:
+        if do in ID_ENTRIES and isinstance(s.get("npc"), str) and s["npc"] in self.known_ids:
+            # since 0.20.0: with instance the run keeps each NPC of the id apart; the first entry with one ends
+            # the reading of the id as one NPC, and an entry without one naming it then does nothing
+            r = self.reported.setdefault(s["npc"], {"hp": PPM, "pos": None, "dead": False})
+            if s.get("instance") is not None:
+                insts = r.setdefault("insts", {})
+                one = insts.setdefault(s["instance"], {"hp": PPM, "pos": None, "dead": False})
+                if do in ("npc_death", "kill"):
+                    if one["dead"]:
+                        return []
+                    one["dead"] = True
+                elif do == "npc_move":
+                    one["pos"], one["dead"] = (s["x"], s["y"]), False
+                    return []
+                else:
+                    old = id_health(r)
+                    one["hp"] = ppm(s["hp"])
+                    if one["hp"] > 0:
+                        one["dead"] = False
+                    return [dict(s, on="npc_hp", old=old, new=id_health(r))]
+            elif "insts" in r:
+                return []
+        if do in ("npc_death", "kill") and isinstance(s.get("npc"), str) and s["npc"] in self.known_ids \
+                and s.get("instance") is None:
             # since 0.13.0: an NPC id the run keeps is dead after a death, and a second one does nothing until
             # an npc_move or an npc_hp above 0 naming it brings it back
             r = self.reported.setdefault(s["npc"], {"hp": PPM, "pos": None, "dead": False})
@@ -828,14 +861,19 @@ class World:
                 else:
                     # since 0.12.0: a plain id centres on the host's last npc_move for it; a quest spawn is
                     # named only by @ref
-                    c = self.reported.get(trig["npc"], {}).get("pos")
+                    r = self.reported.get(trig["npc"], {})
+                    c = r.get("pos")
+                    if "insts" in r:
+                        # since 0.20.0: near any living instance whose position was reported
+                        c = [o["pos"] for o in r["insts"].values() if o["pos"] is not None and not o["dead"]]
             else:
                 c = self.point(inst, trig["at"])
             out = []
             for m in inst.members:
                 p = self.players[m]
                 px, py = p.pos(self.t)
-                now = c is not None and p.alive and (px - c[0]) ** 2 + (py - c[1]) ** 2 <= trig["radius"] ** 2
+                centres = c if isinstance(c, list) else [] if c is None else [c]
+                now = p.alive and any((px - x) ** 2 + (py - y) ** 2 <= trig["radius"] ** 2 for x, y in centres)
                 if now and (trig.get("sustain") or not st.get(m)):
                     out.append(m)
                 st[m] = now

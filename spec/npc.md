@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.19.0
+version: 0.20.0
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: [bad_input]
@@ -902,6 +902,40 @@ the id alive. A run keeps a reported position and health only for the
 pack's NPC ids, the only ids a trigger may name; an `npc_move` naming any
 other id does nothing, an `npc_hp` naming one reads its old health as 1
 each time, and a death naming one is never a second death.
+
+**Several NPCs of one id** (since 0.20.0). A pack, or an arena's spawn
+lines, can have several NPCs of one id at once. Without more, a run cannot
+tell them apart: it takes every NPC of the id for one NPC, so an `npc_hp`
+trigger reads the health last reported for any of them, a `near` centres on
+the position last reported for any of them, and after any of them dies the
+id is dead until a report brings it back. A host that reports several NPCs
+of one id this way SHOULD send an `npc_move` with an NPC's position just
+before it reports that NPC's death: the move brings the id back, so each
+death counts once. A death whose position it does not know it reports as
+it is, and that death counts only if the id is not dead already.
+
+A host may tell them apart instead with **`instance`**, a whole number from
+0 to 2147483647 that it gives each NPC of the id, different from that of
+every other living NPC of the id, on the `npc_move`, `npc_hp`, `kill` and
+`npc_death` entries naming the id. A host that gives `instance` on one
+entry naming an id gives it on every entry naming that id. The run then
+keeps each instance's health (from 1), position and death apart, as for
+an id above, and reads the id from all of them:
+
+- its health, for `npc_hp` triggers, is the lowest health among its
+  instances that are alive, or 1 when none is; an `npc_hp` entry's old and
+  new health are the id's before and after the entry;
+- a `near` on it is within `radius` of any of its living instances whose
+  position the host has reported;
+- a `kill` or `npc_death` with an instance is a death of that instance,
+  and a second one does nothing until an `npc_move`, or an `npc_hp` above
+  0, with that instance brings it back. So each NPC's death counts once,
+  and the deaths of different instances each count.
+
+Should a host mix them all the same, the first entry naming an id with
+`instance` ends the run's reading of it as one NPC: from then on an entry
+naming that id without `instance` does nothing, and the health, position
+and death reported before without it are no longer read.
 
 **When an NPC arrives** (since 0.12.0). An NPC arrives at an area when it
 enters it. At a point, an NPC moved as in [Moving](#time-and-numbers)
@@ -2357,7 +2391,10 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     index its spawn reported. Since 0.19.0 a `ball_carry`, `ball_drop` or
     `ball_goal` entry may give `arena_ball` (0–255), one of the arena's own
     balls by the host's id, in place of `ball`; it gives exactly one of
-    the two.
+    the two. Since 0.20.0 an `npc_move`, `npc_hp`, `kill` or `npc_death`
+    entry whose `npc` is an NPC id may give `instance` (0–2147483647), as
+    [Several NPCs of one id](#triggers) says; on any other entry, or with
+    an index, it is `bad_input`.
   - `ticks`: the run covers ticks 0 to `ticks`.
 
   Result `{ "events", "players", "world" }`. `events`, each with `tick` and
@@ -2436,6 +2473,16 @@ server's Lua sandbox, under its budgets.
 
 ## Changes
 
+- **0.20.0**: [Several NPCs of one id](#triggers). The page says what a run
+  reads when a pack NPC id has several NPCs at once and the host does not
+  tell them apart: one NPC, the one last reported, with a host advised to
+  send a move before each death. A `run_quest` `npc_move`, `npc_hp`,
+  `kill` or `npc_death` entry naming an NPC id may now give `instance`:
+  the run keeps each instance apart, an `npc_hp` trigger reads the lowest
+  health among the living ones, a `near` is near any living one, and each
+  instance's death counts once. A host gives `instance` on every entry
+  naming an id or on none; mixed, the first entry with it ends the reading
+  as one NPC. New vectors in `run-quests`.
 - **0.19.0**: Quests follow the arena's own balls. A `run_quest`
   `ball_carry`, `ball_drop` or `ball_goal` entry may give `arena_ball`
   (0–255, the host's id for the ball) in place of `ball`. An arena ball's
