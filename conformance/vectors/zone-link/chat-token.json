@@ -1,7 +1,7 @@
 {
   "$schema": "../../schema/vectors.schema.json",
   "spec": "zone-link",
-  "spec_version": "0.26.0",
+  "spec_version": "0.29.2",
   "description": "Chat tokens: the token a site makes for a bound account, and the zone's checks of it.",
   "cases": [
     {
@@ -898,6 +898,130 @@
       },
       "expect": {
         "error": "replayed"
+      },
+      "tags": [
+        "negative",
+        "security"
+      ]
+    },
+    {
+      "id": "check-ok-binding-64",
+      "description": "A binding identifier of 64 characters, the most an identifier may have, is accepted.",
+      "section": "checking-a-token",
+      "op": "check_chat_token",
+      "input": {
+        "secret": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "bindings": {
+          "Bx7_-x7_-x7_-x7_-x7_-x7_-x7_-x7_-x7_-x7_-x7_-x7_-x7_-x7_-x7_-Q9z": "Pilot One",
+          "b-9k": "Wing Two"
+        },
+        "name": "Pilot One",
+        "token": "zlc1.Bx7_-x7_-x7_-x7_-x7_-x7_-x7_-x7_-x7_-x7_-x7_-x7_-x7_-x7_-x7_-Q9z.2000000030.00112233445566778899aabbccddeeff.bb8ed457a331eb27f83cba5efa2cb08b4646cce68b62651dad504e2b2a3a774b",
+        "now": 2000000000,
+        "started": 1999990000,
+        "used": []
+      },
+      "expect": {
+        "ok": {
+          "binding": "Bx7_-x7_-x7_-x7_-x7_-x7_-x7_-x7_-x7_-x7_-x7_-x7_-x7_-x7_-x7_-Q9z",
+          "nonce": "00112233445566778899aabbccddeeff",
+          "keep_until": 2000000030
+        }
+      }
+    },
+    {
+      "id": "bad-token-mac-short",
+      "description": "A mac of 63 hex digits is not of the form, whatever its digits.",
+      "section": "checking-a-token",
+      "op": "check_chat_token",
+      "input": {
+        "secret": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "bindings": {
+          "b_7Qx2": "Pilot One",
+          "b-9k": "Wing Two"
+        },
+        "name": "Pilot One",
+        "token": "zlc1.b_7Qx2.2000000030.00112233445566778899aabbccddeeff.006b19c472eb6702a50bec469dc00be9a465e585d786ee31780667b4c996431",
+        "now": 2000000000,
+        "started": 1999990000,
+        "used": []
+      },
+      "expect": {
+        "error": "bad_token"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "bad-token-nonce-non-hex",
+      "description": "A nonce of 32 characters with one that is not a hex digit is not of the form; the mac is over the text as given.",
+      "section": "checking-a-token",
+      "op": "check_chat_token",
+      "input": {
+        "secret": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "bindings": {
+          "b_7Qx2": "Pilot One",
+          "b-9k": "Wing Two"
+        },
+        "name": "Pilot One",
+        "token": "zlc1.b_7Qx2.2000000030.00112233445566778899aabbccddeefg.ed6184c2e10a330dc081efe22315a0a2d601cc7f34466cb37321a00e0de6d27a",
+        "now": 2000000000,
+        "started": 1999990000,
+        "used": []
+      },
+      "expect": {
+        "error": "bad_token"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "bad-token-expires-zero",
+      "description": "An expires of 0 is malformed: its one digit is a leading zero.",
+      "section": "checking-a-token",
+      "op": "check_chat_token",
+      "input": {
+        "secret": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "bindings": {
+          "b_7Qx2": "Pilot One",
+          "b-9k": "Wing Two"
+        },
+        "name": "Pilot One",
+        "token": "zlc1.b_7Qx2.0.00112233445566778899aabbccddeeff.63d14c9ac99129ad5ffb5fa6834cf073cf489f0d6551955242fb5087d57bec31",
+        "now": 2000000000,
+        "started": 1999990000,
+        "used": []
+      },
+      "expect": {
+        "error": "bad_token"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "before-start-before-replayed",
+      "description": "A token both too old for the zone's start and with a nonce already used is refused as before_start, the earlier check.",
+      "section": "checking-a-token",
+      "op": "check_chat_token",
+      "input": {
+        "secret": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "bindings": {
+          "b_7Qx2": "Pilot One",
+          "b-9k": "Wing Two"
+        },
+        "name": "Pilot One",
+        "token": "zlc1.b_7Qx2.2000000030.00112233445566778899aabbccddeeff.006b19c472eb6702a50bec469dc00be9a465e585d786ee31780667b4c9964318",
+        "now": 2000000000,
+        "started": 1999999970,
+        "used": [
+          "00112233445566778899aabbccddeeff"
+        ]
+      },
+      "expect": {
+        "error": "before_start"
       },
       "tags": [
         "negative",
