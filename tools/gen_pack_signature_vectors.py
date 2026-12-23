@@ -5,7 +5,10 @@
 
 Writes conformance/vectors/pack-format/signature.json (verify_pack_signature)
 and conformance/vectors/extension-packet/pack-signatures.json (signed pack
-entries: decode, encode, check_ack, assemble_pack_list).
+entries: decode, encode, check_ack, assemble_pack_list), and keeps the two
+cases in conformance/vectors/feature-bundle/signature.json that check a pack
+signature fails as a bundle signature (the file's other cases are left as
+they are).
 
 Each case's input is written here by hand; its expected result is what the
 reference code below gives. The keys are made for these vectors only, from the
@@ -26,6 +29,8 @@ REPO = Path(__file__).resolve().parents[1]
 FIXTURES = REPO / "conformance" / "fixtures"
 PACK_OUT = REPO / "conformance" / "vectors" / "pack-format" / "signature.json"
 EXT_OUT = REPO / "conformance" / "vectors" / "extension-packet" / "pack-signatures.json"
+BUNDLE_OUT = REPO / "conformance" / "vectors" / "feature-bundle" / "signature.json"
+BUNDLE_SPEC_VERSION = "0.12.3"
 PACK_SPEC_VERSION = "0.15.0"
 EXT_SPEC_VERSION = "0.17.0"
 
@@ -421,8 +426,54 @@ def ext_cases() -> list[dict]:
     return cases
 
 
+BUNDLE_MESSAGES = {
+    "bad_signature_file": "The signature file is not a feature bundle signature.",
+    "bad_signature": "The signature does not match the bundle.",
+}
+BUNDLE = "feature-bundle/full.feature.zip"
+BUNDLE_IDS = ("pack-signature-file", "pack-domain-signature")
+
+
+def bundle_cases() -> list[dict]:
+    """A pack signature over a bundle archive's hash, offered as the bundle's."""
+    digest = hashlib.sha256(_archive(BUNDLE)).digest()
+    pack_sig = sign(SEED_A, pack_message(digest))
+    a = KEY_A.hex()
+    rows = [
+        (BUNDLE_IDS[0], "A pack signature file, from a trusted key, over the bundle's hash.",
+         signature_file(KEY_A, pack_sig), "bad_signature_file"),
+        (BUNDLE_IDS[1],
+         "A bundle signature file whose signature is over the pack message for the bundle's hash.",
+         f"feature-bundle-signature 1\nkey {a}\nsig {pack_sig.hex()}\n", "bad_signature"),
+    ]
+    # The page's order: a pack signature file is not a bundle signature file,
+    # and a signature over the pack message does not verify over the bundle's.
+    assert not verify(KEY_A, bundle_message(digest), pack_sig)
+    return [
+        {
+            "id": cid,
+            "description": desc,
+            "section": "verifying",
+            "op": "verify_signature",
+            "input": {"archive_file": BUNDLE, "signature": text, "keys": [a]},
+            "expect": {"ok": {"valid": False, "code": code, "where": None,
+                              "message": BUNDLE_MESSAGES[code]}},
+            "tags": ["negative", "security"],
+        }
+        for cid, desc, text, code in rows
+    ]
+
+
+def bundle_document() -> dict:
+    doc = json.loads(BUNDLE_OUT.read_text())
+    doc["spec_version"] = BUNDLE_SPEC_VERSION
+    doc["cases"] = [c for c in doc["cases"] if c["id"] not in BUNDLE_IDS] + bundle_cases()
+    return doc
+
+
 def documents() -> dict[Path, dict]:
     return {
+        BUNDLE_OUT: bundle_document(),
         PACK_OUT: {
             "$schema": "../../schema/vectors.schema.json",
             "spec": "pack-format",

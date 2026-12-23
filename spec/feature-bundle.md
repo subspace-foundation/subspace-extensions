@@ -1,7 +1,7 @@
 ---
 id: feature-bundle
 title: Feature bundles
-version: 0.12.2
+version: 0.12.3
 status: draft
 ops: [parse_feature, check_feature, resolve, migrate, verify_signature]
 errors: []
@@ -1072,6 +1072,10 @@ verifies a signature in this order, stopping at the first problem:
 | `untrusted_key` | The bundle is signed with a key that is not trusted here. |
 | `bad_signature` | The signature does not match the bundle. |
 
+A [pack signature](pack-format.md#signatures) is not a bundle signature: its
+file starts with another line, and it signs another message, so it fails here
+as `bad_signature_file` or `bad_signature`, even when one key signs both.
+
 These problems report `where` as `null`. Which keys to trust is the
 checker's choice: a zone pins them in its own configuration (see the
 [zone link](zone-link.md#signatures-and-keys)).
@@ -1238,6 +1242,11 @@ result that says it is invalid. So this page defines no error codes.
   `feature.toml` and the embedded pack included.
 
 ## Changes
+
+- **0.12.3** — [Verifying](#verifying) says that a pack signature (pack-format
+  0.15.0) fails as a bundle signature, with two `verify_signature` vectors: a
+  pack signature file, and a pack-domain signature in a bundle signature
+  file. No change to behaviour; the earlier vectors are unchanged.
 
 - **0.12.2** — [Graphics slots](#graphics-slots) points to where object
   numbers are settled in an arena, the zone link's Clashes and the Lua

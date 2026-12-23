@@ -99,6 +99,38 @@ class SignedEntries(unittest.TestCase):
                 self.assertLessEqual(len(frame) // 2, 480)
 
 
+class BundleCases(unittest.TestCase):
+    def test_pack_signature_is_not_a_bundle_signature(self):
+        cases = {c["id"]: c for c in json.loads(gen.BUNDLE_OUT.read_text())["cases"]}
+        self.assertEqual(cases["pack-signature-file"]["expect"]["ok"]["code"], "bad_signature_file")
+        self.assertEqual(cases["pack-domain-signature"]["expect"]["ok"]["code"], "bad_signature")
+
+    def test_other_bundle_cases_kept(self):
+        cases = json.loads(gen.BUNDLE_OUT.read_text())["cases"]
+        ids = [c["id"] for c in cases]
+        self.assertEqual(
+            ids,
+            [
+                "valid",
+                "valid-second-key",
+                "untrusted",
+                "no-keys",
+                "other-archive",
+                "tampered",
+                "s-plus-order",
+                "upper-case-trusted-key",
+                "upper-hex",
+                "no-final-newline",
+                "crlf",
+                "extra-line",
+                "other-format-version",
+                "empty",
+                "pack-signature-file",
+                "pack-domain-signature",
+            ],
+        )
+
+
 class UpToDate(unittest.TestCase):
     def test_files_match_the_generator(self):
         for path, doc in gen.documents().items():

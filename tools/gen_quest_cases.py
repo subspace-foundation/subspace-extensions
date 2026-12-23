@@ -1197,6 +1197,43 @@ goals = [ { id = "t", on = "signal", name = "never" } ]
              "(since 0.24.0).", "triggers",
              meet(below2, [ins(40, "npc_hp", 1, hp=0.4), gone(50), ins(60, "npc_hp", 1, hp=0.45)]),
              lambda o: goals(o) == [(40, 1)])
+    # 0.24.1: more npc_gone cases
+    run_case(R, "gone-unknown-id-does-nothing", "An npc_gone naming an id the pack does not have, then one with "
+             "instance naming it: neither is bad_input and both do nothing, so the smuggler's near on its reported "
+             "position still fires at 50 (since 0.24.0).", "triggers",
+             meet(near, [{"tick": 10, "ev": "npc_gone", "npc": "ghost"},
+                         {"tick": 20, "ev": "npc_gone", "npc": "ghost", "instance": 3},
+                         {"tick": 50, "ev": "npc_move", "npc": "smuggler", "x": 1000, "y": 1050}]),
+             lambda o: met(o) == [50], tags=["negative"])
+    run_case(R, "gone-instance-back-by-hp", "Smuggler 1 is reported at 3000,3000 and 0.4, then gone, then "
+             "brought back by an npc_hp of 0.45; then the player is moved to 3000,3000: brought back it starts "
+             "afresh, with no position, so the near never fires, and its 0.45 crosses below 0.5 a second time, "
+             "from 1 (since 0.24.0).", "triggers",
+             {**meet('on = "near", npc = "smuggler", radius = 100', [
+                 ins(10, "npc_move", 1, x=3000, y=3000), ins(15, "npc_hp", 1, hp=0.4), gone(20, 1),
+                 ins(30, "npc_hp", 1, hp=0.45)],
+                 'rules = [ { on = "npc_hp", npc = "smuggler", below = 0.5, do = [ { do = "signal", '
+                 'name = "fell" } ] } ]'), "players": far},
+             lambda o: met(o) == [] and deaths(o) == [15, 30])
+    run_case(R, "gone-plain-back-by-hp", "The smuggler, read as one NPC, is gone, then reported at 0.4, then "
+             "dies: the npc_hp above 0 brings it back, so the npc_death counts and the death rule signals at 50 "
+             "(since 0.24.0).", "triggers",
+             meet(never, [gone(30), {"tick": 40, "ev": "npc_hp", "npc": "smuggler", "hp": 0.4},
+                          {"tick": 50, "ev": "npc_death", "npc": "smuggler"}], fell),
+             lambda o: deaths(o) == [50])
+    run_case(R, "gone-instance-kill-does-nothing", "Smuggler 1 is gone, then a player kills it: a gone instance "
+             "is not alive, so the kill does nothing and a kill goal on the smuggler is not met; smuggler 2's kill "
+             "then meets it (since 0.24.0).", "triggers",
+             meet('on = "kill", npc = "smuggler"', [ins(10, "npc_move", 1, x=0, y=0), gone(20, 1),
+                                                    ins(30, "kill", 1, pid=1), ins(40, "kill", 2, pid=1)]),
+             lambda o: met(o) == [40])
+    run_case(R, "gone-plain-kill-does-nothing", "The smuggler, read as one NPC, is moved, gone, then killed: the "
+             "gone id is dead, so the kill does nothing and a kill goal on it is not met (since 0.24.0).",
+             "triggers",
+             meet('on = "kill", npc = "smuggler"', [{"tick": 10, "ev": "npc_move", "npc": "smuggler", "x": 0, "y": 0},
+                                                    gone(20), {"tick": 30, "ev": "kill", "pid": 1,
+                                                               "npc": "smuggler"}]),
+             lambda o: met(o) == [])
     run_case(R, "gone-spawn-index-does-nothing", "The raider escort spawned (index 0) lives on after escort "
              "completes; an npc_gone naming index 0 does nothing, the quest's despawn takes spawns away, so a "
              "later kill on it still counts toward cull's kill goal (since 0.24.0).", "triggers",
@@ -1218,9 +1255,8 @@ goals = [ { id = "t", on = "signal", name = "never" } ]
              "instance on an npc_gone entry naming a spawn's index"),
             ("gone-without-npc", {"tick": 5, "ev": "npc_gone"}, "an npc_gone entry without npc")):
         bad_run_case(R, cid, f"{what} is refused (since 0.24.0).", "errors", meet(never, [entry], fell))
-    # npc_gone with instance at its ends, and naming an id the pack lacks, runs
-    assert "error" not in run_quest(meet(never, [ins(5, "npc_gone", 0), ins(6, "npc_gone", 2147483647),
-                                                 {"tick": 7, "ev": "npc_gone", "npc": "ghost"}], fell))
+    # npc_gone with instance at its ends runs (an id the pack lacks: gone-unknown-id-does-nothing)
+    assert "error" not in run_quest(meet(never, [ins(5, "npc_gone", 0), ins(6, "npc_gone", 2147483647)], fell))
     # instance at its ends, 0 and 2147483647, runs
     assert "error" not in run_quest(meet(never, [ins(5, "npc_death", 0), ins(6, "kill", 2147483647, pid=1)], fell))
     # the same members, each of the right form, run

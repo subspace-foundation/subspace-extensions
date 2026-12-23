@@ -21,7 +21,7 @@ from gen_quest_cases import build_quests  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
 OUT = REPO / "conformance" / "vectors" / "npc"
-SPEC_VERSION = "0.24.0"
+SPEC_VERSION = "0.24.1"
 
 # ---------------------------------------------------------------- example packs
 
@@ -1254,12 +1254,15 @@ def bad_run_case(file, cid, description, section, inp):
                                        "tags": ["negative"]})
 
 
-def quest_run_case(file, cid, description, section, inp, check=None):
+def quest_run_case(file, cid, description, section, inp, check=None, tags=None):
     out = run_quest(inp)
     if check:
         assert check(out), f"{cid}: check failed: {json.dumps(out)[:4000]}"
-    FILES.setdefault(file, []).append({"id": cid, "description": description, "section": section,
-                                       "op": "run_quest", "input": inp, "expect": {"ok": out}})
+    c = {"id": cid, "description": description, "section": section, "op": "run_quest", "input": inp,
+         "expect": {"ok": out}}
+    if tags:
+        c["tags"] = tags
+    FILES.setdefault(file, []).append(c)
 
 
 def bad_quest_run_case(file, cid, description, section, inp):
