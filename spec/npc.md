@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.18.0
+version: 0.18.1
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: [bad_input]
@@ -1794,7 +1794,9 @@ Triggers with their own state count per attempt and stage:
 - `ball_drop` and `flag_drop` with `at` (since 0.18.0 for `ball_drop`):
   when the participant who drops it is inside `at` on that tick.
 - `ball_goal` with `at` (since 0.18.0): when the entry's `x` and `y` are
-  inside `at`; an entry without them does not fire it.
+  inside `at`. The host reports the centre of the goal tile it scored in,
+  16 × tile + 8 pixels on each axis. An entry missing either one does not
+  fire it.
 - `npc_hp`: `below = x` when the old fraction is at least x and the new is
   below it; `above` the reverse.
 
@@ -2318,8 +2320,10 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     `ship_change` (`pid`, `ship`), since 0.17.0 `freq_change` (`pid`,
     `freq`: the player's frequency from then on, which `party` reads; no
     trigger takes it), `ball_carry` and `ball_drop` (`pid`,
-    `ball`), `ball_goal` (`ball`; since 0.18.0 `x` and `y`?, where it
-    scored, in pixels), `flag_pickup` and `flag_drop` (`pid`,
+    `ball`), `ball_goal` (`ball`; since 0.18.0 `x`? and `y`?, the centre
+    of the goal tile it scored in, 16 × tile + 8 pixels; with only one of
+    them it fires no `ball_goal` that has `at`), `flag_pickup` and
+    `flag_drop` (`pid`,
     `flag`), `npc_arrive` (`npc`, `at`, a place name), `npc_hp` (`npc`,
     `hp`, a fraction), `npc_death` (`npc`), `npc_phase` (`npc`, `phase`),
     `npc_state` (`npc`, `state`), `npc_move` (`npc`, `x`, `y`), `signal`
@@ -2404,6 +2408,15 @@ server's Lua sandbox, under its budgets.
 
 ## Changes
 
+- **0.18.1**: A `ball_goal` entry's `x`? and `y`? are the centre of the
+  goal tile, 16 × tile + 8 pixels, which narrows what a host may report:
+  0.18.0 said only where it scored. An entry with only one of them fires
+  no `ball_goal` with `at`. Matching is unchanged. No earlier vector
+  changes, but for one description that no longer says the `x` form is
+  new. New vectors in `run-quests`: a `ball_drop` of another ball than its
+  `ball` names does not fire it; an event's `@<ref>` picked region as a
+  `ball_drop`'s `at`, inside and outside it; and a `ball_goal` entry with
+  only `x`.
 - **0.18.0**: A `ball_drop` trigger, a goal or a start: a participant drops
   or throws a ball, with an optional `ball` ref and `at` area, matched on
   the dropper's position as `flag_drop`'s is. `ball_goal` takes an optional
