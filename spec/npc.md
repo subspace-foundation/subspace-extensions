@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.22.1
+version: 0.22.2
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: [bad_input]
@@ -2508,6 +2508,10 @@ goes through the zone's usual chat and name rules. Hooks run in the
 server's Lua sandbox, under its budgets.
 
 ## Changes
+
+- **0.22.2**: A new vector only; no behaviour changes. `ball-then-flag-index`
+  in `run-quests` checks that ball and flag indices are one sequence for
+  the run: a quest that spawns a ball and then a flag gets 0 and 1.
 
 - **0.22.1**: Wording only; no behaviour changes. By the trigger table, a
   pointer to the arena's own balls (`arena_ball`) firing the ball triggers
