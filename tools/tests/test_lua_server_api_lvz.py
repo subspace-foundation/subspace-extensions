@@ -92,24 +92,47 @@ class LuaServerApiLvz(unittest.TestCase):
         self.assertGreaterEqual(checked, 4)
 
     def test_restores_follow_the_changes(self):
-        """Each reload step puts back exactly the numbers that recorded an effect since the module last started."""
-        checked = 0
+        """Replays the page's rule: a stop puts back the numbers changed since the module last started; a reload
+        leaves out what its new chunk changed, which counts for the next stop; a failed reload puts back nothing
+        and its chunk's changes count as the old version's; a disabling step puts back everything after its
+        handler_error. No vector calls lvz from an unload handler, so a reload step's lvz effects are the new
+        chunk's."""
+        def nums(effs):
+            return {e[k]["object"] for e in effs for k in e if k in KINDS}
+
+        checked = {"reload": 0, "failed": 0, "disabled": 0}
         for c in self.cases:
-            steps = c["input"].get("steps", [])
-            if not any("reload" in s for s in steps):
-                continue
             ok = c["expect"]["ok"]
-            changed = {next(iter(e.values()))["object"] for e in ok["load"]["effects"]
-                       if next(iter(e)) in KINDS}
-            for s, out in zip(steps, ok["steps"]):
-                if "reload" in s:
-                    want = [restore for restore in out["effects"] if "lvz_restore" in restore]
-                    with self.subTest(c["id"]):
-                        self.assertEqual(want, [{"lvz_restore": sorted(changed)}] if changed else [])
-                    changed = set()
-                    checked += 1
-                changed |= {next(iter(e.values()))["object"] for e in out["effects"] if next(iter(e)) in KINDS}
-        self.assertGreaterEqual(checked, 4)
+            if "error" in ok["load"]:
+                continue
+            h = c["input"]["host"]
+            usable = set(h.get("objects", [])) - set(h.get("clashed", []))
+            self.assertNotRegex(c["input"]["source"], r"module\.unload'[^\n]*lvz\.", c["id"])
+            changed = nums(ok["load"]["effects"])
+            for s, out in zip(c["input"].get("steps", []), ok["steps"]):
+                effs = out.get("effects", [])
+                got = [e for e in effs if "lvz_restore" in e]
+                before = effs[:effs.index(got[0])] if got else effs
+                with self.subTest(c["id"], step=s):
+                    if "reload" in s and "error" in out:
+                        calls = re.findall(r"lvz\.(?:show|hide|move)\((\d+)", s["reload"])
+                        changed |= {int(n) for n in calls} & usable
+                        checked["failed"] += 1
+                    elif "reload" in s:
+                        new = nums(before)
+                        self.assertEqual(got, [{"lvz_restore": sorted(changed - new)}] if changed - new else [])
+                        changed = new
+                        checked["reload"] += 1
+                    elif any("handler_error" in e for e in before) and got:
+                        self.assertEqual(got, [{"lvz_restore": sorted(changed | nums(before))}])
+                        changed = set()
+                        checked["disabled"] += 1
+                    else:
+                        self.assertEqual(got, [])
+                        changed |= nums(effs)
+        self.assertGreaterEqual(checked["reload"], 5)
+        self.assertGreaterEqual(checked["failed"], 1)
+        self.assertGreaterEqual(checked["disabled"], 1)
 
     def test_runtime_cases_are_bad_arguments(self):
         for c in self.cases:

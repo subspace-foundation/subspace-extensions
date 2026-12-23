@@ -54,6 +54,7 @@ def st(values=None, effects=None):
 
 RUNTIME = {"ok": {"load": {"error": "runtime"}, "steps": []}}
 SCORE = {"score": {"pid": 1, "points": 1}}
+FREQ_PLAYER = {"pid": 1, "name": "Pilot One", "ship": 0, "freq": 0}
 CASES = []
 
 
@@ -194,6 +195,34 @@ def build():
           "steps": [{"reload": "function changes() lvz.hide(7001) end"}, {"call": "changes"},
                     {"reload": "return 2"}]},
          ok([1], [], [st([], []), st([], [hide(7001)]), st([2], [restore(7001)])]))
+    case("lvz-restore-new-chunk", "A reload's new chunk runs before the old version's unload handlers, so what it "
+         "changes is left out of the putting back and keeps the new chunk's state; it is the new version's, put back "
+         "at the next stop.", R,
+         {"host": host(), "source": "lvz.show(7000)\nlvz.move(7001, 5, 5)\n"
+                                    "on('module.unload', function() print('bye') end)",
+          "steps": [{"reload": "lvz.hide(7000)\nreturn 'new'"}, {"reload": "return 'third'"}]},
+         ok([], [show(7000), move(7001, 5, 5)],
+            [st(["new"], [hide(7000), {"print": "bye"}, restore(7001)]), st(["third"], [restore(7000)])]),
+         ["security"])
+    case("lvz-restore-failed-reload", "A reload whose new chunk fails puts nothing back: the old version keeps its "
+         "changes, and what the failed chunk changed before failing counts as the old version's.", R,
+         {"host": host(), "source": "lvz.show(7000)",
+          "steps": [{"reload": "lvz.hide(7001)\nerror('x')"}, {"reload": "return 'next'"}]},
+         ok([], [show(7000)], [{"error": "runtime"}, st(["next"], [restore(7000, 7001)])]), ["negative"])
+    case("lvz-restore-disabled", "A module disabled by its third overrun puts back what it changed, the disabling "
+         "step's own calls included, after the handler_error that disabled it.", R,
+         {"host": host(), "source": "lvz.move(7000, 3, 3)\n"
+                                    "on('freq_change.request', function() lvz.hide(7001, 2) while true do end end)\n"
+                                    "function ping() return 'ok' end",
+          "steps": [{"event": "freq_change.request", "args": [FREQ_PLAYER, 1], "at_ms": 1000},
+                    {"event": "freq_change.request", "args": [FREQ_PLAYER, 1], "at_ms": 2000},
+                    {"event": "freq_change.request", "args": [FREQ_PLAYER, 1], "at_ms": 3000},
+                    {"call": "ping", "args": [], "at_ms": 4000}]},
+         ok([], [move(7000, 3, 3)],
+            [st([True], [hide(7001, 2), {"handler_error": "budget"}]),
+             st([True], [hide(7001, 2), {"handler_error": "budget"}]),
+             st([True], [hide(7001, 2), {"handler_error": "budget"}, restore(7000, 7001)]),
+             {"error": "disabled"}]))
 
     # --- the test host ---
     case("lvz-no-state", "The test host keeps no object state: showing an object twice records two effects.", H,

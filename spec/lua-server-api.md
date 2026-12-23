@@ -649,13 +649,26 @@ cannot move map objects is the server's to serve: it SHOULD keep an object
 hidden from that client while the object is anywhere but where the
 graphics file put it, rather than show it in the wrong place.
 
-When the module stops, the server puts back each object the module
-changed, its visibility and its position, as the arena's level files give
-it, and sends that to everyone in the arena: an object only the graphics
-file has goes back to hidden where the file put it, and another level
-file's object with that number to what that file gives. Then it forgets
-every change, so a reloaded module starts from the files. A number that
-answered `clash` was never sent, so there is nothing to put back.
+When the module stops (reload, unload or disabled), the server puts back
+each object the module changed, its visibility and its position, as the
+arena's level files give it, and sends that to everyone in the arena: an
+object only the graphics file has goes back to hidden where the file put
+it, and another level file's object with that number to what that file
+gives. Then it forgets every change. A number that answered `clash` was
+never sent, so there is nothing to put back. A change made before a
+sysop's feature op made that number clash is put back all the same.
+
+A [reload](#lifecycle) runs the new main chunk before the old version's
+`module.unload` handlers, so the putting back comes after those handlers
+and leaves out every number the new chunk changed. Such a number keeps the
+state the new chunk gave it: for the arena, what the level files give as
+the new chunk's calls without `pid` changed it; the old version's changes
+for single players on it end, and the server sends those players the
+arena's state, while the new chunk's own changes for single players stand.
+The numbers the new chunk changed are its own, put back when it stops in
+turn. A reload whose new chunk fails puts nothing back: the old version
+keeps running with its changes, and what the failed chunk changed before
+it failed counts as the old version's.
 
 ### Action quota
 
@@ -1882,11 +1895,21 @@ too. Default `[]`; a number not in `objects` makes the vector invalid. An
 `to` is the pid, or `"arena"` for a call without one. A refused call
 records nothing. The test host keeps no object state beyond which numbers
 were changed: every call that answers `true` records its effect, even one
-that changes nothing a player would see. A `reload` step whose new chunk
-succeeds records `{ "lvz_restore": [numbers] }` after the old version's
-`module.unload` effects: the numbers that a call answered `true` for since
-the module last started, each once, in ascending order. It records nothing
-when there are none.
+that changes nothing a player would see. When the module stops, the step
+records `{ "lvz_restore": [numbers] }`, each number once, in ascending
+order, and nothing when there are none:
+
+- A `reload` step whose new chunk succeeds records it after the old
+  version's `module.unload` effects, with the numbers a call answered
+  `true` for since the module last started, less those the new chunk's
+  calls answered `true` for. Those count from then on, for the next stop.
+  What the server resends to players whose own changes end is not
+  recorded.
+- A `reload` step whose new chunk fails records none; the numbers the
+  failed chunk's calls answered `true` for count as the old version's.
+- A step during which the module is disabled records it after the
+  `handler_error` that disabled it, with every number a call answered
+  `true` for since the module last started, the step's own calls included.
 
 ### parse_settings
 
@@ -1938,8 +1961,10 @@ implement, by the rule in [Module manifest](#module-manifest), is
   or moved with it, since the zone link does not check level files
   ([Clashes](zone-link.md#feature-graphics)). A number two features
   declare, which only a sysop's feature ops can install, answers `clash`
-  and is never sent. When the module stops, what it changed goes back to
-  what the level files give. The pictures are checked by the zone, so a
+  and is never sent. When the module stops (reload, unload or disabled),
+  what it changed goes back to what the level files give, except, on a
+  reload, what the new version has already changed. The pictures are
+  checked by the zone, so a
   module only shows, hides and places them.
 - Commands a module adds cannot replace the server's own, so a module
   cannot intercept staff commands.
@@ -2017,9 +2042,10 @@ implement, by the rule in [Module manifest](#module-manifest), is
   `clash`, and nothing is sent; a pid not in the arena `unknown`; each call
   past the number costs 1 against the action quota. A server SHOULD keep an
   object hidden from a client that cannot move it while it is out of place.
-  When the module stops, what it changed goes back to what the level files
-  give. The test host's `objects` and `clashed` members, and its `lvz_*`
-  and `lvz_restore` effects.
+  When the module stops (reload, unload or disabled), what it changed goes
+  back to what the level files give, after a reload's unload handlers and
+  less what the new chunk changed. The test host's `objects` and `clashed`
+  members, and its `lvz_*` and `lvz_restore` effects.
 - **0.13.0**: [Staff levels](#staff-levels): in the game a record covers
   its arena's numbered copies, as the staff list's entry does: the owner of
   `duel` has the record's group and grant in `duel2`, for `player.level`,

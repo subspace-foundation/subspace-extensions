@@ -525,8 +525,9 @@ stock = "graphics/beacon.bmp"
 | `stock` | no | text | The [bundle path](#paths) of the slot's own picture, directly in `graphics/` and ending `.png` or `.bmp`, worn while nothing else is picked. Without it, a `sheet` slot keeps the game's own sheet, and an `object` slot shows nothing until a picture is picked. |
 
 Object numbers are checked here only within one manifest. In an arena,
-the zone link refuses a second feature whose numbers or sheets clash with
-one already there, and does not check the arena's level files, the zone's
+an owner's feature ops refuse a second feature whose numbers or sheets
+clash with one already there, while a sysop's do not check; the zone link
+does not check the arena's level files, the zone's
 own or the mode's `arena/` files ([Clashes](zone-link.md#feature-graphics)):
 a module that moves its object moves theirs with the same number too
 ([Map objects](lua-server-api.md#map-objects)), so a publisher picks

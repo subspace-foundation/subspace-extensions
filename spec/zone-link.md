@@ -3396,8 +3396,8 @@ that sheet, out of both graphics files there until one of them goes.
 
 The arena's other level files, the zone's or its owner's or a mode's own
 `arena/` files, are not checked, and can clash all the same. A module that
-shows or hides its object number N shows or hides object N of those files
-too, and a picture for a `sheet` slot replaces whatever those files give
+shows, hides or moves its object number N shows, hides or moves object N of
+those files too, and a picture for a `sheet` slot replaces whatever those files give
 that sheet, because the graphics file is listed after them. A publisher
 picks numbers that its mode's own files do not use; an operator whose own
 level files draw a sheet that a feature on `OwnerList` declares lets
@@ -4568,7 +4568,8 @@ it can check for itself.
   `installing` ([Feature graphics](#feature-graphics)). Harness:
   `installed_at_turn`, the features as they stand at the op's turn, so a
   vector can narrow a slot while the pictures are fetched. New vector for
-  that re-check.
+  that re-check. Clashes: a module moves other level files' object N too,
+  as well as showing and hiding it.
 - **0.29.0** — [Feature graphics](#feature-graphics):
   `set_arena_feature_graphics` picks the pictures an owner feature wears in
   an arena, one per [graphics slot](feature-bundle.md#graphics-slots)

@@ -5559,6 +5559,355 @@
       }
     },
     {
+      "id": "lvz-restore-new-chunk",
+      "description": "A reload's new chunk runs before the old version's unload handlers, so what it changes is left out of the putting back and keeps the new chunk's state; it is the new version's, put back at the next stop.",
+      "section": "map-objects",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 0,
+              "freq": 0
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 3,
+              "freq": 1
+            },
+            {
+              "pid": 7,
+              "name": "Practice Bot",
+              "ship": 1,
+              "freq": 2,
+              "bot": true
+            }
+          ],
+          "store": {},
+          "objects": [
+            7000,
+            7001
+          ]
+        },
+        "source": "lvz.show(7000)\nlvz.move(7001, 5, 5)\non('module.unload', function() print('bye') end)",
+        "steps": [
+          {
+            "reload": "lvz.hide(7000)\nreturn 'new'"
+          },
+          {
+            "reload": "return 'third'"
+          }
+        ]
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [],
+            "effects": [
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              },
+              {
+                "lvz_move": {
+                  "object": 7001,
+                  "x": 5,
+                  "y": 5,
+                  "to": "arena"
+                }
+              }
+            ]
+          },
+          "steps": [
+            {
+              "values": [
+                "new"
+              ],
+              "effects": [
+                {
+                  "lvz_hide": {
+                    "object": 7000,
+                    "to": "arena"
+                  }
+                },
+                {
+                  "print": "bye"
+                },
+                {
+                  "lvz_restore": [
+                    7001
+                  ]
+                }
+              ]
+            },
+            {
+              "values": [
+                "third"
+              ],
+              "effects": [
+                {
+                  "lvz_restore": [
+                    7000
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "tags": [
+        "security"
+      ]
+    },
+    {
+      "id": "lvz-restore-failed-reload",
+      "description": "A reload whose new chunk fails puts nothing back: the old version keeps its changes, and what the failed chunk changed before failing counts as the old version's.",
+      "section": "map-objects",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 0,
+              "freq": 0
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 3,
+              "freq": 1
+            },
+            {
+              "pid": 7,
+              "name": "Practice Bot",
+              "ship": 1,
+              "freq": 2,
+              "bot": true
+            }
+          ],
+          "store": {},
+          "objects": [
+            7000,
+            7001
+          ]
+        },
+        "source": "lvz.show(7000)",
+        "steps": [
+          {
+            "reload": "lvz.hide(7001)\nerror('x')"
+          },
+          {
+            "reload": "return 'next'"
+          }
+        ]
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [],
+            "effects": [
+              {
+                "lvz_show": {
+                  "object": 7000,
+                  "to": "arena"
+                }
+              }
+            ]
+          },
+          "steps": [
+            {
+              "error": "runtime"
+            },
+            {
+              "values": [
+                "next"
+              ],
+              "effects": [
+                {
+                  "lvz_restore": [
+                    7000,
+                    7001
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "lvz-restore-disabled",
+      "description": "A module disabled by its third overrun puts back what it changed, the disabling step's own calls included, after the handler_error that disabled it.",
+      "section": "map-objects",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 0,
+              "freq": 0
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 3,
+              "freq": 1
+            },
+            {
+              "pid": 7,
+              "name": "Practice Bot",
+              "ship": 1,
+              "freq": 2,
+              "bot": true
+            }
+          ],
+          "store": {},
+          "objects": [
+            7000,
+            7001
+          ]
+        },
+        "source": "lvz.move(7000, 3, 3)\non('freq_change.request', function() lvz.hide(7001, 2) while true do end end)\nfunction ping() return 'ok' end",
+        "steps": [
+          {
+            "event": "freq_change.request",
+            "args": [
+              {
+                "pid": 1,
+                "name": "Pilot One",
+                "ship": 0,
+                "freq": 0
+              },
+              1
+            ],
+            "at_ms": 1000
+          },
+          {
+            "event": "freq_change.request",
+            "args": [
+              {
+                "pid": 1,
+                "name": "Pilot One",
+                "ship": 0,
+                "freq": 0
+              },
+              1
+            ],
+            "at_ms": 2000
+          },
+          {
+            "event": "freq_change.request",
+            "args": [
+              {
+                "pid": 1,
+                "name": "Pilot One",
+                "ship": 0,
+                "freq": 0
+              },
+              1
+            ],
+            "at_ms": 3000
+          },
+          {
+            "call": "ping",
+            "args": [],
+            "at_ms": 4000
+          }
+        ]
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [],
+            "effects": [
+              {
+                "lvz_move": {
+                  "object": 7000,
+                  "x": 3,
+                  "y": 3,
+                  "to": "arena"
+                }
+              }
+            ]
+          },
+          "steps": [
+            {
+              "values": [
+                true
+              ],
+              "effects": [
+                {
+                  "lvz_hide": {
+                    "object": 7001,
+                    "to": 2
+                  }
+                },
+                {
+                  "handler_error": "budget"
+                }
+              ]
+            },
+            {
+              "values": [
+                true
+              ],
+              "effects": [
+                {
+                  "lvz_hide": {
+                    "object": 7001,
+                    "to": 2
+                  }
+                },
+                {
+                  "handler_error": "budget"
+                }
+              ]
+            },
+            {
+              "values": [
+                true
+              ],
+              "effects": [
+                {
+                  "lvz_hide": {
+                    "object": 7001,
+                    "to": 2
+                  }
+                },
+                {
+                  "handler_error": "budget"
+                },
+                {
+                  "lvz_restore": [
+                    7000,
+                    7001
+                  ]
+                }
+              ]
+            },
+            {
+              "error": "disabled"
+            }
+          ]
+        }
+      }
+    },
+    {
       "id": "lvz-no-state",
       "description": "The test host keeps no object state: showing an object twice records two effects.",
       "section": "operations-since-0140",
