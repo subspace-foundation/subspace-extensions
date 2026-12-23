@@ -961,7 +961,7 @@ Each entry of `arenas` is:
 
 | Member | Meaning |
 |---|---|
-| `arena` | The arena's name, in lower case. For an entry the staff list gives, the base name it covers ([Scopes](#scopes)), `(public)` for the public arenas. |
+| `arena` | The arena's name, in lower case. For an arena the staff list has an entry for, the base name that entry covers ([Scopes](#scopes)), `(public)` for the public arenas. |
 | `group` | The player's [effective group](#scopes) there, the highest-ranked of their groups. |
 | `level` | Its level. |
 | `from` | Where that group comes from: `"zone"` (the zone-wide group, which outranks the arena group), `"staff"` (the staff list's entry for the arena), `"owner"` or `"comod"` (a record). |
