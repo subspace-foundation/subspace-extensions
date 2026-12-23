@@ -432,6 +432,11 @@ class World:
             # since 0.21.0: a ball entry naming a spawned flag's index does nothing; since 0.22.0 nor does one
             # naming an index no spawn has reported
             return []
+        elif do in ("flag_pickup", "flag_drop") and isinstance(s.get("flag"), int) \
+                and not (0 <= s["flag"] < len(self.balls) and self.balls[s["flag"]]["flag"]):
+            # since 0.23.0: the mirror for flags; a flag entry naming a spawned ball's index, or an index no spawn
+            # has reported, does nothing
+            return []
         elif do in ("ball_carry", "flag_pickup"):
             b = s.get("ball", s.get("flag"))
             if isinstance(b, int) and 0 <= b < len(self.balls):

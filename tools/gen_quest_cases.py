@@ -1372,6 +1372,38 @@ goals = [ { id = "t", on = "signal", name = "never" } ]
                            quest=ball_flag_q),
              lambda o: evs(o, "action", do="spawn_ball", index=0) and evs(o, "action", do="spawn_flag", index=1)
              and [e["tick"] for e in evs(o, "complete")] == [6])
+    # since 0.23.0: a flag entry naming a spawned ball's index, or an index no spawn has reported, does nothing
+    carried = {"tick": 3, "ev": "ball_carry", "pid": 1, "ball": 0}
+    run_case(R, "flag-pickup-entry-names-ball", "A flag_pickup entry whose flag is a spawned ball's index does "
+             "nothing: it meets no flag_pickup goal (since 0.23.0).", "running-quests",
+             unspawned_run('on = "flag_pickup"', [{"tick": 3, "ev": "flag_pickup", "pid": 1, "flag": 0}],
+                           quest=ball_q),
+             lambda o: evs(o, "start") and not evs(o, "complete"))
+    run_case(R, "flag-pickup-entry-names-ball-no-carry", "A flag_pickup entry whose flag is a spawned ball's index "
+             "starts no carry, so a ball_carry goal with to is not met when the player then enters it (since "
+             "0.23.0).", "running-quests",
+             unspawned_run('on = "ball_carry", to = "fence"', [{"tick": 3, "ev": "flag_pickup", "pid": 1, "flag": 0}],
+                           quest=ball_q),
+             lambda o: evs(o, "start") and not evs(o, "complete"))
+    run_case(R, "flag-drop-entry-names-ball", "A flag_drop entry whose flag is a spawned ball's index does "
+             "nothing: it meets no flag_drop goal (since 0.23.0).", "running-quests",
+             unspawned_run('on = "flag_drop"', [carried, {"tick": 5, "ev": "flag_drop", "pid": 1, "flag": 0}],
+                           quest=ball_q),
+             lambda o: evs(o, "start") and not evs(o, "complete"))
+    run_case(R, "flag-drop-entry-names-ball-keeps-carry", "A flag_drop entry whose flag is a spawned ball's index "
+             "ends no ball carry: the ball's carrier still meets a ball_carry goal with to (since 0.23.0).",
+             "running-quests",
+             unspawned_run('on = "ball_carry", to = "fence"',
+                           [carried, {"tick": 5, "ev": "flag_drop", "pid": 1, "flag": 0}], quest=ball_q),
+             lambda o: evs(o, "complete", tick=10))
+    run_case(R, "flag-pickup-entry-unspawned", "A flag_pickup entry whose flag is an index no spawn has reported "
+             "does nothing: it meets no flag_pickup goal (since 0.23.0).", "running-quests",
+             unspawned_run('on = "flag_pickup"', [{"tick": 3, "ev": "flag_pickup", "pid": 1, "flag": 0}]),
+             lambda o: evs(o, "start") and not evs(o, "complete"))
+    run_case(R, "flag-drop-entry-unspawned", "A flag_drop entry whose flag is an index no spawn has reported does "
+             "nothing: it meets no flag_drop goal (since 0.23.0).", "running-quests",
+             unspawned_run('on = "flag_drop"', [{"tick": 3, "ev": "flag_drop", "pid": 1, "flag": 0}]),
+             lambda o: evs(o, "start") and not evs(o, "complete"))
     run_case(R, "flag-dropped-before-to", "A flag dropped before the area no longer counts there (said outright in "
              "0.20.2).", "running-quests",
              flag_run('on = "ball_carry", to = "fence"', [picked, {"tick": 5, "ev": "flag_drop", "pid": 1, "flag": 0}]),
