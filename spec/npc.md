@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.20.0
+version: 0.20.1
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: [bad_input]
@@ -922,9 +922,9 @@ every other living NPC of the id, on the `npc_move`, `npc_hp`, `kill` and
 `npc_move`, `npc_hp`, `kill` or `npc_death` entry naming an id gives it on
 every such entry naming that id; other entries naming the id, such as
 `talk`, `choice`, `npc_arrive`, `npc_phase` and `npc_state`, take no
-`instance` and work as before. The run then keeps each instance's health (from 1),
-position and death apart, as for an id above, and reads the id from all of
-them:
+`instance` and work as before. The run then keeps each instance's health
+(from 1), position and death apart, as for an id above, and reads the id
+from all of them:
 
 - its health, for `npc_hp` triggers, is the lowest health among its
   instances that are alive, or 1 when none is; an `npc_hp` entry's old and
@@ -2485,6 +2485,10 @@ goes through the zone's usual chat and name rules. Hooks run in the
 server's Lua sandbox, under its budgets.
 
 ## Changes
+
+- **0.20.1**: Wording only; no behaviour changes. In [Several NPCs of one
+  id](#triggers), `choice` is among the entries that take no `instance`,
+  and an `npc_move` that brings an instance back gives it its own position.
 
 - **0.20.0**: [Several NPCs of one id](#triggers). The page says what a run
   reads when a pack NPC id has several NPCs at once and the host does not
