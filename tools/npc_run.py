@@ -169,7 +169,7 @@ QUEST_SCRIPT_NEEDS = {
     "freq_change": ("pid", "freq"), "ball_carry": ("pid",), "ball_drop": ("pid",), "ball_goal": (),
     "flag_pickup": ("pid", "flag"), "flag_drop": ("pid", "flag"), "npc_arrive": ("npc", "at"),
     "npc_hp": ("npc", "hp"), "npc_death": ("npc",), "npc_phase": ("npc", "phase"), "npc_state": ("npc", "state"),
-    "npc_move": ("npc", "x", "y"), "signal": ("name",), "world": ("flag",)}
+    "npc_move": ("npc", "x", "y"), "npc_gone": ("npc",), "signal": ("name",), "world": ("flag",)}
 
 
 # since 0.10.0: the most ticks a run covers, one day at 100 Hz
@@ -277,8 +277,9 @@ def check_run_input(inp, quest=False):
         if quest and kind in QUEST_BALL_ENTRIES and (e.get("ball") is None) == (e.get("arena_ball") is None):
             bad(f"a {kind} entry gives ball or arena_ball, exactly one")
         if quest and e.get("instance") is not None and (
-                kind not in ("npc_move", "npc_hp", "kill", "npc_death") or not isinstance(e.get("npc"), str)):
-            bad("instance is only on an npc_move, npc_hp, kill or npc_death entry naming an NPC id")
+                kind not in ("npc_move", "npc_hp", "kill", "npc_death", "npc_gone")
+                or not isinstance(e.get("npc"), str)):
+            bad("instance is only on an npc_move, npc_hp, kill, npc_death or npc_gone entry naming an NPC id")
         # an optional member given as null is as if absent
         if e.get("pid") is not None and not whole(e["pid"]):
             bad("a script entry's pid is a whole number")

@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.23.0
+version: 0.24.0
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: [bad_input]
@@ -920,10 +920,10 @@ if the id is not dead already.
 
 A host may tell them apart instead with **`instance`**, a whole number from
 0 to 2147483647 that it gives each NPC of the id, different from that of
-every other living NPC of the id, on the `npc_move`, `npc_hp`, `kill` and
-`npc_death` entries naming the id. A host that gives `instance` on one
-`npc_move`, `npc_hp`, `kill` or `npc_death` entry naming an id gives it on
-every such entry naming that id; other entries naming the id, such as
+every other living NPC of the id, on the `npc_move`, `npc_hp`, `kill`,
+`npc_death` and, since 0.24.0, `npc_gone` entries naming the id. A host
+that gives `instance` on one such entry naming an id gives it on every such
+entry naming that id; other entries naming the id, such as
 `talk`, `choice`, `npc_arrive`, `npc_phase` and `npc_state`, take no
 `instance` and work as before. The run then keeps each instance's health
 (from 1), position and death apart, as for an id above, and reads the id
@@ -949,9 +949,31 @@ from all of them:
 
 Should a host mix them all the same, the first entry naming an id with
 `instance` ends the run's reading of it as one NPC: from then on an
-`npc_move`, `npc_hp`, `kill` or `npc_death` entry naming that id without
-`instance` does nothing, and the health, position and death reported
-before without it are no longer read.
+`npc_move`, `npc_hp`, `kill`, `npc_death` or `npc_gone` entry naming that
+id without `instance` does nothing, and the health, position and death
+reported before without it are no longer read.
+
+**An NPC gone without dying** (since 0.24.0). A host reports an NPC of an
+id that leaves the arena without dying, such as one despawned, or one it
+removes right after spawning it for want of room or a free slot, with an
+`npc_gone` entry. It counts no death and fires no trigger:
+
+- with `instance`, that instance leaves the living as after a death, but
+  no death is counted: its health is no longer read (the id's falls back to
+  the lowest of the others that are alive, or 1, crossing nothing), it is
+  no centre for a `near`, and a `kill` or `npc_death` with it does nothing
+  until an `npc_move`, or an `npc_hp` above 0, with that instance brings it
+  back, afresh, as after a death;
+- without `instance`, for an id read as one NPC, its health goes back to
+  1, its position is forgotten, so a `near` has no centre, and it is dead
+  for the next `kill` or `npc_death`, which does nothing, until an
+  `npc_move` or an `npc_hp` above 0 naming it brings it back;
+- naming an id the pack does not have, or an id read by instances without
+  `instance`, it does nothing;
+- naming a quest spawn's index, or an index no spawn has reported, it does
+  nothing: the quest's own `despawn` takes its spawns away.
+
+None of these is `bad_input`, so a host's mistake does not fail the run.
 
 **When an NPC arrives** (since 0.12.0). An NPC arrives at an area when it
 enters it. At a point, an NPC moved as in [Moving](#time-and-numbers)
@@ -2411,8 +2433,10 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     `flag_drop` (`pid`,
     `flag`), `npc_arrive` (`npc`, `at`, a place name), `npc_hp` (`npc`,
     `hp`, a fraction), `npc_death` (`npc`), `npc_phase` (`npc`, `phase`),
-    `npc_state` (`npc`, `state`), `npc_move` (`npc`, `x`, `y`), `signal`
-    (`name`), `world` (`flag`, `set`? default `true`). An `npc` is the
+    `npc_state` (`npc`, `state`), `npc_move` (`npc`, `x`, `y`), since 0.24.0
+    `npc_gone` (`npc`: an NPC removed without dying, as [An NPC gone without
+    dying](#triggers) says), `signal` (`name`), `world` (`flag`, `set`?
+    default `true`). An `npc` is the
     index a quest's spawn reported, or an NPC id; a `ball` or `flag` is the
     index its spawn reported. Ball and flag indices are one sequence for the
     whole run, counting up from 0, and like NPC indices are never reused in
@@ -2431,9 +2455,10 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     `ball_goal` entry may give `arena_ball` (0–255), one of the arena's own
     balls by the host's id, in place of `ball`; it gives exactly one of
     the two. Since 0.20.0 an `npc_move`, `npc_hp`, `kill` or `npc_death`
-    entry whose `npc` is an NPC id may give `instance` (0–2147483647), as
-    [Several NPCs of one id](#triggers) says; on any other entry, or with
-    an index, it is `bad_input`.
+    entry, and since 0.24.0 an `npc_gone` entry, whose `npc` is an NPC id
+    may give `instance` (0–2147483647), as [Several NPCs of one
+    id](#triggers) says; on any other entry, or with an index, it is
+    `bad_input`.
   - `ticks`: the run covers ticks 0 to `ticks`.
 
   Result `{ "events", "players", "world" }`. `events`, each with `tick` and
@@ -2512,6 +2537,16 @@ server's Lua sandbox, under its budgets.
 
 ## Changes
 
+- **0.24.0**: A `run_quest` script entry `npc_gone` (`npc`, `instance`?):
+  an NPC removed without dying, for a despawn or an NPC refused at its
+  spawn ([An NPC gone without dying](#triggers)). With `instance` the
+  instance leaves the living with no death counted: its health is no longer
+  read, it is no centre for `near`, and a later `npc_move` or `npc_hp`
+  above 0 brings it back afresh. Without `instance` it clears a plain id's
+  health and position and leaves it dead, counting no death. Naming a quest
+  spawn's index, or an id the pack does not have, it does nothing, and it
+  is never `bad_input` but for `instance` with an index. Vectors in
+  `run-quests`; every npc vector file moves to 0.24.0.
 - **0.23.0**: A `run_quest` `flag_pickup` or `flag_drop` entry whose
   `flag` is the index a `spawn_ball` reported, or an index no spawn has
   reported yet, does nothing: it fires no trigger and starts or ends no

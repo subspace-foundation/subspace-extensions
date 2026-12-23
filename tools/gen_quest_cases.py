@@ -1130,6 +1130,80 @@ goals = [ { id = "t", on = "signal", name = "never" } ]
              meet('on = "npc_phase", npc = "smuggler", phase = "two"',
                   [ins(20, "npc_hp", 1, hp=0.9), {"tick": 30, "ev": "npc_phase", "npc": "smuggler", "phase": "two"}]),
              lambda o: met(o) == [30])
+    # 0.24.0: npc_gone, an NPC removed without dying
+    def gone(tick, n=None):
+        e = {"tick": tick, "ev": "npc_gone", "npc": "smuggler"}
+        return e if n is None else dict(e, instance=n)
+    far = [track(1, [(0, 1000, 1000), (89, 1000, 1000), (90, 3000, 3050)])]
+    run_case(R, "gone-instance-hp-reads-the-others", "Smuggler 1 at 0.4 and 2 at 0.8; 1 is gone (despawned), and "
+             "the id's health rises to 0.8, the lowest of the others, crossing nothing; then 2 at 0.45 crosses "
+             "below 0.5 a second time. Without the npc_gone, 1's 0.4 would still pin the id (since 0.24.0).",
+             "triggers",
+             meet(below2, [ins(40, "npc_hp", 1, hp=0.4), ins(45, "npc_hp", 2, hp=0.8), gone(50, 1),
+                           ins(60, "npc_hp", 2, hp=0.45)]),
+             lambda o: goals(o) == [(40, 1), (60, 2)])
+    run_case(R, "gone-instance-hp-reads-1", "Smuggler 1 at 0.4, then gone: with no other living instance the id "
+             "reads 1, so smuggler 2 at 0.45 crosses below 0.5 again (since 0.24.0).", "triggers",
+             meet(below2, [ins(40, "npc_hp", 1, hp=0.4), gone(50, 1), ins(60, "npc_hp", 2, hp=0.45)]),
+             lambda o: goals(o) == [(40, 1), (60, 2)])
+    run_case(R, "gone-instance-no-centre", "Smuggler 1 is reported at 3000,3000, then gone; then the player is "
+             "moved there: a gone instance is no centre, so the near never fires (since 0.24.0).", "triggers",
+             {**meet(near, [ins(10, "npc_move", 1, x=3000, y=3000), gone(20, 1)]), "players": far},
+             lambda o: met(o) == [])
+    run_case(R, "gone-instance-others-still-centres", "Smuggler 1 at 3000,3000 and 2 at 5000,5000; 2 is gone; "
+             "then the player is moved beside 1: the near fires at 90, on the living instance (since 0.24.0).",
+             "triggers",
+             {**meet(near, [ins(10, "npc_move", 1, x=3000, y=3000), ins(15, "npc_move", 2, x=5000, y=5000),
+                            gone(20, 2)]), "players": far},
+             lambda o: met(o) == [90])
+    run_case(R, "gone-instance-counts-no-death", "Smuggler 1 is gone, then an npc_death for it, then it is moved "
+             "back and dies: npc_gone counts no death, the npc_death after it does nothing, as for a dead "
+             "instance, and the death after the move counts, so the death rule signals only at 70 (since 0.24.0).",
+             "triggers",
+             meet(never, [gone(40, 1), ins(50, "npc_death", 1), ins(60, "npc_move", 1, x=0, y=0),
+                          ins(70, "npc_death", 1)], fell),
+             lambda o: deaths(o) == [70])
+    run_case(R, "gone-meets-no-kill-goal", "A kill goal on the smuggler, and only npc_gone entries, one with "
+             "instance and one without: neither is a kill, so the goal is not met (since 0.24.0).", "triggers",
+             meet('on = "kill", npc = "smuggler"', [gone(40, 1), {"tick": 50, "ev": "npc_gone", "npc": "rift-spawn"}]),
+             lambda o: met(o) == [])
+    run_case(R, "gone-instance-back-afresh", "Smuggler 1 at 0.4, gone, moved back, then at 0.45: brought back by "
+             "the move it starts afresh at 1, so the id goes from 1 to 0.45 and crosses below 0.5 a second time "
+             "(since 0.24.0).", "triggers",
+             meet(below2, [ins(40, "npc_hp", 1, hp=0.4), gone(45, 1), ins(50, "npc_move", 1, x=0, y=0),
+                           ins(60, "npc_hp", 1, hp=0.45)]),
+             lambda o: goals(o) == [(40, 1), (60, 2)])
+    run_case(R, "gone-plain-no-centre", "The smuggler, read as one NPC, is reported at 3000,3000, then gone; then "
+             "the player is moved there: its position is no longer read, so the near never fires; a kill keeps "
+             "the position, npc_gone does not (since 0.24.0).", "triggers",
+             {**meet(near, [{"tick": 10, "ev": "npc_move", "npc": "smuggler", "x": 3000, "y": 3000}, gone(20)]),
+              "players": far},
+             lambda o: met(o) == [])
+    run_case(R, "gone-plain-health-back-to-1", "The smuggler's health is 0.3, then it is gone, then 0.4: its "
+             "health went back to 1, so 0.4 crosses below 0.5 a second time; without the npc_gone 0.3 to 0.4 "
+             "crosses nothing (since 0.24.0).", "triggers",
+             meet(below2, [{"tick": 10, "ev": "npc_hp", "npc": "smuggler", "hp": 0.3}, gone(20),
+                           {"tick": 30, "ev": "npc_hp", "npc": "smuggler", "hp": 0.4}]),
+             lambda o: goals(o) == [(10, 1), (30, 2)])
+    run_case(R, "gone-plain-counts-no-death", "The smuggler, read as one NPC, is gone, then an npc_death for it, "
+             "then a move and an npc_death: npc_gone counts no death and leaves it dead, so the first npc_death "
+             "does nothing and the death rule signals only at 70 (since 0.24.0).", "triggers",
+             meet(never, [gone(40), {"tick": 50, "ev": "npc_death", "npc": "smuggler"},
+                          {"tick": 60, "ev": "npc_move", "npc": "smuggler", "x": 0, "y": 0},
+                          {"tick": 70, "ev": "npc_death", "npc": "smuggler"}], fell),
+             lambda o: deaths(o) == [70])
+    run_case(R, "gone-plain-after-instances-does-nothing", "Smuggler 1 at 0.4, then an npc_gone for the smuggler "
+             "without instance: the id is read by instances, so it does nothing, and 1 at 0.45 crosses nothing "
+             "(since 0.24.0).", "triggers",
+             meet(below2, [ins(40, "npc_hp", 1, hp=0.4), gone(50), ins(60, "npc_hp", 1, hp=0.45)]),
+             lambda o: goals(o) == [(40, 1)])
+    run_case(R, "gone-spawn-index-does-nothing", "The raider escort spawned (index 0) lives on after escort "
+             "completes; an npc_gone naming index 0 does nothing, the quest's despawn takes spawns away, so a "
+             "later kill on it still counts toward cull's kill goal (since 0.24.0).", "triggers",
+             leftover('on = "kill", npc = "rift-spawn"') | {"script": [
+                 {"tick": 0, "ev": "attach", "pid": 1}, {"tick": 150, "ev": "npc_gone", "npc": 0},
+                 {"tick": 160, "ev": "npc_gone", "npc": 7}, {"tick": 200, "ev": "kill", "pid": 1, "npc": 0}]},
+             lambda o: done(o, "cull") == [200])
     for cid, entry, what in (
             ("instance-on-a-talk", {"tick": 5, "ev": "talk", "pid": 1, "npc": "smuggler", "node": "n",
                                     "instance": 1}, "instance on a talk entry"),
@@ -1139,6 +1213,14 @@ goals = [ { id = "t", on = "signal", name = "never" } ]
             ("instance-too-big", ins(5, "npc_death", 2147483648), "an instance above 2147483647"),
             ("instance-text", ins(5, "npc_death", "1"), "an instance given as text")):
         bad_run_case(R, cid, f"{what} is refused (since 0.20.0).", "errors", meet(never, [entry], fell))
+    for cid, entry, what in (
+            ("gone-instance-with-an-index", {"tick": 5, "ev": "npc_gone", "npc": 0, "instance": 1},
+             "instance on an npc_gone entry naming a spawn's index"),
+            ("gone-without-npc", {"tick": 5, "ev": "npc_gone"}, "an npc_gone entry without npc")):
+        bad_run_case(R, cid, f"{what} is refused (since 0.24.0).", "errors", meet(never, [entry], fell))
+    # npc_gone with instance at its ends, and naming an id the pack lacks, runs
+    assert "error" not in run_quest(meet(never, [ins(5, "npc_gone", 0), ins(6, "npc_gone", 2147483647),
+                                                 {"tick": 7, "ev": "npc_gone", "npc": "ghost"}], fell))
     # instance at its ends, 0 and 2147483647, runs
     assert "error" not in run_quest(meet(never, [ins(5, "npc_death", 0), ins(6, "kill", 2147483647, pid=1)], fell))
     # the same members, each of the right form, run
