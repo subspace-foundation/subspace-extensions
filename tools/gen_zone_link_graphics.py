@@ -23,7 +23,7 @@ import gen_feature_bundle_graphics as fb  # noqa: E402
 VEC = ROOT / "conformance" / "vectors"
 FIX = ROOT / "conformance" / "fixtures" / "zone-link"
 OUT = VEC / "zone-link" / "graphics.json"
-SPEC_VERSION = "0.29.0"
+SPEC_VERSION = "0.29.1"
 
 TEST_KEY = ROOT / "conformance" / "test-keys" / "test-fixtures-look.key"
 TEST_PUB = "b35975e6bf4132db218df12e1f400b0fc4a522f281876a26b0ace680051da6be"
@@ -482,6 +482,24 @@ def build():
           "content": content([hunt_entry({"flag": pick_of(flag, "png")}, "1.1.0", HUNT11_SHA)]),
           "level_files": {"duel": ["duel.lvz", gfx_name(HUNT)]}},
          section="feature-graphics")
+
+    # --- the check again at installing ---
+    inp = base()
+    big = fb.bmp(80, 80)
+    req(inp, "b_owner", {"name": "duel", "id": HUNT, "picks": {"beacon": picture(inp, "beacon.bmp", big)}})
+    inp["installed_at_turn"] = [dict(inp["installed"][0], bundle_file="zone-link/gfx-hunt-1.1.0.feature.zip")]
+    new = listed(HUNT, HUNT11_SHA, "Beacon hunt", "beacon_hunt", "1.1.0")
+    case("gfx-recheck-narrowed", "The 80x80 beacon fits the 96x96 slot when it is checked, but a sysop's update "
+         "narrows the slot to 64x64 before the op's turn: at installing the picture is checked again against the "
+         "bundle installed then, and refused.", inp,
+         err("invalid_file", "installing", slot="beacon",
+             check={"code": "graphics_size", "where": "graphics/beacon.bmp",
+                    "message": 'graphics/beacon.bmp is 80×80; graphics_slot "beacon" takes at most 64×64.'}),
+         {"records": sorted_records(inp), "events": [], "features": [new], "blocked": False,
+          "audit": audit("b_owner", "duel owner", "invalid_file", frm="1.1.0", to="1.1.0", sha=HUNT11_SHA),
+          "content": content([hunt_entry(version="1.1.0", sha=HUNT11_SHA)]),
+          "level_files": {"duel": ["duel.lvz", gfx_name(HUNT)]}},
+         ["negative", "security"])
 
     # --- the reserved name ---
     cases = json.loads((VEC / "zone-link" / "arenas-owner-may.json").read_text())["cases"]

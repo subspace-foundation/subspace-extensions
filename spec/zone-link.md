@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.29.0
+version: 0.29.1
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link, chat_token, check_chat_token, owner_script, rights, may]
 errors: [malformed, oversize, unknown_type, bad_token, bad_mac, not_bound, expired, too_far, before_start, replayed]
@@ -1382,7 +1382,7 @@ these members besides `code` and `message`:
 | `unmet` | `unmet` | The unmet conditions, as [`resolve`](feature-bundle.md#operations) lists them. |
 | `settings` | `bad_settings` | The [setting problems](#settings). |
 | `by` | `in_use` | The ids of installed features that require this one, in byte order. |
-| `slot` | since 0.29.0, `set_arena_feature_graphics`'s errors from its steps 2 to 4, `fetching` and `checking`, and every `slot_clash` | The slot id the error is about, as the request spelled it, or for `install_arena_feature` as the bundle does. |
+| `slot` | since 0.29.0, `set_arena_feature_graphics`'s errors from its steps 2 to 4, `fetching` and `checking`, and from a picture that fails the check again at `installing`; and every `slot_clash` | The slot id the error is about, as the request spelled it, or for `install_arena_feature` as the bundle does. |
 | `object`, `sheet`, `with` | since 0.29.0, `slot_clash` | The object number, or the sheet's name, whichever clashes (the other is absent), and the id of the other feature that declares it. |
 | `check` | since 0.29.0 also `invalid_file` from `set_arena_feature_graphics` | The feature-bundle problem, `{"code", "where", "message"}`, as [Feature graphics](#feature-graphics) says. |
 
@@ -3396,8 +3396,8 @@ that sheet, out of both graphics files there until one of them goes.
 
 The arena's other level files, the zone's or its owner's or a mode's own
 `arena/` files, are not checked, and can clash all the same. A module that
-shows or hides its object number N shows or hides object N of those files
-too, and a picture for a `sheet` slot replaces whatever those files give
+shows, hides or moves its object number N shows, hides or moves object N of
+those files too, and a picture for a `sheet` slot replaces whatever those files give
 that sheet, because the graphics file is listed after them. A publisher
 picks numbers that its mode's own files do not use; an operator whose own
 level files draw a sheet that a feature on `OwnerList` declares lets
@@ -4293,7 +4293,11 @@ The vectors drive twelve pure functions, so a harness needs no network.
   picks' `sha256` and `size`; a picture is fetched through `fetch` as a
   `{"data_hex"}` entry. The zone builds the graphics files the installed
   features need before the op; an arena's `level_files` are only its
-  other level files. Since 0.29.0 a feature op case may give
+  other level files. Since 0.29.1 an owner feature op case may give
+  `installed_at_turn`, the `installed` list as it stands when the op takes
+  its turn, after `checking`, as if a sysop's feature op had changed it
+  meanwhile (default: `installed` unchanged); the op's `installing` checks
+  and `after` are against it. Since 0.29.0 a feature op case may give
   `content_arena`, an arena name: then its `after` also has `content`
   for that arena, as below. And a case's `after` may have `level_files`,
   `{arena: [names]}`: the names of each arena's level files afterwards, in
@@ -4560,6 +4564,12 @@ it can check for itself.
 
 ## Changes
 
+- **0.29.1** — `slot` is also on a picture that fails the check again at
+  `installing` ([Feature graphics](#feature-graphics)). Harness:
+  `installed_at_turn`, the features as they stand at the op's turn, so a
+  vector can narrow a slot while the pictures are fetched. New vector for
+  that re-check. Clashes: a module moves other level files' object N too,
+  as well as showing and hiding it.
 - **0.29.0** — [Feature graphics](#feature-graphics):
   `set_arena_feature_graphics` picks the pictures an owner feature wears in
   an arena, one per [graphics slot](feature-bundle.md#graphics-slots)
