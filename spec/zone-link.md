@@ -3,7 +3,7 @@ id: zone-link
 title: Zone link
 version: 0.27.0
 status: draft
-ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link, chat_token, check_chat_token]
+ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link, chat_token, check_chat_token, owner_script]
 errors: [malformed, oversize, unknown_type, bad_token, bad_mac, not_bound, expired, too_far, before_start, replayed]
 ---
 
@@ -1530,7 +1530,7 @@ appended and never changed or deleted through the link. Each event:
 | `seq` | 1 for the zone's first event, then one more for each. |
 | `at` | When, in whole seconds since 1970-01-01 UTC. |
 | `arena` | The record's name. |
-| `kind` | `requested`, `approved`, `declined`, `created`, `suspended`, `archived`, `revived`, `transferred`, or since 0.4.0 `changed`: an [owner write](#owner-writes), since 0.5.0 an [owner feature op](#owner-features), since 0.6.0 a [`set_bots`](#set_bots), since 0.10.0 a change of [co-moderators](#co-moderators), or since 0.16.0 an [arena control](#arena-controls). |
+| `kind` | `requested`, `approved`, `declined`, `created`, `suspended`, `archived`, `revived`, `transferred`, or since 0.4.0 `changed`: an [owner write](#owner-writes), since 0.5.0 an [owner feature op](#owner-features), since 0.6.0 a [`set_bots`](#set_bots), since 0.10.0 a change of [co-moderators](#co-moderators), since 0.16.0 an [arena control](#arena-controls), or since 0.27.0 a [script op](#owner-scripts) that changes a script (`what` `"script"`) or the script data (`what` `"script_data"`). |
 | `owner` | The record's owner after the event, in lower case. |
 | `by` | The player whose request caused it, in lower case, or `null` when the zone did it on its own (approving in mode `auto`, `created`, archiving after `ArchiveAfterDays`). |
 | `reason` | For `declined` and `suspended`, the public reason; otherwise `null`. |
@@ -1712,7 +1712,8 @@ Arguments: `name`, `to`. The zone checks, in this order: the record is
 regard to case, that is one who has logged in to it (`unknown_player`). The record's `owner` becomes `to`
 in lower case, and in an active arena the group moves with it. Since 0.10.0
 the record's co-moderators are removed, and their groups with them: the new
-owner names their own. Result `{"arena": <record>}`.
+owner names their own. Since 0.27.0 every [owner script](#scripts) of the
+arena is disabled. Result `{"arena": <record>}`.
 
 Since 0.21.0 `to`'s [limit](#policy) is not checked: a limit is for what
 players ask for, and staff move an arena on purpose, as with
@@ -1817,6 +1818,7 @@ nothing about the arena itself:
 | [`list_bots`](#list_bots), [`set_bots`](#set_bots) | [`revive_arena`](#revive_arena), or any other arena op on the record |
 | Since 0.16.0, [`arena_controls`](#arena_controls), [`restart_arena`](#restart_arena), [`cancel_restart`](#cancel_restart) and [`set_arena_messages`](#set_arena_messages) | [`set_arena_privacy`](#set_arena_privacy) |
 | [`arena_content`](#arena_content), and the read ops [`get_settings`](#get_settings), [`get_map`](#get_map) and [`list_files`](#list_files) for the arena | [`add_arena_comod`](#add_arena_comod), or [`remove_arena_comod`](#remove_arena_comod) for anyone but themselves |
+| Since 0.27.0, [`list_arena_scripts`](#list_arena_scripts), [`get_arena_script`](#get_arena_script) and [`arena_script_log`](#arena_script_log) | [`set_arena_script`](#set_arena_script), [`remove_arena_script`](#remove_arena_script), [`set_arena_script_enabled`](#set_arena_script_enabled), [`wipe_arena_script_data`](#wipe_arena_script_data) |
 
 Each op a co-mod may use is allowed to them exactly as to the owner, under
 every rule the owner meets: `OwnerWrites`, `OwnerSettings`, `OwnerMay`,
@@ -1900,7 +1902,7 @@ Anyone else is `forbidden`, at step 7 of [Authorizing a
 request](#authorizing-a-request); owners and co-mods keep exactly the rights
 their records give them, and no more. `OwnerWrites`, `OwnerSettings`,
 `OwnerControls`, `OwnerMay` and `OwnerList` still limit what may be done,
-for staff too, as for an owned arena.
+for staff too, as for an owned arena (`OwnerWrites` since 0.27.0 except `remove_arena_script`, `set_arena_script_enabled` with `enabled` `false`, and `wipe_arena_script_data`, which owner scripts being off never forbids ([Who may use the script ops](#who-may-use-the-script-ops))).
 
 The zone's operator controls every arena of their zone, so a zone's group
 for its operator (in ASSS-style servers, `sysop`) SHOULD have both
@@ -1934,14 +1936,18 @@ Since 0.4.0. An arena's owner may change their own arena from the site:
 some of its settings, its map, its level files (LVZ), a cosmetic pack of
 art and sounds with no scripts and, since 0.19.0, a data-only NPC pack.
 These ops are in scope `arenas`. What an owner may put in their arena this
-way is cosmetic content and the settings the zone's operator lists; an owner
-adds game rules only through the [owner feature ops](#owner-features), with
-signed features the zone lists for owners.
+way is cosmetic content and the settings the zone's operator lists (since
+0.27.0, with [`all`](#every-setting), every setting that is not locked); an
+owner adds game rules through the [owner feature ops](#owner-features), with
+signed features the zone lists for owners, and since 0.27.0, when the
+operator allows it, through [owner scripts](#owner-scripts) in the sandbox.
 
 `set_arena_settings`, `set_arena_map`, `add_arena_file`, `remove_arena_file`,
-`set_arena_pack` and, since 0.19.0, `set_arena_npc_pack` are the **owner
-writes**; `arena_content` reads what
-they wrote.
+`set_arena_pack`, since 0.19.0 `set_arena_npc_pack`, and since 0.27.0
+`set_arena_script`, `remove_arena_script`, `set_arena_script_enabled` and
+`wipe_arena_script_data` are the **owner writes**; `arena_content` reads
+what the first six wrote, and the [script ops](#owner-scripts) that read
+what the last four did.
 
 #### Owner policy
 
@@ -1950,7 +1956,7 @@ the [policy](#policy):
 
 | Key | Default | Meaning |
 |---|---|---|
-| `OwnerWrites` | empty | Comma-separated, any of `settings`, `map`, `files`, `pack`, since 0.6.0 `bots`, since 0.19.0 `npcs` and, since 0.27.0, `scripts`: the kinds of owner write the zone allows. `files` allows both `add_arena_file` and `remove_arena_file`; `bots` allows owners [`set_bots`](#set_bots); `npcs` allows [`set_arena_npc_pack`](#set_arena_npc_pack); `scripts` allows the [script ops](#owner-scripts) that change scripts, when `OwnerScripts` is `on`. Empty: none. |
+| `OwnerWrites` | empty | Comma-separated, any of `settings`, `map`, `files`, `pack`, since 0.6.0 `bots`, since 0.19.0 `npcs` and, since 0.27.0, `scripts`: the kinds of owner write the zone allows. `files` allows both `add_arena_file` and `remove_arena_file`; `bots` allows owners [`set_bots`](#set_bots); `npcs` allows [`set_arena_npc_pack`](#set_arena_npc_pack); `scripts` allows the [script ops](#owner-scripts) that change scripts, when `OwnerScripts` is `on`, except `remove_arena_script`, `set_arena_script_enabled` with `enabled` `false`, and `wipe_arena_script_data`, which owner scripts being off never forbids ([Who may use the script ops](#who-may-use-the-script-ops)). Empty: none. |
 | `OwnerSettings` | empty | Comma-separated [owner settings](#owner-settings): the only settings `set_arena_settings` may change; since 0.27.0, `all` first makes [every setting](#every-setting) one. |
 | `WritesPerMinute` | `20` | The most owner writes and, since 0.5.0, [owner feature ops](#owner-features) and, since 0.6.0, [`set_bots`](#set_bots) and, since 0.10.0, [`add_arena_comod`](#add_arena_comod) the zone begins for one arena in any 60 seconds, together, whether they succeed or fail. `0`: none. |
 | `MapMaxBytes` | `2097152` | The largest map file an owner may set, in bytes. |
@@ -1990,25 +1996,55 @@ lower case, and a text `max` as an [int value](#values) is.
 - A `choice` has 2–32 options, each 1–64 characters from `A`–`Z`, `a`–`z`,
   `0`–`9`, `_`, `-` and `.`, and no option twice. Options are compared
   exactly, case included, and kept in the order written.
-- An entry that breaks these rules, one for a [denied
-  setting](#get_settings), one in section `Packs`, and one whose section and
-  key are those of an earlier entry, are ignored, and the zone tells its
-  operator. A denied setting can never be an owner setting, and the packs an
-  arena lists change only through [`set_arena_pack`](#set_arena_pack).
+- An entry that breaks these rules, one for a [locked
+  setting](#locked-settings), and one whose section and key are those of an
+  earlier entry, are ignored, and the zone tells its operator. A locked
+  setting can never be an owner setting, and the packs an arena lists change
+  only through [`set_arena_pack`](#set_arena_pack).
 
-Any other setting can be listed, game and security settings included, so
-an operator lists only what they would let any owner set: a greeting, say,
-or a ship's speed, but not a setting that shapes the zone beyond the arena,
-gives a player rights, or turns a check off.
+Any other setting can be listed, game settings included, so an operator
+lists only what they would let any owner set: a greeting, say, or a ship's
+speed, but not a setting that shapes the zone beyond the arena, gives a
+player rights, or turns a check off.
+
+#### Locked settings
+
+Since 0.27.0 some settings are **locked**: none is ever an owner setting,
+whatever `OwnerSettings` says, by a typed entry or by [`all`](#every-setting),
+because each loads or configures code, gives rights, holds a secret or
+shapes the zone beyond the arena. Sections and keys are compared without
+regard to case. The locked settings are:
+
+- every [denied setting](#get_settings), including any more the zone leaves
+  out of `get_settings`;
+- every key in the sections `Packs`, `Modules`, `Lua`, `Grants`,
+  `Security`, `Features`, `ZoneLink`, `OwnerSettingText`, and the section
+  that holds the [policy](#policy) (in ASSS-style servers, `Arenas`);
+- every key in a section named after a module the arena runs: a module its
+  `[Lua] Modules` or `[Lua] NpcModules` names, the module of an
+  [installed feature](#install_feature) or [owner
+  feature](#owner-features) (whose settings change only through
+  [`set_arena_feature_settings`](#set_arena_feature_settings), within its
+  publisher's limits), and any other module of the zone's own that reads
+  its settings from a section of the arena's configuration;
+- every key whose name holds `password`, `passwd`, `secret` or `token`, in
+  any section;
+- every setting in which the zone keeps what another op changes, if it
+  keeps it in the arena's configuration: the arena's controls, privacy and
+  invite list, its bots, co-mods, owner features, owner files and pack, and
+  its scripts.
+
+A zone MAY lock more settings, never fewer, and treats each as these. Before
+0.27.0 an operator could list a setting that is now locked; such an entry is
+now ignored, and the zone tells its operator.
 
 #### Every setting
 
 Since 0.27.0, `OwnerSettings` may begin with the word `all` (compared
 without regard to case), alone or followed by `,` and typed entries:
 `OwnerSettings = all` or `OwnerSettings = all, Ship1:InitialSpeed int 0
-5000`. Then every setting of the arena is an owner setting, except a
-[denied setting](#get_settings) and any setting in section `Packs`, which
-stay locked whatever the operator writes:
+5000`. Then every setting of the arena is an owner setting, except the
+[locked settings](#locked-settings):
 
 - a setting a typed entry names has that entry's type, as before;
 - any other has the type `text 1024`: text of at most 1024 characters with
@@ -2018,8 +2054,9 @@ stay locked whatever the operator writes:
 
 A section and key are still 1–64 characters of the [owner
 settings](#owner-settings) alphabet; a change whose section or key breaks
-that is `bad_request`, and one for a denied setting or in section `Packs`
-is `forbidden`, at step 7, as for a setting that is not an owner setting.
+that is `bad_request` at step 4 of [Authorizing a
+request](#authorizing-a-request), and one for a locked setting is
+`forbidden` at step 7, as for a setting that is not an owner setting.
 `all` anywhere but first is an entry that breaks the rules: it is ignored,
 and the zone tells its operator. The zone's own checks of a setting's value
 apply after the type's, as they do for staff: a value the zone would refuse
@@ -2027,20 +2064,19 @@ from staff is `bad_value` too.
 
 With `all`, [`arena_content`](#arena_content)'s `settings` lists the typed
 entries in `OwnerSettings` order and then each other setting the arena's
-own configuration has, in the order the configuration has them, with the
+own configuration has that is not locked, in the order the configuration has them, with the
 type `{"type": "text", "max": 1024}` and no `label`, `help` or `group`
 unless the operator [sets them](#owner-setting-text); a site offers the rest
 by section and key. [`zone_info`](#zone_info) says `owner_settings_all`
-`true`, so a site shows an editor for every setting, with the denied ones
-locked. Owner setting text may name any setting that is an owner setting
-this way.
+`true`, so a site offers an editor for any setting and shows a locked one
+as locked when the zone refuses it. Owner setting text may name any setting
+that is an owner setting this way.
 
-`all` lets an owner set game and security settings of their own arena; an
-operator who writes it accepts that, as with listing such a setting. The
-denied settings (every one `get_settings` leaves out, including any more
-the zone leaves out) and section `Packs` never become owner settings, so
-`all` gives no way to load modules, name files or packs, or change who may
-enter.
+`all` lets an owner set the game settings of their own arena; an operator
+who writes it accepts that, as with listing such a setting. Locked settings
+never become owner settings, so `all` gives no way to load or configure a
+module, name files or packs, give anyone rights, read or change a secret,
+change the zone's policy, or change who may enter.
 
 #### Owner setting text
 
@@ -2135,10 +2171,15 @@ arena whose record they own; a player whose **global** group has
 `zonelink_arenas` may use them for any record and, since 0.25.0, for any
 [zone arena](#zone-arenas). Since 0.10.0 a
 [co-mod](#co-moderators) of a record that is `active` may use
-`set_arena_settings` and `arena_content` for it. Anyone else is `forbidden`.
+`set_arena_settings` and `arena_content` for it, and no other owner write:
+since 0.27.0 not the [script ops](#owner-scripts) that change scripts
+either. Anyone else is `forbidden`.
 The owner writes are also `forbidden` when their kind is not on
 `OwnerWrites`, for staff too: the operator decides what may be written into
-owned arenas. `set_arena_settings` with a change whose section and key are not
+owned arenas. Since 0.27.0 the script ops are the exception: owner scripts
+being off forbids adding, changing and enabling a script, never removing or
+disabling one or wiping the data ([Who may use the script
+ops](#who-may-use-the-script-ops)). `set_arena_settings` with a change whose section and key are not
 an owner setting is `forbidden`.
 
 In a zone that allows the scope `arenas`, an owner may also use the read ops
@@ -2441,13 +2482,15 @@ The **script ops** are in scope `arenas`: `list_arena_scripts`,
 `set_arena_script_enabled` and `wipe_arena_script_data` are owner writes:
 each is carried out as [Carrying out a write](#carrying-out-a-write) says,
 counts towards `WritesPerMinute`, and appends a `changed` event. The other
-three only read, like `arena_content`.
+three only read, like `arena_content`. Owner scripts are code, so only the
+arena's owner and staff change them; a [co-mod](#co-moderators) may read
+them and never changes them ([Who may use the script ops](#who-may-use-the-script-ops)).
 
 #### Script policy
 
 | Key | Default | Meaning |
 |---|---|---|
-| `OwnerScripts` | `off` | `on`: owners may keep scripts, when `OwnerWrites` also names `scripts`. `off`: no owner script runs in any arena, and the script ops that change scripts are `forbidden`. Any other value is `off`, and the zone tells its operator. |
+| `OwnerScripts` | `off` | `on`: owners may keep scripts, when `OwnerWrites` also names `scripts`. `off`: no owner script runs in any arena, and no script may be added, changed or enabled ([Who may use the script ops](#who-may-use-the-script-ops)). The value is compared without regard to case, spaces around it ignored. Any other value is `off`, and the zone tells its operator. |
 | `ScriptStoreMaxBytes` | `65536` | The most bytes of [saved data](#script-data) one arena's scripts keep together, from 0 to 1048576. |
 
 Both are in the same section as the rest of the [policy](#policy).
@@ -2459,14 +2502,16 @@ its operator.
 `OwnerWrites` names `scripts`. While they are off, no owner script runs in
 any arena: turning them off stops every one at once, and turning them on
 again starts the enabled scripts of arenas that are running. Scripts and
-their data are kept either way.
+their data are kept either way, and an owner may still remove or disable a
+script and wipe the data while they are off.
 
 #### Scripts
 
 An arena has at most **8 scripts**. Each has a **script name**: `game`, or
 1–32 characters from `a`–`z`, `0`–`9`, `_` and `-` that start with a
 letter, compared without regard to case and written in results in lower
-case. Anything else is `bad_request`. A script's **source** is its Lua text,
+case. Anything else is `bad_request` at step 4 of [Authorizing a
+request](#authorizing-a-request), as is a `source` that is not a string. A script's **source** is its Lua text,
 UTF-8, at most 65536 bytes (64 KiB). Each script is **enabled** or not; a
 new script is enabled.
 
@@ -2480,6 +2525,13 @@ its scripts with it), stops its scripts. A script whose load fails, or that
 fails at run time often enough that the sandbox stops it, is **failed**
 until its source changes, it is enabled again or the arena starts again;
 the zone writes why to the [script log](#arena_script_log).
+
+[`transfer_arena`](#transfer_arena) disables every script of the arena, so
+its new owner sees what the scripts do before any of them runs again; their
+data stays. Removing a co-mod changes no script, since co-mods never change
+scripts. Staff who disable a script do not lock it: its owner may enable it
+again, so staff who want it kept off remove it, suspend the arena, or turn
+owner scripts off.
 
 A script's **state** in results is:
 
@@ -2500,29 +2552,36 @@ those bytes, whether it is enabled, and its state.
 
 #### Checking a script
 
-Before the zone keeps a source, it **compiles** it as Lua 5.4 compiles a
-chunk (the `load` of the sandbox, in text mode), without running it. A
-source that does not compile is `compile_failed`, with member `errors`, a
-list of one object `{"line", "message"}`: the line the compiler reported
-the first error at, counted from 1, and its message as free text. A source
-may also be refused before it is compiled:
+Before the zone keeps a source, it **compiles** it with the compiler of the
+engine its [Lua sandbox](lua-sandbox.md) runs scripts in, whichever engine
+the sandbox allows that is, as a chunk in text mode, without running it. A source that
+does not compile is `compile_failed`, with member `errors`, a list of one
+object `{"line", "message"}`: the line the compiler reported the first
+error at, counted from 1, and its message as free text, which differs from
+engine to engine. A source written in the sandbox's [language
+subset](lua-sandbox.md#language) compiles on every host; one that uses more
+may compile on one host and not on another. A source may also be refused
+before it is compiled:
 
 - more than 65536 bytes: `too_large`;
 - not valid UTF-8, or holding a zero byte: `bad_request`;
-- beginning with the byte 0x1B (a compiled chunk): `bad_request`. Owner
-  scripts are only ever source text.
+- beginning with the byte 0x1B (a compiled Lua chunk): `bad_request`. Owner
+  scripts are only ever source text, and the sandbox loads nothing else.
 
 Compiling runs none of the script, so a source that compiles may still fail
 when it loads; that is a failed script, not a refused write.
 
 #### What a script may call
 
-An owner script runs under [lua-server-api](lua-server-api.md) with only
-these globals, each as that page defines it:
+An owner script runs in the [Lua sandbox](lua-sandbox.md) with the `server`
+profile and the [lua-server-api](lua-server-api.md), but its global table
+starts with exactly these globals:
 
-| Global | Members an owner script has |
+| Global | What an owner script has |
 |---|---|
-| `on(event, fn)` | Every event of the arena it runs in. |
+| base | `assert`, `error`, `ipairs`, `next`, `pairs`, `pcall`, `print`, `select`, `setmetatable`, `tonumber`, `tostring`, `type`, `xpcall` and `_G`: the sandbox's base without `require`. |
+| `string`, `table`, `math` | As the sandbox gives them. |
+| `on(event, fn)` | Every [event](lua-server-api.md#events) of the arena it runs in except `ext.data`, and `chat.message` only for public chat. |
 | `server` | `message`, `arena_message`, `players`, `player`, `now`, `arena`, `prize_arena`. |
 | `store` | `get`, `set`, over the arena's [script data](#script-data). |
 | `player` | `set_freq`, `set_ship`, `warp`, `reset`, `prize`. |
@@ -2530,19 +2589,77 @@ these globals, each as that page defines it:
 | `flags` | `take`, `list`, `place`, `give`, `remove`. |
 | `balls` | `list`, `place`. |
 | `command` | `add`, for commands players use in that arena. |
-| `config` | `get`, `int`, reading that arena's settings. |
-| `hud` | Every member, with the arena's HUD pack, when it has one. |
+| `config` | `get`, `int`, reading that arena's settings, as below. |
+| `hud` | Every member. Its HUD pack is the first valid one of steps 1 and 4 of [lua-server-api's list](lua-server-api.md#hud): the one the zone's configuration names for the arena, else the server's default; with neither, a call draws nothing and returns `true`. |
 | `map` | `regions`, `region`, `pick`, `contains`. |
 
-It has no `server.send` or `server.send_large` (an owner script has no
-pack), and none of `settings`, `wallet`, `items`, `ledger`, `pstore`, `mm`,
-`npc`, `rpg`, `quest` or `grants`: nothing that touches players' wallets,
-items or data beyond the arena, other arenas, or the zone as a whole. A
-player id an owner script is given or passes is a player in its own arena;
-any other is as a player who has left. Every limit of the sandbox's
-`server` profile applies to each script on its own (its instruction budget,
-its per-second budget, its memory cap and its wall-clock backstop), and the
-[action quota](lua-server-api.md#action-quota) to each script.
+Every other global is absent (`nil`): besides everything the sandbox leaves
+out, `require` (an owner script is one chunk, with no files beside it),
+`timer` (an owner script runs only when its load, an event or a command
+calls it, so the players' activity paces it), and `settings`, `wallet`,
+`items`, `ledger`, `pstore`, `mm`, `npc`, `rpg`, `quest` and `grants`;
+`server.send` and `server.send_large` are absent too, since an owner script
+has no pack. Registering `ext.data` is the `runtime` error of an unknown
+event. Each member works as lua-server-api defines it, except as the list below
+says. A call that may return `false` checks, in this order: its arguments
+(a `runtime` or `limit` error, as lua-server-api says); then the player id,
+returning `false` for a player not in the arena; then this section's own
+rules (the message limits, shared points), returning `false`; then the
+action quota. A call that returns `false` this way counts towards no limit
+or quota. The exceptions:
+
+- **Players.** A player id an owner script is given or passes is a player
+  in its own arena; any other is as a player who has left.
+- **Chat.** `chat.message` runs only for public chat (`kind` `"public"`).
+  Team and frequency messages never reach an owner script: its author reads
+  what it prints in the [script log](#arena_script_log), and must not read
+  other teams' chat that way.
+- **Messages.** `server.message` and `server.arena_message` return `true`
+  when the message is sent, and `server.message` to a player not in the
+  arena returns `false`. An arena's scripts together send at most **5
+  messages a second** of host time, counted in whole seconds as the [action
+  quota](lua-server-api.md#action-quota) is; a message over that returns
+  `false` and sends nothing. An arena message with a `sound` other than 0
+  plays its sound only when no message of the arena's scripts played one in
+  the last 10 seconds of host time (less than 10000 ms before); otherwise it
+  is sent without its sound, and still returns `true`.
+- **Scores.** `score.add` returns `false` and does nothing in an arena whose
+  points other arenas share (in ASSS-style servers, an arena whose `General`
+  `ScoreGroup` another arena also has), since points there reach beyond the
+  arena.
+- **Settings.** `config.get(section, key)` returns that setting of the
+  arena, after its includes, as a string, or `nil`; `config.int(section,
+  key, default)` returns it as lua-server-api's `config.int` does. A
+  [locked setting](#locked-settings) reads as missing (`nil`, or `default`),
+  whatever the arena holds. `section` and `key` are 1–64 characters of the
+  [owner settings](#owner-settings) alphabet and `default` a number;
+  anything else, the one-argument `config.get(key)` of a module included, is
+  a `runtime` error. A change of the arena's settings reloads no owner
+  script; its next read sees the change.
+- **Commands.** The arena's zone modules come first: the zone loads owner
+  scripts after them, a name the server or a zone module already has is
+  `command.add`'s `runtime` error, and when a zone module adds a name an
+  owner script added, the module's command replaces the script's.
+
+#### Script limits
+
+Each script has the `server` profile's limits of the sandbox on its own:
+the [instruction budget](lua-sandbox.md#instruction-budget) of each call,
+the [memory cap](lua-sandbox.md#memory-cap), and the wall-clock backstop of
+each call. Beyond those, an arena's scripts share, all together:
+
+- one [per-second budget](lua-sandbox.md#per-second-budget) and one
+  per-second [wall-clock backstop](lua-sandbox.md#wall-clock-backstop),
+  each that of a single script: a second in which the arena's scripts
+  together went over either is an [overrun](lua-sandbox.md#overruns-and-disabling)
+  of every script of the arena that ran in that second;
+- one [action quota](lua-server-api.md#action-quota) of 100 calls a second;
+- the message limits above.
+
+So 8 scripts cost the zone no more than one. A script disabled by its
+overruns is failed. The zone MUST NOT let owner scripts slow the game or
+its own modules: when it cannot keep up, it stops owner scripts first (each
+failed, with a line in its script log), before anything else waits.
 
 #### Script data
 
@@ -2555,13 +2672,23 @@ outlasts its scripts: removing or changing a script keeps it, and only
 
 #### Who may use the script ops
 
-As for [the owner writes](#who-may-use-the-owner-writes): the owner of the
-arena's record, a [co-mod](#co-moderators) of a record that is `active`,
-and a player whose **global** group has `zonelink_arenas`, for any record
-and any [zone arena](#zone-arenas). Anyone else is `forbidden`. The four
-script ops that change scripts are also `forbidden` while owner scripts are
-off, for staff too; the three that read are not, so a site can show what an
-arena has.
+- `list_arena_scripts`, `get_arena_script` and `arena_script_log`: the
+  owner of the arena's record, a [co-mod](#co-moderators) of a record that
+  is `active`, and a player whose **global** group has `zonelink_arenas`,
+  for any record and any [zone arena](#zone-arenas).
+- `set_arena_script`, `remove_arena_script`, `set_arena_script_enabled`
+  and `wipe_arena_script_data`: the owner of the arena's record and a
+  player whose global group has `zonelink_arenas`, for any record and any
+  zone arena. A co-mod is `forbidden`: co-mods upload nothing, and a script
+  is code.
+
+Anyone else is `forbidden`. While owner scripts are off, `set_arena_script`
+and `set_arena_script_enabled` with `enabled` `true` are `forbidden`, for
+staff too, at the step where a kind not on `OwnerWrites` is; removing a
+script, disabling one and wiping the data are not, even when `OwnerWrites`
+does not name `scripts`, so an owner can clear out an arena after the
+operator turned scripts off. The three that read are never `forbidden` for
+that, so a site can show what an arena has.
 
 #### `list_arena_scripts`
 
@@ -2605,8 +2732,8 @@ script entries afterwards, as `list_arena_scripts` gives them. The event's
 
 #### `set_arena_script_enabled`
 
-Arguments: `name`, `script`, and `enabled`, a boolean. A name the arena has
-no script of is `no_such_script`. Disabling a script unloads it if it runs;
+Arguments: `name`, `script`, and `enabled`, a boolean (anything else is
+`bad_request`). A name the arena has no script of is `no_such_script`. Disabling a script unloads it if it runs;
 enabling one loads it when it would run, a failed one included. Setting
 what it already is still succeeds. Result `{"arena": <name>, "script":
 <script entry>}`. The event's `change` is as for `set_arena_script`, with
@@ -2627,9 +2754,10 @@ player's script: a site shows it as text, never as markup.
 
 #### `wipe_arena_script_data`
 
-Arguments: `name`, and `confirm`, which is the arena's name again; a
-`confirm` that is not the arena's name, compared without regard to case,
-is `bad_request`, so a site cannot wipe by accident. The zone empties the
+Arguments: `name`, and `confirm`, a string. After step 2 of [Carrying out
+a write](#carrying-out-a-write), a `confirm` that is not the arena's name,
+compared without regard to case, is `bad_request`, so a site cannot wipe by
+accident. The zone empties the
 arena's script data. Running scripts keep running and see an empty store.
 Wiping data that is already empty succeeds. Result `{"arena": <name>,
 "store_bytes": 0}`. The event's `change` is `{"what": "script_data"}`.
@@ -3397,7 +3525,7 @@ conformance vectors expect them:
 
 ## Harness operations
 
-The vectors drive nine pure functions, so a harness needs no network.
+The vectors drive ten pure functions, so a harness needs no network.
 
 - **`parse_frame`**: input `{"text": <string>, "max_bytes": <integer, optional>}`.
   Parse one frame as a receiver would, with a limit of `max_bytes` (4 194 304
@@ -3436,6 +3564,25 @@ The vectors drive nine pure functions, so a harness needs no network.
   Result `{"binding": <the token's binding>, "nonce": <its nonce>,
   "keep_until": <its expires>}`: what the zone records. Errors as the checks
   name them.
+- **`owner_script`**: since 0.27.0, one [owner script](#owner-scripts)
+  running in its arena. Input and result as the sandbox's
+  [`run`](lua-sandbox.md#operations), with `profile` `"server"` and the
+  [lua-server-api](lua-server-api.md#operations) test host, except that the
+  script has only the globals of [What a script may call](#what-a-script-may-call),
+  and those members work as that section says. `host` also has:
+  - `settings`: the arena's settings, `[{"section", "key", "value"}]` as
+    the `answer` harness's arenas have them (default `[]`), which `config`
+    reads; the host's `config` member is not used. A setting is locked by
+    the rules of [Locked settings](#locked-settings), a module the arena
+    runs being one its `Lua` `Modules` or `NpcModules` names (names
+    separated by `,` and spaces);
+  - `shared_score`: `true` when the arena's points are shared with another
+    arena (default `false`).
+
+  The script is the only one in its arena, so the message limits are its
+  own. A message over the limit records no effect; an arena message whose
+  sound is not played records `{"arena_message": text}`, as one without a
+  sound does.
 - **`answer`**: a zone's answer to one `req`. Input:
   - `zone`: `{"name", "software", "players", "arenas": [...]}`; each arena
     `{"name", "live", "players", "settings": [{"section", "key", "value"}],
@@ -3583,7 +3730,8 @@ The vectors drive nine pure functions, so a harness needs no network.
   Packs are checked as pack-format's `validate_archive` checks them, with its
   default `api_version` and `ext_protocol`. A set value replaces the arena's
   setting whose section and key match without regard to case, or is added,
-  written as `OwnerSettings` writes it; `null` removes it. The result is
+  written as `OwnerSettings` writes it (since 0.27.0, for a setting only
+  `all` makes an owner setting, as the change wrote it); `null` removes it. The result is
   then `{"frames": [...], "after": {"records", "events", "content"}}`, where
   `content` is what `arena_content` would answer for the arena afterwards,
   and `null` when the answer is an error from steps 1 to 5 of [Authorizing a
@@ -3595,7 +3743,10 @@ The vectors drive nine pure functions, so a harness needs no network.
   with `npc_pack` `null`.
 
   Since 0.27.0 `policy`'s `owner_settings` may begin with `all`; the
-  denied settings are exactly those [`get_settings`](#get_settings) names.
+  locked settings are exactly those [Locked settings](#locked-settings)
+  lists, the denied ones those [`get_settings`](#get_settings) names, and a
+  module the arena runs one its `Lua` `Modules` or `NpcModules` setting
+  names or, in a case with `installed`, an installed feature's.
   A [script op](#owner-scripts) case has the inputs of the owner writes,
   and also:
   - in `policy`, `owner_scripts` as the configuration's text (default
@@ -3606,9 +3757,11 @@ The vectors drive nine pure functions, so a harness needs no network.
     as `{key: value}` (default `{}`); and `script_log`, its script log, each
     `{"at", "script", "line"}`, oldest first (default `[]`).
 
-  A source in the input compiles unless the case says otherwise by its
-  expectation: a vector's sources that must not compile are plain syntax
-  errors, the same in every Lua 5.4. A `compile_failed` error is compared
+  A harness compiles sources with its host's own compiler. The vectors'
+  sources are chosen so that every engine the sandbox allows agrees: each
+  one that compiles is in the sandbox's language subset, and each one that
+  does not is a plain syntax error that every such engine reports at the
+  same line. A `compile_failed` error is compared
   by its `line` alone, the harness writing each `message` as `""`. The
   result is `{"frames": [...], "after": {"records", "events", "scripts"}}`:
   the `res` and `arena_event` frames in order, the records and events as
@@ -3617,7 +3770,9 @@ The vectors drive nine pure functions, so a harness needs no network.
   steps 1 to 5 of [Authorizing a request](#authorizing-a-request). An arena
   is running when its `live` is `true`.
   `zone_info` with `scopes` including `arenas` reports `owner_settings_all`,
-  `owner_scripts` and `script_store_max_bytes` from `policy`.
+  `owner_scripts` and `script_store_max_bytes` from `policy`. A
+  `transfer_arena` case whose arena has `scripts` also has `scripts` in
+  `after`, as a script op case does.
 
   An [owner feature op](#owner-features) case has the inputs of both the
   feature ops and the owner writes. `policy` may also have `features_max`;
@@ -3712,8 +3867,15 @@ it can check for itself.
   the `server` profile's budgets and a surface with no wallets, items,
   per-player data, other arenas or zone-wide calls, no files and no network;
   what a script can do is what an owner could do in that arena by hand,
-  faster. A zone MUST be able to stop and disable every owner script at
-  once: turning `OwnerScripts` off, or taking `scripts` off `OwnerWrites`,
+  faster. Only owners and staff upload scripts, never co-mods. A script
+  hears only public chat, since its author reads its log; it reads no
+  [locked setting](#locked-settings); its `score.add` does nothing where
+  points reach other arenas; and it has no timers or `require`. An arena's
+  scripts together have one script's per-second budget and action quota,
+  send at most 5 messages a second and play at most one sound per 10
+  seconds, so neither 8 scripts nor a busy loop of messages floods an
+  arena or the zone, and a zone sheds owner scripts before it slows the
+  game. A zone MUST be able to stop every owner script at once: turning `OwnerScripts` off, or taking `scripts` off `OwnerWrites`,
   does that without a restart, and a zone SHOULD also give its operator a
   command that does. Suspending or archiving an arena stops its scripts.
   Scripts never see the source of another arena's scripts, and events about
@@ -3832,19 +3994,32 @@ it can check for itself.
 - **Settings leave the zone.** `get_settings` sends the arena's configuration
   to the site. A zone keeps secrets (passwords, tokens) out of arena
   configuration, or denies those keys too.
+- **`all` stops at the locked settings.** With `OwnerSettings = all` an
+  owner changes their arena's game settings, never a [locked
+  setting](#locked-settings): nothing that loads or configures a module
+  (sections `Modules` and `Lua`, and each module's own section, so a
+  feature's settings stay within its publisher's limits and `OwnerMay`),
+  gives rights (`Grants`, `Security`), holds a secret (a key named for a
+  password, secret or token), or sets the zone's own policy (`Arenas`,
+  `Features`, `ZoneLink`).
 
 ## Changes
 
 - **0.27.0** — [Every setting](#every-setting): `OwnerSettings` may begin
   with `all`, making every setting of the arena an owner setting (typed
   entries after it narrow theirs; others are `text 1024`), except the
-  denied settings and section `Packs`; `zone_info`'s `arenas` gains
-  `owner_settings_all`. [Owner scripts](#owner-scripts): `[Arenas]
-  OwnerScripts` (`off` by default) with `scripts` on `OwnerWrites` lets an
-  owner, a co-mod or staff keep up to 8 Lua scripts per arena, each at most
-  64 KiB, compiled before they are kept and run under the sandbox's `server`
-  profile with a reduced lua-server-api surface, sharing a store capped by
-  `ScriptStoreMaxBytes`. Seven ops in scope `arenas`: `list_arena_scripts`,
+  [locked settings](#locked-settings), which no entry makes an owner
+  setting (an entry naming one, allowed before, is now ignored);
+  `zone_info`'s `arenas` gains `owner_settings_all`. [Owner
+  scripts](#owner-scripts): `[Arenas] OwnerScripts` (`off` by default) with
+  `scripts` on `OwnerWrites` lets an owner or staff keep up to 8 Lua scripts
+  per arena, each at most 64 KiB, compiled by the host's engine before they
+  are kept and run under the sandbox's `server` profile with a reduced
+  lua-server-api surface (no `require`, `timer`, packs or chat beyond public
+  chat; `config.get(section, key)`; message and sound limits), within one
+  budget, action quota and store per arena (`ScriptStoreMaxBytes`); co-mods
+  read them, and `transfer_arena` disables them. A new harness op
+  `owner_script` runs one. Seven ops in scope `arenas`: `list_arena_scripts`,
   `get_arena_script`, `set_arena_script`, `remove_arena_script`,
   `set_arena_script_enabled`, `arena_script_log` and
   `wipe_arena_script_data`; the four that change scripts are owner writes
