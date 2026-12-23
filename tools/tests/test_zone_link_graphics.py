@@ -195,7 +195,7 @@ class ZoneLinkGraphicsVectors(unittest.TestCase):
                     self.assertEqual((err["check"]["code"], err["check"]["where"]), (members["code"], members["where"]))
                 audit = c["expect"]["ok"]["after"]["audit"]
                 self.assertEqual([a["result"] for a in audit], [code] if stage else [])
-        self.assertEqual(checked, 31)
+        self.assertEqual(checked, 32)
 
     def test_remove_and_update(self):
         """Removal takes the file away; an update keeps only picks that still fit the new version's slot."""
@@ -238,6 +238,13 @@ class ZoneLinkGraphicsVectors(unittest.TestCase):
         self.assertEqual((err["code"], err["stage"], err["sheet"], err["with"], err["slot"]),
                          ("slot_clash", "checking", "flag", hunt["id"], "banner"))
         self.assertNotIn("object", err)
+        c = next(c for c in self.cases if c["id"] == "gfx-install-name-taken")
+        owner = [f["name"] for a in c["input"]["zone"]["arenas"] if a["name"] == "duel" for f in a["owner_files"]]
+        self.assertEqual(owner, [graphics_name(relay["id"])])
+        self.assertEqual(c["input"]["installed"], [])
+        err = c["expect"]["ok"]["frames"][-1]["error"]
+        self.assertEqual((err["code"], err["stage"]), ("name_taken", "checking"))
+        self.assertEqual(c["expect"]["ok"]["after"]["audit"][0]["result"], "name_taken")
 
     def test_hostile_pictures_are_never_decoded(self):
         """A picture whose header claims an enormous size is refused by reading the header alone."""

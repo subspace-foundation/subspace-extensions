@@ -303,8 +303,8 @@ def build():
     event = {"seq": 12, "at": ok_inp["now"], "arena": "duel", "kind": "changed", "owner": "duel owner",
              "by": "duel owner", "reason": None,
              "change": {"what": "feature_graphics", "id": HUNT, "picks": {"flag": hashlib.sha256(flag).hexdigest()}}}
-    case("gfx-clash-sheet-ok", "With the same clash, a picture for a sheet slot is not refused: only object "
-         "numbers clash.", ok_inp,
+    case("gfx-clash-sheet-ok", "With the same clash, a picture for the flag sheet slot is not refused: the other "
+         "feature declares no slot for that sheet, and an object number clashes only with object slots.", ok_inp,
          [{"type": "res", "id": "r1", "ok": {"arena": "duel", "feature": entry}},
           {"type": "arena_event", "event": event, "record": duel_record(ok_inp)}],
          {"records": sorted_records(ok_inp), "events": [event], "features": [HUNT_LISTED, RELAY_LISTED],
@@ -401,6 +401,31 @@ def build():
     case("gfx-old-owner-file", "An owner file given the graphics file's name before 0.29.0 stays an owner file: the "
          "zone builds no graphics file over it (graphics_name is null) and refuses picks, before any fetch.", inp,
          err("name_taken"), after, ["negative"])
+
+    inp = base()
+    inp["installed"].append(RELAY_STAFF)
+    duel(inp)["owner_files"] = [{"name": gfx_name(HUNT), "data_hex": OWNER_LVZ}]
+    req(inp, "b_owner", {"name": "duel", "id": HUNT, "picks": {"beacon": picture(inp, "b.png", fb.png(8, 8))}})
+    after = unchanged(inp, [HUNT_LISTED, RELAY_LISTED], [hunt_entry(built=False)])
+    after["content"]["files"] = [{"name": gfx_name(HUNT), "size": len(old), "sha256": hashlib.sha256(old).hexdigest()}]
+    case("gfx-clash-before-name", "A pick that both clashes and meets an older owner file with the graphics file's "
+         "name: step 4, slot_clash, comes before step 5, name_taken.", inp,
+         err("slot_clash", slot="beacon", object=7000, **{"with": RELAY}), after, ["negative"])
+
+    inp = base()
+    inp["installed"] = []
+    duel(inp)["owner_files"] = [{"name": gfx_name(RELAY), "data_hex": OWNER_LVZ}]
+    url = f"{SITE}/features/relay-race-1.0.0.feature.zip"
+    inp["fetch"][url] = {"archive_file": "zone-link/gfx-relay-1.0.0.feature.zip"}
+    req(inp, "b_owner", {"name": "duel", "id": RELAY, "version": "1.0.0", "url": url, "sha256": RELAY_SHA,
+                         "signature": signature(RELAY_SHA)}, op="install_arena_feature")
+    after = unchanged(inp, [], [], audit("b_owner", "duel owner", "name_taken", op="install_arena_feature", frm=None,
+                                         sha=RELAY_SHA))
+    after["content"]["files"] = [{"name": gfx_name(RELAY), "size": len(old), "sha256": hashlib.sha256(old).hexdigest()}]
+    case("gfx-install-name-taken", "Installing a feature in an arena where an older owner file has its graphics "
+         "file's name is refused at checking, after the clash check.", inp,
+         [{"type": "progress", "id": "r1", "stage": "fetching"}, {"type": "progress", "id": "r1", "stage": "checking"},
+          err("name_taken", "checking")[0]], after, ["negative"], section="install_arena_feature")
 
     # --- the last picture goes: no file ---
     inp = base()

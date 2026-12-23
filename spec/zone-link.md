@@ -1382,7 +1382,7 @@ these members besides `code` and `message`:
 | `unmet` | `unmet` | The unmet conditions, as [`resolve`](feature-bundle.md#operations) lists them. |
 | `settings` | `bad_settings` | The [setting problems](#settings). |
 | `by` | `in_use` | The ids of installed features that require this one, in byte order. |
-| `slot` | since 0.29.0, `set_arena_feature_graphics`'s errors from its step 2 on, and every `slot_clash` | The slot id the error is about, as the request spelled it, or for `install_arena_feature` as the bundle does. |
+| `slot` | since 0.29.0, `set_arena_feature_graphics`'s errors from its steps 2 to 4, `fetching` and `checking`, and every `slot_clash` | The slot id the error is about, as the request spelled it, or for `install_arena_feature` as the bundle does. |
 | `object`, `sheet`, `with` | since 0.29.0, `slot_clash` | The object number, or the sheet's name, whichever clashes (the other is absent), and the id of the other feature that declares it. |
 | `check` | since 0.29.0 also `invalid_file` from `set_arena_feature_graphics` | The feature-bundle problem, `{"code", "where", "message"}`, as [Feature graphics](#feature-graphics) says. |
 
@@ -3223,7 +3223,11 @@ After the checks of [Authorizing a request](#authorizing-a-request) up to
 The fetch and the `checking` stage come before the op's turn, so staff ops
 never wait for them. The `installing` stage is its turn: the zone checks
 step 1 again (`wrong_state`) and the op's own state checks again, then
-writes the config transaction; the `starting` stage follows. A failure in
+writes the config transaction. Since 0.29.0 the state checks again
+include, against the features installed then, `install_arena_feature`'s
+graphics checks from its `checking` stage (`slot_clash`, `name_taken`) and
+`set_arena_feature_graphics`'s, as [Feature graphics](#feature-graphics)
+says, so two ops that each passed alone never both install; the `starting` stage follows. A failure in
 `installing` or `starting` is [rolled back](#rollback) as for any feature
 op, and the [journal](#journal) covers them as it covers the feature ops.
 Their errors have the members of [feature
@@ -3374,7 +3378,10 @@ The fetches and checks come before the op's turn, as for every [owner
 feature op](#carrying-out-an-owner-feature-op), so no feature change ever
 waits on them: at most 16 fetches of 30 seconds each, made one after
 another, before the zone takes its turn. At `installing` the zone checks the
-op's steps 1 to 5 again against the state then.
+op's steps 1 to 5, and each fetched picture as `checking` does, again
+against the bundle installed then, so a feature updated meanwhile, whose
+slot was narrowed or changed kind, never takes a picture that no longer
+fits it.
 
 **Clashes.** Feature-bundle checks object numbers and sheets within one
 manifest. In an arena, two features that both run there may not declare
