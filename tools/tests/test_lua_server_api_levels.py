@@ -35,7 +35,46 @@ EXPECTED_GRANT_ONLY = {
 }
 
 
+# Every command game step in the vectors, (case id, pid in turn) -> whether fn ran or the player was denied, read
+# off the page by hand: the command's level against player.level, or for an owner script against the record only.
+R, D = "ran", "denied"
+EXPECTED_COMMANDS = {
+    "command-without-level": [(1, R), (15, R)],
+    "command-level-default": [(1, R)],
+    "command-level-mod": [(1, D), (2, R), (7, R), (12, R), (99, D)],
+    "command-level-smod": [(7, D), (6, R), (5, R), (4, R)],
+    "command-level-sysop": [(3, D), (9, R)],
+    "command-level-replaced": [(2, D), (2, R), (1, D)],
+    "command-level-cleared": [(1, D), (1, R)],
+    "owner-script-command-mod": [(7, R), (6, R), (10, R), (4, D), (5, D), (2, D), (1, D)],
+    "owner-script-command-smod": [(6, R), (11, R), (7, D), (3, D)],
+    "owner-script-command-sysop": [(10, D), (4, D)],
+}
+
+
 class LuaServerApiLevels(unittest.TestCase):
+    def test_command_steps(self):
+        seen = {}
+        for c in json.loads(gen.render())["cases"]:
+            got = []
+            for step, out in zip(c["input"].get("steps", []), c["expect"]["ok"]["steps"]):
+                if step.get("game") != "command":
+                    continue
+                pid = step["data"]["from"]["pid"]
+                kinds = [next(iter(e)) for e in out["effects"]]
+                self.assertIn(kinds, (["message"], ["command_denied"]), (c["id"], pid))
+                if kinds == ["command_denied"]:
+                    self.assertEqual(out["effects"][0]["command_denied"], {"to": pid, "name": step["data"]["name"]})
+                got.append((pid, D if kinds == ["command_denied"] else R))
+            if got:
+                seen[c["id"]] = got
+        self.assertEqual(seen, EXPECTED_COMMANDS)
+
+    def test_owner_script_has_no_calls(self):
+        [c] = [c for c in json.loads(gen.render())["cases"] if c["id"] == "owner-script-no-calls"]
+        self.assertTrue(c["input"]["host"]["owner_script"])
+        self.assertEqual(c["expect"]["ok"]["load"]["values"], ["nil", "nil"])
+
     def test_up_to_date(self):
         self.assertTrue(gen.OUT.exists(), "run python3 tools/gen_lua_server_api_levels.py")
         self.assertEqual(gen.OUT.read_text(), gen.render(),
@@ -57,7 +96,8 @@ class LuaServerApiLevels(unittest.TestCase):
         # without a level.
         ids = {c["id"] for c in json.loads(gen.render())["cases"]}
         for want in ("level-each", "level-arena-group", "level-higher-wins", "level-unknown-pid", "has-bad-cap",
-                     "command-without-level", "command-level-mod", "command-level-bad"):
+                     "command-without-level", "command-level-mod", "command-level-bad", "command-level-cleared",
+                     "owner-script-command-mod"):
             self.assertIn(want, ids)
         self.assertEqual(len(ids), len(json.loads(gen.render())["cases"]))
 

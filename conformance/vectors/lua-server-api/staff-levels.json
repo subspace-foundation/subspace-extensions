@@ -5336,6 +5336,1444 @@
           ]
         }
       }
+    },
+    {
+      "id": "command-level-cleared",
+      "description": "Adding the name again without a level puts it back to every player.",
+      "section": "commands",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 1,
+              "freq": 1
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 2,
+              "freq": 0,
+              "group": "mod"
+            },
+            {
+              "pid": 3,
+              "name": "Pilot Three",
+              "ship": 3,
+              "freq": 1,
+              "group": "smod"
+            },
+            {
+              "pid": 4,
+              "name": "Pilot Four",
+              "ship": 4,
+              "freq": 0,
+              "group": "sysop"
+            },
+            {
+              "pid": 5,
+              "name": "Arena Smod",
+              "ship": 5,
+              "freq": 1,
+              "arena_group": "smod"
+            },
+            {
+              "pid": 6,
+              "name": "Arena Owner",
+              "ship": 6,
+              "freq": 0,
+              "record": "owner"
+            },
+            {
+              "pid": 7,
+              "name": "Arena Comod",
+              "ship": 7,
+              "freq": 1,
+              "record": "comod"
+            },
+            {
+              "pid": 8,
+              "name": "Zone Smod Arena Mod",
+              "ship": 0,
+              "freq": 0,
+              "group": "smod",
+              "arena_group": "mod"
+            },
+            {
+              "pid": 9,
+              "name": "Zone Mod Arena Sysop",
+              "ship": 1,
+              "freq": 1,
+              "group": "mod",
+              "arena_group": "sysop"
+            },
+            {
+              "pid": 10,
+              "name": "Sysop Owner",
+              "ship": 2,
+              "freq": 0,
+              "group": "sysop",
+              "record": "owner"
+            },
+            {
+              "pid": 11,
+              "name": "Mod Owner",
+              "ship": 3,
+              "freq": 1,
+              "group": "mod",
+              "record": "owner"
+            },
+            {
+              "pid": 12,
+              "name": "Referee",
+              "ship": 4,
+              "freq": 0,
+              "arena_group": "referee"
+            },
+            {
+              "pid": 13,
+              "name": "Trickster",
+              "ship": 5,
+              "freq": 1,
+              "arena_group": "trickster"
+            },
+            {
+              "pid": 14,
+              "name": "Visitor",
+              "ship": 6,
+              "freq": 0,
+              "group": "visitor"
+            },
+            {
+              "pid": 15,
+              "name": "Practice Bot",
+              "ship": 7,
+              "freq": 1,
+              "bot": true
+            }
+          ],
+          "store": {},
+          "groups": {
+            "mod": {
+              "caps": [
+                "arena_settings",
+                "arena_bots",
+                "arena_controls",
+                "cmd_warn"
+              ]
+            },
+            "smod": {
+              "caps": [
+                "arena_settings",
+                "arena_bots",
+                "arena_controls",
+                "arena_upload",
+                "arena_features",
+                "arena_privacy",
+                "arena_comods",
+                "arena_scripts",
+                "cmd_warn"
+              ]
+            },
+            "sysop": {
+              "caps": [
+                "arena_settings",
+                "arena_bots",
+                "arena_controls",
+                "arena_upload",
+                "arena_features",
+                "arena_privacy",
+                "arena_comods",
+                "arena_scripts",
+                "cmd_warn",
+                "zonelink_arenas",
+                "zonelink_features",
+                "zonelink_zone",
+                "zonelink_link"
+              ]
+            },
+            "arenaowner": {
+              "caps": [
+                "arena_settings",
+                "arena_bots",
+                "arena_controls",
+                "arena_upload",
+                "arena_features",
+                "arena_privacy",
+                "arena_comods",
+                "arena_scripts"
+              ]
+            },
+            "arenacomod": {
+              "caps": [
+                "arena_settings",
+                "arena_bots",
+                "arena_controls"
+              ]
+            },
+            "referee": {
+              "level": "mod",
+              "caps": [
+                "arena_controls",
+                "referee_call"
+              ]
+            },
+            "trickster": {
+              "caps": [
+                "zonelink_arenas",
+                "zonelink_zone"
+              ]
+            }
+          }
+        },
+        "source": "command.add('call', 'Calls the match', function(p) server.message(p.pid, 'called') end, 'mod')\nfunction clear() command.add('call', 'Calls the match', function(p) server.message(p.pid, 'called') end) end",
+        "steps": [
+          {
+            "game": "command",
+            "data": {
+              "from": {
+                "pid": 1,
+                "name": "Pilot One",
+                "ship": 1,
+                "freq": 1
+              },
+              "name": "call",
+              "args": ""
+            }
+          },
+          {
+            "call": "clear"
+          },
+          {
+            "game": "command",
+            "data": {
+              "from": {
+                "pid": 1,
+                "name": "Pilot One",
+                "ship": 1,
+                "freq": 1
+              },
+              "name": "call",
+              "args": ""
+            }
+          }
+        ]
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [],
+            "effects": [
+              {
+                "command_add": "call"
+              }
+            ]
+          },
+          "steps": [
+            {
+              "values": [],
+              "effects": [
+                {
+                  "command_denied": {
+                    "to": 1,
+                    "name": "call"
+                  }
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "command_add": "call"
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "message": {
+                    "to": 1,
+                    "text": "called"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "owner-script-no-calls",
+      "description": "An owner script has neither player.level nor player.has.",
+      "section": "staff-levels",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 1,
+              "freq": 1
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 2,
+              "freq": 0,
+              "group": "mod"
+            },
+            {
+              "pid": 3,
+              "name": "Pilot Three",
+              "ship": 3,
+              "freq": 1,
+              "group": "smod"
+            },
+            {
+              "pid": 4,
+              "name": "Pilot Four",
+              "ship": 4,
+              "freq": 0,
+              "group": "sysop"
+            },
+            {
+              "pid": 5,
+              "name": "Arena Smod",
+              "ship": 5,
+              "freq": 1,
+              "arena_group": "smod"
+            },
+            {
+              "pid": 6,
+              "name": "Arena Owner",
+              "ship": 6,
+              "freq": 0,
+              "record": "owner"
+            },
+            {
+              "pid": 7,
+              "name": "Arena Comod",
+              "ship": 7,
+              "freq": 1,
+              "record": "comod"
+            },
+            {
+              "pid": 8,
+              "name": "Zone Smod Arena Mod",
+              "ship": 0,
+              "freq": 0,
+              "group": "smod",
+              "arena_group": "mod"
+            },
+            {
+              "pid": 9,
+              "name": "Zone Mod Arena Sysop",
+              "ship": 1,
+              "freq": 1,
+              "group": "mod",
+              "arena_group": "sysop"
+            },
+            {
+              "pid": 10,
+              "name": "Sysop Owner",
+              "ship": 2,
+              "freq": 0,
+              "group": "sysop",
+              "record": "owner"
+            },
+            {
+              "pid": 11,
+              "name": "Mod Owner",
+              "ship": 3,
+              "freq": 1,
+              "group": "mod",
+              "record": "owner"
+            },
+            {
+              "pid": 12,
+              "name": "Referee",
+              "ship": 4,
+              "freq": 0,
+              "arena_group": "referee"
+            },
+            {
+              "pid": 13,
+              "name": "Trickster",
+              "ship": 5,
+              "freq": 1,
+              "arena_group": "trickster"
+            },
+            {
+              "pid": 14,
+              "name": "Visitor",
+              "ship": 6,
+              "freq": 0,
+              "group": "visitor"
+            },
+            {
+              "pid": 15,
+              "name": "Practice Bot",
+              "ship": 7,
+              "freq": 1,
+              "bot": true
+            }
+          ],
+          "store": {},
+          "groups": {
+            "mod": {
+              "caps": [
+                "arena_settings",
+                "arena_bots",
+                "arena_controls",
+                "cmd_warn"
+              ]
+            },
+            "smod": {
+              "caps": [
+                "arena_settings",
+                "arena_bots",
+                "arena_controls",
+                "arena_upload",
+                "arena_features",
+                "arena_privacy",
+                "arena_comods",
+                "arena_scripts",
+                "cmd_warn"
+              ]
+            },
+            "sysop": {
+              "caps": [
+                "arena_settings",
+                "arena_bots",
+                "arena_controls",
+                "arena_upload",
+                "arena_features",
+                "arena_privacy",
+                "arena_comods",
+                "arena_scripts",
+                "cmd_warn",
+                "zonelink_arenas",
+                "zonelink_features",
+                "zonelink_zone",
+                "zonelink_link"
+              ]
+            },
+            "arenaowner": {
+              "caps": [
+                "arena_settings",
+                "arena_bots",
+                "arena_controls",
+                "arena_upload",
+                "arena_features",
+                "arena_privacy",
+                "arena_comods",
+                "arena_scripts"
+              ]
+            },
+            "arenacomod": {
+              "caps": [
+                "arena_settings",
+                "arena_bots",
+                "arena_controls"
+              ]
+            },
+            "referee": {
+              "level": "mod",
+              "caps": [
+                "arena_controls",
+                "referee_call"
+              ]
+            },
+            "trickster": {
+              "caps": [
+                "zonelink_arenas",
+                "zonelink_zone"
+              ]
+            }
+          },
+          "owner_script": true
+        },
+        "source": "return type(player.level), type(player.has)"
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [
+              "nil",
+              "nil"
+            ],
+            "effects": []
+          },
+          "steps": []
+        }
+      },
+      "tags": [
+        "security"
+      ]
+    },
+    {
+      "id": "owner-script-command-mod",
+      "description": "An owner script's mod command counts only the arena's record: the co-mod and the owner (a zone-wide sysop among them) may use it; a zone-wide sysop with no place in the record, the staff list's arena smod and a zone-wide mod are refused.",
+      "section": "staff-levels",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 1,
+              "freq": 1
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 2,
+              "freq": 0,
+              "group": "mod"
+            },
+            {
+              "pid": 3,
+              "name": "Pilot Three",
+              "ship": 3,
+              "freq": 1,
+              "group": "smod"
+            },
+            {
+              "pid": 4,
+              "name": "Pilot Four",
+              "ship": 4,
+              "freq": 0,
+              "group": "sysop"
+            },
+            {
+              "pid": 5,
+              "name": "Arena Smod",
+              "ship": 5,
+              "freq": 1,
+              "arena_group": "smod"
+            },
+            {
+              "pid": 6,
+              "name": "Arena Owner",
+              "ship": 6,
+              "freq": 0,
+              "record": "owner"
+            },
+            {
+              "pid": 7,
+              "name": "Arena Comod",
+              "ship": 7,
+              "freq": 1,
+              "record": "comod"
+            },
+            {
+              "pid": 8,
+              "name": "Zone Smod Arena Mod",
+              "ship": 0,
+              "freq": 0,
+              "group": "smod",
+              "arena_group": "mod"
+            },
+            {
+              "pid": 9,
+              "name": "Zone Mod Arena Sysop",
+              "ship": 1,
+              "freq": 1,
+              "group": "mod",
+              "arena_group": "sysop"
+            },
+            {
+              "pid": 10,
+              "name": "Sysop Owner",
+              "ship": 2,
+              "freq": 0,
+              "group": "sysop",
+              "record": "owner"
+            },
+            {
+              "pid": 11,
+              "name": "Mod Owner",
+              "ship": 3,
+              "freq": 1,
+              "group": "mod",
+              "record": "owner"
+            },
+            {
+              "pid": 12,
+              "name": "Referee",
+              "ship": 4,
+              "freq": 0,
+              "arena_group": "referee"
+            },
+            {
+              "pid": 13,
+              "name": "Trickster",
+              "ship": 5,
+              "freq": 1,
+              "arena_group": "trickster"
+            },
+            {
+              "pid": 14,
+              "name": "Visitor",
+              "ship": 6,
+              "freq": 0,
+              "group": "visitor"
+            },
+            {
+              "pid": 15,
+              "name": "Practice Bot",
+              "ship": 7,
+              "freq": 1,
+              "bot": true
+            }
+          ],
+          "store": {},
+          "groups": {
+            "mod": {
+              "caps": [
+                "arena_settings",
+                "arena_bots",
+                "arena_controls",
+                "cmd_warn"
+              ]
+            },
+            "smod": {
+              "caps": [
+                "arena_settings",
+                "arena_bots",
+                "arena_controls",
+                "arena_upload",
+                "arena_features",
+                "arena_privacy",
+                "arena_comods",
+                "arena_scripts",
+                "cmd_warn"
+              ]
+            },
+            "sysop": {
+              "caps": [
+                "arena_settings",
+                "arena_bots",
+                "arena_controls",
+                "arena_upload",
+                "arena_features",
+                "arena_privacy",
+                "arena_comods",
+                "arena_scripts",
+                "cmd_warn",
+                "zonelink_arenas",
+                "zonelink_features",
+                "zonelink_zone",
+                "zonelink_link"
+              ]
+            },
+            "arenaowner": {
+              "caps": [
+                "arena_settings",
+                "arena_bots",
+                "arena_controls",
+                "arena_upload",
+                "arena_features",
+                "arena_privacy",
+                "arena_comods",
+                "arena_scripts"
+              ]
+            },
+            "arenacomod": {
+              "caps": [
+                "arena_settings",
+                "arena_bots",
+                "arena_controls"
+              ]
+            },
+            "referee": {
+              "level": "mod",
+              "caps": [
+                "arena_controls",
+                "referee_call"
+              ]
+            },
+            "trickster": {
+              "caps": [
+                "zonelink_arenas",
+                "zonelink_zone"
+              ]
+            }
+          },
+          "owner_script": true
+        },
+        "source": "command.add('call', 'Calls the match', function(p, args) server.message(p.pid, 'called by ' .. p.name) end, 'mod')",
+        "steps": [
+          {
+            "game": "command",
+            "data": {
+              "from": {
+                "pid": 7,
+                "name": "Arena Comod",
+                "ship": 7,
+                "freq": 1
+              },
+              "name": "call",
+              "args": ""
+            }
+          },
+          {
+            "game": "command",
+            "data": {
+              "from": {
+                "pid": 6,
+                "name": "Arena Owner",
+                "ship": 6,
+                "freq": 0
+              },
+              "name": "call",
+              "args": ""
+            }
+          },
+          {
+            "game": "command",
+            "data": {
+              "from": {
+                "pid": 10,
+                "name": "Sysop Owner",
+                "ship": 2,
+                "freq": 0
+              },
+              "name": "call",
+              "args": ""
+            }
+          },
+          {
+            "game": "command",
+            "data": {
+              "from": {
+                "pid": 4,
+                "name": "Pilot Four",
+                "ship": 4,
+                "freq": 0
+              },
+              "name": "call",
+              "args": ""
+            }
+          },
+          {
+            "game": "command",
+            "data": {
+              "from": {
+                "pid": 5,
+                "name": "Arena Smod",
+                "ship": 5,
+                "freq": 1
+              },
+              "name": "call",
+              "args": ""
+            }
+          },
+          {
+            "game": "command",
+            "data": {
+              "from": {
+                "pid": 2,
+                "name": "Pilot Two",
+                "ship": 2,
+                "freq": 0
+              },
+              "name": "call",
+              "args": ""
+            }
+          },
+          {
+            "game": "command",
+            "data": {
+              "from": {
+                "pid": 1,
+                "name": "Pilot One",
+                "ship": 1,
+                "freq": 1
+              },
+              "name": "call",
+              "args": ""
+            }
+          }
+        ]
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [],
+            "effects": [
+              {
+                "command_add": "call"
+              }
+            ]
+          },
+          "steps": [
+            {
+              "values": [],
+              "effects": [
+                {
+                  "message": {
+                    "to": 7,
+                    "text": "called by Arena Comod"
+                  }
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "message": {
+                    "to": 6,
+                    "text": "called by Arena Owner"
+                  }
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "message": {
+                    "to": 10,
+                    "text": "called by Sysop Owner"
+                  }
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "command_denied": {
+                    "to": 4,
+                    "name": "call"
+                  }
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "command_denied": {
+                    "to": 5,
+                    "name": "call"
+                  }
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "command_denied": {
+                    "to": 2,
+                    "name": "call"
+                  }
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "command_denied": {
+                    "to": 1,
+                    "name": "call"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "tags": [
+        "security"
+      ]
+    },
+    {
+      "id": "owner-script-command-smod",
+      "description": "An owner script's smod command: the owner may, a zone-wide mod who owns the arena included; the co-mod and a zone-wide smod may not.",
+      "section": "staff-levels",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 1,
+              "freq": 1
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 2,
+              "freq": 0,
+              "group": "mod"
+            },
+            {
+              "pid": 3,
+              "name": "Pilot Three",
+              "ship": 3,
+              "freq": 1,
+              "group": "smod"
+            },
+            {
+              "pid": 4,
+              "name": "Pilot Four",
+              "ship": 4,
+              "freq": 0,
+              "group": "sysop"
+            },
+            {
+              "pid": 5,
+              "name": "Arena Smod",
+              "ship": 5,
+              "freq": 1,
+              "arena_group": "smod"
+            },
+            {
+              "pid": 6,
+              "name": "Arena Owner",
+              "ship": 6,
+              "freq": 0,
+              "record": "owner"
+            },
+            {
+              "pid": 7,
+              "name": "Arena Comod",
+              "ship": 7,
+              "freq": 1,
+              "record": "comod"
+            },
+            {
+              "pid": 8,
+              "name": "Zone Smod Arena Mod",
+              "ship": 0,
+              "freq": 0,
+              "group": "smod",
+              "arena_group": "mod"
+            },
+            {
+              "pid": 9,
+              "name": "Zone Mod Arena Sysop",
+              "ship": 1,
+              "freq": 1,
+              "group": "mod",
+              "arena_group": "sysop"
+            },
+            {
+              "pid": 10,
+              "name": "Sysop Owner",
+              "ship": 2,
+              "freq": 0,
+              "group": "sysop",
+              "record": "owner"
+            },
+            {
+              "pid": 11,
+              "name": "Mod Owner",
+              "ship": 3,
+              "freq": 1,
+              "group": "mod",
+              "record": "owner"
+            },
+            {
+              "pid": 12,
+              "name": "Referee",
+              "ship": 4,
+              "freq": 0,
+              "arena_group": "referee"
+            },
+            {
+              "pid": 13,
+              "name": "Trickster",
+              "ship": 5,
+              "freq": 1,
+              "arena_group": "trickster"
+            },
+            {
+              "pid": 14,
+              "name": "Visitor",
+              "ship": 6,
+              "freq": 0,
+              "group": "visitor"
+            },
+            {
+              "pid": 15,
+              "name": "Practice Bot",
+              "ship": 7,
+              "freq": 1,
+              "bot": true
+            }
+          ],
+          "store": {},
+          "groups": {
+            "mod": {
+              "caps": [
+                "arena_settings",
+                "arena_bots",
+                "arena_controls",
+                "cmd_warn"
+              ]
+            },
+            "smod": {
+              "caps": [
+                "arena_settings",
+                "arena_bots",
+                "arena_controls",
+                "arena_upload",
+                "arena_features",
+                "arena_privacy",
+                "arena_comods",
+                "arena_scripts",
+                "cmd_warn"
+              ]
+            },
+            "sysop": {
+              "caps": [
+                "arena_settings",
+                "arena_bots",
+                "arena_controls",
+                "arena_upload",
+                "arena_features",
+                "arena_privacy",
+                "arena_comods",
+                "arena_scripts",
+                "cmd_warn",
+                "zonelink_arenas",
+                "zonelink_features",
+                "zonelink_zone",
+                "zonelink_link"
+              ]
+            },
+            "arenaowner": {
+              "caps": [
+                "arena_settings",
+                "arena_bots",
+                "arena_controls",
+                "arena_upload",
+                "arena_features",
+                "arena_privacy",
+                "arena_comods",
+                "arena_scripts"
+              ]
+            },
+            "arenacomod": {
+              "caps": [
+                "arena_settings",
+                "arena_bots",
+                "arena_controls"
+              ]
+            },
+            "referee": {
+              "level": "mod",
+              "caps": [
+                "arena_controls",
+                "referee_call"
+              ]
+            },
+            "trickster": {
+              "caps": [
+                "zonelink_arenas",
+                "zonelink_zone"
+              ]
+            }
+          },
+          "owner_script": true
+        },
+        "source": "command.add('call', 'Calls the match', function(p, args) server.message(p.pid, 'called by ' .. p.name) end, 'smod')",
+        "steps": [
+          {
+            "game": "command",
+            "data": {
+              "from": {
+                "pid": 6,
+                "name": "Arena Owner",
+                "ship": 6,
+                "freq": 0
+              },
+              "name": "call",
+              "args": ""
+            }
+          },
+          {
+            "game": "command",
+            "data": {
+              "from": {
+                "pid": 11,
+                "name": "Mod Owner",
+                "ship": 3,
+                "freq": 1
+              },
+              "name": "call",
+              "args": ""
+            }
+          },
+          {
+            "game": "command",
+            "data": {
+              "from": {
+                "pid": 7,
+                "name": "Arena Comod",
+                "ship": 7,
+                "freq": 1
+              },
+              "name": "call",
+              "args": ""
+            }
+          },
+          {
+            "game": "command",
+            "data": {
+              "from": {
+                "pid": 3,
+                "name": "Pilot Three",
+                "ship": 3,
+                "freq": 1
+              },
+              "name": "call",
+              "args": ""
+            }
+          }
+        ]
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [],
+            "effects": [
+              {
+                "command_add": "call"
+              }
+            ]
+          },
+          "steps": [
+            {
+              "values": [],
+              "effects": [
+                {
+                  "message": {
+                    "to": 6,
+                    "text": "called by Arena Owner"
+                  }
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "message": {
+                    "to": 11,
+                    "text": "called by Mod Owner"
+                  }
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "command_denied": {
+                    "to": 7,
+                    "name": "call"
+                  }
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "command_denied": {
+                    "to": 3,
+                    "name": "call"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "tags": [
+        "security"
+      ]
+    },
+    {
+      "id": "owner-script-command-sysop",
+      "description": "An owner script's sysop command runs for no one: a record gives at most smod, so even a sysop who owns the arena is refused.",
+      "section": "staff-levels",
+      "op": "run",
+      "input": {
+        "profile": "server",
+        "host": {
+          "players": [
+            {
+              "pid": 1,
+              "name": "Pilot One",
+              "ship": 1,
+              "freq": 1
+            },
+            {
+              "pid": 2,
+              "name": "Pilot Two",
+              "ship": 2,
+              "freq": 0,
+              "group": "mod"
+            },
+            {
+              "pid": 3,
+              "name": "Pilot Three",
+              "ship": 3,
+              "freq": 1,
+              "group": "smod"
+            },
+            {
+              "pid": 4,
+              "name": "Pilot Four",
+              "ship": 4,
+              "freq": 0,
+              "group": "sysop"
+            },
+            {
+              "pid": 5,
+              "name": "Arena Smod",
+              "ship": 5,
+              "freq": 1,
+              "arena_group": "smod"
+            },
+            {
+              "pid": 6,
+              "name": "Arena Owner",
+              "ship": 6,
+              "freq": 0,
+              "record": "owner"
+            },
+            {
+              "pid": 7,
+              "name": "Arena Comod",
+              "ship": 7,
+              "freq": 1,
+              "record": "comod"
+            },
+            {
+              "pid": 8,
+              "name": "Zone Smod Arena Mod",
+              "ship": 0,
+              "freq": 0,
+              "group": "smod",
+              "arena_group": "mod"
+            },
+            {
+              "pid": 9,
+              "name": "Zone Mod Arena Sysop",
+              "ship": 1,
+              "freq": 1,
+              "group": "mod",
+              "arena_group": "sysop"
+            },
+            {
+              "pid": 10,
+              "name": "Sysop Owner",
+              "ship": 2,
+              "freq": 0,
+              "group": "sysop",
+              "record": "owner"
+            },
+            {
+              "pid": 11,
+              "name": "Mod Owner",
+              "ship": 3,
+              "freq": 1,
+              "group": "mod",
+              "record": "owner"
+            },
+            {
+              "pid": 12,
+              "name": "Referee",
+              "ship": 4,
+              "freq": 0,
+              "arena_group": "referee"
+            },
+            {
+              "pid": 13,
+              "name": "Trickster",
+              "ship": 5,
+              "freq": 1,
+              "arena_group": "trickster"
+            },
+            {
+              "pid": 14,
+              "name": "Visitor",
+              "ship": 6,
+              "freq": 0,
+              "group": "visitor"
+            },
+            {
+              "pid": 15,
+              "name": "Practice Bot",
+              "ship": 7,
+              "freq": 1,
+              "bot": true
+            }
+          ],
+          "store": {},
+          "groups": {
+            "mod": {
+              "caps": [
+                "arena_settings",
+                "arena_bots",
+                "arena_controls",
+                "cmd_warn"
+              ]
+            },
+            "smod": {
+              "caps": [
+                "arena_settings",
+                "arena_bots",
+                "arena_controls",
+                "arena_upload",
+                "arena_features",
+                "arena_privacy",
+                "arena_comods",
+                "arena_scripts",
+                "cmd_warn"
+              ]
+            },
+            "sysop": {
+              "caps": [
+                "arena_settings",
+                "arena_bots",
+                "arena_controls",
+                "arena_upload",
+                "arena_features",
+                "arena_privacy",
+                "arena_comods",
+                "arena_scripts",
+                "cmd_warn",
+                "zonelink_arenas",
+                "zonelink_features",
+                "zonelink_zone",
+                "zonelink_link"
+              ]
+            },
+            "arenaowner": {
+              "caps": [
+                "arena_settings",
+                "arena_bots",
+                "arena_controls",
+                "arena_upload",
+                "arena_features",
+                "arena_privacy",
+                "arena_comods",
+                "arena_scripts"
+              ]
+            },
+            "arenacomod": {
+              "caps": [
+                "arena_settings",
+                "arena_bots",
+                "arena_controls"
+              ]
+            },
+            "referee": {
+              "level": "mod",
+              "caps": [
+                "arena_controls",
+                "referee_call"
+              ]
+            },
+            "trickster": {
+              "caps": [
+                "zonelink_arenas",
+                "zonelink_zone"
+              ]
+            }
+          },
+          "owner_script": true
+        },
+        "source": "command.add('call', 'Calls the match', function(p, args) server.message(p.pid, 'called by ' .. p.name) end, 'sysop')",
+        "steps": [
+          {
+            "game": "command",
+            "data": {
+              "from": {
+                "pid": 10,
+                "name": "Sysop Owner",
+                "ship": 2,
+                "freq": 0
+              },
+              "name": "call",
+              "args": ""
+            }
+          },
+          {
+            "game": "command",
+            "data": {
+              "from": {
+                "pid": 4,
+                "name": "Pilot Four",
+                "ship": 4,
+                "freq": 0
+              },
+              "name": "call",
+              "args": ""
+            }
+          }
+        ]
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [],
+            "effects": [
+              {
+                "command_add": "call"
+              }
+            ]
+          },
+          "steps": [
+            {
+              "values": [],
+              "effects": [
+                {
+                  "command_denied": {
+                    "to": 10,
+                    "name": "call"
+                  }
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "command_denied": {
+                    "to": 4,
+                    "name": "call"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "tags": [
+        "security"
+      ]
     }
   ]
 }

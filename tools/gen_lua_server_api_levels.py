@@ -103,8 +103,21 @@ def has(pid, cap, groups=GROUPS, players=BY_PID):
     return cap in RECORD_GRANT.get(pl.get("record"), [])
 
 
-def host(groups=GROUPS, players=PLAYERS):
-    return {"players": players, "store": {}, "groups": groups}
+def command_level(pid, owner_script=False):
+    """The level a command's level is checked against: an owner script counts only the arena's record."""
+    pl = BY_PID.get(pid)
+    if pl is None:
+        return "default"
+    if owner_script:
+        return FIXED_RANK[RECORD_GROUP[pl["record"]]] if "record" in pl else "default"
+    return level(pid)
+
+
+def host(groups=GROUPS, players=PLAYERS, owner_script=False):
+    h = {"players": players, "store": {}, "groups": groups}
+    if owner_script:
+        h["owner_script"] = True
+    return h
 
 
 def ok(load_values, load_effects=None, steps=None):
@@ -155,7 +168,7 @@ def command_step(pid, name, args=""):
     return {"game": "command", "data": {"from": frm, "name": name, "args": args}}
 
 
-def command_case(cid, description, add_level, pids):
+def command_case(cid, description, add_level, pids, owner_script=False):
     """A command added with add_level (None: left out), used by each pid in turn."""
     arg = "" if add_level is None else f", '{add_level}'"
     src = ("command.add('call', 'Calls the match', function(p, args) server.message(p.pid, 'called by ' .. p.name) "
@@ -164,13 +177,14 @@ def command_case(cid, description, add_level, pids):
     steps, outcomes = [], []
     for pid in pids:
         steps.append(command_step(pid, "call"))
-        lv = level(pid) or "default"
+        lv = command_level(pid, owner_script)
         if LEVELS.index(lv) >= LEVELS.index(lowest):
             outcomes.append(st([], [{"message": {"to": pid, "text": "called by " + BY_PID[pid]["name"]}}]))
         else:
             outcomes.append(st([], [{"command_denied": {"to": pid, "name": "call"}}]))
-    case(cid, description, "commands", {"host": host(), "source": src, "steps": steps},
-         ok([], [{"command_add": "call"}], outcomes))
+    case(cid, description, "staff-levels" if owner_script else "commands",
+         {"host": host(owner_script=owner_script), "source": src, "steps": steps},
+         ok([], [{"command_add": "call"}], outcomes), ["security"] if owner_script else None)
 
 
 def build():
@@ -260,6 +274,31 @@ def build():
             [st([], [{"command_denied": {"to": 2, "name": "call"}}]), st([], [{"command_add": "call"}]),
              st([], [{"message": {"to": 2, "text": "called"}}]),
              st([], [{"command_denied": {"to": 1, "name": "call"}}])]))
+
+    src = ("command.add('call', 'Calls the match', function(p) server.message(p.pid, 'called') end, 'mod')\n"
+           "function clear() command.add('call', 'Calls the match', function(p) server.message(p.pid, 'called') "
+           "end) end")
+    case("command-level-cleared", "Adding the name again without a level puts it back to every player.",
+         "commands",
+         {"host": host(), "source": src,
+          "steps": [command_step(1, "call"), {"call": "clear"}, command_step(1, "call")]},
+         ok([], [{"command_add": "call"}],
+            [st([], [{"command_denied": {"to": 1, "name": "call"}}]), st([], [{"command_add": "call"}]),
+             st([], [{"message": {"to": 1, "text": "called"}}])]))
+
+    case("owner-script-no-calls", "An owner script has neither player.level nor player.has.", S,
+         {"host": host(owner_script=True), "source": "return type(player.level), type(player.has)"},
+         ok(["nil", "nil"]), ["security"])
+    command_case("owner-script-command-mod", "An owner script's mod command counts only the arena's record: the "
+                 "co-mod and the owner (a zone-wide sysop among them) may use it; a zone-wide sysop with no "
+                 "place in the record, the staff list's arena smod and a zone-wide mod are refused.", "mod",
+                 [7, 6, 10, 4, 5, 2, 1], owner_script=True)
+    command_case("owner-script-command-smod", "An owner script's smod command: the owner may, a zone-wide mod who "
+                 "owns the arena included; the co-mod and a zone-wide smod may not.", "smod", [6, 11, 7, 3],
+                 owner_script=True)
+    command_case("owner-script-command-sysop", "An owner script's sysop command runs for no one: a record "
+                 "gives at most smod, so even a sysop who owns the arena is refused.", "sysop", [10, 4],
+                 owner_script=True)
 
 
 def render():

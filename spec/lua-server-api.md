@@ -285,6 +285,11 @@ integer, or a `cap` that is not a string of 1–64 bytes of lower-case
 letters, digits and `_`, is a `runtime` error. They are reads: they are not
 actions and cost nothing against the [action quota](#action-quota).
 
+In a numbered copy of an arena (`duel2` of `duel`, as servers that group
+arenas by base name make them), the staff list's group is its entry for the
+base name, the name without its trailing digits, which covers every copy;
+a record counts only in the exact arena it names.
+
 They answer from the player's groups at the time of the call, so a
 `?setgroup`, or a change to the arena's record, shows in the next call. A
 module that needs a player's level later asks again rather than keeping it.
@@ -298,14 +303,20 @@ guards something a zone's groups decide, such as a ban or a setting, checks
 staff commands, which no group definition names
 ([Commands](#commands)).
 
-**Owner scripts.** An arena owner's script
-([zone link](zone-link.md#what-a-script-may-call)) has `command.add` with
-its `level`, but neither `player.level` nor `player.has`: zone link's list of
-an owner script's `player` members names neither. So an owner script can add
-a command for its arena's co-mods and staff without reading anyone's level.
-What an owner script prints reaches its author in the script log, and which
-players are a zone's staff is the zone's to show, not an arena owner's to
-read.
+**Owner scripts.** What an arena owner's script
+([zone link](zone-link.md#what-a-script-may-call)) prints reaches its author
+in the script log, and which players are a zone's staff is the zone's to
+show, not an arena owner's to read. So an owner script has neither
+`player.level` nor `player.has` (zone link's list of an owner script's
+`player` members names neither), and its `command.add` checks `level`
+against the arena's own record only: while the record is `active`, its
+owner is at `smod` and each co-mod at `mod`, and every other player is at
+`default`, whatever their zone-wide or staff list group. A zone's sysop
+who is not in the record is refused an owner script's `mod` command like
+any other player. A command with a level thus runs only for people the
+owner named themselves, and its function, which sees the player, can't be
+used to find out who the zone's staff are. Zone link's owner scripts have
+`command.add` as this page defines it, so this is their rule.
 
 ## Map regions
 
@@ -1733,6 +1744,12 @@ gives one of them a `level` is invalid. Any other group ranks at its
 | `arena_group` | The staff list's group for the module's arena. | none |
 | `record` | `"owner"` or `"comod"`: the player's place in the arena's `active` record. | none |
 
+`host` may also have **`owner_script`**, default `false`. When `true`,
+the module runs as an owner script would for staff levels: `player.level`
+and `player.has` are `nil`, and a command's `level` counts only each
+player's `record`, as [Owner scripts](#staff-levels) says. It changes
+nothing else in the test host.
+
 `player.level` and `player.has` answer from these, by the rules of
 [Staff levels](#staff-levels); nothing in a vector changes them. A
 `command` game step for a command added with a `level` that `from` is below
@@ -1792,9 +1809,12 @@ implement, by the rule in [Module manifest](#module-manifest), is
   module, checks it before `fn` runs. A player below it is answered as for a
   server command they may not run, and command discovery leaves the command
   out of their list, so neither tells them the command exists.
-- An owner script has neither `player.level` nor `player.has`, so an arena
-  owner can't use one to learn, through the script log, which players are
-  the zone's staff.
+- An owner script has neither `player.level` nor `player.has`, and the
+  `level` of a command it adds counts only the arena's record, so an arena
+  owner can't learn through the script log which players are the zone's
+  staff: neither by asking, nor by a command whose function runs only for
+  staff. Its levelled commands run only for the record's owner and co-mods,
+  whom the owner already knows.
 - A manifest is data: the server parses it without running anything, and
   every length, count and range in it is bounded, so a wizard can show a
   form for a module it has not run.
@@ -1852,9 +1872,11 @@ implement, by the rule in [Module manifest](#module-manifest), is
   `player.has(pid, cap)`, whether a capability holds for them there, both
   by [zone link](zone-link.md#staff-levels-and-scopes)'s rule (0.28.0);
   `command.add`'s optional `level`, the lowest level that may use the
-  command. An owner script has the `level` but not the two calls. The test
-  host's `groups` member, `group`, `arena_group` and `record` on
-  `host.players[]`, and the `command_denied` effect.
+  command. An owner script has neither call, and its commands' levels
+  count only the arena's record. The staff list's entry for an arena's base
+  name covers its numbered copies; a record only its exact arena. The test
+  host's `groups` and `owner_script` members, `group`, `arena_group` and
+  `record` on `host.players[]`, and the `command_denied` effect.
 
 - **0.11.1**: [Grants](#grants) says that a grant is kept in the grant
   store under the player's name, and that a call refused as `unknown` or
