@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.30.3
+version: 0.31.0
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link, chat_token, check_chat_token, owner_script, rights, may]
 errors: [malformed, oversize, unknown_type, bad_token, bad_mac, not_bound, expired, too_far, before_start, replayed]
@@ -2254,7 +2254,7 @@ the [policy](#policy):
 | Key | Default | Meaning |
 |---|---|---|
 | `OwnerWrites` | empty | Comma-separated, any of `settings`, `map`, `files`, `pack`, since 0.6.0 `bots`, since 0.19.0 `npcs` and, since 0.27.0, `scripts`: the kinds of owner write the zone allows. `files` allows both `add_arena_file` and `remove_arena_file`; `bots` allows owners [`set_bots`](#set_bots); `npcs` allows [`set_arena_npc_pack`](#set_arena_npc_pack); `scripts` allows the [script ops](#owner-scripts) that change scripts, when `OwnerScripts` is `on`, except `remove_arena_script`, `set_arena_script_enabled` with `enabled` `false`, and `wipe_arena_script_data`, which owner scripts being off never forbids ([Who may use the script ops](#who-may-use-the-script-ops)). Empty: none. |
-| `OwnerSettings` | empty | Comma-separated [owner settings](#owner-settings): the only settings `set_arena_settings` may change; since 0.27.0, `all` first makes [every setting](#every-setting) one. |
+| `OwnerSettings` | empty | Comma-separated [owner settings](#owner-settings): the only settings `set_arena_settings` may change; since 0.27.0, `all` first makes [every setting](#every-setting) one. Since 0.31.0 the list may go on in `OwnerSettings2` to `OwnerSettings16` ([Several keys](#several-keys)). |
 | `WritesPerMinute` | `20` | The most owner writes and, since 0.5.0, [owner feature ops](#owner-features) and, since 0.6.0, [`set_bots`](#set_bots) and, since 0.10.0, [`add_arena_comod`](#add_arena_comod) the zone begins for one arena in any 60 seconds, together, whether they succeed or fail. `0`: none. |
 | `MapMaxBytes` | `2097152` | The largest map file an owner may set, in bytes. |
 | `FilesMax` | `10` | The most level files an owner may add to one arena. |
@@ -2303,6 +2303,39 @@ Any other setting can be listed, game settings included, so an operator
 lists only what they would let any owner set: a greeting, say, or a ship's
 speed, but not a setting that shapes the zone beyond the arena, gives a
 player rights, or turns a check off.
+
+##### Several keys
+
+Since 0.31.0 a zone reads `OwnerSettings` and then `OwnerSettings2`,
+`OwnerSettings3` and so on up to `OwnerSettings16`, in that order, and joins
+their entries into one list, as if they were one key with commas between.
+ASSS-style servers read a configuration line of at most 4096 bytes, about
+120 entries, so a zone that offers more owner settings than that spreads
+them over several keys.
+
+- `OwnerSettings` is the first key. When it is absent, no later key is
+  read, so the arena has no owner settings, and if any later key is
+  present the zone tells its operator that it skipped them.
+- Reading stops at the first number whose key is absent: with
+  `OwnerSettings2` absent, `OwnerSettings3` and every later key are not
+  read, and the zone tells its operator that it skipped them. An empty key
+  is present: it adds no entry, and reading goes on.
+- `OwnerSettings1` and a key numbered above 16, such as `OwnerSettings17`,
+  are never read; when one is present the zone tells its operator.
+- The rules above apply to the joined list: an entry whose section and key
+  are those of an earlier entry, in the same key or an earlier one, is
+  ignored, so the first wins, and the zone tells its operator.
+- [`all`](#every-setting) is read only as the first word of `OwnerSettings`
+  itself. In a later key it is an entry that breaks the rules, ignored, and
+  the zone tells its operator.
+- What the zone reports is unchanged in shape: `zone_info`'s
+  `owner_settings` and `arena_content`'s `settings` list the joined entries
+  in their order, so a site cannot tell how many keys the operator used.
+  Wherever this page says `OwnerSettings` order, or a section and key as
+  `OwnerSettings` writes them, it means the joined list.
+
+[Owner setting text](#owner-setting-text) gives each setting keys of its
+own, so it needs no such rule.
 
 #### Locked settings
 
@@ -4266,8 +4299,13 @@ The vectors drive twelve pure functions, so a harness needs no network.
   For an [owner write](#owner-writes) and `arena_content`, the input may
   also have:
   - in `policy`, `owner_writes` and `owner_settings` as the configuration's
-    text (default `""`), since 0.14.0 `owner_setting_text`, the [owner
-    setting text](#owner-setting-text) section's keys → values as the
+    text (default `""`; since 0.31.0 `null` when `OwnerSettings` is
+    absent), since 0.31.0 `owner_settings_more`, the text of the other
+    `OwnerSettings` keys by number, `{"2": text, ...}`, a number not in it
+    being an absent key, and `"1"` or a number above 16 a key the zone
+    never reads (default `{}`), since 0.14.0
+    `owner_setting_text`, the [owner setting text](#owner-setting-text)
+    section's keys → values as the
     configuration's text (default `{}`), `writes_per_minute`, `map_max_bytes`, `files_max`
     and `file_max_bytes` (the defaults when absent), and `sources`, a list of
     origins (the Foundation site when absent);
@@ -4623,6 +4661,18 @@ it can check for itself.
 
 ## Changes
 
+- **0.31.0** — [Several keys](#several-keys): `OwnerSettings` may go on in
+  `OwnerSettings2` to `OwnerSettings16`, read in order and joined as one
+  list, so a zone can offer more owner settings than one 4096-byte
+  configuration line holds. `OwnerSettings` is the first key: without it
+  no later key is read. Reading stops at the first absent key, and the zone
+  tells its operator of any later key it skipped, and of an
+  `OwnerSettings1` or a key above 16, which are never read; across keys the
+  first entry for a setting wins; `all` is read only at the start of
+  `OwnerSettings`. `zone_info` and `arena_content` are unchanged in shape,
+  and `OwnerSettings` order means the joined list. Harness: `policy`'s
+  `owner_settings_more`, and `owner_settings` `null` for an absent key. New
+  vectors in `owner-settings-keys`.
 - **0.30.3** — Wording only; no behaviour changes. [Zone
   arenas](#zone-arenas) says that step 1 of [Carrying out an owner feature
   op](#carrying-out-an-owner-feature-op) does not apply to a zone arena, as
