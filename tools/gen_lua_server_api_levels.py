@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 OUT = Path(__file__).resolve().parents[1] / "conformance" / "vectors" / "lua-server-api" / "staff-levels.json"
-SPEC_VERSION = "0.12.0"
+SPEC_VERSION = "0.12.1"
 
 LEVELS = ["default", "mod", "smod", "sysop"]
 FIXED_RANK = {"mod": "mod", "smod": "smod", "sysop": "sysop", "arenaowner": "smod", "arenacomod": "mod"}
@@ -296,6 +296,20 @@ def build():
     command_case("owner-script-command-smod", "An owner script's smod command: the owner may, a zone-wide mod who "
                  "owns the arena included; the co-mod and a zone-wide smod may not.", "smod", [6, 11, 7, 3],
                  owner_script=True)
+    staff = {"duel": {"1": "smod", "2": "mod"}, "duel2": {"3": "sysop"}, "(public)": {"14": "mod"}}
+    copy_players = [p(1, "Pilot One"), p(2, "Pilot Two"), p(3, "Pilot Three"), p(14, "Visitor")]
+    src = "return player.level(1), player.level(2), player.level(3), player.level(14)"
+    case("staff-numbered-copy", "In a numbered copy, the staff list's entry for the base name counts, and one "
+         "under the copy's own name does not.", S,
+         {"host": dict(host(players=copy_players), arena="duel2", staff=staff), "source": src},
+         ok(["smod", "mod", "default", "default"]))
+    case("staff-base-arena", "In the base arena itself, its entry counts as well.", S,
+         {"host": dict(host(players=copy_players), arena="duel", staff=staff), "source": src},
+         ok(["smod", "mod", "default", "default"]))
+    case("staff-public-arena", "A public arena, named by digits only, takes the entry for the public arenas.", S,
+         {"host": dict(host(players=copy_players), arena="1", staff=staff),
+          "source": src + ", player.has(14, 'arena_settings')"},
+         ok(["default", "default", "default", "mod", True]))
     command_case("owner-script-command-sysop", "An owner script's sysop command runs for no one: a record "
                  "gives at most smod, so even a sysop who owns the arena is refused.", "sysop", [10, 4],
                  owner_script=True)

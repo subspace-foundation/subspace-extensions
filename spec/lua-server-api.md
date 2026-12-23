@@ -1,7 +1,7 @@
 ---
 id: lua-server-api
 title: Lua server module API
-version: 0.12.0
+version: 0.12.1
 status: draft
 ops: [run, parse_settings]
 errors: [bad_manifest, unbound]
@@ -288,7 +288,10 @@ actions and cost nothing against the [action quota](#action-quota).
 In a numbered copy of an arena (`duel2` of `duel`, as servers that group
 arenas by base name make them), the staff list's group is its entry for the
 base name, the name without its trailing digits, which covers every copy;
-a record counts only in the exact arena it names.
+a record counts only in the exact arena it names. A public arena's name is
+all digits (`0`, `1`, …), so its base name would be empty: every public
+arena takes the staff list's entry for the zone's public arenas instead
+(`[(public)]` in ASSS-style servers' `staff.conf`).
 
 They answer from the player's groups at the time of the call, so a
 `?setgroup`, or a change to the arena's record, shows in the next call. A
@@ -445,8 +448,11 @@ value is ignored; it answers with `server.message`.
   use the command: `"default"`, `"mod"`, `"smod"` or `"sysop"`. Left out or
   `nil`, it is `"default"`: every player. Any other value is a `runtime`
   error. When a player whose [`player.level`](#staff-levels) in the arena is
-  below it uses the command, `fn` is not called, and the server answers them
-  as it answers a player who uses one of its own commands they may not run.
+  below it uses the command (for an owner script, the level its record
+  gives them: see [Owner scripts](#staff-levels)), `fn` is not called, and
+  the server answers them as it answers a player who uses one of its own
+  commands they may not run. In an owner script a `"sysop"` command runs for
+  no one, since a record gives at most `smod`.
   The level is checked each time the command is used, against the player's
   level then. Adding the name again replaces its level with the new one.
 - A module adds at most 16 commands; a 17th is a `limit` error.
@@ -1741,8 +1747,16 @@ gives one of them a `level` is invalid. Any other group ranks at its
 | Member | Meaning | Default |
 |---|---|---|
 | `group` | The zone-wide group. | `"default"` |
-| `arena_group` | The staff list's group for the module's arena. | none |
+| `arena_group` | The staff list's group for the module's arena, given directly. | from `staff` |
 | `record` | `"owner"` or `"comod"`: the player's place in the arena's `active` record. | none |
+
+Since 0.12.1, `host` may also have **`staff`**, the staff list's arena
+entries: a base name, or `(public)`, → pid (as a string) → group. Default
+`{}`. A player without `arena_group` takes their group from the entry for
+`host.arena`'s base name, or from `(public)` when `host.arena` is all
+digits, as [Staff levels](#staff-levels) says; an entry under any other
+name, the copy's own name included, does not count. A vector that gives a
+player both `arena_group` and a `staff` entry for the arena is invalid.
 
 `host` may also have **`owner_script`**, default `false`. When `true`,
 the module runs as an owner script would for staff levels: `player.level`
@@ -1867,6 +1881,12 @@ implement, by the rule in [Module manifest](#module-manifest), is
 
 ## Changes
 
+- **0.12.1**: [Staff levels](#staff-levels) says how a public arena, whose
+  name is all digits, maps to the staff list: by the entry for the zone's
+  public arenas. [Commands](#commands) points to Owner scripts for how an
+  owner script checks a command's level, and says that a `"sysop"` command
+  runs for no one there. The test host's `staff` member, so vectors can
+  check the base-name rule. No call changes.
 - **0.12.0**: [Staff levels](#staff-levels): `player.level(pid)`, the
   level of the player's effective group in the module's arena, and
   `player.has(pid, cap)`, whether a capability holds for them there, both
