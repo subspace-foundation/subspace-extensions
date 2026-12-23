@@ -874,13 +874,14 @@ An `npc` is an NPC id of the pack, or `@<ref>` for one the quest spawned
 with `ref`; a ball or flag ref is `@<ref>` from `spawn_ball` or
 `spawn_flag`. A `ball_carry`, `ball_drop` or `ball_goal` with no `ball`
 also fires for the arena's own balls, which the host reports with
-`arena_ball`, as [Running quests](#running-quests) says. An area may be `@<ref>` for a picked region. The prize names
-are `recharge`, `energy`, `rotation`, `stealth`, `cloak`, `xradar`, `warp`,
-`guns`, `bombs`, `bounce`, `thrust`, `speed`, `full_charge`, `shutdown`,
-`multifire`, `proximity`, `super`, `shields`, `shrapnel`, `antiwarp`,
-`repel`, `burst`, `decoy`, `thor`, `multiprize`, `brick`, `rocket` and
-`portal`. Every trigger is built on what a server already knows, so
-classic players can do every quest.
+`arena_ball`, as [Running quests](#running-quests) says. An area may be
+`@<ref>` for a picked region. The prize names are `recharge`, `energy`,
+`rotation`, `stealth`, `cloak`, `xradar`, `warp`, `guns`, `bombs`,
+`bounce`, `thrust`, `speed`, `full_charge`, `shutdown`, `multifire`,
+`proximity`, `super`, `shields`, `shrapnel`, `antiwarp`, `repel`, `burst`,
+`decoy`, `thor`, `multiprize`, `brick`, `rocket` and `portal`. Every
+trigger is built on what a server already knows, so classic players can do
+every quest.
 
 **An NPC named by its id** (since 0.12.0). A `near` naming an NPC id
 centres on the position the host last reported for that id with an
@@ -2522,8 +2523,8 @@ server's Lua sandbox, under its budgets.
   (since 0.19.0); one that reported them by a plain index no longer fires
   triggers with them. The vector `ball-drop-start` now reports its drops
   with `arena_ball`, since nothing in that run has spawned a ball (ball
-  indices are run-wide). New vectors in `run-quests`; every npc vector file moves to
-  0.22.0.
+  indices are run-wide). New vectors in `run-quests`; every npc vector
+  file moves to 0.22.0.
 
 - **0.21.0**: A `run_quest` `ball_carry`, `ball_drop` or `ball_goal` entry
   whose `ball` is the index a `spawn_flag` reported does nothing: it fires
