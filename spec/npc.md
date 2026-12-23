@@ -908,7 +908,7 @@ lines, can have several NPCs of one id at once. Without more, a run cannot
 tell them apart: it takes every NPC of the id for one NPC, so an `npc_hp`
 trigger reads the health last reported for any of them, a `near` centres on
 the position last reported for any of them, and after any of them dies the
-id is dead until a report brings it back. A host that reports several NPCs
+id is dead until an `npc_move` or an `npc_hp` above 0 brings it back. A host that reports several NPCs
 of one id this way SHOULD send an `npc_move` with an NPC's position just
 before it reports that NPC's death: the move brings the id back, so each
 death counts once. A death whose position it does not know it reports as
@@ -918,24 +918,36 @@ A host may tell them apart instead with **`instance`**, a whole number from
 0 to 2147483647 that it gives each NPC of the id, different from that of
 every other living NPC of the id, on the `npc_move`, `npc_hp`, `kill` and
 `npc_death` entries naming the id. A host that gives `instance` on one
-entry naming an id gives it on every entry naming that id. The run then
-keeps each instance's health (from 1), position and death apart, as for
-an id above, and reads the id from all of them:
+`npc_move`, `npc_hp`, `kill` or `npc_death` entry naming an id gives it on
+every such entry naming that id; other entries naming the id, such as
+`talk`, `npc_arrive`, `npc_phase` and `npc_state`, take no `instance`
+and work as before. The run then keeps each instance's health (from 1),
+position and death apart, as for an id above, and reads the id from all of
+them:
 
 - its health, for `npc_hp` triggers, is the lowest health among its
   instances that are alive, or 1 when none is; an `npc_hp` entry's old and
-  new health are the id's before and after the entry;
+  new health are the id's before and after the entry. Only an `npc_hp`
+  entry crosses a threshold: when the instance with the lowest health
+  dies, the id's health rises to the next lowest, or 1, and no trigger
+  crosses then. A dead instance's health is not read, so an `npc_hp` of 0
+  after its `kill` or `npc_death` crosses nothing; a host that wants the
+  fall to 0 seen sends the `npc_hp` before the death;
 - a `near` on it is within `radius` of any of its living instances whose
   position the host has reported;
 - a `kill` or `npc_death` with an instance is a death of that instance,
   and a second one does nothing until an `npc_move`, or an `npc_hp` above
   0, with that instance brings it back. So each NPC's death counts once,
-  and the deaths of different instances each count.
+  and the deaths of different instances each count. An entry that brings
+  an instance back starts it afresh, as a new NPC with that number: its
+  health is 1, or the `npc_hp`'s, and it has no position until an
+  `npc_move` gives one, the bringing one included.
 
 Should a host mix them all the same, the first entry naming an id with
-`instance` ends the run's reading of it as one NPC: from then on an entry
-naming that id without `instance` does nothing, and the health, position
-and death reported before without it are no longer read.
+`instance` ends the run's reading of it as one NPC: from then on an
+`npc_move`, `npc_hp`, `kill` or `npc_death` entry naming that id without
+`instance` does nothing, and the health, position and death reported
+before without it are no longer read.
 
 **When an NPC arrives** (since 0.12.0). An NPC arrives at an area when it
 enters it. At a point, an NPC moved as in [Moving](#time-and-numbers)
@@ -2479,10 +2491,11 @@ server's Lua sandbox, under its budgets.
   send a move before each death. A `run_quest` `npc_move`, `npc_hp`,
   `kill` or `npc_death` entry naming an NPC id may now give `instance`:
   the run keeps each instance apart, an `npc_hp` trigger reads the lowest
-  health among the living ones, a `near` is near any living one, and each
-  instance's death counts once. A host gives `instance` on every entry
-  naming an id or on none; mixed, the first entry with it ends the reading
-  as one NPC. New vectors in `run-quests`.
+  health among the living ones, a `near` is near any living one, each
+  instance's death counts once, and an instance brought back starts
+  afresh. A host gives `instance` on every `npc_move`, `npc_hp`, `kill`
+  and `npc_death` entry naming an id or on none; mixed, the first entry
+  with it ends the reading as one NPC. New vectors in `run-quests`.
 - **0.19.0**: Quests follow the arena's own balls. A `run_quest`
   `ball_carry`, `ball_drop` or `ball_goal` entry may give `arena_ball`
   (0–255, the host's id for the ball) in place of `ball`. An arena ball's

@@ -350,13 +350,16 @@ class World:
                         return []
                     one["dead"] = True
                 elif do == "npc_move":
-                    one["pos"], one["dead"] = (s["x"], s["y"]), False
+                    if one["dead"]:
+                        # since 0.20.0: brought back, it starts afresh, as a new NPC with that number
+                        one.update(hp=PPM, dead=False)
+                    one["pos"] = (s["x"], s["y"])
                     return []
                 else:
                     old = id_health(r)
+                    if one["dead"] and ppm(s["hp"]) > 0:
+                        one.update(pos=None, dead=False)
                     one["hp"] = ppm(s["hp"])
-                    if one["hp"] > 0:
-                        one["dead"] = False
                     return [dict(s, on="npc_hp", old=old, new=id_health(r))]
             elif "insts" in r:
                 return []

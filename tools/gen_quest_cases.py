@@ -1087,6 +1087,49 @@ goals = [ { id = "t", on = "signal", name = "never" } ]
                           {"tick": 49, "ev": "npc_move", "npc": "smuggler", "x": 20, "y": 20},
                           {"tick": 50, "ev": "npc_death", "npc": "smuggler"}], fell),
              lambda o: deaths(o) == [40, 50])
+    run_case(R, "instance-revived-by-move-starts-fresh", "Smuggler 1 is reported at 0.4, dies, is moved back, "
+             "then reported at 0.45: brought back by the move it starts at full health, so the id goes from 1 to "
+             "0.45 and crosses below 0.5 a second time (since 0.20.0).", "running-quests",
+             meet(below2, [ins(40, "npc_hp", 1, hp=0.4), ins(45, "npc_death", 1), ins(50, "npc_move", 1, x=0, y=0),
+                           ins(60, "npc_hp", 1, hp=0.45)]),
+             lambda o: goals(o) == [(40, 1), (60, 2)])
+    run_case(R, "instance-revived-by-hp-has-no-position", "Smuggler 1 is reported at 3000,3000, dies, and is "
+             "brought back by an npc_hp of 0.5; then the player is moved there: brought back it starts with no "
+             "position, so the near never fires (since 0.20.0).", "running-quests",
+             {**meet(near, [ins(10, "npc_move", 1, x=3000, y=3000), ins(20, "npc_death", 1),
+                            ins(30, "npc_hp", 1, hp=0.5)]),
+              "players": [track(1, [(0, 1000, 1000), (89, 1000, 1000), (90, 3000, 3050)])]},
+             lambda o: met(o) == [])
+    run_case(R, "instance-one-death-three-entries", "In one tick a player kills smuggler 1, the host reports its "
+             "health as 0, then an npc_death for it: one death, so the death rule signals once (since 0.20.0).",
+             "running-quests",
+             meet(never, [ins(40, "kill", 1, pid=1), ins(40, "npc_hp", 1, hp=0), ins(40, "npc_death", 1)], fell),
+             lambda o: deaths(o) == [40])
+    run_case(R, "instance-lowest-dies-no-crossing", "Smuggler 1 at 0.4 and 2 at 0.8; 1 dies, and the id's health "
+             "rises to 0.8 with no npc_hp crossing; then 2 at 0.6: no crossing either way (since 0.20.0).",
+             "running-quests",
+             meet('on = "npc_hp", npc = "smuggler", above = 0.5',
+                  [ins(40, "npc_hp", 1, hp=0.4), ins(45, "npc_hp", 2, hp=0.8), ins(50, "npc_death", 1),
+                   ins(60, "npc_hp", 2, hp=0.6)]),
+             lambda o: met(o) == [])
+    run_case(R, "instance-mixed-drops-plain-position", "The smuggler is moved without instance to 3000,3000, then "
+             "smuggler 1 is reported at 0.9; then the player is moved there: the position reported without "
+             "instance is no longer read, so the near never fires (since 0.20.0).", "running-quests",
+             {**meet(near, [{"tick": 10, "ev": "npc_move", "npc": "smuggler", "x": 3000, "y": 3000},
+                            ins(20, "npc_hp", 1, hp=0.9)]),
+              "players": [track(1, [(0, 1000, 1000), (89, 1000, 1000), (90, 3000, 3050)])]},
+             lambda o: met(o) == [])
+    run_case(R, "instance-mixed-drops-plain-health", "The smuggler's health without instance is 0.3, then "
+             "smuggler 1 is reported at 0.4: the health without instance is no longer read, so the id goes from "
+             "1 to 0.4 and crosses below 0.5 again (since 0.20.0).", "running-quests",
+             meet(below2, [{"tick": 10, "ev": "npc_hp", "npc": "smuggler", "hp": 0.3}, ins(20, "npc_hp", 1, hp=0.4)]),
+             lambda o: goals(o) == [(10, 1), (20, 2)])
+    run_case(R, "instance-mixed-phase-still-works", "Once the smuggler is read by instance, an npc_phase entry "
+             "naming it, which takes no instance, still fires an npc_phase trigger on it (since 0.20.0).",
+             "running-quests",
+             meet('on = "npc_phase", npc = "smuggler", phase = "two"',
+                  [ins(20, "npc_hp", 1, hp=0.9), {"tick": 30, "ev": "npc_phase", "npc": "smuggler", "phase": "two"}]),
+             lambda o: met(o) == [30])
     for cid, entry, what in (
             ("instance-on-a-talk", {"tick": 5, "ev": "talk", "pid": 1, "npc": "smuggler", "node": "n",
                                     "instance": 1}, "instance on a talk entry"),
@@ -1096,7 +1139,7 @@ goals = [ { id = "t", on = "signal", name = "never" } ]
             ("instance-too-big", ins(5, "npc_death", 2147483648), "an instance above 2147483647"),
             ("instance-text", ins(5, "npc_death", "1"), "an instance given as text")):
         bad_run_case(R, cid, f"{what} is refused (since 0.20.0).", "errors", meet(never, [entry], fell))
-    # the same members, each of the right form, run
+    # instance at its ends, 0 and 2147483647, runs
     assert "error" not in run_quest(meet(never, [ins(5, "npc_death", 0), ins(6, "kill", 2147483647, pid=1)], fell))
     # the same members, each of the right form, run
     assert "error" not in run_quest(corner | {"players": [bad_player | {
