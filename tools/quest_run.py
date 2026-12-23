@@ -80,6 +80,8 @@ class World:
         self.balls = []  # {ref, inst, carrier}
         # since 0.19.0: the arena's own balls a script entry named by arena_ball: {id: {carrier}}
         self.arena_balls = {}
+        # since 0.25.0: the arena's own flags a script entry named by arena_flag: {id: {carrier}}
+        self.arena_flags = {}
         # since 0.12.0: NPCs the host reports by id (not quest spawns), kept for the pack's NPC ids, the only
         # plain ids a trigger may name: {id: {"hp": millionths, "pos": (x, y) once an npc_move reported one}}
         self.known_ids = set(pack.npcs)
@@ -442,6 +444,12 @@ class World:
             n = s["arena_ball"]
             self.arena_balls.setdefault(n, {})["carrier"] = s["pid"] if do == "ball_carry" else None
             return [dict(s, on=do, ball=("arena", n))]
+        elif do in ("flag_pickup", "flag_drop") and s.get("arena_flag") is not None:
+            # since 0.25.0: one of the arena's own flags, by its id; no flag ref names it, and it is always valid:
+            # no spawn's index is checked, and it is never a ball
+            n = s["arena_flag"]
+            self.arena_flags.setdefault(n, {})["carrier"] = s["pid"] if do == "flag_pickup" else None
+            return [dict(s, on=do, flag=("arena_flag", n))]
         elif do in ("ball_carry", "ball_drop", "ball_goal") and isinstance(s.get("ball"), int) \
                 and not (0 <= s["ball"] < len(self.balls) and not self.balls[s["ball"]]["flag"]):
             # since 0.21.0: a ball entry naming a spawned flag's index does nothing; since 0.22.0 nor does one
@@ -472,10 +480,13 @@ class World:
         return [dict(s, on=do)]
 
     def every_ball(self):
-        """The spawned balls by index, then (since 0.19.0) the arena's own by ("arena", id), in id order."""
+        """The spawned balls and flags by index, then (since 0.19.0) the arena's own balls by ("arena", id), and
+        (since 0.25.0) the arena's own flags by ("arena_flag", id), in id order."""
         yield from enumerate(self.balls)
         for n in sorted(self.arena_balls):
             yield ("arena", n), self.arena_balls[n]
+        for n in sorted(self.arena_flags):
+            yield ("arena_flag", n), self.arena_flags[n]
 
     def set_world(self, f, until):
         was = f in self.world

@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.24.1
+version: 0.25.0
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: [bad_input]
@@ -874,7 +874,9 @@ An `npc` is an NPC id of the pack, or `@<ref>` for one the quest spawned
 with `ref`; a ball or flag ref is `@<ref>` from `spawn_ball` or
 `spawn_flag`. A `ball_carry`, `ball_drop` or `ball_goal` with no `ball`
 also fires for the arena's own balls, which the host reports with
-`arena_ball`, as [Running quests](#running-quests) says. An area may be
+`arena_ball`, as [Running quests](#running-quests) says; since 0.25.0 a
+`flag_pickup` or `flag_drop` with no `flag` fires for the arena's own
+flags, which the host reports with `arena_flag`. An area may be
 `@<ref>` for a picked region. The prize names are `recharge`, `energy`,
 `rotation`, `stealth`, `cloak`, `xradar`, `warp`, `guns`, `bombs`,
 `bounce`, `thrust`, `speed`, `full_charge`, `shutdown`, `multifire`,
@@ -1889,6 +1891,13 @@ Triggers with their own state count per attempt and stage:
   one naming its ref: a `flag_pickup` does not fire a `ball_carry` without
   `to`, nor a `flag_drop` a `ball_drop`. A flag's pickup and drop are
   `flag_pickup` and `flag_drop`'s.
+
+  Since 0.25.0 so does one of the arena's own flags, which the host names
+  by its id (`run_quest`'s `arena_flag`): its carrier counts as a spawned
+  flag's does, and it fires a `flag_pickup` or `flag_drop` that has no
+  `flag`. A `flag` ref names only the flag its spawn made, never an arena
+  flag, even one whose id equals that spawn's index; and an arena flag is
+  never an arena ball of the same id.
 - `ball_drop` and `flag_drop` with `at` (since 0.18.0 for `ball_drop`):
   when the participant who drops it is inside `at` on that tick.
 
@@ -2335,8 +2344,11 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     `ball`, whole numbers, 0 or more; since 0.19.0 `arena_ball`, a whole
     number from 0 to 255, and a `ball_carry`, `ball_drop` or `ball_goal`
     entry that gives both `ball` and `arena_ball`, or neither, is
-    `bad_input`; `flag`, text in a `world` entry and a
-    whole number, 0 or more, in any other; `ship`, a whole number from 1 to 8;
+    `bad_input`; since 0.25.0 `arena_flag`, a whole number from 0 to 255,
+    and a `flag_pickup` or `flag_drop` entry that gives both `flag` and
+    `arena_flag`, or neither, is `bad_input`; `flag`, text in a `world`
+    entry and a whole number, 0 or more, in any other; `ship`, a whole
+    number from 1 to 8;
     since 0.17.0 `freq`, a whole number from 0 to 9999; `hp`, a number
     from 0 to 1 (a fraction of the NPC's health, an exponent allowed), read
     to the nearest millionth, halves away from zero; `x` and `y`, whole
@@ -2438,8 +2450,8 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     `ball_goal` (`ball`; since 0.18.0 `x`? and `y`?, the centre
     of the goal tile it scored in, 16 × tile + 8 pixels; with only one of
     them it fires no `ball_goal` that has `at`), `flag_pickup` and
-    `flag_drop` (`pid`,
-    `flag`), `npc_arrive` (`npc`, `at`, a place name), `npc_hp` (`npc`,
+    `flag_drop` (`pid`, and `flag` or, since 0.25.0, `arena_flag`),
+    `npc_arrive` (`npc`, `at`, a place name), `npc_hp` (`npc`,
     `hp`, a fraction), `npc_death` (`npc`), `npc_phase` (`npc`, `phase`),
     `npc_state` (`npc`, `state`), `npc_move` (`npc`, `x`, `y`), since 0.24.0
     `npc_gone` (`npc`: an NPC removed without dying, as [An NPC gone without
@@ -2459,7 +2471,13 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     plain index. Since 0.23.0 the mirror holds for flags: a `flag_pickup`
     or `flag_drop` entry whose `flag` is the index a `spawn_ball` reported,
     or an index no spawn has reported yet, does nothing, and is not
-    `bad_input`. Since 0.19.0 a `ball_carry`, `ball_drop` or
+    `bad_input`, so a host reports the arena's own flags with
+    `arena_flag` (since 0.25.0), never by a plain index. Since 0.25.0 a
+    `flag_pickup` or `flag_drop` entry may give `arena_flag` (0–255), one
+    of the arena's own flags by the host's id, in place of `flag`; it gives
+    exactly one of the two. An `arena_flag` is always valid: no spawn's
+    index is checked against it, and it is never a ball. Since 0.19.0 a
+    `ball_carry`, `ball_drop` or
     `ball_goal` entry may give `arena_ball` (0–255), one of the arena's own
     balls by the host's id, in place of `ball`; it gives exactly one of
     the two. Since 0.20.0 an `npc_move`, `npc_hp`, `kill` or `npc_death`
@@ -2545,6 +2563,21 @@ server's Lua sandbox, under its budgets.
 
 ## Changes
 
+- **0.25.0**: Quests follow the arena's own flags again. Since 0.23.0 a
+  `run_quest` `flag_pickup` or `flag_drop` entry counted only for a flag a
+  `spawn_flag` reported, and nothing named one of the arena's own flags,
+  so a host could not report a game flag's pickup or drop at all. Such an
+  entry may now give `arena_flag` (0–255, the host's id for the flag) in
+  place of `flag`, as `arena_ball` (0.19.0) does for balls. It is always
+  valid. A `flag_pickup` or `flag_drop` with no `flag` fires for it, and
+  its carrier counts for `ball_carry` with `to`, `sustain` and `carried`,
+  as a spawned flag's does; a `flag` ref never names it. Both keys in one
+  entry, neither, or an `arena_flag` outside 0–255 is `bad_input`. No
+  earlier vector changes. New `run-quests` vectors: an arena flag picked
+  up, dropped in and out of `at`, beside a spawned ball, against a `@ref`
+  of the same index, carried into `to`, dropped before it, its carrier's
+  death, and no `ball_carry` without `to`; plus the refusals. Every npc
+  vector file moves to 0.25.0.
 - **0.24.1**: [An NPC gone without dying](#triggers) says outright that an
   `npc_gone` without `instance` resets an id that several NPCs share for
   the ones still there too, so a host with several NPCs of one id SHOULD

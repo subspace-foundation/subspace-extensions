@@ -744,6 +744,19 @@ def build_quests(case, run_case, dock_files, bad_run_case):
             ("input-script-ball-carry-arena-ball-wrong-form", "a ball_carry entry whose arena_ball is '0'",
              {"tick": 5, "ev": "ball_carry", "pid": 1, "arena_ball": "0"})):
         bad_run_case(R, cid, f"{what} is refused (since 0.19.0).", "errors", corner | {"script": [entry]})
+    # since 0.25.0: an arena flag, 0-255, in place of flag, exactly one of them
+    for cid, what, entry in (
+            ("input-script-flag-pickup-flag-and-arena-flag", "a flag_pickup entry that gives both flag and "
+             "arena_flag", {"tick": 5, "ev": "flag_pickup", "pid": 1, "flag": 0, "arena_flag": 0}),
+            ("input-script-flag-drop-no-flag", "a flag_drop entry with neither flag nor arena_flag",
+             {"tick": 5, "ev": "flag_drop", "pid": 1}),
+            ("input-script-flag-pickup-arena-flag-above-255", "a flag_pickup entry whose arena_flag is 256",
+             {"tick": 5, "ev": "flag_pickup", "pid": 1, "arena_flag": 256}),
+            ("input-script-flag-drop-arena-flag-below-zero", "a flag_drop entry whose arena_flag is -1",
+             {"tick": 5, "ev": "flag_drop", "pid": 1, "arena_flag": -1}),
+            ("input-script-flag-pickup-arena-flag-wrong-form", "a flag_pickup entry whose arena_flag is '0'",
+             {"tick": 5, "ev": "flag_pickup", "pid": 1, "arena_flag": "0"})):
+        bad_run_case(R, cid, f"{what} is refused (since 0.25.0).", "errors", corner | {"script": [entry]})
     bad_run_case(R, "input-script-ball-goal-x-wrong-form", "a ball_goal entry whose x is '1' is refused: an "
                  "entry's x is a whole number.", "errors",
                  corner | {"script": [{"tick": 5, "ev": "ball_goal", "ball": 0, "x": "1", "y": 2}]})
@@ -1564,6 +1577,48 @@ goals = [ { id = "t", on = "signal", name = "never" } ]
                         {"tick": 6, "ev": "ball_carry", "pid": 1, "ball": 0},
                         {"tick": 8, "ev": "ball_drop", "pid": 1, "ball": 0}], quest=ball_q),
              lambda o: [e["tick"] for e in evs(o, "complete")] == [8])
+    # since 0.25.0: the arena's own flags, mirroring its balls
+    arena_pick = {"tick": 3, "ev": "flag_pickup", "pid": 1, "arena_flag": 2}
+    run_case(R, "arena-flag-pickup", "Picking up one of the arena's own flags meets a flag_pickup goal with no flag "
+             "(since 0.25.0).", "running-quests", arena_run('on = "flag_pickup"', [arena_pick]),
+             lambda o: evs(o, "complete", tick=3))
+    run_case(R, "arena-flag-drop-at", "Dropping an arena flag meets a flag_drop goal with at only inside it: the "
+             "drop at 5, before the area, does not; the drop at 12, in it, does (since 0.25.0).", "running-quests",
+             arena_run('on = "flag_drop", at = "fence"',
+                       [arena_pick, {"tick": 5, "ev": "flag_drop", "pid": 1, "arena_flag": 2},
+                        {"tick": 11, "ev": "flag_pickup", "pid": 1, "arena_flag": 2},
+                        {"tick": 12, "ev": "flag_drop", "pid": 1, "arena_flag": 2}]),
+             lambda o: [e["tick"] for e in evs(o, "complete")] == [12])
+    run_case(R, "arena-flag-beside-a-ball", "An arena flag is always valid: with the quest's ball spawned as index "
+             "0 and no flag spawned, picking up the arena flag 0 meets a flag_pickup goal with no flag (since "
+             "0.25.0).", "running-quests",
+             arena_run('on = "flag_pickup"', [{"tick": 3, "ev": "flag_pickup", "pid": 1, "arena_flag": 0}],
+                       quest=ball_q),
+             lambda o: evs(o, "action", do="spawn_ball", index=0) and evs(o, "complete", tick=3))
+    run_case(R, "arena-flag-not-a-ref", "A flag_pickup goal on @f is not met by the arena flag 0, although the "
+             "spawned @f is flag 0 too, and is by the spawned flag (since 0.25.0).", "running-quests",
+             arena_run('on = "flag_pickup", flag = "@f"',
+                       [{"tick": 3, "ev": "flag_pickup", "pid": 1, "arena_flag": 0},
+                        {"tick": 6, "ev": "flag_pickup", "pid": 1, "flag": 0}], quest=flag_q),
+             lambda o: [e["tick"] for e in evs(o, "complete")] == [6])
+    run_case(R, "arena-flag-carry-to", "An arena flag carried into to meets a ball_carry goal with no ball, as a "
+             "spawned flag does (since 0.25.0).", "running-quests",
+             arena_run('on = "ball_carry", to = "fence"', [arena_pick]),
+             lambda o: evs(o, "complete", tick=10))
+    run_case(R, "arena-flag-dropped-before-to", "An arena flag dropped before the area no longer counts there "
+             "(since 0.25.0).", "running-quests",
+             arena_run('on = "ball_carry", to = "fence"',
+                       [arena_pick, {"tick": 5, "ev": "flag_drop", "pid": 1, "arena_flag": 2}]),
+             lambda o: evs(o, "start") and not evs(o, "complete"))
+    run_case(R, "arena-flag-carry-ends-on-death", "An arena flag's carrier who dies carries it no more: a "
+             "ball_carry goal with to is not met when they then reach the area (since 0.25.0).", "running-quests",
+             arena_run('on = "ball_carry", to = "fence"',
+                       [arena_pick, {"tick": 5, "ev": "death", "pid": 1}, {"tick": 6, "ev": "respawn", "pid": 1}]),
+             lambda o: evs(o, "start") and not evs(o, "complete"))
+    run_case(R, "arena-flag-pickup-not-ball-carry", "Picking up an arena flag does not meet a ball_carry goal "
+             "without to (since 0.25.0).", "running-quests",
+             arena_run('on = "ball_carry"', [{"tick": 3, "ev": "flag_pickup", "pid": 1, "arena_flag": 3}]),
+             lambda o: evs(o, "start") and not evs(o, "complete"))
     # since 0.19.0, said outright: only a deliberate drop is a ball_drop, for either kind of ball
     for cid, what, lost in LOSSES:
         run_case(R, f"ball-drop-not-on-{cid}", f"A carrier who {what} loses the ball without dropping it: a "
