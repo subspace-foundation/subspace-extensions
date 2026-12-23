@@ -393,7 +393,8 @@ and nothing else.
 A zone accepts chat tokens only when its operator switches them on (in
 ASSS-style servers `[ZoneLink] ChatTokens = 1`); they are off by default, and
 a zone that is not linked has no secret and accepts none. A zone with them off
-does not look for tokens: what a page sends is a password like any other.
+does not look for tokens: what a page sends is a password like any other,
+`zlc1.` or not.
 
 ### Token form
 
@@ -440,6 +441,11 @@ each token, and gives the token only to that session, over HTTPS. It does not
 log tokens.
 
 ### Checking a token
+
+**Token or password.** With chat tokens on, a password that begins with
+`zlc1.` is a token: the zone checks it only as one, by the checks below,
+and never as a password. Any other password is checked as a password, as
+it would be with tokens off.
 
 The zone checks a login with a token, for the login's name `name`, at its
 own time `now` (seconds since 1970), in this order, and refuses at the first
@@ -3532,9 +3538,11 @@ it can check for itself.
   zone's chat as its bound name without the password:
   `zlc1.<binding>.<expires>.<nonce>.<mac>`, the MAC an HMAC-SHA256 with the
   zone secret over the binding, the name in ASCII lower case, the expiry and
-  the nonce. The zone checks form, MAC, binding, expiry, a 60-second cap, a
-  token from before it started and replay, in that order, and answers any
-  failure as a wrong password; a good token is otherwise a normal login.
+  the nonce. With tokens on, a password beginning with `zlc1.` is a token
+  and is checked only as one; any other is checked as a password. The zone
+  checks form, MAC, binding, expiry, a 60-second cap, a token from before it
+  started and replay, in that order, and answers any failure as a wrong
+  password; a good token is otherwise a normal login.
   Off unless the operator switches it on (`[ZoneLink] ChatTokens`). Harness
   ops `chat_token` and `check_chat_token`, vectors in `chat-token.json`. A
   minor version: nothing earlier changes.
