@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.24.0
+version: 0.24.1
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: [bad_input]
@@ -974,6 +974,14 @@ removes right after spawning it for want of room or a free slot, with an
   nothing: the quest's own `despawn` takes its spawns away.
 
 None of these is `bad_input`, so a host's mistake does not fail the run.
+
+Without `instance`, an `npc_gone` is for the whole id, not for one NPC of
+it (said outright in 0.24.1). On an id that several NPCs share it resets
+the id for the ones still there too: their last health and position are
+no longer read, and the next death of any of them does nothing. A host
+that can have several NPCs of one id SHOULD therefore give them
+`instance`, as [Several NPCs of one id](#triggers) allows, above all when
+it removes an NPC right at its spawn, while others of the id live on.
 
 **When an NPC arrives** (since 0.12.0). An NPC arrives at an area when it
 enters it. At a point, an NPC moved as in [Moving](#time-and-numbers)
@@ -2537,6 +2545,14 @@ server's Lua sandbox, under its budgets.
 
 ## Changes
 
+- **0.24.1**: [An NPC gone without dying](#triggers) says outright that an
+  `npc_gone` without `instance` resets an id that several NPCs share for
+  the ones still there too, so a host with several NPCs of one id SHOULD
+  give `instance`. The 0.24.0 entry below now lists every `bad_input`
+  `npc_gone` has. New `run-quests` vectors: `npc_gone` on an id the pack
+  does not have (`negative`), revival by an `npc_hp` above 0 after it, and
+  a `kill` naming a gone instance or plain id. Every npc vector file moves
+  to 0.24.1.
 - **0.24.0**: A `run_quest` script entry `npc_gone` (`npc`, `instance`?):
   an NPC removed without dying, for a despawn or an NPC refused at its
   spawn ([An NPC gone without dying](#triggers)). With `instance` the
@@ -2545,7 +2561,8 @@ server's Lua sandbox, under its budgets.
   above 0 brings it back afresh. Without `instance` it clears a plain id's
   health and position and leaves it dead, counting no death. Naming a quest
   spawn's index, or an id the pack does not have, it does nothing, and it
-  is never `bad_input` but for `instance` with an index. Vectors in
+  is `bad_input` only as any entry is: without `npc`, with a malformed
+  `instance`, or with `instance` and an index. Vectors in
   `run-quests`; every npc vector file moves to 0.24.0.
 - **0.23.0**: A `run_quest` `flag_pickup` or `flag_drop` entry whose
   `flag` is the index a `spawn_ball` reported, or an index no spawn has
