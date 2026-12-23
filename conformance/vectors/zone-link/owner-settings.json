@@ -1,6 +1,6 @@
 {
   "spec": "zone-link",
-  "spec_version": "0.24.0",
+  "spec_version": "0.27.0",
   "description": "Owner settings for editors (0.14.0): bool and choice types, the operator's label, help and group, and set_arena_settings' dry run.",
   "cases": [
     {
@@ -13073,6 +13073,13 @@
               "set_arena_pack",
               "set_arena_npc_pack",
               "arena_content",
+              "list_arena_scripts",
+              "get_arena_script",
+              "set_arena_script",
+              "remove_arena_script",
+              "set_arena_script_enabled",
+              "arena_script_log",
+              "wipe_arena_script_data",
               "install_arena_feature",
               "set_arena_feature_settings",
               "remove_arena_feature",
@@ -13148,6 +13155,9 @@
                   "group": "Scoring"
                 }
               ],
+              "owner_settings_all": false,
+              "owner_scripts": "off",
+              "script_store_max_bytes": 65536,
               "writes_per_minute": 5,
               "map_max_bytes": 2097152,
               "files_max": 3,
