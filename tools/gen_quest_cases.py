@@ -529,8 +529,31 @@ def build_quests(case, run_case, dock_files, bad_run_case):
          act('{ do = "spawn_group", npc = "rift-spawn", at = "vault", size = "party\u00a0+ 1" }'),
          ["bad_size"], "actions"),
     ]
+    # since 0.18.0: ball_drop, and ball_goal's at
+    def ball_goal(trigger):
+        return MINIQ.replace('goals =', 'on_enter = [{ do = "spawn_ball", at = "needle_start", ref = "b" }]\ngoals =') \
+            .replace('on = "enter", region = "fence"', trigger)
+    bad += [
+        ("quest-ball-drop-at-unknown-ref", "A ball_drop's at that is an @ref naming no picked region (since 0.18.0).",
+         ball_goal('on = "ball_drop", ball = "@b", at = "@nope"'), ["unknown_ref"], "triggers"),
+        ("quest-ball-drop-at-number", "A ball_drop's at is an area, not a number (since 0.18.0).",
+         ball_goal('on = "ball_drop", at = 5'), ["wrong_type"], "triggers"),
+        ("quest-ball-goal-at-unknown-ref", "A ball_goal's at that is an @ref naming no picked region (since 0.18.0).",
+         ball_goal('on = "ball_goal", ball = "@b", at = "@nope"'), ["unknown_ref"], "triggers"),
+    ]
     for cid, desc, text, codes, sec in bad:
         case(E, cid, desc, sec, {"files": quest_only(text)}, codes)
+    for cid, desc, trigger in (
+            ("quest-ball-drop", "A ball_drop goal with only its ball checks clean (since 0.18.0).",
+             'on = "ball_drop", ball = "@b"'),
+            ("quest-ball-drop-at", "A ball_drop goal with its ball and an at area checks clean (since 0.18.0).",
+             'on = "ball_drop", ball = "@b", at = "fence"'),
+            ("quest-ball-goal-at", "A ball_goal goal with an at area checks clean (since 0.18.0).",
+             'on = "ball_goal", ball = "@b", at = "fence"')):
+        case(ex, cid, desc, "triggers", {"files": quest_only(ball_goal(trigger))}, [])
+    case(ex, "quest-ball-drop-start", "A quest may start on a ball_drop in an area (since 0.18.0).", "starting",
+         {"files": quest_only(MINIQ.replace('start = { on = "enter", region = "needle_start" }',
+                                            'start = { on = "ball_drop", at = "fence" }'))}, [])
 
     def talk_files(option):
         files = dict(QUEST_FILES)
@@ -698,6 +721,12 @@ def build_quests(case, run_case, dock_files, bad_run_case):
                      corner | {"script": [{"tick": 5, "ev": "freq_change", "pid": 1, "freq": freq}]})
     bad_run_case(R, "input-spec-freq-above-9999", "a spec_freq of 10000 is refused: a whole number from 0 to 9999 "
                  "(since 0.17.0).", "errors", corner | {"spec_freq": 10000})
+    for cid, spec in (("below-zero", -1), ("wrong-form", "8025")):
+        bad_run_case(R, f"input-spec-freq-{cid}", f"a spec_freq of {spec!r} is refused: a whole number from 0 to "
+                     "9999 (since 0.17.0).", "errors", corner | {"spec_freq": spec})
+    bad_run_case(R, "input-script-ball-goal-x-wrong-form", "a ball_goal entry whose x is '1' is refused: where it "
+                 "scored is whole pixels (since 0.18.0).", "errors",
+                 corner | {"script": [{"tick": 5, "ev": "ball_goal", "ball": 0, "x": "1", "y": 2}]})
     bad_run_case(R, "input-script-npc-hp-hp-above-one", "an npc_hp entry whose hp is 1.5, above the whole of the "
                  "NPC's health, is refused (since 0.10.0).", "errors",
                  corner | {"script": [{"tick": 5, "ev": "npc_hp", "npc": 0, "hp": 1.5}]})
@@ -1100,6 +1129,45 @@ goals = [ { id = "t", on = "signal", name = "never" } ]
                  {"tick": 5, "ev": "talk", "pid": 1, "npc": "ilse", "node": "thanks"}], ticks=42010),
              lambda o: evs(o, "fail", why="time"))
     # since 0.17.0: party reads the frequency a player has now
+    # since 0.18.0: ball_drop, and ball_goal's at
+    ball_q = MINIQ.replace('goals =', 'on_enter = [{ do = "spawn_ball", at = "needle_start", ref = "b" }]\ngoals =')
+    to_fence = [(0, 4700, 5000), (1, 4875, 5000), (10, 2000, 600)]
+    carried = {"tick": 3, "ev": "ball_carry", "pid": 1, "ball": 0}
+
+    def ball_run(trigger, entry, ticks=30):
+        return {"files": quest_only(ball_q.replace('on = "enter", region = "fence"', trigger)),
+                "players": [track(1, to_fence)], "script": [carried, entry], "ticks": ticks}
+    drop_at = 'on = "ball_drop", ball = "@b", at = "fence"'
+    run_case(R, "ball-drop-in-at", "A ball_drop goal with at is met when the dropper is inside it (since 0.18.0).",
+             "running-quests", ball_run(drop_at, {"tick": 20, "ev": "ball_drop", "pid": 1, "ball": 0}),
+             lambda o: evs(o, "complete", tick=20))
+    run_case(R, "ball-drop-outside-at", "Dropped before reaching the area: the goal is not met (since 0.18.0).",
+             "running-quests", ball_run(drop_at, {"tick": 5, "ev": "ball_drop", "pid": 1, "ball": 0}),
+             lambda o: evs(o, "start") and not evs(o, "complete"))
+    run_case(R, "ball-drop-any", "A ball_drop goal without at is met wherever it is dropped (since 0.18.0).",
+             "running-quests", ball_run('on = "ball_drop", ball = "@b"',
+                                        {"tick": 5, "ev": "ball_drop", "pid": 1, "ball": 0}),
+             lambda o: evs(o, "complete", tick=5))
+    goal_at = 'on = "ball_goal", ball = "@b", at = "fence"'
+    run_case(R, "ball-goal-in-at", "A ball_goal goal with at is met when it scores inside it, where the entry's x "
+             "and y say (since 0.18.0).", "running-quests",
+             ball_run(goal_at, {"tick": 5, "ev": "ball_goal", "ball": 0, "x": 2000, "y": 650}),
+             lambda o: evs(o, "complete", tick=5))
+    run_case(R, "ball-goal-outside-at", "A ball scoring outside the area does not meet it, wherever its carrier is "
+             "(since 0.18.0).", "running-quests",
+             ball_run(goal_at, {"tick": 20, "ev": "ball_goal", "ball": 0, "x": 4875, "y": 5000}),
+             lambda o: evs(o, "start") and not evs(o, "complete"))
+    run_case(R, "ball-goal-no-position", "A ball_goal entry with no x and y never meets a goal with at (since "
+             "0.18.0).", "running-quests", ball_run(goal_at, {"tick": 20, "ev": "ball_goal", "ball": 0}),
+             lambda o: evs(o, "start") and not evs(o, "complete"))
+    drop_start = MINIQ.replace('start = { on = "enter", region = "needle_start" }',
+                               'start = { on = "ball_drop", at = "fence" }')
+    run_case(R, "ball-drop-start", "A quest starts on a ball_drop in its area: the drop at the start of the run "
+             "is outside it, the one at the fence starts it (since 0.18.0).", "running-quests",
+             {"files": quest_only(drop_start), "players": [track(1, to_fence)],
+              "script": [{"tick": 2, "ev": "ball_drop", "pid": 1, "ball": 0},
+                         {"tick": 15, "ev": "ball_drop", "pid": 1, "ball": 0}], "ticks": 20},
+             lambda o: [e["tick"] for e in evs(o, "start")] == [15])
     run_case(R, "party-after-freq-change-left", "Pilot2 leaves the starter's frequency before the start: the "
              "party is the starter alone, though Pilot2 entered on it (since 0.17.0).", "running-quests",
              dict(lantern, players=[party[0], party[1], party[3]], script=[
@@ -1310,6 +1378,7 @@ next = "two"
 id = "two"
 rules = [
   { on = "ship_change", ship = 2, do = [{ do = "music", id = "m" }] },
+  { on = "ball_drop", ball = "@ball", at = "fence", do = [{ do = "prize", kind = "burst" }] },
   { on = "npc_hp", npc = "@boss", above = 0.9, if = "npc_hp:@boss > 0.9", do = [{ do = "sound", id = "255" }] },
   { on = "timer", name = "t", do = [{ do = "standing", faction = "dock", amount = 5 }] },
   { on = "elapsed", seconds = 10, do = [{ do = "title", id = "threader" }, { do = "look", id = "needle" },
