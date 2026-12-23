@@ -108,8 +108,27 @@ class BundleCases(unittest.TestCase):
     def test_other_bundle_cases_kept(self):
         cases = json.loads(gen.BUNDLE_OUT.read_text())["cases"]
         ids = [c["id"] for c in cases]
-        self.assertEqual(ids[:2], ["valid", "valid-second-key"])
-        self.assertEqual(len(ids), len(set(ids)))
+        self.assertEqual(
+            ids,
+            [
+                "valid",
+                "valid-second-key",
+                "untrusted",
+                "no-keys",
+                "other-archive",
+                "tampered",
+                "s-plus-order",
+                "upper-case-trusted-key",
+                "upper-hex",
+                "no-final-newline",
+                "crlf",
+                "extra-line",
+                "other-format-version",
+                "empty",
+                "pack-signature-file",
+                "pack-domain-signature",
+            ],
+        )
 
 
 class UpToDate(unittest.TestCase):

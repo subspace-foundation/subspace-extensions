@@ -238,8 +238,9 @@ without its signature still loads, and a pack left out does not. A client that o
 `CAPS_ACK` MUST list no packs (`pack_count` 0, otherwise `malformed`) and the
 whole list follows in [`PACK_LIST`](#pack_list-s2c-0x17) frames. A pack that
 fails the client's [compatibility gates](pack-format.md#compatibility-gates)
-is listed like any other pack, subject to the same frame-space cut: in
-`CAPS_ACK`, `PACK_LIST` and `PACK_LIST_ADD`.
+is listed like any other pack, in `CAPS_ACK`, `PACK_LIST` and
+`PACK_LIST_ADD`. Only `CAPS_ACK`, which must fit in one frame, can leave a pack
+out; `PACK_LIST` and `PACK_LIST_ADD` take as many frames as the list needs.
 
 A client fetches required packs it lacks with `PACK_WANT` before entering an
 arena that requires them. The server holds arena entry until they are ready,
@@ -847,7 +848,9 @@ Vectors use these operations. Bytes are hex, as in
 ## Changes
 
 - **0.17.1** — A server whose `CAPS_ACK` packs do not all fit sends entries
-  unsigned before it leaves any pack out. No wire or vector change.
+  unsigned before it leaves any pack out. Says that only `CAPS_ACK` can leave
+  a pack out for lack of frame space; `PACK_LIST` and `PACK_LIST_ADD` take as
+  many frames as the list needs. No wire or vector change.
 
 - **0.17.0** — Assigns capability `0x10` to `pack_signatures`, which takes no
   value, and `pack_flags` bit 2 to a [signed pack

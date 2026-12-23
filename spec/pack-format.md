@@ -1118,7 +1118,7 @@ These problems report `where` as `null`.
   signature because the zone sent it. A signature that fails is the same as
   none.
 
-A client treats a pack as signed only when all of these hold:
+A client MUST NOT treat a pack as signed unless all of these hold:
 
 1. The signature verifies, by [Verifying](#verifying), against the client's
    own trusted keys. The trusted keys MUST NOT come from the zone: not from a
@@ -1404,7 +1404,7 @@ result that says it is invalid. So this page defines no error codes.
 ## Changes
 
 - **0.15.1** — Tightens [Where a signature travels](#where-a-signature-travels):
-  a client treats a pack as signed only when the signature verifies against
+  a client MUST NOT treat a pack as signed unless the signature verifies against
   trusted keys that MUST NOT come from the zone, for archive bytes whose hash
   the client computed itself, and when the archive's manifest `pack_id` and
   `version` equal the entry's. Security considerations say that a signature
