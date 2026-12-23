@@ -16,6 +16,8 @@ import sys
 import zipfile
 from pathlib import Path
 
+from zone_link_content import with_npc_pack
+
 ROOT = Path(__file__).resolve().parents[1]
 VEC = ROOT / "conformance" / "vectors"
 OUT = VEC / "zone-link" / "owner-scripts.json"
@@ -1045,32 +1047,13 @@ def zone_info_case():
 
 CASES.append(zone_info_case())
 
-CONTENT_KEYS = {"arena", "settings", "map", "pending_map", "files", "pack", "features"}
-
-
-def with_npc_pack(x):
-    """Give each arena_content answer npc_pack null after pack, where the case it came from was written before
-    0.19.0 and had none: this file is 0.28.0, where arena_content always has npc_pack."""
-    if isinstance(x, dict):
-        for v in x.values():
-            with_npc_pack(v)
-        if CONTENT_KEYS <= set(x) and "npc_pack" not in x:
-            items = list(x.items())
-            x.clear()
-            for k, v in items:
-                x[k] = v
-                if k == "pack":
-                    x["npc_pack"] = None
-    elif isinstance(x, list):
-        for v in x:
-            with_npc_pack(v)
-
-
+# Cases taken from files written before 0.19.0 get npc_pack null: this file is 0.28.0, where arena_content
+# always has npc_pack.
 for _case in CASES:
     with_npc_pack(_case["expect"])
 
 
-def main():
+def render():
     doc = {
         "$schema": "../../schema/vectors.schema.json",
         "spec": "zone-link",
@@ -1079,9 +1062,13 @@ def main():
                        "OwnerSettings = all, in the answer harness.",
         "cases": CASES,
     }
-    text = json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
+    return json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
+
+
+def main():
+    text = render()
     if "--check" in sys.argv:
-        if OUT.read_text() != text:
+        if not OUT.exists() or OUT.read_text() != text:
             sys.exit(f"{OUT} is out of date: run tools/gen_zone_link_owner_scripts.py")
         return
     OUT.write_text(text)
