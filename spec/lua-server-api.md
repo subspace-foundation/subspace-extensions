@@ -1,7 +1,7 @@
 ---
 id: lua-server-api
 title: Lua server module API
-version: 0.12.1
+version: 0.12.2
 status: draft
 ops: [run, parse_settings]
 errors: [bad_manifest, unbound]
@@ -287,8 +287,11 @@ actions and cost nothing against the [action quota](#action-quota).
 
 In a numbered copy of an arena (`duel2` of `duel`, as servers that group
 arenas by base name make them), the staff list's group is its entry for the
-base name, the name without its trailing digits, which covers every copy;
-a record counts only in the exact arena it names. A public arena's name is
+base name, the name without its trailing digits, which covers every copy.
+So does a record: a copy is overflow of the same arena, so the record of
+`duel` gives its owner and co-mods their groups in `duel2` too (zone link's
+ops, which name one arena, still count a record only in the arena it
+names). A public arena's name is
 all digits (`0`, `1`, …), so its base name would be empty: every public
 arena takes the staff list's entry for the zone's public arenas instead
 (`[(public)]` in ASSS-style servers' `staff.conf`).
@@ -314,7 +317,10 @@ show, not an arena owner's to read. So an owner script has neither
 `player` members names neither), and its `command.add` checks `level`
 against the arena's own record only: while the record is `active`, its
 owner is at `smod` and each co-mod at `mod`, and every other player is at
-`default`, whatever their zone-wide or staff list group. A zone's sysop
+`default`, whatever their zone-wide or staff list group. The record is the
+one [above](#staff-levels): the arena's, or for a numbered copy its base
+name's, so the owner of `duel` is at `smod` for an owner script's command
+in `duel2` as well. A zone's sysop
 who is not in the record is refused an owner script's `mod` command like
 any other player. A command with a level thus runs only for people the
 owner named themselves, and its function, which sees the player, can't be
@@ -1758,6 +1764,12 @@ digits, as [Staff levels](#staff-levels) says; an entry under any other
 name, the copy's own name included, does not count. A vector that gives a
 player both `arena_group` and a `staff` entry for the arena is invalid.
 
+Since 0.12.2, `host` may also have **`record_arena`**, the arena the
+`active` record names; default `host.arena`. Players' `record` counts only
+when `record_arena` is `host.arena` or its base name, as
+[Staff levels](#staff-levels) says; otherwise no player has a record's
+group or grant.
+
 `host` may also have **`owner_script`**, default `false`. When `true`,
 the module runs as an owner script would for staff levels: `player.level`
 and `player.has` are `nil`, and a command's `level` counts only each
@@ -1881,6 +1893,12 @@ implement, by the rule in [Module manifest](#module-manifest), is
 
 ## Changes
 
+- **0.12.2**: [Staff levels](#staff-levels): in the game a record covers
+  its arena's numbered copies, as the staff list's entry does, so the owner
+  of `duel` is at `smod` in `duel2`, for `player.level`, `player.has` and an
+  owner script's command levels alike. Zone link's ops still count a
+  record only in the arena they name. The test host's `record_arena`
+  member.
 - **0.12.1**: [Staff levels](#staff-levels) says how a public arena, whose
   name is all digits, maps to the staff list: by the entry for the zone's
   public arenas. [Commands](#commands) points to Owner scripts for how an
