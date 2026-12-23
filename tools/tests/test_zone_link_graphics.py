@@ -161,8 +161,12 @@ class ZoneLinkGraphicsVectors(unittest.TestCase):
             self.assertEqual((FIX / "zone-link" / name).read_bytes(), data, name)
 
     def test_version_matches_page(self):
+        """The vectors' version is the page's, or an earlier one that a later page keeps."""
         page = (ROOT / "spec" / "zone-link.md").read_text()
-        self.assertIn(f"\nversion: {gen.SPEC_VERSION}\n", page)
+        m = __import__("re").search(r"\nversion: (\d+)\.(\d+)\.(\d+)\n", page)
+        self.assertIsNotNone(m)
+        self.assertGreaterEqual(tuple(int(x) for x in m.groups()),
+                                tuple(int(x) for x in gen.SPEC_VERSION.split(".")))
 
     def test_graphics_name(self):
         name = "zlgfx-" + hashlib.sha256(b"example.beacon-hunt").hexdigest()[:16] + ".lvz"

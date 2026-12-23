@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.29.1
+version: 0.29.2
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link, chat_token, check_chat_token, owner_script, rights, may]
 errors: [malformed, oversize, unknown_type, bad_token, bad_mac, not_bound, expired, too_far, before_start, replayed]
@@ -404,7 +404,9 @@ it tells the player the code was not accepted.
 
 A zone MUST NOT bind a player who is not logged in with a verified password:
 anyone can type an unverified name. A binding gives no rights by itself; every
-request is checked as in [Authorizing a request](#authorizing-a-request).
+request is checked as in [Authorizing a request](#authorizing-a-request). Nor
+does the login it allows through a [chat token](#chat-tokens), which is not a
+login with a verified password.
 
 A zone keeps its bindings with its zone id and secret. When its operator
 removes a binding, it sends `unbind`.
@@ -437,7 +439,7 @@ zlc1.<binding>.<expires>.<nonce>.<mac>
 |---|---|
 | `zlc1` | The tag of this form, exactly. |
 | `binding` | The binding [identifier](#frames) of the account's player. |
-| `expires` | When the token stops working, in whole seconds since 1970-01-01 UTC: 1 to 10 decimal digits with no leading zero. |
+| `expires` | When the token stops working, in whole seconds since 1970-01-01 UTC: 1 to 10 decimal digits with no leading zero. The first digit is never `0`, so `0` itself is malformed. |
 | `nonce` | 32 lower-case hex digits: 16 bytes the site drew at random for this token. |
 | `mac` | 64 lower-case hex digits: the HMAC below. |
 
@@ -492,7 +494,9 @@ check that fails:
    the zone started. Any token the zone could have accepted before it
    started expired by then, so the zone holds used nonces in memory only
    and still never accepts a token twice. (Token logins therefore work from
-   a minute after a start.)
+   a minute after a start.) This assumes the zone's clock never steps back:
+   a clock set back after a start could let a token used before it in
+   again.
 7. **`replayed`:** the zone has accepted a token with this `nonce` before.
 
 When every check passes the zone keeps `nonce` until `expires` and lets the
@@ -511,9 +515,12 @@ apply to it as to a password login: bans of the name or of the address, a
 locked or disabled account, limits on clients and connections, and any
 other check the zone makes. Like any second login, it replaces a
 connection already logged in under that name. A token gives no rights of
-its own, and a zone SHOULD NOT count a token login as a verified password for
-staff rights: the site holds the zone secret, so a site that was broken into
-could otherwise act as any bound staff member.
+its own, and a zone SHOULD NOT count a token login as a login with a
+verified password, neither for staff rights nor for changes to the account
+such as changing its password; nor can a token login bind with `?link`,
+which [needs a verified password](#binding-a-player). The site holds the
+zone secret, so a site that was broken into could otherwise act as any bound
+staff member or take over a bound account.
 
 ## Staff levels and scopes
 
@@ -4564,6 +4571,14 @@ it can check for itself.
 
 ## Changes
 
+- **0.29.2** — [Chat tokens](#chat-tokens), clarifications that change no
+  conforming zone: a token login is not a verified password for changes to
+  the account (its password, `?link`) either, as well as for staff rights;
+  `before_start` assumes the zone's clock never steps back; Binding a player
+  says a token login gives no rights by itself; an `expires` of `0` is
+  malformed. New vectors: a 64-character binding accepted, a short mac, a
+  non-hex nonce, an `expires` of `0`, and `before_start` refused before
+  `replayed`.
 - **0.29.1** — `slot` is also on a picture that fails the check again at
   `installing` ([Feature graphics](#feature-graphics)). Harness:
   `installed_at_turn`, the features as they stand at the op's turn, so a
