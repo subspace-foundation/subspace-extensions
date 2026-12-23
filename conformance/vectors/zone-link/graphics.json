@@ -16739,6 +16739,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -17226,6 +17227,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }

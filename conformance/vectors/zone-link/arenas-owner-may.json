@@ -417,6 +417,7 @@
                   }
                 ],
                 "pack": null,
+                "npc_pack": null,
                 "features": []
               }
             }
@@ -520,6 +521,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -940,6 +942,7 @@
                   }
                 ],
                 "pack": null,
+                "npc_pack": null,
                 "features": []
               }
             }
@@ -1043,6 +1046,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -1521,6 +1525,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -1934,6 +1939,7 @@
                 "pending_map": null,
                 "files": [],
                 "pack": null,
+                "npc_pack": null,
                 "features": []
               }
             }
@@ -2027,6 +2033,7 @@
               "pending_map": null,
               "files": [],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -2495,6 +2502,7 @@
               "pending_map": null,
               "files": [],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -2885,6 +2893,7 @@
                   }
                 ],
                 "pack": null,
+                "npc_pack": null,
                 "features": []
               }
             }
@@ -2958,6 +2967,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -3441,6 +3451,7 @@
               },
               "files": [],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -3985,6 +3996,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -4470,6 +4482,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -4919,6 +4932,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -5397,6 +5411,7 @@
               "pending_map": null,
               "files": [],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -5869,6 +5884,7 @@
               "pending_map": null,
               "files": [],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -7219,6 +7235,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -7783,6 +7800,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -8294,6 +8312,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -8835,6 +8854,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -9376,6 +9396,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -9917,6 +9938,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -10458,6 +10480,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -10945,6 +10968,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -11435,6 +11459,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -11925,6 +11950,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -12415,6 +12441,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -12905,6 +12932,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -13395,6 +13423,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -13885,6 +13914,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -14375,6 +14405,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -14865,6 +14896,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -15365,6 +15397,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -15858,6 +15891,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -16336,6 +16370,7 @@
               "pending_map": null,
               "files": [],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -16824,6 +16859,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -19894,6 +19930,7 @@
                 },
                 "files": [],
                 "pack": null,
+                "npc_pack": null,
                 "features": []
               }
             }
@@ -20004,6 +20041,7 @@
               },
               "files": [],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -20491,6 +20529,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -21022,6 +21061,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -21592,6 +21632,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -22073,6 +22114,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -22546,6 +22588,7 @@
               "pending_map": null,
               "files": [],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -23087,6 +23130,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -23615,6 +23659,7 @@
               "pending_map": null,
               "files": [],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -24143,6 +24188,7 @@
               "pending_map": null,
               "files": [],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -24630,6 +24676,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -25120,6 +25167,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -25610,6 +25658,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -26100,6 +26149,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -26586,6 +26636,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -27076,6 +27127,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -27610,6 +27662,7 @@
               "pending_map": null,
               "files": [],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -28097,6 +28150,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -28588,6 +28642,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -29078,6 +29133,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -29568,6 +29624,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -32227,6 +32284,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -32775,6 +32833,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -33311,6 +33370,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -33800,6 +33860,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -34290,6 +34351,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -34777,6 +34839,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -35325,6 +35388,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -35812,6 +35876,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -36302,6 +36367,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -36792,6 +36858,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -37282,6 +37349,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -37772,6 +37840,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -38262,6 +38331,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -38752,6 +38822,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -39266,6 +39337,7 @@
               "pending_map": null,
               "files": [],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -39745,6 +39817,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -40721,6 +40794,7 @@
                 "version": "1.0.0",
                 "sha256": "2bf215259d2ec36a69b21396576d4e191888efea4922c322655a5eec0f3894fe"
               },
+              "npc_pack": null,
               "features": []
             }
           }
@@ -41263,6 +41337,7 @@
                 "version": "1.0.0",
                 "sha256": "2bf215259d2ec36a69b21396576d4e191888efea4922c322655a5eec0f3894fe"
               },
+              "npc_pack": null,
               "features": []
             }
           }
@@ -41751,6 +41826,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -42239,6 +42315,7 @@
               },
               "files": [],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -42727,6 +42804,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -43215,6 +43293,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -43708,6 +43787,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -44196,6 +44276,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -44720,6 +44801,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -46037,6 +46119,7 @@
                 }
               ],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }

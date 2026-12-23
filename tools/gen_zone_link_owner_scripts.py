@@ -1045,6 +1045,30 @@ def zone_info_case():
 
 CASES.append(zone_info_case())
 
+CONTENT_KEYS = {"arena", "settings", "map", "pending_map", "files", "pack", "features"}
+
+
+def with_npc_pack(x):
+    """Give each arena_content answer npc_pack null after pack, where the case it came from was written before
+    0.19.0 and had none: this file is 0.28.0, where arena_content always has npc_pack."""
+    if isinstance(x, dict):
+        for v in x.values():
+            with_npc_pack(v)
+        if CONTENT_KEYS <= set(x) and "npc_pack" not in x:
+            items = list(x.items())
+            x.clear()
+            for k, v in items:
+                x[k] = v
+                if k == "pack":
+                    x["npc_pack"] = None
+    elif isinstance(x, list):
+        for v in x:
+            with_npc_pack(v)
+
+
+for _case in CASES:
+    with_npc_pack(_case["expect"])
+
 
 def main():
     doc = {

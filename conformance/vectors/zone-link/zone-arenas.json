@@ -478,6 +478,7 @@
               "pending_map": null,
               "files": [],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -959,6 +960,7 @@
               "pending_map": null,
               "files": [],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -1445,6 +1447,7 @@
               },
               "files": [],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -1931,6 +1934,7 @@
               "pending_map": null,
               "files": [],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -2406,6 +2410,7 @@
               "pending_map": null,
               "files": [],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -2886,6 +2891,7 @@
               "pending_map": null,
               "files": [],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -3364,6 +3370,7 @@
               "pending_map": null,
               "files": [],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -3842,6 +3849,7 @@
               "pending_map": null,
               "files": [],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -4255,6 +4263,7 @@
                 "pending_map": null,
                 "files": [],
                 "pack": null,
+                "npc_pack": null,
                 "features": []
               }
             }
@@ -4348,6 +4357,7 @@
               "pending_map": null,
               "files": [],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
@@ -6551,6 +6561,7 @@
               "pending_map": null,
               "files": [],
               "pack": null,
+              "npc_pack": null,
               "features": [
                 {
                   "id": "example.flag-duel",
@@ -6911,6 +6922,7 @@
               "pending_map": null,
               "files": [],
               "pack": null,
+              "npc_pack": null,
               "features": []
             }
           }
