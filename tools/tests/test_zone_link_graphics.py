@@ -5,6 +5,7 @@ feature-bundle's step 16 on each picture), or success with the picks it reports;
 fixture bundles' manifests; and the graphics file's name derived from the feature's id. Every zone_info case in
 every vector file lists the new op after set_arena_feature_settings."""
 
+import re
 import hashlib
 import io
 import json
@@ -163,7 +164,7 @@ class ZoneLinkGraphicsVectors(unittest.TestCase):
     def test_version_matches_page(self):
         """The vectors' version is the page's, or an earlier one that a later page keeps."""
         page = (ROOT / "spec" / "zone-link.md").read_text()
-        m = __import__("re").search(r"\nversion: (\d+)\.(\d+)\.(\d+)\n", page)
+        m = re.search(r"\nversion: (\d+)\.(\d+)\.(\d+)\n", page)
         self.assertIsNotNone(m)
         self.assertGreaterEqual(tuple(int(x) for x in m.groups()),
                                 tuple(int(x) for x in gen.SPEC_VERSION.split(".")))
