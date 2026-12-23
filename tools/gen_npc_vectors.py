@@ -21,7 +21,7 @@ from gen_quest_cases import build_quests  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
 OUT = REPO / "conformance" / "vectors" / "npc"
-SPEC_VERSION = "0.21.0"
+SPEC_VERSION = "0.22.0"
 
 # ---------------------------------------------------------------- example packs
 

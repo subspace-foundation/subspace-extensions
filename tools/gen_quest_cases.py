@@ -1340,6 +1340,27 @@ goals = [ { id = "t", on = "signal", name = "never" } ]
              "running-quests",
              flag_run('on = "ball_carry", to = "fence"', [picked, {"tick": 5, "ev": "ball_goal", "ball": 0}]),
              lambda o: evs(o, "complete", tick=10))
+    # since 0.22.0: a ball entry naming an index no spawn has reported does nothing
+    def unspawned_run(trigger, script, quest=MINIQ):
+        return {"files": quest_only(quest.replace('on = "enter", region = "fence"', trigger)),
+                "players": [track(1, to_fence)], "script": script, "ticks": 30}
+    run_case(R, "ball-carry-entry-unspawned", "A ball_carry entry whose ball is an index no spawn has reported does "
+             "nothing: it meets no ball_carry goal (since 0.22.0).", "running-quests",
+             unspawned_run('on = "ball_carry"', [{"tick": 3, "ev": "ball_carry", "pid": 1, "ball": 0}]),
+             lambda o: evs(o, "start") and not evs(o, "complete"))
+    run_case(R, "ball-drop-entry-unspawned", "A ball_drop entry whose ball is an index no spawn has reported does "
+             "nothing: it meets no ball_drop goal (since 0.22.0).", "running-quests",
+             unspawned_run('on = "ball_drop"', [{"tick": 3, "ev": "ball_drop", "pid": 1, "ball": 0}]),
+             lambda o: evs(o, "start") and not evs(o, "complete"))
+    run_case(R, "ball-goal-entry-unspawned", "A ball_goal entry whose ball is an index no spawn has reported does "
+             "nothing: it meets no ball_goal goal (since 0.22.0).", "running-quests",
+             unspawned_run('on = "ball_goal"', [{"tick": 3, "ev": "ball_goal", "ball": 0}]),
+             lambda o: evs(o, "start") and not evs(o, "complete"))
+    run_case(R, "ball-carry-entry-past-the-spawns", "The quest spawned ball 0; a ball_carry entry naming ball 1 "
+             "does nothing, while one naming ball 0 meets the goal (since 0.22.0).", "running-quests",
+             unspawned_run('on = "ball_carry"', [{"tick": 3, "ev": "ball_carry", "pid": 1, "ball": 1},
+                                                 {"tick": 6, "ev": "ball_carry", "pid": 1, "ball": 0}], quest=ball_q),
+             lambda o: evs(o, "complete", tick=6))
     run_case(R, "flag-dropped-before-to", "A flag dropped before the area no longer counts there (said outright in "
              "0.20.2).", "running-quests",
              flag_run('on = "ball_carry", to = "fence"', [picked, {"tick": 5, "ev": "flag_drop", "pid": 1, "flag": 0}]),
@@ -1442,8 +1463,8 @@ goals = [ {{ id = "dropped", on = "ball_drop", ball = "@b", at = "@spot" }} ]
     run_case(R, "ball-drop-start", "A quest starts on a ball_drop in its area: the drop at the start of the run "
              "is outside it, the one at the fence starts it (since 0.18.0).", "running-quests",
              {"files": quest_only(drop_start), "players": [track(1, to_fence)],
-              "script": [{"tick": 2, "ev": "ball_drop", "pid": 1, "ball": 0},
-                         {"tick": 15, "ev": "ball_drop", "pid": 1, "ball": 0}], "ticks": 20},
+              "script": [{"tick": 2, "ev": "ball_drop", "pid": 1, "arena_ball": 0},
+                         {"tick": 15, "ev": "ball_drop", "pid": 1, "arena_ball": 0}], "ticks": 20},
              lambda o: [e["tick"] for e in evs(o, "start")] == [15])
     run_case(R, "party-after-freq-change-left", "Pilot2 leaves the starter's frequency before the start: the "
              "party is the starter alone, though Pilot2 entered on it (since 0.17.0).", "running-quests",
