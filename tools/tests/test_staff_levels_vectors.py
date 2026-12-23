@@ -126,7 +126,25 @@ class StaffLevels(unittest.TestCase):
         self.assertGreater(checked, 700)
 
     def test_version(self):
-        self.assertEqual(json.loads(gen.render())["spec_version"], "0.28.0")
+        self.assertEqual(json.loads(gen.render())["spec_version"], "0.28.1")
+
+    def test_base_names(self):
+        # Written by hand from Scopes (0.28.1).
+        self.assertEqual([gen.base_name(n) for n in ("duel", "duel2", "duel12", "0", "1", "(public)")],
+                         ["duel", "duel", "duel", "(public)", "(public)", "(public)"])
+        cases = {c["id"]: c for c in json.loads(gen.render())["cases"]}
+        listed = [a["arena"] for a in cases["rights-staff-base-names"]["expect"]["ok"]["arenas"]]
+        self.assertEqual(listed, ["(public)", "duel"])
+        want = {
+            "may-base-copy-keeper-get-settings-duel2": "allowed",
+            "may-base-copy-keeper-set-arena-map-duel2": "allowed",
+            "may-base-copy-keeper-get-settings-1": "allowed",
+            "may-base-copy-keeper-set-arena-map-1": "forbidden",
+            "may-base-copy-only-get-settings-duel2": "forbidden",
+            "may-base-copy-only-get-settings-1": "forbidden",
+        }
+        for cid, answer in want.items():
+            self.assertEqual(cases[cid]["expect"]["ok"]["answer"], answer, cid)
 
 
 if __name__ == "__main__":
