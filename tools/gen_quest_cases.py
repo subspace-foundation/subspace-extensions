@@ -1288,6 +1288,41 @@ goals = [ { id = "t", on = "signal", name = "never" } ]
              "(since 0.18.1).", "running-quests",
              ball_run(goal_at, {"tick": 5, "ev": "ball_goal", "ball": 0, "x": 2000}),
              lambda o: evs(o, "start") and not evs(o, "complete"))
+    # said outright in 0.20.2: a spawned flag's carrier counts for ball_carry with to and no ball
+    flag_q = MINIQ.replace('goals =', 'on_enter = [{ do = "spawn_flag", at = "needle_start", ref = "f" }]\ngoals =')
+    picked = {"tick": 3, "ev": "flag_pickup", "pid": 1, "flag": 0}
+
+    def flag_run(trigger, script, ticks=30):
+        return {"files": quest_only(flag_q.replace('on = "enter", region = "fence"', trigger)),
+                "players": [track(1, to_fence)], "script": script, "ticks": ticks}
+    run_case(R, "flag-carry-to", "A flag the quest spawned, carried into to, meets a ball_carry goal with no ball "
+             "(said outright in 0.20.2).", "running-quests",
+             flag_run('on = "ball_carry", to = "fence"', [picked]),
+             lambda o: evs(o, "complete", tick=10))
+    run_case(R, "flag-carry-to-by-ref", "A ball_carry goal with to whose ball is the flag's ref (spawn_ball and "
+             "spawn_flag refs are one set of names) is met when that flag is carried into to (said outright in "
+             "0.20.2).", "running-quests",
+             flag_run('on = "ball_carry", ball = "@f", to = "fence"', [picked]),
+             lambda o: evs(o, "complete", tick=10))
+    run_case(R, "flag-carry-to-sustain", "A sustained ball_carry with to counts a flag's carrier: carried into to "
+             "and held there 1 second, it is met (said outright in 0.20.2).", "running-quests",
+             flag_run('on = "ball_carry", to = "fence", sustain = 1', [picked], ticks=140),
+             lambda o: evs(o, "complete", tick=109))
+    run_case(R, "flag-pickup-not-ball-carry-by-ref", "Picking up a flag does not meet a ball_carry goal without to, "
+             "even one whose ball is the flag's ref (said outright in 0.20.2).", "running-quests",
+             flag_run('on = "ball_carry", ball = "@f"', [picked]),
+             lambda o: evs(o, "start") and not evs(o, "complete"))
+    run_case(R, "flag-dropped-before-to", "A flag dropped before the area no longer counts there (said outright in "
+             "0.20.2).", "running-quests",
+             flag_run('on = "ball_carry", to = "fence"', [picked, {"tick": 5, "ev": "flag_drop", "pid": 1, "flag": 0}]),
+             lambda o: evs(o, "start") and not evs(o, "complete"))
+    run_case(R, "flag-pickup-not-ball-carry", "Picking up a flag does not meet a ball_carry goal without to (said "
+             "outright in 0.20.2).", "running-quests", flag_run('on = "ball_carry"', [picked]),
+             lambda o: evs(o, "start") and not evs(o, "complete"))
+    run_case(R, "flag-drop-not-ball-drop", "Dropping a flag does not meet a ball_drop goal without ball (said "
+             "outright in 0.20.2).", "running-quests",
+             flag_run('on = "ball_drop"', [picked, {"tick": 5, "ev": "flag_drop", "pid": 1, "flag": 0}]),
+             lambda o: evs(o, "start") and not evs(o, "complete"))
     # since 0.19.0: the arena's own balls
     arena_carry = {"tick": 3, "ev": "ball_carry", "pid": 1, "arena_ball": 3}
 

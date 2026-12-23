@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.20.1
+version: 0.20.2
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: [bad_input]
@@ -1846,6 +1846,16 @@ Triggers with their own state count per attempt and stage:
   `ball_goal` that has no `ball`. A `ball` ref names only the ball its
   spawn made, never an arena ball, even one whose id equals that spawn's
   index.
+
+  A flag a quest spawned (`spawn_flag`) counts as well (said outright in
+  0.20.2): from its `flag_pickup` until its carry ends, its carrier counts
+  for a `ball_carry` with `to` whose `ball` is absent or is that flag's
+  ref (`spawn_ball` and `spawn_flag` refs are one set of names), for its
+  `sustain`, and for `carried`, so a quest can ask a player to carry a flag
+  into an area. The ball triggers without `to` never fire for a flag, even
+  one naming its ref: a `flag_pickup` does not fire a `ball_carry` without
+  `to`, nor a `flag_drop` a `ball_drop`. A flag's pickup and drop are
+  `flag_pickup` and `flag_drop`'s.
 - `ball_drop` and `flag_drop` with `at` (since 0.18.0 for `ball_drop`):
   when the participant who drops it is inside `at` on that tick.
 
@@ -2485,6 +2495,13 @@ goes through the zone's usual chat and name rules. Hooks run in the
 server's Lua sandbox, under its budgets.
 
 ## Changes
+
+- **0.20.2**: Said outright, with no behaviour change: a `ball_carry` with
+  `to` whose `ball` is absent or is the flag's ref, its `sustain`, and
+  `carried` count the carrier of a flag a quest spawned, as well as a
+  ball's; the ball triggers without `to` never fire for a flag: a
+  `flag_pickup` does not fire a `ball_carry` without `to`, nor a
+  `flag_drop` a `ball_drop`. New vectors in `run-quests`.
 
 - **0.20.1**: Wording only; no behaviour changes. In [Several NPCs of one
   id](#triggers), `choice` is among the entries that take no `instance`,
