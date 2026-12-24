@@ -23,19 +23,39 @@ def text_mode(call, pos):
     return mode is None or "b" not in str(mode)
 
 
+MODE_CHARS = set("rwaxbt+")
+
+
+def names_encoding(call):
+    """Whether the call gives an encoding other than None."""
+    return any(k.arg == "encoding" and not (isinstance(k.value, ast.Constant) and k.value.value is None)
+               for k in call.keywords)
+
+
 def unencoded(source):
-    """Line numbers of read_text, write_text and text-mode open calls that name no encoding."""
+    """Line numbers of read_text, write_text and text-mode open calls that name no encoding (or encoding=None)."""
     out = []
     for n in ast.walk(ast.parse(source)):
-        if not isinstance(n, ast.Call) or any(k.arg == "encoding" for k in n.keywords):
+        if not isinstance(n, ast.Call) or names_encoding(n):
             continue
         f = n.func
         if isinstance(f, ast.Attribute) and f.attr in ("read_text", "write_text"):
             out.append(n.lineno)
         elif isinstance(f, ast.Name) and f.id == "open" and text_mode(n, 1):
             out.append(n.lineno)
-        elif isinstance(f, ast.Attribute) and f.attr == "open" and text_mode(n, 0) and not n.args:
-            out.append(n.lineno)  # Path.open() with no mode
+        elif isinstance(f, ast.Attribute) and f.attr == "open" and isinstance(f.value, ast.Name) and f.value.id == "io":
+            if text_mode(n, 1):
+                out.append(n.lineno)  # io.open, as the builtin
+        elif isinstance(f, ast.Attribute) and f.attr == "open":
+            # Path.open(mode, ...): text unless the mode has "b". A first argument that is not a mode, as in
+            # ZipFile.open("name"), is some other open and is left alone.
+            first = n.args[0] if n.args else None
+            if first is None:
+                if text_mode(n, 0):
+                    out.append(n.lineno)
+            elif (isinstance(first, ast.Constant) and isinstance(first.value, str) and first.value
+                  and set(first.value) <= MODE_CHARS and "b" not in first.value):
+                out.append(n.lineno)
     return out
 
 
@@ -46,9 +66,23 @@ class EncodingsTest(unittest.TestCase):
         self.assertEqual(bad, [], "name encoding=\"utf-8\": the platform's default is not UTF-8 everywhere")
 
     def test_finder(self):
-        self.assertEqual(unencoded('p.read_text()\nopen("x")\nopen("x", "rb")\np.open()\nz.open("n")\n'
-                                   'p.write_text(t, encoding="utf-8")\nopen("x", "w", encoding="utf-8")\n'),
-                         [1, 2, 4])
+        source = "\n".join([
+            'p.read_text()',                       # 1: flagged
+            'open("x")',                           # 2: flagged
+            'open("x", "rb")',
+            'p.open()',                            # 4: flagged
+            'z.open("n")',                         # a zip member, not a mode
+            'p.write_text(t, encoding="utf-8")',
+            'open("x", "w", encoding="utf-8")',
+            'p.open("w")',                         # 8: flagged
+            'p.open("rb")',
+            'io.open("x")',                        # 10: flagged
+            'io.open("x", "wb")',
+            'p.open("r", encoding="utf-8")',
+            'p.read_text(encoding=None)',          # 13: flagged
+            'p.open(mode="a")',                    # 14: flagged
+        ])
+        self.assertEqual(sorted(unencoded(source)), [1, 2, 4, 8, 10, 13, 14])
 
 
 @unittest.skipUnless(shutil.which("git") and (ROOT / ".git").exists(), "not a git checkout")
