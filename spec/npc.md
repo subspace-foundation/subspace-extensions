@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.30.0
+version: 0.31.0
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: [bad_input]
@@ -1355,7 +1355,8 @@ valid input). A stream's state starts at `seed XOR FNV-1a-64(name)` (the
 `z = (z ^ (z >> 27)) × 0x94D049BB133111EB`, `z ^ (z >> 31)`, all modulo
 2⁶⁴. A number **below** `n` is a draw modulo `n`. The streams are
 `wander:<i>`, `spawn:<s>`, `skill:<i>`, `target:<i>`, `gaps:<i>`, `bark:<i>`
-and `loot:<i>`, where `<i>` is the NPC's index and `<s>` the spawner's.
+and `loot:<i>`, where `<i>` is the NPC's index and `<s>` the spawner's;
+since 0.31.0, `spawn:m<n>` for the module spawner number `<n>`.
 
 An area's **bounding box** is inclusive, from `(x0, y0)` to `(x1, y1)`:
 for a circle `x ± r` and `y ± r`, so it is `2r + 1` wide; for a rect `x` to
@@ -1386,7 +1387,8 @@ Each tick, in order:
 1. The script's entries for this tick, in input order: hits, deaths and
    respawns of players, players leaving and entering, signals, dialogue
    opens, picks and closes, and encounter starts by command.
-2. Spawns due this tick, in input order; then spawners, in order; then
+2. Spawns due this tick, in input order; then spawners, in order (since
+   0.31.0 the pack's, then the module's in the order added); then
    encounter respawns that are due.
 3. Each living NPC, in index order (the order NPCs were spawned):
    1. its shield expires if its time is up;
@@ -1888,6 +1890,34 @@ Otherwise:
   past it the NPC raises `leash`, and a transition on it ends the move. In a
   `return` state it is refused as `busy`. `arrive` is an event of this call
   only, not a `when` for `on`.
+
+**Module spawners.** Since 0.31.0, two host calls name no NPC:
+`spawner_add` (`number`, `id`, `region`, `max_alive`, `respawn_s`, and
+`group_size`, default 1, and `params`, default none, when given) and
+`spawner_stop` (`number`). A refusal of either is a `call_refused` event
+with `number` in place of `npc`.
+
+- `spawner_add` starts a **module spawner**, which follows the
+  [spawner rules](#spawners-at-run-time) of a pack's: it spawns the NPC
+  `id` of the pack in the area `region`, filling to `max_alive` in groups
+  of `group_size` at the spawner step of that tick, then respawning, with
+  `RespawnScale` and the NPC limit applying, and its refusals logged once
+  as a pack spawner's are. Its points are drawn from the stream
+  `spawn:m<number>`, apart from the pack spawners' `spawn:<s>`; a number
+  added again after a stop goes on drawing from the same stream. Module
+  spawners run after the pack's, in the order they were added, so one
+  added again runs after those already running. The ranges
+  are a pack spawner's: `max_alive` 1–64, `respawn_s` 0–86400 and
+  `group_size` 1–16, and `params` text of 1–64 bytes. It is checked in
+  this order: an `id` that is not an NPC of the pack, a `region` that is
+  not an area (a circle, rect, polygon or region; a point, a path or gates
+  is not one), or a parameter of the NPC that `params` does not fill is
+  refused as `unknown`; then a `number` already running as `busy`; then,
+  with 32 module spawners running, as `limit`.
+- `spawner_stop` ends the module spawner `number`: it spawns no more, and
+  its NPCs stay until they die or a module despawns them. The number is
+  then free, and a later `spawner_add` with it starts a new spawner. A
+  number that is not running is refused as `unknown`.
 
 **Phase and state.** A host follows each NPC's state and phase from the
 events it already gets: the `spawn` event (the NPC's `initial` state, phase
@@ -2436,7 +2466,9 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     `state`), `say` (`npc`, `text`) and `set_encounter_open` (`npc`,
     `open`), the [host calls](#host-calls-at-run-time); since 0.30.0,
     `use_skill` (`npc`, `skill`, `pid` when given) and `move_to` (`npc`,
-    `x`, `y`).
+    `x`, `y`); since 0.31.0, `spawner_add` (`number`, `id`, `region`,
+    `max_alive`, `respawn_s`, and `group_size` and `params` when given) and
+    `spawner_stop` (`number`).
   - `ticks`: the run covers ticks 0 to `ticks`.
   - `sample_every`: when above 0, a `pos` event for each living NPC every
     that many ticks, after the NPCs' updates.
@@ -2480,7 +2512,10 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     host call does with it); `node` and `option`, whole numbers, 0 or more;
     since 0.29.0, `state`, text; `text`, text of 1–200 bytes of UTF-8;
     `open`, true or false; since 0.30.0, `skill`, text; `x` and `y`,
-    whole numbers.
+    whole numbers; since 0.31.0, `number`, a whole number, 0 or more; `id`
+    and `region`, text; `max_alive`, 1–64, `respawn_s`, 0–86400, and
+    `group_size`, 1–16, whole numbers; `params`, an object of text of 1–64
+    bytes.
     For `run_quest`: an `npc`, a whole number, 0 or more, or text; `node`,
     `quest`, `kind`, `at`, `phase`, `state` and `name`, text; `option` and
     `ball`, whole numbers, 0 or more; since 0.19.0 `arena_ball`, a whole
@@ -2555,7 +2590,7 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
   | `dialog_close` | `npc`, `pid` |
   | `action` | `npc`, `pid`, `do`, `arg`, `amount`, `count` |
   | `encounter` | `npc`, `state` (`engaged`, `resetting`, `idle`, `defeated`), and `players`, `lock`, `announce` or `hp`; since 0.29.0, `late_join` (`open`, `locked`) when a host call sets it |
-  | `call_refused` | since 0.29.0: `do`, `npc`, `why` (`dead`, `unknown`; since 0.30.0 `busy`): a [host call](#host-calls-at-run-time) that changed nothing |
+  | `call_refused` | since 0.29.0: `do`, `npc`, `why` (`dead`, `unknown`; since 0.30.0 `busy`; since 0.31.0 `limit`): a [host call](#host-calls-at-run-time) that changed nothing; since 0.31.0 a spawner call's has `number` in place of `npc` |
   | `arrive` | since 0.30.0: `npc`, `x`, `y`: a host `move_to` arrived |
   | `pos` | `npc`, `x`, `y`, `hp`, `state`; since 0.16.0 `rot` (the facing), `vx` and `vy` (the velocity, milli-pixels a tick) |
 
@@ -2728,6 +2763,15 @@ server's Lua sandbox, under its budgets.
 
 ## Changes
 
+- **0.31.0**: module spawners, the last of the
+  [host calls](#host-calls-at-run-time). `spawner_add` starts a spawner
+  that follows a pack spawner's rules and ranges, drawing from its own
+  stream `spawn:m<n>` and running after the pack's; `spawner_stop` ends it
+  and leaves its NPCs. Refusals, in order: `unknown` (an NPC, an area or a
+  parameter), `busy` (a number running) and a new code, `limit` (32
+  running). A spawner call's `call_refused` has `number` in place of
+  `npc`. New `run_npc` script entries `spawner_add` and `spawner_stop`, and
+  `run-host.json` cases for each. Every npc vector file moves to 0.31.0.
 - **0.30.0**: two more [host calls](#host-calls-at-run-time). `use_skill` puts
   a skill first for the main slot: refused in order as `unknown` (skill, then
   `pid`) or `busy`, it starts on the tick after the slot frees, once its

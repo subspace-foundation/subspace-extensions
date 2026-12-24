@@ -1,7 +1,7 @@
 {
   "$schema": "../../schema/vectors.schema.json",
   "spec": "npc",
-  "spec_version": "0.30.0",
+  "spec_version": "0.31.0",
   "description": "run_npc: exact rounding, the seed's range and inclusive bounds, and input the run refuses.",
   "cases": [
     {
@@ -16665,6 +16665,256 @@
             "npc": 0,
             "x": 0,
             "y": "0"
+          }
+        ],
+        "ticks": 20
+      },
+      "expect": {
+        "error": "bad_input"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "input-script-spawner-stop-number-wrong-form",
+      "description": "a spawner_stop entry whose number is -1 is refused (since 0.31.0).",
+      "section": "errors",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/drift.npc.toml": "format = 1\nid = \"drift\"\nname = \"Drift\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"wander\", region = \"yard\", speed = 300, pause_ms = 500 } ]\n"
+        },
+        "players": [
+          {
+            "pid": 1,
+            "track": [
+              {
+                "tick": 0,
+                "x": 1200,
+                "y": 1200
+              }
+            ]
+          }
+        ],
+        "spawns": [
+          {
+            "npc": "drift",
+            "at": [
+              1500,
+              1500
+            ]
+          }
+        ],
+        "script": [
+          {
+            "tick": 5,
+            "do": "spawner_stop",
+            "number": -1
+          }
+        ],
+        "ticks": 20
+      },
+      "expect": {
+        "error": "bad_input"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "input-script-spawner-add-max-alive-wrong-form",
+      "description": "a spawner_add entry whose max_alive is 65 is refused (since 0.31.0).",
+      "section": "errors",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/drift.npc.toml": "format = 1\nid = \"drift\"\nname = \"Drift\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"wander\", region = \"yard\", speed = 300, pause_ms = 500 } ]\n"
+        },
+        "players": [
+          {
+            "pid": 1,
+            "track": [
+              {
+                "tick": 0,
+                "x": 1200,
+                "y": 1200
+              }
+            ]
+          }
+        ],
+        "spawns": [
+          {
+            "npc": "drift",
+            "at": [
+              1500,
+              1500
+            ]
+          }
+        ],
+        "script": [
+          {
+            "tick": 5,
+            "do": "spawner_add",
+            "number": 0,
+            "id": "m",
+            "region": "yard",
+            "max_alive": 65,
+            "respawn_s": 1
+          }
+        ],
+        "ticks": 20
+      },
+      "expect": {
+        "error": "bad_input"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "input-script-spawner-add-respawn-s-wrong-form",
+      "description": "a spawner_add entry whose respawn_s is 86401 is refused (since 0.31.0).",
+      "section": "errors",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/drift.npc.toml": "format = 1\nid = \"drift\"\nname = \"Drift\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"wander\", region = \"yard\", speed = 300, pause_ms = 500 } ]\n"
+        },
+        "players": [
+          {
+            "pid": 1,
+            "track": [
+              {
+                "tick": 0,
+                "x": 1200,
+                "y": 1200
+              }
+            ]
+          }
+        ],
+        "spawns": [
+          {
+            "npc": "drift",
+            "at": [
+              1500,
+              1500
+            ]
+          }
+        ],
+        "script": [
+          {
+            "tick": 5,
+            "do": "spawner_add",
+            "number": 0,
+            "id": "m",
+            "region": "yard",
+            "max_alive": 1,
+            "respawn_s": 86401
+          }
+        ],
+        "ticks": 20
+      },
+      "expect": {
+        "error": "bad_input"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "input-script-spawner-add-group-size-wrong-form",
+      "description": "a spawner_add entry whose group_size is 0 is refused (since 0.31.0).",
+      "section": "errors",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/drift.npc.toml": "format = 1\nid = \"drift\"\nname = \"Drift\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"wander\", region = \"yard\", speed = 300, pause_ms = 500 } ]\n"
+        },
+        "players": [
+          {
+            "pid": 1,
+            "track": [
+              {
+                "tick": 0,
+                "x": 1200,
+                "y": 1200
+              }
+            ]
+          }
+        ],
+        "spawns": [
+          {
+            "npc": "drift",
+            "at": [
+              1500,
+              1500
+            ]
+          }
+        ],
+        "script": [
+          {
+            "tick": 5,
+            "do": "spawner_add",
+            "number": 0,
+            "id": "m",
+            "region": "yard",
+            "max_alive": 1,
+            "respawn_s": 1,
+            "group_size": 0
+          }
+        ],
+        "ticks": 20
+      },
+      "expect": {
+        "error": "bad_input"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "input-script-spawner-add-params-wrong-form",
+      "description": "a spawner_add entry whose params is {'route': ''} is refused (since 0.31.0).",
+      "section": "errors",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/drift.npc.toml": "format = 1\nid = \"drift\"\nname = \"Drift\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"wander\", region = \"yard\", speed = 300, pause_ms = 500 } ]\n"
+        },
+        "players": [
+          {
+            "pid": 1,
+            "track": [
+              {
+                "tick": 0,
+                "x": 1200,
+                "y": 1200
+              }
+            ]
+          }
+        ],
+        "spawns": [
+          {
+            "npc": "drift",
+            "at": [
+              1500,
+              1500
+            ]
+          }
+        ],
+        "script": [
+          {
+            "tick": 5,
+            "do": "spawner_add",
+            "number": 0,
+            "id": "m",
+            "region": "yard",
+            "max_alive": 1,
+            "respawn_s": 1,
+            "params": {
+              "route": ""
+            }
           }
         ],
         "ticks": 20
