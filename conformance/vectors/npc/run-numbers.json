@@ -1,7 +1,7 @@
 {
   "$schema": "../../schema/vectors.schema.json",
   "spec": "npc",
-  "spec_version": "0.28.0",
+  "spec_version": "0.29.0",
   "description": "run_npc: exact rounding, the seed's range and inclusive bounds, and input the run refuses.",
   "cases": [
     {
@@ -16381,6 +16381,147 @@
             "npc": 0,
             "node": 0,
             "option": "0"
+          }
+        ],
+        "ticks": 20
+      },
+      "expect": {
+        "error": "bad_input"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "input-script-set-state-state-wrong-form",
+      "description": "a set_state entry whose state is 3 is refused (since 0.10.0).",
+      "section": "errors",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/drift.npc.toml": "format = 1\nid = \"drift\"\nname = \"Drift\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"wander\", region = \"yard\", speed = 300, pause_ms = 500 } ]\n"
+        },
+        "players": [
+          {
+            "pid": 1,
+            "track": [
+              {
+                "tick": 0,
+                "x": 1200,
+                "y": 1200
+              }
+            ]
+          }
+        ],
+        "spawns": [
+          {
+            "npc": "drift",
+            "at": [
+              1500,
+              1500
+            ]
+          }
+        ],
+        "script": [
+          {
+            "tick": 5,
+            "do": "set_state",
+            "npc": 0,
+            "state": 3
+          }
+        ],
+        "ticks": 20
+      },
+      "expect": {
+        "error": "bad_input"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "input-script-say-text-wrong-form",
+      "description": "a say entry whose text is '' is refused (since 0.10.0).",
+      "section": "errors",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/drift.npc.toml": "format = 1\nid = \"drift\"\nname = \"Drift\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"wander\", region = \"yard\", speed = 300, pause_ms = 500 } ]\n"
+        },
+        "players": [
+          {
+            "pid": 1,
+            "track": [
+              {
+                "tick": 0,
+                "x": 1200,
+                "y": 1200
+              }
+            ]
+          }
+        ],
+        "spawns": [
+          {
+            "npc": "drift",
+            "at": [
+              1500,
+              1500
+            ]
+          }
+        ],
+        "script": [
+          {
+            "tick": 5,
+            "do": "say",
+            "npc": 0,
+            "text": ""
+          }
+        ],
+        "ticks": 20
+      },
+      "expect": {
+        "error": "bad_input"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "input-script-set-encounter-open-open-wrong-form",
+      "description": "a set_encounter_open entry whose open is 'yes' is refused (since 0.10.0).",
+      "section": "errors",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/drift.npc.toml": "format = 1\nid = \"drift\"\nname = \"Drift\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"wander\", region = \"yard\", speed = 300, pause_ms = 500 } ]\n"
+        },
+        "players": [
+          {
+            "pid": 1,
+            "track": [
+              {
+                "tick": 0,
+                "x": 1200,
+                "y": 1200
+              }
+            ]
+          }
+        ],
+        "spawns": [
+          {
+            "npc": "drift",
+            "at": [
+              1500,
+              1500
+            ]
+          }
+        ],
+        "script": [
+          {
+            "tick": 5,
+            "do": "set_encounter_open",
+            "npc": 0,
+            "open": "yes"
           }
         ],
         "ticks": 20
