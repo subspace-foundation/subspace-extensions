@@ -1,7 +1,7 @@
 ---
 id: feature-bundle
 title: Feature bundles
-version: 0.13.1
+version: 0.13.2
 status: draft
 ops: [parse_feature, check_feature, resolve, migrate, verify_signature, pack_signature]
 errors: []
@@ -468,6 +468,14 @@ different routes:
   there, and its NPCs talk, fight and give quests as their files say.
   Without spawners it spawns nothing alone: a mode's module spawns its
   NPCs.
+- Installed by either route, its **pack id**, the id the
+  [NPC page](npc.md#lasting-results) keys a pack's lasting results by
+  (such as standing, under `<pack_id>/<faction>`), is the bundle's `id`,
+  the same at every version. So what players earned from it carries across
+  an update, and two NPC packs never share it, even at the same version.
+  Each NPC pack an arena runs keeps its own pack id: a zone never keys one
+  pack's results under another's, whatever other packs run there or in
+  what order.
 
 ### Mode bundles
 
@@ -1316,6 +1324,10 @@ result that says it is invalid. So this page defines no error codes.
   `feature.toml` and the embedded pack included.
 
 ## Changes
+
+- **0.13.2** — Wording: [NPC packs](#npc-packs) says an installed NPC
+  pack's pack id is its bundle's `id`, the same at every version, and that
+  each NPC pack an arena runs keeps its own.
 
 - **0.13.1** — Wording: [The pack's signature](#the-packs-signature) says
   that a signature file another installed feature still vouches for stays,
