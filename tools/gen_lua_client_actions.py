@@ -77,6 +77,19 @@ def call(name, outcome, args=()):
     return {"call": name, "args": list(args)}, outcome
 
 
+def key_taken(key, outcome):
+    return {"game": "key_taken", "data": {"key": key}}, outcome
+
+
+UI = {"ui": {"width": 1280, "height": 800, "scale": 2}}
+DUMP = "oss.action('cap.dump', {label = 'Dump Capacitor', key = 'F7'})"
+
+
+def field(focused):
+    return {"ui": {"op": "input", "id": "i", "x": 0, "y": 0, "w": 50, "text": "", "max": 256, "placeholder": None,
+                   "focused": focused, "style": {}}}
+
+
 def build():
     CASES.clear()
     case("action-declare", "A pack declares an action with a free suggested key: it is bound to it, and oss.action "
@@ -137,12 +150,61 @@ def build():
           call("again", out({"remove_action": {"id": BANK}}, act(BANK, key="F7"))),
           press("F7", out(pr("action cap.bank")))])
     case("action-saved-key-now-taken", "A saved binding whose key another action holds now leaves the action "
-         "unbound: no key has two holders.",
+         "unbound this time, and stays saved: once the key is free, declaring it again binds it there.",
          SHOW + f"function on_load() {DECLARE}; oss.remove_action('{BANK}');"
-                f" oss.action('cap.dump', {{label = 'Dump Capacitor', key = 'F6'}}); {DECLARE}; show('{BANK}') end",
+                f" oss.action('cap.dump', {{label = 'Dump Capacitor', key = 'F6'}}); {DECLARE}; show('{BANK}') end\n"
+                f"function free() oss.remove_action('cap.dump'); oss.remove_action('{BANK}'); {DECLARE};"
+                f" show('{BANK}') end",
          out(act(BANK, key="F6"), {"remove_action": {"id": BANK}},
              act("cap.dump", label="Dump Capacitor", group=None, key="F6"), act(BANK), pr("nil")),
-         [press("F6", out(pr("action cap.dump")))], tags=["negative"])
+         [press("F6", out(pr("action cap.dump"))),
+          call("free", out({"remove_action": {"id": "cap.dump"}}, {"remove_action": {"id": BANK}},
+                           act(BANK, key="F6"), pr("F6"))),
+          press("F6", out(pr("action cap.bank")))], tags=["negative"])
+    case("action-key-refused-to-bind-key", "bind_key and bind_menu_key return false for a key an action holds: a "
+         "pack cannot take a key from an action.",
+         SHOW + f"function on_load() {DECLARE}; print(tostring(oss.bind_key('F6')));"
+                f" print(tostring(oss.bind_menu_key('F6'))) end",
+         out(act(BANK, key="F6"), pr("false"), pr("false")), [press("F6", out(pr("action cap.bank")))],
+         tags=["negative"])
+    case("action-key-taken-by-player", "The player binds a game key onto the action's key: the player wins, the "
+         "action is unbound and told so, and its saved binding becomes unbound.",
+         SHOW + f"function on_load() {DECLARE} end\n"
+                f"function again() oss.remove_action('{BANK}'); {DECLARE}; show('{BANK}') end",
+         out(act(BANK, key="F6")),
+         [key_taken("F6", out(pr("rebind cap.bank"))), press("F6", NOTHING), call("show", out(pr("nil")), [BANK]),
+          call("again", out({"remove_action": {"id": BANK}}, act(BANK), pr("nil")))])
+    case("action-rebind-onto-other-action", "The player binds the action to a key another of the pack's actions "
+         "holds: the player wins, the other is unbound and told first, then the one that took the key.",
+         SHOW + f"function on_load() {DECLARE}; {DUMP} end",
+         out(act(BANK, key="F6"), act("cap.dump", label="Dump Capacitor", group=None, key="F7")),
+         [rebind("F7", out(pr("rebind cap.dump"), pr("rebind cap.bank F7"))), press("F7", out(pr("action cap.bank"))),
+          press("F6", NOTHING), call("show", out(pr("nil")), ["cap.dump"])])
+    case("action-press-allows-chat-input", "An action press is delivered as a press of a bound key: the pack may "
+         "call oss.chat_input during it.",
+         f"function on_load() {DECLARE} end\n"
+         "function on_ui_event(ev) if ev.kind == 'action' then oss.chat_input(':pal:') end end",
+         out(act(BANK, key="F6")), [press("F6", out({"chat_input": {"text": ":pal:"}}))])
+    case("action-press-allows-capture", "The pack may take the key capture during an action press.",
+         f"function on_load() {DECLARE} end\n"
+         "function on_ui_event(ev) if ev.kind == 'action' then print(tostring(oss.capture_keys())) end end",
+         out(act(BANK, key="F6")), [press("F6", out({"capture_keys": {}}, pr("true")))])
+    case("action-press-allows-focus", "After an action press the next on_draw_hud may give a field focus.",
+         SHOW + f"function on_load() {DECLARE} end\n"
+                "function on_draw_hud(ui) ui.input('i', 0, 0, 50, '', { focus = true }) end",
+         out(act(BANK, key="F6")),
+         [call("on_draw_hud", out(field(False)), [UI]), press("F6", out(pr("action cap.bank"))),
+          call("on_draw_hud", out(field(True)), [UI])], host={"api_version": 2})
+    case("action-field-focus", "No action event while a text field has focus, as for the game's own keys.",
+         SHOW + f"function on_load() {DECLARE} end\nfunction on_draw_hud(ui) ui.input('i', 0, 0, 50, '') end",
+         out(act(BANK, key="F6")),
+         [call("on_draw_hud", out(field(False)), [UI]), ({"game": "focus", "data": {"id": "i"}}, out(pr("focus i"))),
+          press("F6", NOTHING)], host={"api_version": 2}, tags=["negative"])
+    case("action-reload", "A reloaded pack's actions are no longer declared and their keys are free.",
+         SHOW + f"function on_load() {DECLARE} end",
+         out(act(BANK, key="F6")),
+         [({"reload": "function on_load() print(tostring(oss.bind_key('F6'))) end"}, out(pr("true"))),
+          press("F6", NOTHING)])
     case("action-update", "Declaring an action again updates its label and group and keeps its key.",
          SHOW + f"function on_load() {DECLARE}; print(tostring(oss.action('{BANK}', {{label = 'Bank', key = 'F8'}}))) end",
          out(act(BANK, key="F6"), act(BANK, label="Bank", group=None, key="F6"), pr("true")))
@@ -165,30 +227,42 @@ def build():
         ("'Cap'", "{label = 'X'}"), ("''", "{label = 'X'}"), (f"'{'a' * 33}'", "{label = 'X'}"),
         ("'a b'", "{label = 'X'}"), ("'ok'", "{}"), ("'ok'", "{label = ''}"), ("'ok'", f"{{label = '{'x' * 41}'}}"),
         ("'ok'", f"{{label = 'X', group = '{'g' * 25}'}}"), ("'ok'", "{label = 'X', key = 'NotAKey'}"),
+        ("'ok'", "{label = 'a\\nb'}"), ("'ok'", "{label = 'X', group = 'g\\tg'}"), ("'ok'", "{label = '\\255'}"),
     ]
     src = "function on_load()\n" + "".join(f"  print(tostring(oss.action({i}, {o})))\n" for i, o in bad) + \
           "  print(tostring(oss.action_key('ok')))\nend"
     case("action-bad-arguments", "Bad arguments return false and declare nothing: an id not of 1-32 lower-case "
          "letters, digits, _ . -; a missing, empty or 41-character label; a 25-character group; a key name not in "
-         "the key table.", src,
+         "the key table; a label or group with a control character; a label that is not UTF-8.", src,
          out(*[pr("false")] * len(bad), pr("nil")), tags=["negative"])
     case("action-wrong-type", "As in every function, a wrong argument type is a runtime error: an id that is not "
          "a string.", "function on_load() oss.action(7, {label = 'X'}) end", {"error": "runtime"}, tags=["negative"])
     case("action-wrong-type-opts", "Options that are not a table are a runtime error too.",
          "function on_load() oss.action('ok', 'X') end", {"error": "runtime"}, tags=["negative"])
-    case("action-limit", "A pack has at most 32 actions: the 33rd is false.",
+    case("action-wrong-type-field", "A field of opts, or the id of remove_action or action_key, of the wrong type "
+         "is a runtime error, not false.",
+         "function g() oss.action('ok', {label = 'X', group = {}}) end\n"
+         "function l() oss.action('ok', {label = 5}) end\n"
+         "function k() oss.action('ok', {label = 'X', key = 6}) end\n"
+         "function r() oss.remove_action(true) end\nfunction q() oss.action_key(7) end",
+         NOTHING, [call(n, {"error": "runtime"}) for n in "glkrq"], tags=["negative"])
+    case("action-limit", "A pack has at most 32 actions declared at once: the 33rd is false, and a removed one "
+         "does not count.",
          "function on_load()\n  for i = 1, 32 do oss.action('a' .. i, {label = 'A' .. i}) end\n"
          "  print(tostring(oss.action('a33', {label = 'A33'})))\n"
-         "  print(tostring(oss.action('a1', {label = 'One'})))\nend",
+         "  print(tostring(oss.action('a1', {label = 'One'})))\n"
+         "  oss.remove_action('a2')\n"
+         "  print(tostring(oss.action('a33', {label = 'A33'})))\nend",
          out(*[act(f"a{i}", label=f"A{i}", group=None) for i in range(1, 33)], pr("false"),
-             act("a1", label="One", group=None), pr("true")), tags=["negative"])
+             act("a1", label="One", group=None), pr("true"), {"remove_action": {"id": "a2"}},
+             act("a33", label="A33", group=None), pr("true")), tags=["negative"])
     return CASES
 
 
 def document():
     return {"$schema": "../../schema/vectors.schema.json", "spec": "lua-client-api", "spec_version": SPEC_VERSION,
             "description": "Pack actions in the player's key map (0.19.0): oss.action, oss.remove_action, "
-                           "oss.action_key, the action and rebind events, and binding a suggested key.",
+                           "oss.action_key, the action and rebind events, binding a suggested key, and the player winning a key.",
             "cases": build()}
 
 
