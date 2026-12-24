@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.43.0
+version: 0.44.0
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link, chat_token, check_chat_token, owner_script, rights, may, shown_level, trusted_login]
 errors: [malformed, oversize, unknown_type, bad_token, bad_mac, not_bound, expired, too_far, before_start, replayed]
@@ -772,7 +772,8 @@ switch binds everyone it names, staff included, as each op's section says.
 
 `zonelink_arenas` and `zonelink_features` in the "also" column count only
 zone-wide, as always: a 0.27 zone's sysops keep exactly the rights they
-had, whether or not their group has the arena capabilities. The [feature
+had, whether or not their group has the arena capabilities, and since
+0.43.0 `zonelink_arenas` gives them the read ops too. The [feature
 ops](#who-may-change-features) need `zonelink_features` zone-wide, as
 before, and `request_arena`, `arena_status`, `list_my_arenas`,
 `arena_log`, `my_rights` and the read ops that name no arena need only a
@@ -2483,9 +2484,12 @@ group has:
   and `set_arena_npc_pack`), `arena_content`, the control ops
   (`arena_controls`, `set_arena_privacy`, `restart_arena`, `cancel_restart`
   and `set_arena_messages`), since 0.27.0 the [script
-  ops](#owner-scripts), and since 0.32.0 the [timer
-  ops](#owner-timers);
-- `zonelink_features` may use `install_arena_feature`,
+  ops](#owner-scripts), since 0.32.0 the [timer
+  ops](#owner-timers), and since 0.43.0 the read ops (`get_settings`,
+  `get_map` and `list_files`);
+- `zonelink_features` may use `install_arena_feature` (since 0.44.0 not
+  in an arena whose name ends in a digit, other than `0`: [Numbered
+  arenas](#numbered-arenas)),
   `set_arena_feature_settings`, since 0.29.0
   `set_arena_feature_graphics` and, since 0.41.0, `arena_zone_packs` and
   `set_arena_zone_pack`: on a zone arena they are for that staff alone,
@@ -3562,6 +3566,25 @@ zone adds for installed features' packs.
   already lists both, because it was written by hand or before 0.17.0,
   gives its players one copy: the zone's own.
 
+#### Numbered arenas
+
+Since 0.44.0. No owner feature is installed in an arena whose name ends in
+a digit, except the public arena `0`: `install_arena_feature` naming one is
+`name_refused`. Servers that group arenas by base name, the name without
+its trailing digits, load such an arena's configuration from its base
+name's (`duel2` from `duel`'s, and every public arena from the public
+arenas' one), as they group the staff list's entries ([Scopes](#scopes)). A
+feature written there would run in every arena of that base name, though it
+was asked for one; written under the arena's own name it would never run.
+An owner's powers are for their own arena only. `0` keeps the public
+arenas' configuration, where [Zone arenas](#zone-arenas) puts any write to
+a public arena. No owner owns such an arena: a record's name is a
+[requestable name](#names), which never ends in a digit. So the refusal
+matters for [zone arenas](#zone-arenas), where staff install owner
+features. The other owner feature ops need the feature to be an owner
+feature of the arena already (`not_installed`), so they never reach such an
+arena either.
+
 #### Who may use the owner feature ops
 
 - `install_arena_feature` and `set_arena_feature_settings`, and since
@@ -3810,12 +3833,14 @@ Arguments: `name`, `id`, `version`, `url`, `sha256`, `signature`, and
 `settings` (default `{}`, no `null` values). In order, as step 4 of
 [Carrying out an owner feature op](#carrying-out-an-owner-feature-op):
 
-1. the feature does not already run in the arena, and is not installed
+1. since 0.44.0, the arena's name does not end in a digit, or is `0`
+   (`name_refused`, [Numbered arenas](#numbered-arenas));
+2. the feature does not already run in the arena, and is not installed
    with scope `"zone"` (`already_installed`);
-2. when it is installed, the request's `version` and `sha256` are the
+3. when it is installed, the request's `version` and `sha256` are the
    installed ones (`wrong_version`), and it runs in fewer than 64 arenas
    (`limit_reached`, `limit` `"arenas"`);
-3. the arena has fewer than `FeaturesMax` owner features (`limit_reached`,
+4. the arena has fewer than `FeaturesMax` owner features (`limit_reached`,
    `limit` `"features"`).
 
 Then the [stages](#stages), with a `progress` frame as each begins:
@@ -4629,7 +4654,7 @@ Errors in `res` and the handshake, carried in [error objects](#error-objects):
 | `start_failed` | The module did not start in a running arena; the change was rolled back. |
 | `rollback_failed` | A rollback failed; the zone is now blocked. |
 | `blocked` | The zone is blocked after a failed rollback until its operator clears it. |
-| `name_refused` | The name is not a requestable name, or it is reserved. Since 0.3.0. |
+| `name_refused` | The name is not a requestable name, or it is reserved. Since 0.3.0. Since 0.44.0 also `install_arena_feature` in an arena whose name ends in a digit, other than `0` ([Numbered arenas](#numbered-arenas)). |
 | `name_taken` | The name clashes with an arena or a record, or with a level file (`add_arena_file`), or since 0.29.0 an owner file has a feature's graphics file name ([Feature graphics](#feature-graphics)). |
 | `limit_reached` | A limit of the policy is reached; `limit` says which, `"per_player"` or `"per_day"`, since 0.4.0 `"per_minute"` or `"files"`, since 0.5.0 `"features"` or `"arenas"`, since 0.6.0 one of the [bots' limits](#set_bots), `"bots"`, `"bots_per_player"` or `"matches"`, since 0.10.0 `"comods"`, or since 0.16.0 one of the [control limits](#arena-controls), `"invites"`, `"messages"`, `"message_secs"` or `"restarts"`, or since 0.27.0 `"scripts"`, or since 0.32.0 `"timers"`. |
 | `wrong_state` | The record is not in a state the op acts on, a transfer names the owner, or since 0.10.0 `add_arena_comod` names the owner or a co-mod. |
@@ -5338,6 +5363,17 @@ it can check for itself.
   (`Arenas`, `Features`, `ZoneLink`).
 
 ## Changes
+
+- **0.44.0** — [Numbered arenas](#numbered-arenas): `install_arena_feature`
+  in an arena whose name ends in a digit, other than the public arena `0`,
+  is `name_refused`, as its new first check, since such an arena's
+  configuration is its base name's. New `zone-arenas.json` cases
+  `za-feature-numbered` and `za-feature-public-other`, and the file moves to
+  0.44.0. `owner-features.json`'s `install-arenas-limit` names its arenas
+  `fieldaa` to `fieldck` rather than `field1` to `field63`; it answers the
+  same under the 0.5.0 rules, so that file stays at 0.5.0. [Zone
+  arenas](#zone-arenas) and [Who may use each op](#who-may-use-each-op) now
+  also say that `zonelink_arenas` gives the read ops since 0.43.0.
 
 - **0.43.0** — [Who may use each op](#who-may-use-each-op): `zonelink_arenas`
   zone-wide also allows `get_settings`, `get_map` and `list_files` in every
