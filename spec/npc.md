@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.27.1
+version: 0.27.2
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: [bad_input]
@@ -1100,7 +1100,10 @@ same records.
   `standing` actions and dialogue options name a bare faction, which means
   its own. Its conditions read `standing:<faction>` for its own, or
   `standing:<pack_id>/<faction>` for another pack's. Two packs that both
-  have a `dock` faction keep two standings.
+  have a `dock` faction keep two standings. An NPC pack installed from a
+  [feature bundle](feature-bundle.md#npc-packs) has the bundle's `id` as
+  its pack id, the same at every version, so an update keeps what players
+  earned from it.
 - **XP** is one zone-wide total per player. `give_xp` and the XP for an
   NPC kill add to it, scaled as their sections say; no pack keeps an XP
   total of its own.
@@ -2620,6 +2623,9 @@ server's Lua sandbox, under its budgets.
 
 ## Changes
 
+- **0.27.2**: Wording only; no behaviour changes. [Lasting
+  results](#lasting-results) says an NPC pack installed from a feature
+  bundle has the bundle's `id` as its pack id, at every version.
 - **0.27.1**: Wording only; no behaviour changes. A `ship` names 1
   (Warbird) to 8 (Shark), one more than the game's 0–7, and 9 the
   spectator ship. A starting ship is never 9: a player already spectating
