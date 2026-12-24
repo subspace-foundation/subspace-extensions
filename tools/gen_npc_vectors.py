@@ -2575,6 +2575,23 @@ def build_host():
         lambda o: [(e["tick"], e["ev"]) for e in o["events"] if e["ev"] in ("spawn", "state", "say")]
         == [(0, "spawn"), (0, "state"), (0, "say")] and evs(o, "state")[0]["why"] == "host"
         and [(n["x"], n["y"], n["state"]) for n in o["npcs"]] == [(1000, 1000, "h")])
+    sk = ('[behaviour]\ninitial = "i"\nstates = [ { id = "i", kind = "idle" } ]\n'
+          '[[skill]]\nid = "hail"\ncooldown_ms = 100\nrange = [0, 1]\nwhen = "hp < 0.01"\nunfair_ok = true\n'
+          'steps = [ { do = "say", text = "Hail.", to = "local" } ]\n')
+    sf = {"server/npcs/c.npc.toml": npc("c", sk, hp=100)}
+    run_case(H, "host-spawn-calls-first-update", "A spawn's use_skill (with a pid) and move_to apply before the "
+             "NPC's first update: in that update, on its spawn tick, the skill starts and the NPC moves from its "
+             "spawn point toward the move_to point, though its idle state never moves it; a use_skill without a "
+             "pid waits, as the NPC has no target yet (since 0.32.0).", "host-calls-at-run-time", {
+        "files": sf, "players": [pl(1, 3000, 3000)],
+        "spawns": [{"npc": "c", "at": [1000, 1000], "calls": [
+                       {"do": "use_skill", "skill": "hail", "pid": 1}, {"do": "move_to", "x": 2000, "y": 1000}]},
+                   {"npc": "c", "at": [1000, 2000], "calls": [{"do": "use_skill", "skill": "hail"}]}],
+        "ticks": 0},
+        lambda o: [(e["tick"], e["npc"], e["skill"]) for e in evs(o, "skill")] == [(0, 0, "hail")]
+        and [(e["tick"], e["npc"]) for e in evs(o, "say")] == [(0, 0)]
+        and o["npcs"][0]["x"] > 1000 and o["npcs"][0]["y"] == 1000
+        and (o["npcs"][1]["x"], o["npcs"][1]["y"]) == (1000, 2000))
     run_case(H, "host-spawn-calls-refused", "A spawn's call is refused as any host call is, with the NPC it made; "
              "a spawn not made, at the NPC limit, drops its calls unreported (since 0.32.0).",
              "host-calls-at-run-time", {

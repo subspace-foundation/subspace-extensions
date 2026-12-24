@@ -6935,6 +6935,128 @@
       }
     },
     {
+      "id": "host-spawn-calls-first-update",
+      "description": "A spawn's use_skill (with a pid) and move_to apply before the NPC's first update: in that update, on its spawn tick, the skill starts and the NPC moves from its spawn point toward the move_to point, though its idle state never moves it; a use_skill without a pid waits, as the NPC has no target yet (since 0.32.0).",
+      "section": "host-calls-at-run-time",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/c.npc.toml": "format = 1\nid = \"c\"\nname = \"C\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 100\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"i\"\nstates = [ { id = \"i\", kind = \"idle\" } ]\n[[skill]]\nid = \"hail\"\ncooldown_ms = 100\nrange = [0, 1]\nwhen = \"hp < 0.01\"\nunfair_ok = true\nsteps = [ { do = \"say\", text = \"Hail.\", to = \"local\" } ]\n"
+        },
+        "players": [
+          {
+            "pid": 1,
+            "name": "Pilot1",
+            "track": [
+              {
+                "tick": 0,
+                "x": 3000,
+                "y": 3000
+              }
+            ]
+          }
+        ],
+        "spawns": [
+          {
+            "npc": "c",
+            "at": [
+              1000,
+              1000
+            ],
+            "calls": [
+              {
+                "do": "use_skill",
+                "skill": "hail",
+                "pid": 1
+              },
+              {
+                "do": "move_to",
+                "x": 2000,
+                "y": 1000
+              }
+            ]
+          },
+          {
+            "npc": "c",
+            "at": [
+              1000,
+              2000
+            ],
+            "calls": [
+              {
+                "do": "use_skill",
+                "skill": "hail"
+              }
+            ]
+          }
+        ],
+        "ticks": 0
+      },
+      "expect": {
+        "ok": {
+          "events": [
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 0,
+              "id": "c",
+              "x": 1000,
+              "y": 1000,
+              "hp": 100
+            },
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 1,
+              "id": "c",
+              "x": 1000,
+              "y": 2000,
+              "hp": 100
+            },
+            {
+              "tick": 0,
+              "ev": "skill",
+              "npc": 0,
+              "skill": "hail"
+            },
+            {
+              "tick": 0,
+              "ev": "say",
+              "npc": 0,
+              "text": "Hail.",
+              "to": "local"
+            }
+          ],
+          "npcs": [
+            {
+              "npc": 0,
+              "id": "c",
+              "alive": true,
+              "x": 1002,
+              "y": 1000,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "i",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 1,
+              "id": "c",
+              "alive": true,
+              "x": 1000,
+              "y": 2000,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "i",
+              "phase": 0,
+              "target": null
+            }
+          ]
+        }
+      }
+    },
+    {
       "id": "host-spawn-calls-refused",
       "description": "A spawn's call is refused as any host call is, with the NPC it made; a spawn not made, at the NPC limit, drops its calls unreported (since 0.32.0).",
       "section": "host-calls-at-run-time",
