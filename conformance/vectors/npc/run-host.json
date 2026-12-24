@@ -5063,7 +5063,7 @@
         "files": {
           "server/npcs/m.npc.toml": "format = 1\nid = \"m\"\nname = \"M\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 100\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"f\"\nstates = [ { id = \"f\", kind = \"idle\" } ]\n",
           "server/npcs/r.npc.toml": "format = 1\nid = \"r\"\nname = \"R\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 100\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"f\"\nstates = [ { id = \"f\", kind = \"patrol\", path = \"$route\" } ]\n",
-          "server/places.toml": "[point]\nbeacon = [1500, 1500]\n"
+          "server/places.toml": "[point]\nbeacon = [1500, 1500]\n\n[path]\nlane = [[1100, 1100], [1900, 1900]]\n\n[gates]\nloop = [\"yard\", \"post\"]\n"
         },
         "regions": {
           "yard": {
@@ -5327,14 +5327,14 @@
     },
     {
       "id": "host-spawner-refusals",
-      "description": "spawner_add is checked in order: an id that is not an NPC of the pack, a region that is not a place or is a point, not an area, or a parameter left unfilled is unknown; a number running is busy; with 32 running, limit. spawner_stop of a number not running is unknown; a stopped number may be added again (since 0.31.0).",
+      "description": "spawner_add is checked in order: an id that is not an NPC of the pack, a region that is not a place, or is a point, a path or gates, not an area, or a parameter left unfilled is unknown; a number running is busy; with 32 running, limit. spawner_stop of a number not running is unknown; a stopped number may be added again (since 0.31.0).",
       "section": "host-calls-at-run-time",
       "op": "run_npc",
       "input": {
         "files": {
           "server/npcs/m.npc.toml": "format = 1\nid = \"m\"\nname = \"M\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 100\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"f\"\nstates = [ { id = \"f\", kind = \"idle\" } ]\n",
           "server/npcs/r.npc.toml": "format = 1\nid = \"r\"\nname = \"R\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 100\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"f\"\nstates = [ { id = \"f\", kind = \"patrol\", path = \"$route\" } ]\n",
-          "server/places.toml": "[point]\nbeacon = [1500, 1500]\n"
+          "server/places.toml": "[point]\nbeacon = [1500, 1500]\n\n[path]\nlane = [[1100, 1100], [1900, 1900]]\n\n[gates]\nloop = [\"yard\", \"post\"]\n"
         },
         "regions": {
           "yard": {
@@ -5376,6 +5376,24 @@
             "do": "spawner_add",
             "id": "m",
             "region": "beacon",
+            "max_alive": 3,
+            "respawn_s": 1,
+            "tick": 1,
+            "number": 0
+          },
+          {
+            "do": "spawner_add",
+            "id": "m",
+            "region": "lane",
+            "max_alive": 3,
+            "respawn_s": 1,
+            "tick": 1,
+            "number": 0
+          },
+          {
+            "do": "spawner_add",
+            "id": "m",
+            "region": "loop",
             "max_alive": 3,
             "respawn_s": 1,
             "tick": 1,
@@ -5730,6 +5748,20 @@
       "expect": {
         "ok": {
           "events": [
+            {
+              "tick": 1,
+              "ev": "call_refused",
+              "do": "spawner_add",
+              "number": 0,
+              "why": "unknown"
+            },
+            {
+              "tick": 1,
+              "ev": "call_refused",
+              "do": "spawner_add",
+              "number": 0,
+              "why": "unknown"
+            },
             {
               "tick": 1,
               "ev": "call_refused",
@@ -6494,7 +6526,7 @@
         "files": {
           "server/npcs/m.npc.toml": "format = 1\nid = \"m\"\nname = \"M\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 100\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"f\"\nstates = [ { id = \"f\", kind = \"idle\" } ]\n",
           "server/npcs/r.npc.toml": "format = 1\nid = \"r\"\nname = \"R\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 100\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"f\"\nstates = [ { id = \"f\", kind = \"patrol\", path = \"$route\" } ]\n",
-          "server/places.toml": "[point]\nbeacon = [1500, 1500]\n",
+          "server/places.toml": "[point]\nbeacon = [1500, 1500]\n\n[path]\nlane = [[1100, 1100], [1900, 1900]]\n\n[gates]\nloop = [\"yard\", \"post\"]\n",
           "server/spawners.toml": "[[spawner]]\nnpc = \"m\"\nregion = \"yard\"\nmax_alive = 4\n"
         },
         "regions": {
@@ -6682,6 +6714,320 @@
       }
     },
     {
+      "id": "host-spawner-null-members",
+      "description": "A spawner_add whose group_size and params are null is as if they were absent: groups of 1, no parameters (since 0.31.0).",
+      "section": "host-calls-at-run-time",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/m.npc.toml": "format = 1\nid = \"m\"\nname = \"M\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 100\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"f\"\nstates = [ { id = \"f\", kind = \"idle\" } ]\n",
+          "server/npcs/r.npc.toml": "format = 1\nid = \"r\"\nname = \"R\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 100\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"f\"\nstates = [ { id = \"f\", kind = \"patrol\", path = \"$route\" } ]\n",
+          "server/places.toml": "[point]\nbeacon = [1500, 1500]\n\n[path]\nlane = [[1100, 1100], [1900, 1900]]\n\n[gates]\nloop = [\"yard\", \"post\"]\n"
+        },
+        "regions": {
+          "yard": {
+            "x": 1000,
+            "y": 1000,
+            "w": 1000,
+            "h": 1000
+          },
+          "post": {
+            "x": 1400,
+            "y": 1400,
+            "w": 200,
+            "h": 200
+          }
+        },
+        "script": [
+          {
+            "do": "spawner_add",
+            "id": "m",
+            "region": "yard",
+            "max_alive": 3,
+            "respawn_s": 1,
+            "tick": 0,
+            "number": 2,
+            "group_size": null,
+            "params": null
+          }
+        ],
+        "ticks": 1
+      },
+      "expect": {
+        "ok": {
+          "events": [
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 0,
+              "id": "m",
+              "x": 1961,
+              "y": 1958,
+              "hp": 100
+            },
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 1,
+              "id": "m",
+              "x": 1141,
+              "y": 1084,
+              "hp": 100
+            },
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 2,
+              "id": "m",
+              "x": 1748,
+              "y": 1825,
+              "hp": 100
+            }
+          ],
+          "npcs": [
+            {
+              "npc": 0,
+              "id": "m",
+              "alive": true,
+              "x": 1961,
+              "y": 1958,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 1,
+              "id": "m",
+              "alive": true,
+              "x": 1141,
+              "y": 1084,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 2,
+              "id": "m",
+              "alive": true,
+              "x": 1748,
+              "y": 1825,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "host-spawner-readd",
+      "description": "A number added again after a stop goes on drawing from its spawn:m<n> stream (its NPC stands at the stream's second point), and runs after the module spawners already running: on the tick both spawn, spawner 2's NPC comes first (since 0.31.0).",
+      "section": "host-calls-at-run-time",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/m.npc.toml": "format = 1\nid = \"m\"\nname = \"M\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 100\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"f\"\nstates = [ { id = \"f\", kind = \"idle\" } ]\n",
+          "server/npcs/r.npc.toml": "format = 1\nid = \"r\"\nname = \"R\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 100\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"f\"\nstates = [ { id = \"f\", kind = \"patrol\", path = \"$route\" } ]\n",
+          "server/places.toml": "[point]\nbeacon = [1500, 1500]\n\n[path]\nlane = [[1100, 1100], [1900, 1900]]\n\n[gates]\nloop = [\"yard\", \"post\"]\n",
+          "server/npcs/q.npc.toml": "format = 1\nid = \"q\"\nname = \"Q\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 100\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"f\"\nstates = [ { id = \"f\", kind = \"idle\" } ]\n"
+        },
+        "regions": {
+          "yard": {
+            "x": 1000,
+            "y": 1000,
+            "w": 1000,
+            "h": 1000
+          },
+          "post": {
+            "x": 1400,
+            "y": 1400,
+            "w": 200,
+            "h": 200
+          }
+        },
+        "seed": 9,
+        "players": [
+          {
+            "pid": 1,
+            "name": "Pilot1",
+            "track": [
+              {
+                "tick": 0,
+                "x": 3000,
+                "y": 3000
+              }
+            ]
+          }
+        ],
+        "script": [
+          {
+            "do": "spawner_add",
+            "id": "m",
+            "region": "yard",
+            "max_alive": 1,
+            "respawn_s": 1,
+            "tick": 0,
+            "number": 1
+          },
+          {
+            "do": "spawner_add",
+            "id": "q",
+            "region": "yard",
+            "max_alive": 1,
+            "respawn_s": 0,
+            "tick": 0,
+            "number": 2
+          },
+          {
+            "tick": 5,
+            "do": "spawner_stop",
+            "number": 1
+          },
+          {
+            "tick": 10,
+            "do": "hit",
+            "pid": 1,
+            "npc": 1,
+            "damage": 100
+          },
+          {
+            "do": "spawner_add",
+            "id": "m",
+            "region": "yard",
+            "max_alive": 1,
+            "respawn_s": 1,
+            "tick": 10,
+            "number": 1
+          }
+        ],
+        "ticks": 11
+      },
+      "expect": {
+        "ok": {
+          "events": [
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 0,
+              "id": "m",
+              "x": 1651,
+              "y": 1500,
+              "hp": 100
+            },
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 1,
+              "id": "q",
+              "x": 1612,
+              "y": 1008,
+              "hp": 100
+            },
+            {
+              "tick": 10,
+              "ev": "hit",
+              "npc": 1,
+              "pid": 1,
+              "part": null,
+              "amount": 100,
+              "kind": "kill"
+            },
+            {
+              "tick": 10,
+              "ev": "death",
+              "npc": 1,
+              "killer": 1,
+              "contributors": [
+                1
+              ]
+            },
+            {
+              "tick": 10,
+              "ev": "xp",
+              "pid": 1,
+              "npc": 1,
+              "amount": 10,
+              "reason": "kill"
+            },
+            {
+              "tick": 10,
+              "ev": "spawn",
+              "npc": 2,
+              "id": "q",
+              "x": 1113,
+              "y": 1092,
+              "hp": 100
+            },
+            {
+              "tick": 10,
+              "ev": "spawn",
+              "npc": 3,
+              "id": "m",
+              "x": 1252,
+              "y": 1864,
+              "hp": 100
+            }
+          ],
+          "npcs": [
+            {
+              "npc": 0,
+              "id": "m",
+              "alive": true,
+              "x": 1651,
+              "y": 1500,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 1,
+              "id": "q",
+              "alive": false,
+              "x": 1612,
+              "y": 1008,
+              "hp": 0,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 2,
+              "id": "q",
+              "alive": true,
+              "x": 1113,
+              "y": 1092,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 3,
+              "id": "m",
+              "alive": true,
+              "x": 1252,
+              "y": 1864,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            }
+          ]
+        }
+      }
+    },
+    {
       "id": "host-spawner-limit",
       "description": "A module spawner at the NPC limit logs spawn_refused once, until one of its spawns succeeds, as a pack spawner does (since 0.31.0).",
       "section": "host-calls-at-run-time",
@@ -6690,7 +7036,7 @@
         "files": {
           "server/npcs/m.npc.toml": "format = 1\nid = \"m\"\nname = \"M\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 100\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"f\"\nstates = [ { id = \"f\", kind = \"idle\" } ]\n",
           "server/npcs/r.npc.toml": "format = 1\nid = \"r\"\nname = \"R\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 100\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"f\"\nstates = [ { id = \"f\", kind = \"patrol\", path = \"$route\" } ]\n",
-          "server/places.toml": "[point]\nbeacon = [1500, 1500]\n"
+          "server/places.toml": "[point]\nbeacon = [1500, 1500]\n\n[path]\nlane = [[1100, 1100], [1900, 1900]]\n\n[gates]\nloop = [\"yard\", \"post\"]\n"
         },
         "regions": {
           "yard": {

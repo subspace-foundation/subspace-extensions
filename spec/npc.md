@@ -1903,12 +1903,15 @@ with `number` in place of `npc`.
   of `group_size` at the spawner step of that tick, then respawning, with
   `RespawnScale` and the NPC limit applying, and its refusals logged once
   as a pack spawner's are. Its points are drawn from the stream
-  `spawn:m<number>`, apart from the pack spawners' `spawn:<s>`. Module
-  spawners run after the pack's, in the order they were added. The ranges
+  `spawn:m<number>`, apart from the pack spawners' `spawn:<s>`; a number
+  added again after a stop goes on drawing from the same stream. Module
+  spawners run after the pack's, in the order they were added, so one
+  added again runs after those already running. The ranges
   are a pack spawner's: `max_alive` 1–64, `respawn_s` 0–86400 and
   `group_size` 1–16, and `params` text of 1–64 bytes. It is checked in
   this order: an `id` that is not an NPC of the pack, a `region` that is
-  not an area, or a parameter of the NPC that `params` does not fill is
+  not an area (a circle, rect, polygon or region; a point, a path or gates
+  is not one), or a parameter of the NPC that `params` does not fill is
   refused as `unknown`; then a `number` already running as `busy`; then,
   with 32 module spawners running, as `limit`.
 - `spawner_stop` ends the module spawner `number`: it spawns no more, and

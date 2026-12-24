@@ -2482,7 +2482,8 @@ def build_host():
     # since 0.31.0: module spawners
     routed = ('[behaviour]\ninitial = "f"\nstates = [ { id = "f", kind = "patrol", path = "$route" } ]\n')
     mod = {"server/npcs/m.npc.toml": npc("m", idle, hp=100), "server/npcs/r.npc.toml": npc("r", routed, hp=100),
-           "server/places.toml": "[point]\nbeacon = [1500, 1500]\n"}
+           "server/places.toml": "[point]\nbeacon = [1500, 1500]\n\n[path]\nlane = [[1100, 1100], [1900, 1900]]\n\n"
+                                 "[gates]\nloop = [\"yard\", \"post\"]\n"}
     add = {"do": "spawner_add", "id": "m", "region": "yard", "max_alive": 3, "respawn_s": 1}
     run_case(H, "host-spawner", "A module spawner fills to max_alive in groups of group_size at the spawner step "
              "of its tick, respawns a group of up to group_size respawn_s after it first has fewer (two lost, two back "
@@ -2497,13 +2498,15 @@ def build_host():
         lambda o: [(e["tick"], e["npc"]) for e in evs(o, "spawn")] == [(10, 0), (10, 1), (10, 2), (150, 3), (150, 4)]
         and [n["alive"] for n in o["npcs"]] == [False, False, False, True, True])
     run_case(H, "host-spawner-refusals", "spawner_add is checked in order: an id that is not an NPC of the pack, a "
-             "region that is not a place or is a point, not an area, or a parameter left unfilled is unknown; a number running is busy; with "
+             "region that is not a place, or is a point, a path or gates, not an area, or a parameter left unfilled is unknown; a number running is busy; with "
              "32 running, limit. spawner_stop of a number not running is unknown; a stopped number may be added "
              "again (since 0.31.0).", "host-calls-at-run-time", {
         "files": mod, "regions": YARD, "zone": {"MaxPerArena": 200},
         "script": [add | {"tick": 1, "number": 0, "id": "ghost"},
                    add | {"tick": 1, "number": 0, "region": "nowhere"},
                    add | {"tick": 1, "number": 0, "region": "beacon"},
+                   add | {"tick": 1, "number": 0, "region": "lane"},
+                   add | {"tick": 1, "number": 0, "region": "loop"},
                    add | {"tick": 1, "number": 0, "id": "r"},
                    add | {"tick": 2, "number": 0, "max_alive": 1},
                    add | {"tick": 3, "number": 0, "id": "ghost"},
@@ -2513,7 +2516,7 @@ def build_host():
                    add | {"tick": 6, "number": 0, "max_alive": 1}]
         + [add | {"tick": 7, "number": k, "max_alive": 1} for k in range(1, 33)], "ticks": 8},
         lambda o: [(e["tick"], e["do"], e["number"], e["why"]) for e in evs(o, "call_refused")]
-        == [(1, "spawner_add", 0, "unknown")] * 4 + [(3, "spawner_add", 0, "unknown"), (3, "spawner_add", 0, "busy"),
+        == [(1, "spawner_add", 0, "unknown")] * 6 + [(3, "spawner_add", 0, "unknown"), (3, "spawner_add", 0, "busy"),
                                                      (4, "spawner_stop", 9, "unknown"), (7, "spawner_add", 32, "limit")]
         and [e["tick"] for e in evs(o, "spawn")] == [2, 6] + [7] * 31)
     pack_sp = {"server/spawners.toml": '[[spawner]]\nnpc = "m"\nregion = "yard"\nmax_alive = 4\n'}
@@ -2527,6 +2530,26 @@ def build_host():
         "script": [add | {"tick": 0, "number": 0}], "ticks": 1},
         lambda o: [(e["x"], e["y"]) for e in evs(o, "spawn")][4:]
         == [(e["x"], e["y"]) for e in evs(alone, "spawn")] and len(evs(o, "spawn")) == 7)
+    run_case(H, "host-spawner-null-members", "A spawner_add whose group_size and params are null is as if they "
+             "were absent: groups of 1, no parameters (since 0.31.0).", "host-calls-at-run-time", {
+        "files": mod, "regions": YARD,
+        "script": [add | {"tick": 0, "number": 2, "group_size": None, "params": None}], "ticks": 1},
+        lambda o: [e["tick"] for e in evs(o, "spawn")] == [0, 0, 0] and not evs(o, "call_refused"))
+    two = {"server/npcs/q.npc.toml": npc("q", idle, hp=100)}
+    both = run_npc({"files": mod | two, "regions": YARD, "seed": 9,
+                    "script": [add | {"tick": 0, "number": 1, "max_alive": 2}], "ticks": 1})
+    run_case(H, "host-spawner-readd", "A number added again after a stop goes on drawing from its spawn:m<n> stream "
+             "(its NPC stands at the stream's second point), and runs after the module spawners already running: "
+             "on the tick both spawn, spawner 2's NPC comes first (since 0.31.0).", "host-calls-at-run-time", {
+        "files": mod | two, "regions": YARD, "seed": 9, "players": [pl(1, 3000, 3000)],
+        "script": [add | {"tick": 0, "number": 1, "max_alive": 1},
+                   add | {"tick": 0, "number": 2, "id": "q", "max_alive": 1, "respawn_s": 0},
+                   {"tick": 5, "do": "spawner_stop", "number": 1},
+                   {"tick": 10, "do": "hit", "pid": 1, "npc": 1, "damage": 100},
+                   add | {"tick": 10, "number": 1, "max_alive": 1}], "ticks": 11},
+        lambda o: [(e["tick"], e["id"]) for e in evs(o, "spawn")] == [(0, "m"), (0, "q"), (10, "q"), (10, "m")]
+        and [(e["x"], e["y"]) for e in evs(o, "spawn") if e["id"] == "m"]
+        == [(e["x"], e["y"]) for e in evs(both, "spawn")])
     run_case(H, "host-spawner-limit", "A module spawner at the NPC limit logs spawn_refused once, until one of its "
              "spawns succeeds, as a pack spawner does (since 0.31.0).", "host-calls-at-run-time", {
         "files": mod, "regions": YARD, "zone": {"MaxPerArena": 2}, "players": [pl(1, 3000, 3000)],

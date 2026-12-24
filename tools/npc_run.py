@@ -1270,14 +1270,17 @@ def spawner_call(w, s):
     nid, region = s["id"], s["region"]
     params = s.get("params") or {}
     geo = w.places.geo.get(region)
-    if nid not in w.pack.npc_data or geo is None or geo[0] == "point" \
+    # an area is one of the kinds resolve_area takes: a point, a path or gates is not one
+    if nid not in w.pack.npc_data or geo is None or geo[0] not in ("circle", "rect", "polygon", "region", "tiles") \
             or any(p not in params for p in w.pack.npc_params.get(nid, [])):
         return refuse("unknown")
     if num in w.mspawners:
         return refuse("busy")
     if len(w.mspawners) >= MAX_MODULE_SPAWNERS:
         return refuse("limit")
-    gs = s.get("group_size", 1)
+    # an optional member given as null is as if absent
+    gs = s.get("group_size")
+    gs = 1 if gs is None else gs
     w.mspawners[num] = {"d": {"npc": nid, "region": region, "group_size": gs, "max_alive": s["max_alive"],
                               "respawn_s": s["respawn_s"], "params": dict(params)},
                         "alive": [], "refused": False, "stream": f"spawn:m{num}", "group": f"spawnerm{num}"}
