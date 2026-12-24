@@ -167,7 +167,7 @@ QUEST_SCRIPT_NEEDS = {
     "prize": ("pid", "kind"), "attach": ("pid",), "hit_taken": ("pid",), "death": ("pid",), "respawn": ("pid",),
     "leave_arena": ("pid",), "enter_arena": ("pid",), "kill": ("pid", "npc"), "ship_change": ("pid", "ship"),
     "freq_change": ("pid", "freq"), "ball_carry": ("pid",), "ball_drop": ("pid",), "ball_goal": (),
-    "flag_pickup": ("pid",), "flag_drop": ("pid",), "npc_arrive": ("npc", "at"),
+    "flag_pickup": ("pid",), "flag_drop": ("pid",), "flag_lost": ("pid",), "npc_arrive": ("npc", "at"),
     "npc_hp": ("npc", "hp"), "npc_death": ("npc",), "npc_phase": ("npc", "phase"), "npc_state": ("npc", "state"),
     "npc_move": ("npc", "x", "y"), "npc_gone": ("npc",), "signal": ("name",), "world": ("flag",)}
 
@@ -221,7 +221,7 @@ QUEST_SCRIPT_FORMS = {
 # since 0.19.0: entries that name a ball by its spawn's index or by arena_ball, exactly one
 QUEST_BALL_ENTRIES = ("ball_carry", "ball_drop", "ball_goal")
 # since 0.25.0: entries that name a flag by its spawn's index or by arena_flag, exactly one
-QUEST_FLAG_ENTRIES = ("flag_pickup", "flag_drop")
+QUEST_FLAG_ENTRIES = ("flag_pickup", "flag_drop", "flag_lost")  # flag_lost since 0.26.0
 
 
 def check_run_input(inp, quest=False):

@@ -444,18 +444,20 @@ class World:
             n = s["arena_ball"]
             self.arena_balls.setdefault(n, {})["carrier"] = s["pid"] if do == "ball_carry" else None
             return [dict(s, on=do, ball=("arena", n))]
-        elif do in ("flag_pickup", "flag_drop") and s.get("arena_flag") is not None:
+        elif do in ("flag_pickup", "flag_drop", "flag_lost") and s.get("arena_flag") is not None:
             # since 0.25.0: one of the arena's own flags, by its id; no flag ref names it, and it is always valid:
             # no spawn's index is checked, and it is never a ball
             n = s["arena_flag"]
             self.arena_flags.setdefault(n, {})["carrier"] = s["pid"] if do == "flag_pickup" else None
+            if do == "flag_lost":
+                return []  # since 0.26.0: the carry ends without a drop, and no trigger fires
             return [dict(s, on=do, flag=("arena_flag", n))]
         elif do in ("ball_carry", "ball_drop", "ball_goal") and isinstance(s.get("ball"), int) \
                 and not (0 <= s["ball"] < len(self.balls) and not self.balls[s["ball"]]["flag"]):
             # since 0.21.0: a ball entry naming a spawned flag's index does nothing; since 0.22.0 nor does one
             # naming an index no spawn has reported
             return []
-        elif do in ("flag_pickup", "flag_drop") and isinstance(s.get("flag"), int) \
+        elif do in ("flag_pickup", "flag_drop", "flag_lost") and isinstance(s.get("flag"), int) \
                 and not (0 <= s["flag"] < len(self.balls) and self.balls[s["flag"]]["flag"]):
             # since 0.23.0: the mirror for flags; a flag entry naming a spawned ball's index, or an index no spawn
             # has reported, does nothing
@@ -464,10 +466,12 @@ class World:
             b = s.get("ball", s.get("flag"))
             if isinstance(b, int) and 0 <= b < len(self.balls):
                 self.balls[b]["carrier"] = s["pid"]
-        elif do in ("ball_drop", "flag_drop", "ball_goal"):
+        elif do in ("ball_drop", "flag_drop", "ball_goal", "flag_lost"):
             b = s.get("ball", s.get("flag"))
             if isinstance(b, int) and 0 <= b < len(self.balls):
                 self.balls[b]["carrier"] = None
+            if do == "flag_lost":
+                return []  # since 0.26.0: the carry ends without a drop, and no trigger fires
         elif do == "signal":
             pass
         elif do == "world":
@@ -666,9 +670,9 @@ class World:
                     x.quests[q["id"]] = "active"
                     self.emit("join", inst=inst.i, pid=x.pid)
         # carrying time, deaths and hits for this attempt
-        for _, b in self.every_ball():
-            if b["carrier"] in inst.members:
-                inst.carried[b["carrier"]] = inst.carried.get(b["carrier"], 0) + 1
+        # since 0.26.0: once a tick for a member who carries at least one ball or flag, however many
+        for pid in {b["carrier"] for _, b in self.every_ball() if b["carrier"] in inst.members}:
+            inst.carried[pid] = inst.carried.get(pid, 0) + 1
         for e in evs:
             if e.get("pid") in inst.members:
                 if e["on"] == "hit_taken":

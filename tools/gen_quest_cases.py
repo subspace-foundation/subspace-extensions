@@ -757,6 +757,17 @@ def build_quests(case, run_case, dock_files, bad_run_case):
             ("input-script-flag-pickup-arena-flag-wrong-form", "a flag_pickup entry whose arena_flag is '0'",
              {"tick": 5, "ev": "flag_pickup", "pid": 1, "arena_flag": "0"})):
         bad_run_case(R, cid, f"{what} is refused (since 0.25.0).", "errors", corner | {"script": [entry]})
+    # since 0.26.0: flag_lost takes the same members as flag_drop
+    for cid, what, entry in (
+            ("input-script-flag-lost-no-pid", "a flag_lost entry without pid", {"tick": 5, "ev": "flag_lost",
+                                                                              "arena_flag": 0}),
+            ("input-script-flag-lost-flag-and-arena-flag", "a flag_lost entry that gives both flag and arena_flag",
+             {"tick": 5, "ev": "flag_lost", "pid": 1, "flag": 0, "arena_flag": 0}),
+            ("input-script-flag-lost-no-flag", "a flag_lost entry with neither flag nor arena_flag",
+             {"tick": 5, "ev": "flag_lost", "pid": 1}),
+            ("input-script-flag-lost-arena-flag-above-255", "a flag_lost entry whose arena_flag is 256",
+             {"tick": 5, "ev": "flag_lost", "pid": 1, "arena_flag": 256})):
+        bad_run_case(R, cid, f"{what} is refused (since 0.26.0).", "errors", corner | {"script": [entry]})
     bad_run_case(R, "input-script-ball-goal-x-wrong-form", "a ball_goal entry whose x is '1' is refused: an "
                  "entry's x is a whole number.", "errors",
                  corner | {"script": [{"tick": 5, "ev": "ball_goal", "ball": 0, "x": "1", "y": 2}]})
@@ -1211,13 +1222,14 @@ goals = [ { id = "t", on = "signal", name = "never" } ]
              meet(below2, [ins(40, "npc_hp", 1, hp=0.4), gone(50), ins(60, "npc_hp", 1, hp=0.45)]),
              lambda o: goals(o) == [(40, 1)])
     # 0.24.1: more npc_gone cases
-    run_case(R, "gone-unknown-id-does-nothing", "An npc_gone naming an id the pack does not have, then one with "
-             "instance naming it: neither is bad_input and both do nothing, so the smuggler's near on its reported "
-             "position still fires at 50 (since 0.24.0).", "triggers",
-             meet(near, [{"tick": 10, "ev": "npc_gone", "npc": "ghost"},
-                         {"tick": 20, "ev": "npc_gone", "npc": "ghost", "instance": 3},
-                         {"tick": 50, "ev": "npc_move", "npc": "smuggler", "x": 1000, "y": 1050}]),
-             lambda o: met(o) == [50], tags=["negative"])
+    run_case(R, "gone-unknown-id-does-nothing", "The smuggler is reported at 3000,3000; then an npc_gone naming "
+             "an id the pack does not have, and one with instance naming it; then the player is moved there. "
+             "Neither is bad_input and both do nothing, so the smuggler's position is still read and the near "
+             "fires at 90 (since 0.24.0; reordered in 0.26.0 so that the position comes first).", "triggers",
+             {**meet(near, [{"tick": 10, "ev": "npc_move", "npc": "smuggler", "x": 3000, "y": 3000},
+                            {"tick": 20, "ev": "npc_gone", "npc": "ghost"},
+                            {"tick": 30, "ev": "npc_gone", "npc": "ghost", "instance": 3}]), "players": far},
+             lambda o: met(o) == [90], tags=["negative"])
     run_case(R, "gone-instance-back-by-hp", "Smuggler 1 is reported at 3000,3000 and 0.4, then gone, then "
              "brought back by an npc_hp of 0.45; then the player is moved to 3000,3000: brought back it starts "
              "afresh, with no position, so the near never fires, and its 0.45 crosses below 0.5 a second time, "
@@ -1619,6 +1631,61 @@ goals = [ { id = "t", on = "signal", name = "never" } ]
              "without to (since 0.25.0).", "running-quests",
              arena_run('on = "ball_carry"', [{"tick": 3, "ev": "flag_pickup", "pid": 1, "arena_flag": 3}]),
              lambda o: evs(o, "start") and not evs(o, "complete"))
+    # since 0.26.0: an arena ball and an arena flag of one id are apart
+    run_case(R, "arena-flag-drop-keeps-arena-ball", "A pilot carries the arena ball 2; then a flag_drop of the "
+             "arena flag 2 is reported: an arena flag is never the arena ball of the same id, so the ball's carry "
+             "goes on and a ball_carry goal with to is met at the area (since 0.25.0; vector since 0.26.0).",
+             "running-quests",
+             arena_run('on = "ball_carry", to = "fence"', [{"tick": 3, "ev": "ball_carry", "pid": 1, "arena_ball": 2},
+                                                          {"tick": 5, "ev": "flag_drop", "pid": 1, "arena_flag": 2}]),
+             lambda o: evs(o, "complete", tick=10))
+    # since 0.26.0: flag_lost ends a flag's carry without a drop and fires no trigger
+    lost_arena = {"tick": 5, "ev": "flag_lost", "pid": 1, "arena_flag": 2}
+    lost_spawned = {"tick": 5, "ev": "flag_lost", "pid": 1, "flag": 0}
+    run_case(R, "flag-lost-arena-no-flag-drop", "An arena flag picked up, then lost (flag_lost): the loss is no "
+             "drop, so a flag_drop goal is not met (since 0.26.0).", "running-quests",
+             arena_run('on = "flag_drop"', [arena_pick, lost_arena]),
+             lambda o: evs(o, "start") and not evs(o, "complete"))
+    run_case(R, "flag-lost-spawned-no-flag-drop", "A flag the quest spawned, picked up, then lost (flag_lost): a "
+             "flag_drop goal on it is not met (since 0.26.0).", "running-quests",
+             flag_run('on = "flag_drop", flag = "@f"', [picked, lost_spawned]),
+             lambda o: evs(o, "start") and not evs(o, "complete"))
+    run_case(R, "flag-lost-arena-ends-carry", "An arena flag picked up and lost before the area: its carry ended, "
+             "so a ball_carry goal with to is not met at the area (since 0.26.0).", "running-quests",
+             arena_run('on = "ball_carry", to = "fence"', [arena_pick, lost_arena]),
+             lambda o: evs(o, "start") and not evs(o, "complete"))
+    run_case(R, "flag-lost-spawned-ends-carry", "A spawned flag picked up and lost before the area: a ball_carry "
+             "goal with to is not met at the area (since 0.26.0).", "running-quests",
+             flag_run('on = "ball_carry", to = "fence"', [picked, lost_spawned]),
+             lambda o: evs(o, "start") and not evs(o, "complete"))
+    for kind, pick, lost in (("arena", arena_pick, lost_arena), ("spawned", picked, lost_spawned)):
+        run_case(R, f"flag-lost-{kind}-other-pid-ends-carry", f"Pilot 1 picks up {'an arena' if kind == 'arena' else 'the spawned'} "
+                 "flag; a flag_lost for it names pilot 2, who never carried it: it ends the flag's carry whoever "
+                 "carries it, so pilot 1 meets no ball_carry goal with to at the area (since 0.26.0).",
+                 "running-quests",
+                 dict((arena_run if kind == "arena" else flag_run)('on = "ball_carry", to = "fence"', [pick, dict(lost, pid=2)]),
+                      players=[track(1, to_fence), track(2, [(0, 2000, 600)])]),
+                 lambda o: evs(o, "start") and not evs(o, "complete"))
+    run_case(R, "flag-lost-inside-at-no-flag-drop", "An arena flag picked up at 11 and lost at 12 inside the area: "
+             "the loss is no drop, so a flag_drop goal with at is not met there (since 0.26.0).", "running-quests",
+             arena_run('on = "flag_drop", at = "fence"',
+                       [{"tick": 11, "ev": "flag_pickup", "pid": 1, "arena_flag": 2},
+                        dict(lost_arena, tick=12)]),
+             lambda o: evs(o, "start") and not evs(o, "complete"))
+    run_case(R, "flag-lost-keeps-arena-ball", "A pilot carries the arena ball 2; a flag_lost of the arena flag 2 "
+             "ends no ball's carry, so a ball_carry goal with to is met at the area (since 0.26.0).",
+             "running-quests",
+             arena_run('on = "ball_carry", to = "fence"',
+                       [{"tick": 3, "ev": "ball_carry", "pid": 1, "arena_ball": 2}, lost_arena]),
+             lambda o: evs(o, "complete", tick=10))
+    run_case(R, "flag-lost-names-a-ball-does-nothing", "The quest's ball, index 0, carried; then a flag_lost "
+             "naming flag 0, a ball's index, and one naming flag 9, an index no spawn has reported: both do "
+             "nothing, so the ball's carry goes on and a ball_carry goal with to is met at the area (since "
+             "0.26.0).", "running-quests",
+             arena_run('on = "ball_carry", to = "fence"',
+                       [{"tick": 3, "ev": "ball_carry", "pid": 1, "ball": 0}, lost_spawned,
+                        dict(lost_spawned, tick=6, flag=9)], quest=ball_q),
+             lambda o: evs(o, "complete", tick=10), tags=["negative"])
     # since 0.19.0, said outright: only a deliberate drop is a ball_drop, for either kind of ball
     for cid, what, lost in LOSSES:
         run_case(R, f"ball-drop-not-on-{cid}", f"A carrier who {what} loses the ball without dropping it: a "
@@ -1864,6 +1931,45 @@ goals = [ {{ id = "dropped", on = "ball_drop", ball = "@b", at = "@spot" }} ]
                  {"files": quest_only(flag_q.replace('on = "enter", region = "fence"', measures[2][2])),
                   "players": [track(1, back)], "script": script, "ticks": 30},
                  lambda o: evs(o, "start") and not evs(o, "complete"))
+    # since 0.26.0: an arena flag's carry, under the same measures and losses, and flag_lost ending it
+    flag_losses = LOSSES + (("flag-lost", "loses the flag (flag_lost)",
+                             [{"ev": "flag_lost", "pid": 1, "arena_flag": 3}]),)
+    for cid, what, lost in flag_losses:
+        script = [{"tick": 3, "ev": "flag_pickup", "pid": 1, "arena_flag": 3}, dict(lost[0], tick=5)] + [
+            dict(e, tick=6) for e in lost[1:]]
+        for mid, mwhat, goal, ticks in measures:
+            run_case(P, f"carry-ends-on-{cid}-arena-flag-{mid}", f"A carrier of an arena flag who {what} carries "
+                     f"it no more: {mwhat} does not count them after (since 0.25.0; vector since 0.26.0).",
+                     "running-quests",
+                     {"files": quest_only(again.replace('on = "enter", region = "fence"', goal)),
+                      "players": [track(1, back)], "script": script, "ticks": ticks},
+                     lambda o: evs(o, "start") and not evs(o, "complete"))
+    run_case(P, "sustain-carry-arena-flag", "A sustained carry counts an arena flag's carrier, as an arena ball's "
+             "(since 0.25.0; vector since 0.26.0).", "running-quests",
+             {"files": quest_only(arena_sustain),
+              "players": [track(1, approach + [(9, 4875, 5000), (10, 2000, 600)])],
+              "script": [{"tick": 5, "ev": "flag_pickup", "pid": 1, "arena_flag": 7}], "ticks": 110},
+             lambda o: evs(o, "complete", tick=109))
+    for cid, script, met in (("carried", [{"tick": 3, "ev": "flag_pickup", "pid": 1, "arena_flag": 7}], True),
+                             ("not-carried", [], False)):
+        run_case(P, f"{cid}-arena-flag", "carried counts time with an arena flag: entering the fence after "
+                 f"{'carrying one' if met else 'carrying none'} {'meets' if met else 'does not meet'} a goal "
+                 "that needs it (since 0.25.0; vector since 0.26.0).", "running-quests",
+                 {"files": carried_goal, "players": [track(1, [(0, 4700, 5000), (1, 4875, 5000), (10, 2000, 600)])],
+                  "script": script, "ticks": 30},
+                 lambda o, met=met: evs(o, "start") and bool(evs(o, "complete")) == met)
+    two_flags = [{"tick": 3, "ev": "flag_pickup", "pid": 1, "arena_flag": 1},
+                 {"tick": 3, "ev": "flag_pickup", "pid": 1, "arena_flag": 2}]
+    for cid, bound, met in (("over-time", "0.1", False), ("within-time", "0.05", True)):
+        run_case(P, f"carried-two-flags-{cid}", "A pilot carries two arena flags from tick 3 and enters the fence "
+                 f"at tick 10: carried counts the seconds they carried anything, about 0.08, not 0.16 for two "
+                 f"flags, so a goal needing carried > {bound} is {'met' if met else 'not met'} (since 0.26.0).",
+                 "running-quests",
+                 {"files": quest_only(MINIQ.replace('on = "enter", region = "fence"',
+                                                    f'on = "enter", region = "fence", if = "carried > {bound}"')),
+                  "players": [track(1, [(0, 4700, 5000), (1, 4875, 5000), (10, 2000, 600)])],
+                  "script": two_flags, "ticks": 30},
+                 lambda o, met=met: evs(o, "start") and bool(evs(o, "complete")) == met)
     run_case(P, "sustain-if", "One tick with a false if resets the streak in range.", "running-quests",
              {"files": sustain_goal(near + ', if = "world:calm"'), "players": [track(1, approach)],
               "world": ["calm"], "script": [{"tick": 51, "ev": "world", "flag": "calm", "set": False},
