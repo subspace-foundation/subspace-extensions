@@ -16,7 +16,10 @@ conformance/schema/vectors.schema.json      the schema every vector file matches
 `conformance/test-keys/` holds Ed25519 private keys that sign test fixtures,
 so anyone can rebuild those fixtures and their vectors. They are public, are
 test keys only, and sign nothing real: no zone or catalogue should trust them.
-`test-fixtures-look.key` signs the zone-link `look-race-*` bundles.
+`test-fixtures-look.key` signs the zone-link `look-race-*` bundles, and the
+`psf-*` bundles that zone-link's `pack-signature-files.json` installs; the
+pack signatures inside the `psf-*` bundles are by the invented keys of
+`tools/gen_pack_signature_vectors.py`.
 
 A fixture is checked by every page it passes through, not only the one whose
 vector names it. A bundle a zone-link case installs or updates successfully

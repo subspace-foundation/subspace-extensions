@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.42.0
+version: 0.42.1
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link, chat_token, check_chat_token, owner_script, rights, may, shown_level, trusted_login]
 errors: [malformed, oversize, unknown_type, bad_token, bad_mac, not_bound, expired, too_far, before_start, replayed]
@@ -1479,7 +1479,7 @@ without restarting.
     feature vouches for it by then;
   - a file no feature vouches for, such as one the operator placed, is
     replaced like any other: a verified file overwrites it, and an install
-    that brings none removes it;
+    or update that brings none removes it;
   - an `install_arena_feature` of a feature already installed (one more
     arena, nothing fetched) leaves the file alone.
 - The module is named for every arena it runs in (in ASSS-style servers, in
@@ -4872,6 +4872,16 @@ The vectors drive fourteen pure functions, so a harness needs no network.
   case may set `write_fails` (default `false`) to make the first store write
   fail. `rollback_fails` applies as for feature ops.
 
+  Since 0.42.1 a feature op case may also have `pack_signature_files`, the
+  [pack signature files](#applying) beside the zone's pack archives before
+  the op: `"<pack_id>-<version>.pack.sig"` → `{"text", "vouchers"}`, the
+  file's text and the ids of the installed features that vouch for it,
+  sorted (default `{}`, no such file). A voucher is an `installed` feature
+  whose pack is that archive; a file with no vouchers is one the operator
+  placed, or one whose vouching ended while its archive stays. The `after`
+  of a case that has it also has `pack_signature_files`, the files after
+  the op, in the same form.
+
   For an [arena op](#arena-ownership), and for `zone_info` when `scopes`
   include `arenas`, the input also has:
   - `policy`: `{"mode", "per_player", "per_day", "templates",
@@ -5319,6 +5329,12 @@ it can check for itself.
   (`Arenas`, `Features`, `ZoneLink`).
 
 ## Changes
+
+- **0.42.1** — [Applying](#applying): an install or update that brings no
+  pack signature removes a file no feature vouches for (the update was
+  left out). [Harness operations](#harness-operations): a feature op case's
+  `pack_signature_files`, before the op and in `after`, and vectors for
+  them in `pack-signature-files.json`.
 
 - **0.42.0** — [Applying](#applying) carries a feature's [pack
   signature](feature-bundle.md#the-packs-signature) file,
