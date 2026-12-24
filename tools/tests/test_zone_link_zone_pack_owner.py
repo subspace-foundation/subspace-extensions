@@ -58,6 +58,8 @@ class ZonePackOwner(unittest.TestCase):
             e = c["expect"]["ok"]
             look = "look-text" in cid
             before = gen.LOOK_STORES_BEFORE if look else gen.STORES_BEFORE
+            if cid == "zone-packs-owner-numbered-arena":
+                before = gen.NUMBERED_STORES  # its zone also has duel2, holding the zone's values as pub does
             if "error" in e["frames"][0] or e["frames"][0]["ok"].get("dry_run") or c["section"] == "arena_zone_packs":
                 self.assertEqual(e["after"]["stores"], before, cid)
                 if "zone_packs" in e["after"] and c["section"] != "configure_zone_pack":
@@ -75,6 +77,7 @@ class ZonePackOwner(unittest.TestCase):
                 "zone-packs-owner-zone-arena-read-arenas-staff": "forbidden",
                 "zone-packs-owner-zone-arena-set-arenas-staff": "forbidden",
                 "zone-packs-owner-zone-arena-set-player": "forbidden",
+                "zone-packs-owner-numbered-arena": "name_refused",
                 "zone-packs-owner-look-text-refused": "bad_settings", "zone-packs-owner-look-text-order": "bad_settings"}
         for cid, code in want.items():
             self.assertEqual(self.frame(cid)["error"]["code"], code, cid)
