@@ -1,7 +1,7 @@
 ---
 id: lua-sandbox
 title: Lua sandbox
-version: 0.4.0
+version: 0.5.0
 status: draft
 ops: [run]
 errors: []
@@ -153,14 +153,32 @@ Instructions do not fully count work done inside library functions, such as a
 long `gsub` or `string.rep`, so a host SHOULD also keep a wall-clock backstop:
 
 - a call still running after about **50 ms** of wall-clock time ends as
-  `budget`;
+  `budget`, except a call of a [load](#a-loads-calls);
 - a script whose calls took more than about **200 ms** of wall-clock time in
-  one second of host time has an overrun for that second.
+  one second of host time has an overrun for that second, not counting a
+  load's calls.
 
 This is a backstop, not the budget. Its limits are set well above what a
 healthy script takes even on a busy host, so that it stops only a script that
 holds its thread for a long time. Vectors do not test it, since they cannot
 control wall-clock time.
+
+#### A load's calls
+
+Since 0.5.0, the calls of a **load** have a backstop of their own. They are
+the main chunk, the load hook, and any other call the host makes as part of
+loading (such as a client pack's `on_arena_enter` when it starts inside an
+arena), both on first load and on a [reload](#reload). A script often does
+work once while loading, such as building tables or reading and parsing its
+files, that it never does again while it runs. So:
+
+- each of these calls MAY run past 50 ms, up to a longer **per-load
+  backstop** the host chooses (about a second is typical), and ends as
+  `budget` past it;
+- they are left out of the 200 ms per-second figure.
+
+The [instruction budget](#instruction-budget) still applies to each of
+them, unchanged: only the wall-clock backstop is longer.
 
 ## Memory cap
 
@@ -326,6 +344,13 @@ pattern, timer and API limits are exact.
   script, only plain values and the API functions on the API pages.
 
 ## Changes
+
+- **0.5.0**: [A load's calls](#a-loads-calls): the main chunk, the load
+  hook and the host's other calls while loading, on first load and on
+  reload, have a longer per-load wall-clock backstop that the host chooses,
+  and are left out of the 200 ms per-second figure. The instruction budget
+  still applies to each of them. Vectors are unchanged, since they do not
+  test wall-clock time.
 
 - **0.4.0**: [Print](#print): printed lines are for the script's author, in
   a console the author opens or a log, and hosts SHOULD NOT show them to
