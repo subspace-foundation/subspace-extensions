@@ -85,6 +85,11 @@ def main(root=ROOT, argv=None):
     """Regenerate the table, or with --check only compare it. Returns the exit status: 0, or 1 with a message
     on stderr when the table is out of date (--check) or cannot be regenerated. --check never writes."""
     argv = sys.argv[1:] if argv is None else argv
+    unknown = [a for a in argv if a != "--check"]
+    if unknown:
+        # a mistyped --check must not rewrite the README
+        print(f"unknown argument {unknown[0]!r}: the only one is --check", file=sys.stderr)
+        return 1
     try:
         text = render(root)
     except SpecIndexError as exc:

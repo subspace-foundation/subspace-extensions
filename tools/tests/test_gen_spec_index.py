@@ -120,6 +120,15 @@ class SpecIndexTest(unittest.TestCase):
         self.assertEqual(self.readme_text(), gen.render(self.root))
         self.assertEqual(gen.main(self.root, ["--check"]), 0)
 
+    def test_unknown_argument_refused_and_writes_nothing(self):
+        self.readme([row("alpha", "Alpha messages", "0.0.9")])
+        before = self.readme_text()
+        for argv in (["--chek"], ["--check", "extra"], ["-c"]):
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(gen.main(self.root, argv), 1, argv)
+            self.assertIn("unknown argument", err.getvalue())
+            self.assertEqual(self.readme_text(), before, argv)
+
     def test_main_error_exits_non_zero(self):
         self.readme([], begin="no marker")
         before = self.readme_text()
