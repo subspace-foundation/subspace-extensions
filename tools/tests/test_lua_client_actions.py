@@ -151,6 +151,39 @@ class Actions(unittest.TestCase):
         self.assertFalse(foc[0]["effects"][0]["ui"]["focused"])
         self.assertTrue(foc[2]["effects"][0]["ui"]["focused"])
 
+    def test_binding_cap(self):
+        # Replays the cap independently: bindings kept in order of last declaration, at most 64, never dropping one
+        # whose action is declared; then the final declarations must find exactly the bindings that survived.
+        effects = self.cases["action-binding-cap"]["expect"]["ok"]["load"]["effects"]
+        saved, declared = {}, set()  # id -> key, in order of last declaration (dict order)
+        for e in effects:
+            if "action" in e:
+                a = e["action"]
+                if a["id"] not in declared and a["id"] in saved:
+                    # A fresh declaration finds its surviving binding, unless a declared action holds that key.
+                    held = {saved.get(i) for i in declared}
+                    want = None if saved[a["id"]] in held else saved[a["id"]]
+                    self.assertEqual(a["key"], want, f"{a['id']}: its saved binding")
+                declared.add(a["id"])
+                if a["key"] is not None:
+                    saved.pop(a["id"], None)
+                    saved[a["id"]] = a["key"]
+                elif a["id"] in saved:
+                    saved[a["id"]] = saved.pop(a["id"])
+                while len(saved) > 64:
+                    victim = next(i for i in saved if i not in declared)
+                    del saved[victim]
+            elif "remove_action" in e:
+                declared.discard(e["remove_action"]["id"])
+        self.assertLessEqual(len(saved), 64)
+        prints = [e["print"] for e in effects if "print" in e]
+        self.assertEqual(prints, ["a2 F2", "renewed F4", "a1 F8", "old F7", "keep F1"])
+        # 'old' and 'a1' were dropped, so they take their new suggestions, not F3 and F2; 'keep', declared while
+        # the cap was passed, kept its binding, so declared again suggesting F9 it comes back on F1.
+        source = self.cases["action-binding-cap"]["input"]["source"]
+        self.assertIn("oss.remove_action('keep'); oss.action('keep', {label = 'K', key = 'F9'})", source)
+        self.assertIn("a1 = 'F8'", source)
+
     def test_page(self):
         page = (REPO / "spec" / "lua-client-api.md").read_text(encoding="utf-8")
         self.assertIn(f"version: {gen.SPEC_VERSION}\n", page)
