@@ -1,4 +1,4 @@
-"""Vectors for lua-server-api 0.10.0: the npc, rpg and quest globals.
+"""Vectors for lua-server-api 0.10.0 to 0.16.0: the npc, rpg and quest globals.
 
 The expectations are written by hand from the page, as the page's other vectors are; this file only keeps
 them in one place and writes conformance/vectors/lua-server-api/npc.json. Every name and number is invented.
@@ -62,8 +62,9 @@ def host(man=None, npc=True, **kw):
     return h
 
 
-def spawn_fx(handle, nid, x, y, params=None, group=None, pid=None, pack=RIFT):
-    return {"npc_spawn": {"handle": handle, "id": f"{pack}/{nid}", "pid": pid if pid is not None else 99 + handle,
+def spawn_fx(handle, nid, x, y, params=None, group=None, pid=None, pack=RIFT, late=False):
+    return {"npc_spawn": {"handle": handle, "id": f"{pack}/{nid}",
+                          "pid": None if late else pid if pid is not None else 99 + handle,
                           "x": x, "y": y, "params": params or {}, "group": group}}
 
 
@@ -201,6 +202,19 @@ def build():
              {"npc_action": {"handle": 1, "do": "say", "text": "Intruder."}},
              {"npc_action": {"handle": 1, "do": "move_to", "x": 10, "y": 20}},
              {"npc_action": {"handle": 1, "do": "use_skill", "skill": "zap", "pid": 2}}]))
+    case("handle-reads-late", "Since 0.16.0: where the zone makes a spawn when the call returns, the spawning call "
+         "reads id, alive, pending and the asked point, and nil for pid, health, state and phase; the next step "
+         "reads them all.", HA,
+         {"host": host(late_spawn=True),
+          "source": "h = npc.spawn('drone', { at = { 100, 200 } })\n"
+                    "function after() return h:pid(), h:hp(), h:hp_max(), h:state(), h:phase(), "
+                    "server.player(100) ~= nil end\n"
+                    "return h:id(), h:alive(), h:pending(), h:pid(), h:hp(), h:hp_max(), h:state(), h:phase(), "
+                    "server.player(100) ~= nil, h:pos()",
+          "steps": [{"call": "after"}]},
+         ok([f"{RIFT}/drone", True, False, None, None, None, None, None, False, 100, 200],
+            [spawn_fx(1, "drone", 100, 200, late=True)],
+            [st([100, 300, 300, "patrol", 0, True])]))
     case("handle-dead", "After death a handle's actions are dead and its reads nil, but id and alive answer.", HA,
          {"host": host(), "source": "h = npc.spawn('drone', { at = { 1, 1 } })\n"
                                     "function after() local a, b = h:say('x') "
@@ -309,6 +323,16 @@ def build():
          {"host": host(manifest(access=["spawn", "rewards"])),
           "source": "npc.spawn('drone', { at = { 1, 1 } })\nreturn rpg.grant(100, 50, 'x')"},
          ok([None, "bot"], [spawn_fx(1, "drone", 1, 1)]), ["negative"])
+    case("rpg-grant-unknown-player", "Since 0.16.0: a grant to a player not in the module's arena is unknown, "
+         "and records nothing.", R,
+         {"host": host(manifest(access=["rewards"]), players=players),
+          "source": "return rpg.grant(9, 50, 'x')"},
+         ok([None, "unknown"]), ["negative"])
+    case("rpg-set-flag-unknown-player", "Since 0.16.0: setting a flag for a player not in the module's arena is "
+         "unknown, and records nothing.", R,
+         {"host": host(manifest(access=["rewards"])),
+          "source": "return rpg.set_flag(9, 'met_ilse', true)"},
+         ok([None, "unknown"]), ["negative"])
     case("rpg-grant-needs-access", "Without rewards in npc_access a grant is not allowed.", R,
          {"host": host(), "source": "return rpg.grant(1, 50, 'x')"}, ok([None, "not_allowed"]), ["negative"])
     case("rpg-flags", "Flags are kept per pack: the own pack's are set by name, another's read by full name but "
@@ -401,8 +425,8 @@ def build():
 def render():
     CASES.clear()
     build()
-    doc = {"$schema": "../../schema/vectors.schema.json", "spec": "lua-server-api", "spec_version": "0.10.0",
-           "description": "NPCs, RPG and quests (0.10.0): access, spawning, handles, hooks, script callbacks, rpg, "
+    doc = {"$schema": "../../schema/vectors.schema.json", "spec": "lua-server-api", "spec_version": "0.16.0",
+           "description": "NPCs, RPG and quests (0.10.0 to 0.16.0): access, spawning, handles, hooks, script callbacks, rpg, "
                           "quest and costs, against the test host's npc member.",
            "cases": CASES}
     return json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
