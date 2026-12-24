@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Vectors for zone-link 0.40.0: arena owners set a zone pack's look for their own arenas.
+"""Vectors for zone-link 0.41.0: arena owners set a zone pack's look for their own arenas.
 
 Writes conformance/vectors/zone-link/zone-packs-owner.json. Each case is built from zone-packs.json's
 zone-packs-configure-arena case: the same zone, packs, archives and kept values, with the owner context of the
@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 VEC = ROOT / "conformance" / "vectors" / "zone-link"
 OUT = VEC / "zone-packs-owner.json"
 TEMPLATE = VEC / "zone-packs.json"
-SPEC_VERSION = "0.40.0"
+SPEC_VERSION = "0.41.0"
 NOW = 1766000000
 HUD = "example.zone-hud"
 
@@ -229,7 +229,7 @@ def document() -> dict:
         "$schema": "../../schema/vectors.schema.json",
         "spec": "zone-link",
         "spec_version": SPEC_VERSION,
-        "description": "Zone packs for owners (0.40.0): arena_zone_packs and set_arena_zone_pack, an owner's own "
+        "description": "Zone packs for owners (0.41.0): arena_zone_packs and set_arena_zone_pack, an owner's own "
                        "arena's look values for the zone's packs.",
         "cases": cases(),
     }

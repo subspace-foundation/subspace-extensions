@@ -1,8 +1,8 @@
 {
   "$schema": "../../schema/vectors.schema.json",
   "spec": "zone-link",
-  "spec_version": "0.40.0",
-  "description": "Zone packs for owners (0.40.0): arena_zone_packs and set_arena_zone_pack, an owner's own arena's look values for the zone's packs.",
+  "spec_version": "0.41.0",
+  "description": "Zone packs for owners (0.41.0): arena_zone_packs and set_arena_zone_pack, an owner's own arena's look values for the zone's packs.",
   "cases": [
     {
       "id": "zone-packs-owner-read",

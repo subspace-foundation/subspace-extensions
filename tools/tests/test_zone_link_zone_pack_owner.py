@@ -1,4 +1,4 @@
-"""zone-link 0.40.0's owner zone pack vectors are up to date, agree with configure_zone_pack, and cover the rules.
+"""zone-link 0.41.0's owner zone pack vectors are up to date, agree with configure_zone_pack, and cover the rules.
 
     python -m unittest discover -s tools/tests -v
 """
