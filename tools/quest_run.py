@@ -439,10 +439,12 @@ class World:
                 r = self.reported.setdefault(i, {"hp": PPM, "pos": None, "dead": False})
                 r["pos"], r["dead"] = (s["x"], s["y"]), False  # since 0.13.0: a move brings a dead id back
             return []
-        elif do in ("ball_carry", "ball_drop", "ball_goal") and s.get("arena_ball") is not None:
+        elif do in ("ball_carry", "ball_drop", "ball_goal", "ball_lost") and s.get("arena_ball") is not None:
             # since 0.19.0: one of the arena's own balls, by its id; no ball ref names it
             n = s["arena_ball"]
             self.arena_balls.setdefault(n, {})["carrier"] = s["pid"] if do == "ball_carry" else None
+            if do == "ball_lost":
+                return []  # since 0.27.0: the carry ends without a drop, and no trigger fires
             return [dict(s, on=do, ball=("arena", n))]
         elif do in ("flag_pickup", "flag_drop", "flag_lost") and s.get("arena_flag") is not None:
             # since 0.25.0: one of the arena's own flags, by its id; no flag ref names it, and it is always valid:
@@ -452,7 +454,7 @@ class World:
             if do == "flag_lost":
                 return []  # since 0.26.0: the carry ends without a drop, and no trigger fires
             return [dict(s, on=do, flag=("arena_flag", n))]
-        elif do in ("ball_carry", "ball_drop", "ball_goal") and isinstance(s.get("ball"), int) \
+        elif do in ("ball_carry", "ball_drop", "ball_goal", "ball_lost") and isinstance(s.get("ball"), int) \
                 and not (0 <= s["ball"] < len(self.balls) and not self.balls[s["ball"]]["flag"]):
             # since 0.21.0: a ball entry naming a spawned flag's index does nothing; since 0.22.0 nor does one
             # naming an index no spawn has reported
@@ -463,15 +465,16 @@ class World:
             # has reported, does nothing
             return []
         elif do in ("ball_carry", "flag_pickup"):
-            b = s.get("ball", s.get("flag"))
+            # since 0.27.0: a ball entry reads only its ball, a flag entry only its flag
+            b = s.get("ball") if do in ("ball_carry", "ball_drop", "ball_goal", "ball_lost") else s.get("flag")
             if isinstance(b, int) and 0 <= b < len(self.balls):
                 self.balls[b]["carrier"] = s["pid"]
-        elif do in ("ball_drop", "flag_drop", "ball_goal", "flag_lost"):
-            b = s.get("ball", s.get("flag"))
+        elif do in ("ball_drop", "flag_drop", "ball_goal", "flag_lost", "ball_lost"):
+            b = s.get("ball") if do in ("ball_carry", "ball_drop", "ball_goal", "ball_lost") else s.get("flag")
             if isinstance(b, int) and 0 <= b < len(self.balls):
                 self.balls[b]["carrier"] = None
-            if do == "flag_lost":
-                return []  # since 0.26.0: the carry ends without a drop, and no trigger fires
+            if do in ("flag_lost", "ball_lost"):
+                return []  # since 0.26.0 (flag_lost), 0.27.0 (ball_lost): no drop, and no trigger fires
         elif do == "signal":
             pass
         elif do == "world":
