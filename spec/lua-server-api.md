@@ -1107,7 +1107,7 @@ A call that is refused answers `nil` and a code, and changes nothing:
 | Code | Meaning |
 |---|---|
 | `not_allowed` | No access for it, or a pack the module may not use. |
-| `unknown` | No such NPC, group, loot table, quest, state, skill or place; since 0.16.0, no such player in the module's arena. |
+| `unknown` | No such NPC, group, loot table, quest, state, skill or place; since 0.16.0, for `rpg.grant` and `rpg.set_flag`, no such player in the module's arena. |
 | `missing_param` | A spawn leaves out one of the NPC's [spawn parameters](npc.md#spawn-parameters). |
 | `full` | The arena or zone is at its [NPC limit](npc.md#limits). |
 | `dead` | The handle's NPC has died or despawned. |
@@ -1162,13 +1162,14 @@ A handle has reads, which work while its NPC lives and answer `nil` after:
 | `h:state()`, `h:phase()` | Its behaviour state's id; its phase, from 1, or 0 with none |
 | `h:group()` | Its group's number, or `nil` |
 
-Since 0.16.0, a zone may make a spawn when the call that asked for it
-returns, and the NPC's player on a later tick. So in the call that spawned
-it, a handle's `h:pid()`, `h:hp()`, `h:hp_max()`, `h:state()` and
-`h:phase()` may answer `nil`, and `h:pos()` answers the point asked for;
-and `h:pid()` may answer `nil` until the NPC's player has joined the arena.
-That call can rely on `h:id()`, `h:alive()` and `h:pending()`, and from the
-zone's next tick on every read answers as the table says.
+Since 0.16.0, a zone may make a spawn when the handler or callback that
+asked for it returns, not when `npc.spawn` returns, and the NPC's player on
+a later tick. So in that handler or callback, a handle's `h:pid()`,
+`h:hp()`, `h:hp_max()`, `h:state()` and `h:phase()` may answer `nil`, and
+`h:pos()` answers the point asked for. It can rely on `h:id()`,
+`h:alive()` and `h:pending()`. From the zone's next tick on every read
+answers as the table says, except `h:pid()`, which may answer `nil` until
+the NPC's player has joined the arena.
 
 and actions, which need `spawn` and answer `true`, or `nil, "dead"`:
 `h:set_state(state)`, `h:signal(name)`, `h:use_skill(skill, pid)` (`pid`
@@ -1780,7 +1781,7 @@ zone has none, and `npc`, `rpg` and `quest` are `nil`.
 | `players` | pid (as a string) → `{ "xp", "level", "flags", "quests", "standing" }`: XP and level (0 and 1), flags as `<pack_id>/<name>`, quest id → state, faction as `<pack_id>/<faction>` → value. | `{}` |
 | `world` | The world flags set. | `[]` |
 | `callback_limit` | Callback calls an arena makes in one second; a vector may lower it to show the limit with few steps. | `400` |
-| `late_spawn` | Since 0.16.0: spawns are made when the call returns, as a zone may make them. In the call that spawned it, a handle's `pid`, `hp`, `hp_max`, `state` and `phase` answer `nil`, its NPC's player is not yet in `server.players()`, and its `npc_spawn` records `pid` `null`; from the next step on they answer as usual. | `false` |
+| `late_spawn` | Since 0.16.0: spawns are made when the handler or callback that asked for them returns, as a zone may make them. In that handler or callback, a handle's `pid`, `hp`, `hp_max`, `state` and `phase` answer `nil`, its NPC's player is not yet in `server.players()`, and its `npc_spawn` records `pid` `null`; from the next step on they answer as usual. | `false` |
 
 The test host keeps what the calls change (XP, flags, standing, world
 flags, quest states it starts as `active`) so that later reads see it, but
@@ -2071,10 +2072,11 @@ implement, by the rule in [Module manifest](#module-manifest), is
 
 ## Changes
 
-- **0.16.0**: A zone may make a spawn when the call returns: in the
-  spawning call a [handle](#npcs-rpg-and-quests)'s `pid`, `hp`, `hp_max`,
-  `state` and `phase` may answer `nil`, and `pid` may stay `nil` until the
-  NPC's player joins. `rpg.grant` and `rpg.set_flag` answer `nil,
+- **0.16.0**: A zone may make a spawn when the handler or callback that
+  asked for it returns: in that handler or callback a
+  [handle](#npcs-rpg-and-quests)'s `pid`, `hp`, `hp_max`, `state` and
+  `phase` may answer `nil`, and `pid` may stay `nil` until the NPC's
+  player joins. `rpg.grant` and `rpg.set_flag` answer `nil,
   "unknown"` for a player not in the module's arena, and the `unknown` row
   of the refusals says so. The test host's `npc.late_spawn`, and phase 0
   for a spawned NPC. A module written for 0.15.0 runs unchanged where a
