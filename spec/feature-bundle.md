@@ -1,7 +1,7 @@
 ---
 id: feature-bundle
 title: Feature bundles
-version: 0.12.3
+version: 0.12.4
 status: draft
 ops: [parse_feature, check_feature, resolve, migrate, verify_signature]
 errors: []
@@ -1050,8 +1050,8 @@ feature-bundle/1 sign\n<archive sha256>\n
 ```
 
 where `<archive sha256>` is the archive's SHA-256 in 64 lower-case hex
-digits. Signing the hash rather than the contents means the signature is
-checked **before** anything in the archive is read.
+digits. Signing the hash rather than the contents means the signature can
+be checked without reading anything in the archive.
 
 ### Verifying
 
@@ -1242,6 +1242,11 @@ result that says it is invalid. So this page defines no error codes.
   `feature.toml` and the embedded pack included.
 
 ## Changes
+
+- **0.12.4** — [What is signed](#what-is-signed) no longer says the
+  signature is checked before anything in the archive is read: it can be
+  checked without reading the archive, as pack-format 0.16.0 now says of a
+  pack signature. No change to required behaviour or vectors.
 
 - **0.12.3** — [Verifying](#verifying) says that a pack signature (pack-format
   0.15.0) fails as a bundle signature, with two `verify_signature` vectors: a
