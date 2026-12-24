@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.27.0
+version: 0.27.1
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: [bad_input]
@@ -770,7 +770,12 @@ as progress) decide when the stage ends and which stage comes next.
   removes a participant nor adds one. Since 0.17.0 a spectator, a player
   on the arena's spectator frequency (`run_quest`'s `spec_freq`), is never
   a party mate: a starter who is spectating takes part alone, and
-  spectators in range are not picked.
+  spectators in range are not picked. Picking reads only the frequency. A
+  host reports a player going into spectator mode with both a
+  `freq_change` to the spectator frequency and (since 0.27.0) a
+  `ship_change` to 9, the spectator ship, so a spectator is one on either
+  reading; a `ship_change` to 9 alone does not make a player a spectator
+  for picking.
 - `arena`: every player present.
 - `nearby` (events only): everyone who is inside the event's area, or
   within `join_range` of its centre, when it starts or at any time while it
@@ -2350,7 +2355,10 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     player has (since 0.10.0); a `track`, when given, a list of at least one
     `{ "tick", "x", "y" }`, each a whole number. Since 0.10.0, each other
     member, when given: `name`, text; `level`, a whole number, 1 or more;
-    `ship`, a whole number from 1 to 8; `freq`, a whole number; `flags` and
+    `ship`, a whole number from 1 to 8 (a starting ship is never 9: a
+    player already spectating when the run starts is given as on a ship
+    and needs a `ship_change` entry to 9, since 0.27.0); `freq`, a whole
+    number; `flags` and
     `titles`, lists of text; `items` and `standing`, objects of whole numbers;
     `quests`, an object of text; and for `run_quest`, `xp` and `credits`,
     whole numbers, 0 or more, `looks` and `banners`, lists of text, and
@@ -2373,11 +2381,12 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     number from 0 to 255, and a `ball_carry`, `ball_drop`, `ball_goal` or
     (since 0.27.0) `ball_lost` entry that gives both `ball` and
     `arena_ball`, or neither, is `bad_input`; since 0.25.0 `arena_flag`, a
-    whole number from 0 to 255, and a `flag_pickup`, `flag_drop` or (since 0.26.0) `flag_lost` entry
-    that gives both `flag` and `arena_flag`, or neither, is `bad_input`;
-    `flag`, text in a `world` entry and a whole number, 0 or more, in any
-    other; `ship`, a whole number from 1 to 8, and since 0.27.0 9, the
-    spectator ship;
+    whole number from 0 to 255, and a `flag_pickup`, `flag_drop` or (since
+    0.26.0) `flag_lost` entry that gives both `flag` and `arena_flag`, or
+    neither, is `bad_input`; `flag`, text in a `world` entry and a whole
+    number, 0 or more, in any other; `ship`, a whole number from 1
+    (Warbird) to 8 (Shark), one more than the game's 0–7, and since 0.27.0
+    9, the spectator ship;
     since 0.17.0 `freq`, a whole number from 0 to 9999; `hp`, a number
     from 0 to 1 (a fraction of the NPC's health, an exponent allowed), read
     to the nearest millionth, halves away from zero; `x` and `y`, whole
@@ -2523,7 +2532,9 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     the two. Since 0.27.0 a ball entry (`ball_carry`, `ball_drop`,
     `ball_goal`, `ball_lost`) reads only its `ball` or `arena_ball`, and a
     flag entry (`flag_pickup`, `flag_drop`, `flag_lost`) only its `flag` or
-    `arena_flag`: any other of those members it gives is ignored. Before,
+    `arena_flag`: any other of those members it gives is not read, though
+    its form is still checked, so `ball` -1 on a flag entry is
+    `bad_input`. Before,
     a flag entry naming a spawned flag by `flag` that also gave a `ball`
     started or ended that ball's carry in place of the flag's. Since 0.20.0
     an `npc_move`, `npc_hp`, `kill` or `npc_death`
@@ -2609,6 +2620,17 @@ server's Lua sandbox, under its budgets.
 
 ## Changes
 
+- **0.27.1**: Wording only; no behaviour changes. A `ship` names 1
+  (Warbird) to 8 (Shark), one more than the game's 0–7, and 9 the
+  spectator ship. A starting ship is never 9: a player already spectating
+  needs a `ship_change` to 9. Party picking reads the spectator frequency,
+  and a host reports spectating with both changes. A stray member a ball
+  or flag entry does not read still has its form checked. New vectors in
+  `run-quests`: a `flag_lost` with a stray `ball`
+  ends only the flag's carry; a `ball_lost` with a stray `flag` ends only
+  the ball's; a `ship_change` trigger with no `ship` fires on a change to
+  9; a stray `ball` of -1 on a flag entry is `bad_input`; a starting
+  `ship` of 9 is `bad_input`. Every npc vector file moves to 0.27.1.
 - **0.27.0**: A new `run_quest` entry, `ball_lost` (`pid`, and `ball` or
   `arena_ball`), ends a ball's carry without a drop and fires no trigger,
   as `flag_lost` does for a flag: for a ball game ended, a ball count

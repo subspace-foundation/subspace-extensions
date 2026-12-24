@@ -768,6 +768,16 @@ def build_quests(case, run_case, dock_files, bad_run_case):
             ("input-script-flag-lost-arena-flag-above-255", "a flag_lost entry whose arena_flag is 256",
              {"tick": 5, "ev": "flag_lost", "pid": 1, "arena_flag": 256})):
         bad_run_case(R, cid, f"{what} is refused (since 0.26.0).", "errors", corner | {"script": [entry]})
+    # said outright in 0.27.1: a member an entry does not read still has its form checked
+    bad_run_case(R, "input-script-flag-drop-stray-ball-below-zero", "A flag_drop entry that also gives ball -1 is "
+                 "refused: a flag entry does not read its ball, but the member's form is still checked "
+                 "(said outright in 0.27.1).", "errors",
+                 corner | {"script": [{"tick": 5, "ev": "flag_drop", "pid": 1, "arena_flag": 0, "ball": -1}]})
+    # said outright in 0.27.1: a starting ship is never 9, the spectator ship
+    bad_run_case(R, "input-player-ship-spectator", "A run_quest player whose starting ship is 9 is refused: only "
+                 "a ship_change entry may give the spectator ship (said outright in 0.27.1).", "errors",
+                 corner | {"players": [dict(p, ship=9) if p.get("pid") == 1 else p
+                                       for p in corner.get("players", [{"pid": 1}])]})
     # since 0.27.0: ball_lost takes the same members as ball_drop
     for cid, what, entry in (
             ("input-script-ball-lost-no-pid", "a ball_lost entry without pid", {"tick": 5, "ev": "ball_lost",
@@ -1758,6 +1768,34 @@ goals = [ { id = "t", on = "signal", name = "never" } ]
               "script": [picked, {"tick": 3, "ev": "ball_carry", "pid": 1, "ball": 1},
                          {"tick": 5, "ev": "flag_drop", "pid": 1, "flag": 0, "ball": 1}], "ticks": 30},
              lambda o: evs(o, "complete", tick=10))
+    # said outright in 0.27.1: the mirrors of flag-drop-ignores-ball
+    both_q = MINIQ.replace(
+        'goals =', 'on_enter = [{ do = "spawn_flag", at = "needle_start", ref = "f" }, '
+                   '{ do = "spawn_ball", at = "needle_start", ref = "b" }]\ngoals =')
+    run_case(R, "flag-lost-ignores-ball", "The quest's flag and ball both carried by pilot 1; a flag_lost of the "
+             "flag that also gives ball 1, the ball's index, ends only the flag's carry: the ball is still "
+             "carried, so a ball_carry goal on @b with to is met at the area (since 0.27.0; said outright in "
+             "0.27.1).", "running-quests",
+             {"files": quest_only(both_q.replace('on = "enter", region = "fence"',
+                                                 'on = "ball_carry", ball = "@b", to = "fence"')),
+              "players": [track(1, to_fence)],
+              "script": [picked, {"tick": 3, "ev": "ball_carry", "pid": 1, "ball": 1},
+                         {"tick": 5, "ev": "flag_lost", "pid": 1, "flag": 0, "ball": 1}], "ticks": 30},
+             lambda o: evs(o, "complete", tick=10))
+    run_case(R, "ball-lost-ignores-flag", "The quest's flag and ball both carried by pilot 1; a ball_lost of the "
+             "ball that also gives flag 0, the flag's index, ends only the ball's carry: the flag is still "
+             "carried, so a ball_carry goal on @f with to is met at the area (since 0.27.0; said outright in "
+             "0.27.1).", "running-quests",
+             {"files": quest_only(both_q.replace('on = "enter", region = "fence"',
+                                                 'on = "ball_carry", ball = "@f", to = "fence"')),
+              "players": [track(1, to_fence)],
+              "script": [picked, {"tick": 3, "ev": "ball_carry", "pid": 1, "ball": 1},
+                         {"tick": 5, "ev": "ball_lost", "pid": 1, "ball": 1, "flag": 0}], "ticks": 30},
+             lambda o: evs(o, "complete", tick=10))
+    run_case(R, "ship-change-goal-on-spectator", "A ship_change goal that names no ship is met by a ship_change "
+             "to 9, the spectator ship (since 0.27.0; said outright in 0.27.1).", "running-quests",
+             arena_run('on = "ship_change"', [{"tick": 3, "ev": "ship_change", "pid": 1, "ship": 9}]),
+             lambda o: evs(o, "complete", tick=3))
     # since 0.27.0: going into spectator mode is a ship_change to 9, the spectator ship
     run_case(R, "ship-change-to-spectator-ends-carry", "A pilot carries an arena ball and goes into spectator "
              "mode, which a host reports as a ship_change to 9, the spectator ship: the carry ends, so a "
