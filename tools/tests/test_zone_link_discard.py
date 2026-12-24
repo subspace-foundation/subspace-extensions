@@ -49,6 +49,17 @@ class Discard(unittest.TestCase):
             "discard-move-players-null": "bad_request",
             "discard-suspended": "wrong_state",
             "discard-archived": "wrong_state",
+            "discard-requested": "wrong_state",
+            "discard-declined": "forbidden",
+            "discard-off-suspended": "forbidden",
+            "discard-per-minute": "limit_reached",
+            "discard-per-minute-under": "archived",
+            "discard-per-minute-before-occupied": "limit_reached",
+            "discard-per-minute-after-state": "wrong_state",
+            "discard-per-minute-staff": "archived",
+            "revive-owner-per-minute": "limit_reached",
+            "revive-staff-per-minute": "active",
+            "revive-after-discard": "active",
         }
         self.assertEqual({k: outcome(self.cases[k]) for k in want}, want)
 
@@ -66,9 +77,24 @@ class Discard(unittest.TestCase):
         zone = self.cases["discard-move-players"]["input"]["zone"]
         self.assertEqual(zone, gen.base("archive-occupied")["input"]["zone"])
 
+    def test_revive_after_discard_follows_it(self):
+        discard = self.cases["discard-owner"]["expect"]["ok"]["after"]
+        revive = self.cases["revive-after-discard"]
+        self.assertEqual(revive["input"]["records"], discard["records"])
+        self.assertEqual(revive["input"]["log"][-1], discard["events"][0])
+        event = revive["expect"]["ok"]["after"]["events"][0]
+        self.assertEqual((event["kind"], event["by"], event["seq"]), ("revived", "nova pilot", discard["events"][0]["seq"] + 1))
+
+    def test_limit_errors_name_the_limit(self):
+        for case in self.doc["cases"]:
+            res = case["expect"]["ok"].get("frames", [{}])[0]
+            if res.get("error", {}).get("code") == "limit_reached":
+                self.assertEqual(res["error"]["limit"], "per_minute", case["id"])
+                self.assertEqual(case["input"]["policy"]["writes_per_minute"], 2, case["id"])
+
     def test_refusals_change_nothing(self):
         for case in self.doc["cases"]:
-            if case["section"] == "archive_arena" and "error" in case["expect"]["ok"]["frames"][0]:
+            if case["section"] in ("archive_arena", "revive_arena") and "error" in case["expect"]["ok"]["frames"][0]:
                 after = case["expect"]["ok"]["after"]
                 self.assertEqual(after["events"], [], case["id"])
                 self.assertEqual(after["records"], sorted(case["input"]["records"], key=lambda r: r["name"]), case["id"])

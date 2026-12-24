@@ -10,7 +10,10 @@ Writes conformance/vectors/zone-link/arena-discard.json. Every case starts from 
 - `move_players` true archives an occupied arena, for the owner and for staff; false or absent is
   occupied; any other value is bad_request, before forbidden;
 - the state rules still apply to an owner (a suspended record is wrong_state);
-- zone_info's owner_controls lists `discard` after the other kinds.
+- zone_info's owner_controls lists `discard` after the other kinds;
+- an owner's discard and revive are checked against WritesPerMinute (after wrong_state, before occupied);
+  staff's are not;
+- an owner revives their own discard.
 
 Every name and number is invented, as in arenas.json.
 
@@ -42,25 +45,46 @@ def base(case_id):
     raise SystemExit(f"arenas.json has no case {case_id}")
 
 
-def refused(case_id, description, code, binding, args, controls, occupied=False):
+NOW = 1765300000
+FULL = {"writes_per_minute": 2}  # with two begun in the last 60 seconds, the limit is reached
+
+
+def limited(policy, begun):
+    """Add a WritesPerMinute and the times begun to a case's input."""
+    def apply(case):
+        if policy:
+            case["input"]["policy"].update(policy)
+        if begun:
+            case["input"]["begun"] = begun
+    return apply
+
+
+def refused(case_id, description, code, binding, args, controls, occupied=False, rate=None, op="archive_arena"):
     case = base("archive-occupied" if occupied else "archive")
     request = case["input"]["request"]
-    request.update(binding=binding, args=args, id=str(4000 + len(CASES)))
+    request.update(binding=binding, args=args, id=str(4000 + len(CASES)), op=op)
     case["input"]["policy"] = {"owner_controls": controls}
+    if rate:
+        rate(case)
     before = case["input"]["records"]
-    case["expect"] = {"ok": {"frames": [{"type": "res", "id": request["id"], "error": {"code": code, "message": ""}}],
+    error = {"code": code, "message": ""}
+    if code == "limit_reached":
+        error["limit"] = "per_minute"
+    case["expect"] = {"ok": {"frames": [{"type": "res", "id": request["id"], "error": error}],
                              "after": {"records": sorted(copy.deepcopy(before), key=lambda r: r["name"]), "events": []}}}
     case["tags"] = ["negative"]
-    return finish(case, case_id, description)
+    return finish(case, case_id, description, op)
 
 
-def archived(case_id, description, binding, by, args, controls, occupied=False):
+def archived(case_id, description, binding, by, args, controls, occupied=False, rate=None):
     case = base("archive")
     if occupied:  # the zone of archive-occupied: skyhall has 2 players
         case["input"]["zone"] = base("archive-occupied")["input"]["zone"]
     request = case["input"]["request"]
     request.update(binding=binding, args=args, id=str(4000 + len(CASES)))
     case["input"]["policy"] = {"owner_controls": controls}
+    if rate:
+        rate(case)
     ok = case["expect"]["ok"]
     ok["frames"][0]["id"] = request["id"]
     ok["frames"][1]["event"]["by"] = by
@@ -69,10 +93,45 @@ def archived(case_id, description, binding, by, args, controls, occupied=False):
     return finish(case, case_id, description)
 
 
-def finish(case, case_id, description):
+def revived(case_id, description, binding, by, rate=None):
+    """Ash Vane's archived oldyard revived, from arenas.json's revive-owner-archived."""
+    case = base("revive-owner-archived")
+    request = case["input"]["request"]
+    request.update(binding=binding, id=str(4000 + len(CASES)))
+    case["input"]["policy"] = {"owner_controls": "discard"}
+    if rate:
+        rate(case)
+    ok = case["expect"]["ok"]
+    ok["frames"][0]["id"] = request["id"]
+    ok["frames"][1]["event"]["by"] = by
+    for event in ok["after"]["events"]:
+        event["by"] = by
+    return finish(case, case_id, description, "revive_arena")
+
+
+def revive_after_discard():
+    """The owner revives the arena they discarded in discard-owner: its records and log are that case's after."""
+    discard = next(c for c in CASES if c["id"] == "discard-owner")
+    case = copy.deepcopy(discard)
+    request = case["input"]["request"]
+    request.update(op="revive_arena", args={"name": "skyhall"}, id=str(4000 + len(CASES)))
+    ok = discard["expect"]["ok"]
+    case["input"]["records"] = copy.deepcopy(ok["after"]["records"])
+    case["input"]["log"] = case["input"]["log"] + copy.deepcopy(ok["after"]["events"])
+    sky = dict(next(r for r in ok["after"]["records"] if r["name"] == "skyhall"), state="active")
+    event = dict(ok["after"]["events"][0], seq=ok["after"]["events"][0]["seq"] + 1, kind="revived")
+    records = [sky if r["name"] == "skyhall" else r for r in ok["after"]["records"]]
+    case["expect"] = {"ok": {"frames": [{"type": "res", "id": request["id"], "ok": {"arena": sky}},
+                                        {"type": "arena_event", "event": event, "record": sky}],
+                             "after": {"records": copy.deepcopy(records), "events": [event]}}}
+    return finish(case, "revive-after-discard", "The owner revives the arena they discarded; the revived event's by is the owner.",
+                  "revive_arena")
+
+
+def finish(case, case_id, description, section="archive_arena"):
     case["id"] = case_id
     case["description"] = description
-    case["section"] = "archive_arena"
+    case["section"] = section
     CASES.append(case)
     return case
 
@@ -115,6 +174,31 @@ def build():
             "wrong_state", "b_frost", {"name": "frostbite"}, "discard")
     refused("discard-archived", "Discarding an archived record is wrong_state.",
             "wrong_state", "b_ash", {"name": "oldyard"}, "discard")
+    refused("discard-requested", "The owner of a requested record may not discard it: wrong_state.",
+            "wrong_state", OTHER, {"name": "rockpit"}, "discard")
+    refused("discard-declined", "A declined record has freed its name and gives its player no rights: forbidden.",
+            "forbidden", "b_new", {"name": "mossden"}, "discard")
+    refused("discard-off-suspended", "Without discard the owner of a suspended record is forbidden, before wrong_state.",
+            "forbidden", "b_frost", {"name": "frostbite"}, "")
+
+    sky_full = limited(FULL, {"skyhall": [NOW - 59, NOW - 5]})
+    refused("discard-per-minute", "An owner's discard counts towards WritesPerMinute: at the limit it is limit_reached.",
+            "limit_reached", OWNER, {"name": "skyhall"}, "discard", rate=sky_full)
+    archived("discard-per-minute-under", "One begun 61 seconds ago no longer counts, so the owner is under the limit.",
+             OWNER, "nova pilot", {"name": "skyhall"}, "discard",
+             rate=limited(FULL, {"skyhall": [NOW - 61, NOW - 5]}))
+    refused("discard-per-minute-before-occupied", "The limit is checked before occupied.",
+            "limit_reached", OWNER, {"name": "skyhall"}, "discard", occupied=True, rate=sky_full)
+    refused("discard-per-minute-after-state", "wrong_state is checked before the limit.",
+            "wrong_state", "b_ash", {"name": "oldyard"}, "discard",
+            rate=limited(FULL, {"oldyard": [NOW - 59, NOW - 5]}))
+    archived("discard-per-minute-staff", "Staff archiving is neither checked nor counted.",
+             STAFF, "zone mod", {"name": "skyhall"}, "", rate=sky_full)
+    yard_full = limited(FULL, {"oldyard": [NOW - 59, NOW - 5]})
+    refused("revive-owner-per-minute", "An owner's revive counts towards WritesPerMinute: at the limit it is limit_reached.",
+            "limit_reached", "b_ash", {"name": "oldyard"}, "discard", rate=yard_full, op="revive_arena")
+    revived("revive-staff-per-minute", "Staff reviving is neither checked nor counted.", STAFF, "zone mod", rate=yard_full)
+    revive_after_discard()
 
     info = base("zone-info-arenas")
     info["id"] = "discard-zone-info"
