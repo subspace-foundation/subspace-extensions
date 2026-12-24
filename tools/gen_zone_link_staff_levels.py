@@ -206,7 +206,13 @@ def may(inp):
             return "owner_route_removed"
         return "forbidden"
     if op in STAFF_OPS:
-        return "allowed" if "zonelink_arenas" in G else "forbidden"
+        if "zonelink_arenas" in G:
+            return "allowed"
+        if op == "archive_arena":  # since 0.40.0 the record's owner discards it, when OwnerControls has discard
+            rec = record(inp.get("records", []), args.get("name", "").lower())
+            if rec is not None and rec["owner"] == player and "discard" in words(pol.get("owner_controls")):
+                return "allowed"
+        return "forbidden"
     arena = (args.get("arena") if op in READS else args.get("name")).lower()
     _, rec, owner, comod, grants, E = arena_view(inp, arena)
     if op == "revive_arena":
