@@ -23,6 +23,7 @@ import sys
 from pathlib import Path
 
 from zone_link_content import with_npc_pack
+import genargs  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 VEC = ROOT / "conformance" / "vectors" / "zone-link"
@@ -662,15 +663,9 @@ def render():
     return json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
 
 
-def main():
-    text = render()
-    if "--check" in sys.argv:
-        if not OUT.exists() or OUT.read_text() != text:
-            sys.exit(f"{OUT} is out of date: run tools/gen_zone_link_staff_levels.py")
-        return
-    OUT.write_text(text)
-    print(f"wrote {len(CASES)} cases to {OUT.relative_to(ROOT)}")
+def outputs():
+    return {OUT: render()}
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(genargs.run(outputs, "gen_zone_link_staff_levels.py"))

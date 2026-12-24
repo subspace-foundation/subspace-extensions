@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write the pack signature vectors.
 
-    python3 tools/gen_pack_signature_vectors.py
+    python3 tools/gen_pack_signature_vectors.py [--check]
 
 Writes conformance/vectors/pack-format/signature.json (verify_pack_signature)
 and conformance/vectors/extension-packet/pack-signatures.json (signed pack
@@ -24,6 +24,8 @@ import hashlib
 import json
 import re
 from pathlib import Path
+import sys
+import genargs  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
 FIXTURES = REPO / "conformance" / "fixtures"
@@ -495,11 +497,9 @@ def render(doc: dict) -> str:
     return json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
 
 
-def main() -> None:
-    for path, doc in documents().items():
-        path.write_text(render(doc))
-        print(f"wrote {path.relative_to(REPO)} ({len(doc['cases'])} cases)")
+def outputs() -> dict[Path, str]:
+    return {path: render(doc) for path, doc in documents().items()}
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(genargs.run(outputs, "gen_pack_signature_vectors.py"))

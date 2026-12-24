@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write conformance/vectors/lua-client-api/hud-slots.json from hud_slots.py.
 
-    python3 tools/gen_hud_slots_vectors.py
+    python3 tools/gen_hud_slots_vectors.py [--check]
 
 Each case's input is written here by hand; its expected result is what the
 reference resolver gives. tests/test_hud_slots.py checks the resolver against
@@ -15,6 +15,8 @@ import json
 from pathlib import Path
 
 from hud_slots import resolve
+import sys
+import genargs  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
 OUT = REPO / "conformance" / "vectors" / "lua-client-api"
@@ -206,7 +208,10 @@ def render() -> dict[str, str]:
     return {NAME: json.dumps(doc, indent=2, ensure_ascii=False) + "\n"}
 
 
+
+def outputs():
+    return {OUT / name: text for name, text in render().items()}
+
+
 if __name__ == "__main__":
-    for name, text in render().items():
-        (OUT / name).write_text(text)
-        print(f"wrote {OUT / name}")
+    sys.exit(genargs.run(outputs, "gen_hud_slots_vectors.py"))

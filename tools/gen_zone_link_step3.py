@@ -122,6 +122,7 @@ def build_zip(files):
             info = zipfile.ZipInfo(path, date_time=(1980, 1, 1, 0, 0, 0))
             info.compress_type = zipfile.ZIP_STORED
             info.external_attr = 0o644 << 16
+            info.create_system = 3  # Unix, whatever the platform
             z.writestr(info, data)
     return buf.getvalue()
 

@@ -19,6 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 from npc_check import check_npc_pack  # noqa: E402
+import genargs  # noqa: E402
 
 FIX = ROOT / "conformance" / "fixtures" / "feature-bundle"
 OUT = ROOT / "conformance" / "vectors" / "feature-bundle" / "npc.json"
@@ -117,6 +118,7 @@ def build_zip(files):
             info = zipfile.ZipInfo(path, date_time=(1980, 1, 1, 0, 0, 0))
             info.compress_type = zipfile.ZIP_STORED
             info.external_attr = 0o644 << 16
+            info.create_system = 3  # Unix, whatever the platform
             z.writestr(info, data)
     return buf.getvalue()
 
@@ -364,15 +366,11 @@ def render():
     return json.dumps(doc, indent=2, ensure_ascii=False) + "\n", dict(ZIPS)
 
 
-if __name__ == "__main__":
+
+def outputs():
     text, zips = render()
-    if "--check" in sys.argv:
-        stale = [n for n, d in zips.items() if not (FIX / n).exists() or (FIX / n).read_bytes() != d]
-        if stale or not OUT.exists() or OUT.read_text() != text:
-            sys.exit("feature-bundle npc vectors are out of date: run python3 tools/gen_feature_bundle_npc.py")
-        print("ok")
-    else:
-        for n, d in zips.items():
-            (FIX / n).write_bytes(d)
-        OUT.write_text(text)
-        print(f"wrote {OUT.name}, {len(CASES)} cases, {len(zips)} fixtures")
+    return {OUT: text, **{FIX / n: d for n, d in zips.items()}}
+
+
+if __name__ == "__main__":
+    sys.exit(genargs.run(outputs, "gen_feature_bundle_npc.py"))
