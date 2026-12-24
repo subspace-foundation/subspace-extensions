@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.37.1
+version: 0.38.0
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link, chat_token, check_chat_token, owner_script, rights, may, shown_level]
 errors: [malformed, oversize, unknown_type, bad_token, bad_mac, not_bound, expired, too_far, before_start, replayed]
@@ -522,7 +522,51 @@ with a verified password, neither for staff rights nor for changes to the
 account such as changing its password; nor can a token login bind with
 `?link`, which [needs a verified password](#binding-a-player). The site holds the
 zone secret, so a site that was broken into could otherwise act as any bound
-staff member or take over a bound account.
+staff member or take over a bound account. A zone whose logins are checked
+by a biller passes a good token on as described in [Token logins through a
+biller](#token-logins-through-a-biller).
+
+### Token logins through a biller
+
+Since 0.38.0. A zone whose logins are checked by a biller (a billing server,
+over the classic zone-to-biller protocol) cannot pass a token on as a
+password: the biller knows nothing of tokens. Instead, when a token passes
+every check of [Checking a token](#checking-a-token), the zone sends the
+biller a **trusted login**, and a biller that trusts the zone lets it go on
+without a password.
+
+A trusted login is the biller's user login (`S2B_USER_LOGIN`, type `0x04`)
+as the zone sends it for any player, with:
+
+- the password field empty: its 32 bytes all zero;
+- the 2 bytes at offset 80 (counting the type byte as 0), right after the
+  16-bit timezone, holding `0x5A54` (bytes `54 5a`): the **trusted-login
+  marker**.
+
+One description of the packet calls those 2 bytes unused, and another makes
+them the upper half of a 32-bit timezone, which a zone fills with its sign
+bits, `0x0000` or `0xFFFF`. Either way the timezone stays in the 16 bits
+before them, and a client login never carries `0x5A54` there. A zone sets
+the marker only for a login whose token passed, and for no other login,
+whatever a client sends.
+
+A biller that implements trusted logins:
+
+1. honours the marker only from zones on its own list of **trusted zones**,
+   which is empty unless its operator names zones in it. From any other
+   zone the login is what it looks like, a login with an empty password,
+   and is refused;
+2. for a trusted zone, lets the login go on in place of the password check
+   and nothing else: its bans, locks, lockouts and limits apply as to any
+   login, and it creates no account for a name it does not know;
+3. never counts a trusted login as a login with a verified password, and
+   issues nothing because of it that the player could log in with later:
+   no password, one-time pass or other credential.
+
+A biller that does not implement them sees an empty password and refuses, so
+a token login through it fails as a wrong password would, and the zone
+answers the player as [A refusal is a wrong password](#checking-a-token)
+says. A zone whose biller refuses trusted logins simply has no token logins.
 
 ## Staff levels and scopes
 
@@ -4968,6 +5012,15 @@ it can check for itself.
   check: bans, locks and limits hold. A breached site, which holds the zone
   secret, can log in as any bound name; the zone's operator removes the
   link to stop it.
+- **A trusted zone can log in as any token holder.** A biller that trusts a
+  zone's [trusted logins](#token-logins-through-a-biller) lets that zone log
+  in, without a password, as any name it says passed a chat token; nothing
+  the biller sees proves a token was checked. A zone that was broken into,
+  or that lies, could so log in as any of the biller's players. That is why
+  trust is per zone, empty by default, and given only to zones the biller's
+  operator runs or vouches for, why a trusted login still meets the
+  biller's bans and lockouts, and why it never counts as a verified password
+  or yields a credential.
 - **Settings leave the zone.** `get_settings` sends the arena's configuration
   to the site. A zone keeps secrets (passwords, tokens) out of arena
   configuration, or denies those keys too.
@@ -4984,6 +5037,16 @@ it can check for itself.
   (`Arenas`, `Features`, `ZoneLink`).
 
 ## Changes
+
+- **0.38.0** — [Token logins through a
+  biller](#token-logins-through-a-biller): a zone whose authenticator is a
+  biller sends a token login as a trusted login, `S2B_USER_LOGIN` with an
+  empty password and `0x5A54` in the 2 bytes after the 16-bit timezone,
+  only for a token that passed. A biller honours
+  it only from zones on its own trust list, empty by default; bans and
+  lockouts still apply, and it is never a verified password and yields no
+  credential. Other billers see an empty password and refuse. A new
+  security consideration. No vectors: no harness op models a biller.
 
 - **0.37.1** — [Showing staff levels](#showing-staff-levels) says outright
   that when `ShowLevels` becomes `none` the last empty full list goes to
