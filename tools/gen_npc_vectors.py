@@ -22,7 +22,7 @@ import genargs  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
 OUT = REPO / "conformance" / "vectors" / "npc"
-SPEC_VERSION = "0.31.0"
+SPEC_VERSION = "0.32.0"
 
 # ---------------------------------------------------------------- example packs
 
@@ -1859,6 +1859,30 @@ def build_run():
     bad_run_case(N, "input-script-say-text-201-bytes", "A say entry whose text is 201 bytes of UTF-8, 100 "
                  "two-byte letters and one more, is refused (since 0.29.0).", "errors",
                  base | {"script": [{"tick": 5, "do": "say", "npc": 0, "text": "\u00e9" * 100 + "a"}]})
+    bad_run_case(N, "input-script-spawner-stop-number-too-big", "A spawner_stop entry whose number is "
+                 "2147483648, one past the largest, is refused (since 0.32.0).", "errors",
+                 base | {"script": [{"tick": 5, "do": "spawner_stop", "number": 2147483648}]})
+    run_case(N, "input-script-spawner-stop-number-largest", "A spawner_stop entry whose number is 2147483647, the "
+             "largest, is accepted: no spawner runs with it, so it is refused as unknown (since 0.32.0).",
+             "operations", rbase | {"script": [{"tick": 5, "do": "spawner_stop", "number": 2147483647}]},
+             lambda o: [(e["number"], e["why"]) for e in evs(o, "call_refused")] == [(2147483647, "unknown")])
+    for cid, what, calls in (
+            ("input-spawn-calls-not-a-list", "a spawn whose calls is an object", {"do": "say", "text": "x"}),
+            ("input-spawn-call-not-a-host-call", "a spawn's call that is a hit", [{"do": "hit", "pid": 1, "damage": 1}]),
+            ("input-spawn-call-names-npc", "a spawn's call that names an npc", [{"do": "say", "npc": 0, "text": "x"}]),
+            ("input-spawn-call-has-tick", "a spawn's call that has a tick", [{"do": "say", "tick": 0, "text": "x"}]),
+            ("input-spawn-call-member-missing", "a spawn's say call without text", [{"do": "say"}]),
+            ("input-spawn-call-wrong-form", "a spawn's move_to call whose x is text",
+             [{"do": "move_to", "x": "1", "y": 1}]),
+            ("input-spawn-call-pid-unknown", "a spawn's use_skill call whose pid names no player",
+             [{"do": "use_skill", "skill": "zap", "pid": 7}]),
+            ("input-spawn-call-pid-wrong-form-list", "a spawn's use_skill call whose pid is a list",
+             [{"do": "use_skill", "skill": "zap", "pid": [1]}]),
+            ("input-spawn-call-pid-wrong-form-true", "a spawn's use_skill call whose pid is true",
+             [{"do": "use_skill", "skill": "zap", "pid": True}])):
+        bad_run_case(N, cid, f"{what} is refused (since 0.32.0).", "errors", base | {"spawns": [s1 | {"calls": calls}]})
+    assert "error" not in run_npc(base | {"spawns": [s1 | {"calls": [{"do": "say", "text": "x"}]}]})
+    assert "error" not in run_npc(base | {"spawns": [s1 | {"calls": None}]})
     # the members above, each of the right form, run
     assert "error" not in run_npc(base | {"players": [p1 | {
         "name": "Ace", "level": 3, "ship": 8, "freq": -1, "flags": ["won"], "items": {"gem": 1},
@@ -2530,6 +2554,57 @@ def build_host():
         "script": [add | {"tick": 0, "number": 0}], "ticks": 1},
         lambda o: [(e["x"], e["y"]) for e in evs(o, "spawn")][4:]
         == [(e["x"], e["y"]) for e in evs(alone, "spawn")] and len(evs(o, "spawn")) == 7)
+    guard = ('[behaviour]\ninitial = "g"\nstates = [ { id = "g", kind = "guard", at = "$post", radius = 0 } ]\n')
+    run_case(H, "spawn-param-point-form", "A parameter filling a point field is a point only as exactly two whole "
+             "numbers x,y: 1500,1500 is one, so that guard walks there; a,b, 1,2,3 and 1, 2 name no point, so "
+             "those guards have none and stay (since 0.32.0).", "spawning", {
+        "files": {"server/npcs/gd.npc.toml": npc("gd", guard, hp=100)},
+        "spawns": [{"npc": "gd", "at": [1000, 1000], "params": {"post": v}}
+                   for v in ("1500,1500", "a,b", "1,2,3", "1, 2")], "ticks": 100},
+        lambda o: [(n["x"], n["y"]) == (1000, 1000) for n in o["npcs"]] == [False, True, True, True]
+        and not evs(o, "call_refused"))
+    # since 0.32.0: host calls made with a spawn
+    walk = ('[behaviour]\ninitial = "g"\nstates = [ { id = "g", kind = "guard", at = [2000, 2000], radius = 0 }, '
+            '{ id = "h", kind = "hold" } ]\n')
+    wf = {"server/npcs/w.npc.toml": npc("w", walk, hp=100)}
+    late = run_npc({"files": wf, "spawns": [{"npc": "w", "at": [1000, 1000]}],
+                    "script": [{"tick": 0, "do": "set_state", "npc": 0, "state": "h"}], "ticks": 0})
+    assert [(n["x"], n["y"]) for n in late["npcs"]] != [(1000, 1000)], late
+    run_case(H, "host-spawn-calls", "A spawn's calls take effect right after its NPC is made and before its "
+             "first update, in order: it enters hold before its guard state ever moves it, so it stays where it "
+             "spawned (an entry on the same tick is a step too late: the NPC is not made yet), and says its line "
+             "(since 0.32.0).", "host-calls-at-run-time", {
+        "files": wf, "spawns": [{"npc": "w", "at": [1000, 1000], "calls": [
+            {"do": "set_state", "state": "h"}, {"do": "say", "text": "Holding."}]}], "ticks": 20},
+        lambda o: [(e["tick"], e["ev"]) for e in o["events"] if e["ev"] in ("spawn", "state", "say")]
+        == [(0, "spawn"), (0, "state"), (0, "say")] and evs(o, "state")[0]["why"] == "host"
+        and [(n["x"], n["y"], n["state"]) for n in o["npcs"]] == [(1000, 1000, "h")])
+    sk = ('[behaviour]\ninitial = "i"\nstates = [ { id = "i", kind = "idle" } ]\n'
+          '[[skill]]\nid = "hail"\ncooldown_ms = 100\nrange = [0, 1]\nwhen = "hp < 0.01"\nunfair_ok = true\n'
+          'steps = [ { do = "say", text = "Hail.", to = "local" } ]\n')
+    sf = {"server/npcs/c.npc.toml": npc("c", sk, hp=100)}
+    run_case(H, "host-spawn-calls-first-update", "A spawn's use_skill (with a pid) and move_to apply before the "
+             "NPC's first update: in that update, on its spawn tick, the skill starts and the NPC moves from its "
+             "spawn point toward the move_to point, though its idle state never moves it; a use_skill without a "
+             "pid waits, as the NPC has no target yet (since 0.32.0).", "host-calls-at-run-time", {
+        "files": sf, "players": [pl(1, 3000, 3000)],
+        "spawns": [{"npc": "c", "at": [1000, 1000], "calls": [
+                       {"do": "use_skill", "skill": "hail", "pid": 1}, {"do": "move_to", "x": 2000, "y": 1000}]},
+                   {"npc": "c", "at": [1000, 2000], "calls": [{"do": "use_skill", "skill": "hail"}]}],
+        "ticks": 0},
+        lambda o: [(e["tick"], e["npc"], e["skill"]) for e in evs(o, "skill")] == [(0, 0, "hail")]
+        and [(e["tick"], e["npc"]) for e in evs(o, "say")] == [(0, 0)]
+        and o["npcs"][0]["x"] > 1000 and o["npcs"][0]["y"] == 1000
+        and (o["npcs"][1]["x"], o["npcs"][1]["y"]) == (1000, 2000))
+    run_case(H, "host-spawn-calls-refused", "A spawn's call is refused as any host call is, with the NPC it made; "
+             "a spawn not made, at the NPC limit, drops its calls unreported (since 0.32.0).",
+             "host-calls-at-run-time", {
+        "files": wf, "zone": {"MaxPerArena": 1},
+        "spawns": [{"npc": "w", "at": [1000, 1000], "calls": [{"do": "set_state", "state": "dance"}]},
+                   {"npc": "w", "at": [1200, 1200], "calls": [{"do": "set_state", "state": "dance"}]}],
+        "ticks": 5},
+        lambda o: [(e["tick"], e["do"], e["npc"], e["why"]) for e in evs(o, "call_refused")]
+        == [(0, "set_state", 0, "unknown")] and len(evs(o, "spawn")) == 1 and len(evs(o, "spawn_refused")) == 1)
     run_case(H, "host-spawner-null-members", "A spawner_add whose group_size and params are null is as if they "
              "were absent: groups of 1, no parameters (since 0.31.0).", "host-calls-at-run-time", {
         "files": mod, "regions": YARD,

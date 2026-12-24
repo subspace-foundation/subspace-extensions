@@ -1,7 +1,7 @@
 ---
 id: lua-server-api
 title: Lua server module API
-version: 0.16.0
+version: 0.17.0
 status: draft
 ops: [run, parse_settings]
 errors: [bad_manifest, unbound]
@@ -1108,9 +1108,11 @@ A call that is refused answers `nil` and a code, and changes nothing:
 |---|---|
 | `not_allowed` | No access for it, or a pack the module may not use. |
 | `unknown` | No such NPC, group, loot table, quest, state, skill or place; since 0.16.0, for `rpg.grant` and `rpg.set_flag`, no such player in the module's arena. |
-| `missing_param` | A spawn leaves out one of the NPC's [spawn parameters](npc.md#spawn-parameters). |
+| `missing_param` | A spawn (since 0.17.0, or a spawner) leaves out one of the NPC's [spawn parameters](npc.md#spawn-parameters). |
 | `full` | The arena or zone is at its [NPC limit](npc.md#limits). |
+| `limit` | Since 0.17.0: the arena already runs 32 [module spawners](npc.md#host-calls-at-run-time), of all its modules. |
 | `dead` | The handle's NPC has died or despawned. |
+| `pending` | Since 0.17.0: the handle's NPC is pending: it waits for room and has not spawned. |
 | `bot` | The player is a bot. |
 | `quota` | Over the [action quota](#action-quota). |
 
@@ -1137,9 +1139,18 @@ or `{ x, y }` in pixels, each 0–16383.
   It returns a list of handles and the group's number, or spawns none: a
   group never spawns in part.
 - `npc.spawner(id, opts)` starts a [spawner](npc.md#spawners) of the module
-  with `region` (an area), `max_alive` (1–64), `respawn_s` (0–86400), the
-  ranges of a spawner in a pack, and `params`. It returns a spawner handle whose `stop()` ends it; its NPCs
-  stay until they die.
+  with `region` (an area), `max_alive` (1–64), `respawn_s` (0–86400),
+  since 0.17.0 `group_size` (1–16, default 1), the ranges of a spawner in
+  a pack, and `params`. It returns a spawner handle whose `stop()` ends it;
+  its NPCs stay until they die. Since 0.17.0, it is the NPC engine's
+  [module spawner](npc.md#host-calls-at-run-time): the zone gives it a
+  number, unique among the arena's running spawners and at most
+  2147483647, and makes the host call `spawner_add` with the NPC's id
+  within its pack (without `<pack_id>/`), and `stop()` makes
+  `spawner_stop`. A `region` that is a point or a path, not an area, is
+  `nil, "unknown"`. A parameter it leaves out is `nil, "missing_param"`,
+  and with 32 module spawners running in the arena it answers `nil,
+  "limit"`.
 - `npc.find(filter)` returns the handles of the module's NPCs that match
   `filter`, a table with any of `id`, `group` and `alive`, in the order
   they spawned. Others' NPCs are not found.
@@ -1162,14 +1173,14 @@ A handle has reads, which work while its NPC lives and answer `nil` after:
 | `h:state()`, `h:phase()` | Its behaviour state's id; its phase, from 1, or 0 with none |
 | `h:group()` | Its group's number, or `nil` |
 
-Since 0.16.0, a zone may make a spawn when the handler or callback that
-asked for it returns, not when `npc.spawn` returns, and the NPC's player on
-a later tick. So in that handler or callback, a handle's `h:pid()`,
-`h:hp()`, `h:hp_max()`, `h:state()` and `h:phase()` may answer `nil`, and
-`h:pos()` answers the point asked for. It can rely on `h:id()`,
-`h:alive()` and `h:pending()`. From the zone's next tick on every read
-answers as the table says, except `h:pid()`, which may answer `nil` until
-the NPC's player has joined the arena.
+Since 0.16.0, a zone may make a spawn when the [run](#calls) that asked
+for it ends, not when `npc.spawn` returns, and the NPC's player on a later
+tick. So in that run, a handle's `h:pid()`, `h:hp()`, `h:hp_max()`,
+`h:state()` and `h:phase()` may answer `nil`, and `h:pos()` answers the
+point asked for. It can rely on `h:id()`, `h:alive()` and `h:pending()`.
+Once the spawn is made every read answers as the table says, except
+`h:pid()`, which may answer `nil` until the NPC's player has joined the
+arena.
 
 and actions, which need `spawn` and answer `true`, or `nil, "dead"`:
 `h:set_state(state)`, `h:signal(name)`, `h:use_skill(skill, pid)` (`pid`
@@ -1177,7 +1188,30 @@ optional: the target), `h:move_to(x, y)` (it flies there and holds),
 `h:say(text)` (a bark, 1–200 bytes), `h:damage(amount, pid)` (`pid`
 optional, the credit), `h:heal(amount)`, `h:despawn()` and
 `h:set_encounter_open(open)`. An unknown state or skill is `nil,
-"unknown"`.
+"unknown"`; since 0.17.0 so are, as the zone knows them when called, a
+`use_skill` whose `pid` is not a living player in the arena, a `use_skill`
+of a skill that a phase lists in `background`, and a `set_encounter_open`
+on an NPC with no `[encounter]`. Since 0.17.0, every action on a pending
+handle answers `nil, "pending"` and does nothing: it is not kept for when
+the NPC spawns.
+
+Since 0.17.0, `h:set_state`, `h:say`, `h:use_skill`, `h:move_to` and
+`h:set_encounter_open` are the NPC engine's
+[host calls](npc.md#host-calls-at-run-time) of the same names, with the
+same arguments, and act as those pages say. The action answers at once,
+from what the zone knows when it is called: `true`, or the refusals
+above. A refusal the engine makes later, when the call takes effect
+(`busy` for `use_skill` or `move_to`, or a `use_skill` dropped before it
+starts), is not answered or reported to the module.
+
+Since 0.17.0, an action called in the run that spawned its NPC, where the
+zone makes the spawn when that run ends, answers as if the NPC had
+spawned, and the zone makes it right after the spawn, in the order called,
+before the NPC's first update: the host calls go [with the
+spawn](npc.md#host-calls-at-run-time), and the others are applied then,
+keeping the order called across both kinds. If the spawn is then refused
+(the NPC limit), they are dropped with it, unreported; the module's
+`npc.spawn` has already answered.
 
 Since 0.10.0, every player table has **`npc`**: for an NPC, its id as
 `<pack_id>/<id>`; for anyone else `nil`. NPCs have `bot = true`
@@ -1773,7 +1807,7 @@ zone has none, and `npc`, `rpg` and `quest` are `nil`.
 
 | Member | Meaning | Default |
 |---|---|---|
-| `packs` | Pack id → what the pack has: `npcs` (id → `{ "params", "hp", "initial", "states", "skills" }`, the spawn parameters without `$`, health, first state, and the state and skill ids), `loot` (table → its drops, each `{ "kind", "amount", "item", "chance" }`, `chance` a whole percentage), `quests` (id → the reason `quest.start` is refused, or `null` to start it) and `places` (name → `[x, y]`). | `{}` |
+| `packs` | Pack id → what the pack has: `npcs` (id → `{ "params", "hp", "initial", "states", "skills" }`, the spawn parameters without `$`, health, first state, and the state and skill ids), `loot` (table → its drops, each `{ "kind", "amount", "item", "chance" }`, `chance` a whole percentage), `quests` (id → the reason `quest.start` is refused, or `null` to start it) and `places` (name → `[x, y]`, a point; since 0.17.0 also `{ "area": [x, y] }`, an area with that centre). | `{}` |
 | `own` | The own pack's id. | the manifest's `id` |
 | `admitted` | `[Lua] NpcModules` admits the module. | `true` |
 | `limit` | NPCs that may be alive. | `24` |
@@ -1781,7 +1815,8 @@ zone has none, and `npc`, `rpg` and `quest` are `nil`.
 | `players` | pid (as a string) → `{ "xp", "level", "flags", "quests", "standing" }`: XP and level (0 and 1), flags as `<pack_id>/<name>`, quest id → state, faction as `<pack_id>/<faction>` → value. | `{}` |
 | `world` | The world flags set. | `[]` |
 | `callback_limit` | Callback calls an arena makes in one second; a vector may lower it to show the limit with few steps. | `400` |
-| `late_spawn` | Since 0.16.0: spawns are made when the handler or callback that asked for them returns, as a zone may make them. In that handler or callback, a handle's `pid`, `hp`, `hp_max`, `state` and `phase` answer `nil`, its NPC's player is not yet in `server.players()`, and its `npc_spawn` records `pid` `null`; from the next step on they answer as usual. | `false` |
+| `spawner_limit` | Since 0.17.0: module spawners that may run at once; a vector may lower it to show the limit with few calls. | `32` |
+| `late_spawn` | Since 0.16.0: spawns are made when the run that asked for them ends, as a zone may make them. In that run, a handle's `pid`, `hp`, `hp_max`, `state` and `phase` answer `nil`, its NPC's player is not yet in `server.players()`, and its `npc_spawn` records `pid` `null`; from the next step on they answer as usual. | `false` |
 
 The test host keeps what the calls change (XP, flags, standing, world
 flags, quest states it starts as `active`) so that later reads see it, but
@@ -1807,7 +1842,8 @@ pattern, empty values for the others). Calls record effects:
   `skill`, `pid`, `x`, `y`, `text`, `amount`, `open`), `null` for one left
   out
 - `{ "spawner": { "number", "id", "region", "max_alive", "respawn_s",
-  "params" } }`, `{ "spawner_stop": number }`
+  "group_size", "params" } }` (since 0.17.0 with `group_size`, 1 when not
+  given), `{ "spawner_stop": number }`
 - `{ "loot": { "pid", "table", "kind", "amount", "item", "roll", "need",
   "won" } }` for each drop, `table` as `<pack_id>/<table>`; `need` is the
   drop's `chance`, and the draw is won when `roll ≤ need`
@@ -2072,8 +2108,24 @@ implement, by the rule in [Module manifest](#module-manifest), is
 
 ## Changes
 
-- **0.16.0**: A zone may make a spawn when the handler or callback that
-  asked for it returns: in that handler or callback a
+- **0.17.0**: [Handles](#spawning) and the NPC engine's
+  [host calls](npc.md#host-calls-at-run-time): `h:set_state`, `h:say`,
+  `h:use_skill`, `h:move_to` and `h:set_encounter_open` are those calls,
+  answered at once from what the zone knows, and `npc.spawner` is a
+  module spawner (`spawner_add`, `spawner_stop`) with a new
+  `group_size`. New codes: `pending`, which every action on a pending
+  handle answers, and `limit`, for a 33rd module spawner in an arena;
+  `missing_param` covers spawners, and a `region` not an area is
+  `unknown`. A `use_skill` with a `pid` not a living player in the arena or
+  of a background skill, and a `set_encounter_open` on an NPC with no
+  encounter, answer `unknown`. An action in the run that spawned its
+  NPC, where the zone spawns when that run ends, answers as if the NPC
+  had spawned and is made right after the spawn, before the NPC's first
+  update. The 0.16.0 wording says "the run that asked for it" and "once
+  the spawn is made". The test host's `npc.spawner_limit`, and
+  `group_size` in its `spawner` record, and area places.
+- **0.16.0**: A zone may make a spawn when the run that asked for it ends:
+  in that run a
   [handle](#npcs-rpg-and-quests)'s `pid`, `hp`, `hp_max`, `state` and
   `phase` may answer `nil`, and `pid` may stay `nil` until the NPC's
   player joins. `rpg.grant` and `rpg.set_flag` answer `nil,
