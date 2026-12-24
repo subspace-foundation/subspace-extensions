@@ -1740,6 +1740,24 @@ goals = [ { id = "t", on = "signal", name = "never" } ]
              flag_run('on = "ball_carry", to = "fence"',
                       [picked, lost_ball_spawned, dict(lost_ball_spawned, tick=6, ball=9)]),
              lambda o: evs(o, "complete", tick=10), tags=["negative"])
+    # since 0.27.0: a ball entry reads only ball (or arena_ball), a flag entry only flag (or arena_flag)
+    run_case(R, "flag-entry-ignores-ball", "The quest's flag, index 0, picked up by an entry that also gives "
+             "ball 5: a flag entry reads only its flag, so the flag is carried and a ball_carry goal with to is "
+             "met at the area (since 0.27.0; before, the entry moved ball 5's carry and the flag's stayed "
+             "empty).", "running-quests",
+             flag_run('on = "ball_carry", to = "fence"', [dict(picked, ball=5)]),
+             lambda o: evs(o, "complete", tick=10))
+    run_case(R, "flag-drop-ignores-ball", "The quest's flag and ball both carried by pilot 1; a flag_drop of the "
+             "flag that also gives ball 1, the ball's index, ends only the flag's carry: the ball is still "
+             "carried, so a ball_carry goal on @b with to is met at the area (since 0.27.0).", "running-quests",
+             {"files": quest_only(MINIQ.replace(
+                 'goals =', 'on_enter = [{ do = "spawn_flag", at = "needle_start", ref = "f" }, '
+                            '{ do = "spawn_ball", at = "needle_start", ref = "b" }]\ngoals =').replace(
+                 'on = "enter", region = "fence"', 'on = "ball_carry", ball = "@b", to = "fence"')),
+              "players": [track(1, to_fence)],
+              "script": [picked, {"tick": 3, "ev": "ball_carry", "pid": 1, "ball": 1},
+                         {"tick": 5, "ev": "flag_drop", "pid": 1, "flag": 0, "ball": 1}], "ticks": 30},
+             lambda o: evs(o, "complete", tick=10))
     # since 0.27.0: going into spectator mode is a ship_change to 9, the spectator ship
     run_case(R, "ship-change-to-spectator-ends-carry", "A pilot carries an arena ball and goes into spectator "
              "mode, which a host reports as a ship_change to 9, the spectator ship: the carry ends, so a "

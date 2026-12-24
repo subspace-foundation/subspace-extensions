@@ -2520,7 +2520,13 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     `ball_goal` entry, and since 0.27.0 a `ball_lost` entry,
     may give `arena_ball` (0–255), one of the arena's own
     balls by the host's id, in place of `ball`; it gives exactly one of
-    the two. Since 0.20.0 an `npc_move`, `npc_hp`, `kill` or `npc_death`
+    the two. Since 0.27.0 a ball entry (`ball_carry`, `ball_drop`,
+    `ball_goal`, `ball_lost`) reads only its `ball` or `arena_ball`, and a
+    flag entry (`flag_pickup`, `flag_drop`, `flag_lost`) only its `flag` or
+    `arena_flag`: any other of those members it gives is ignored. Before,
+    a flag entry naming a spawned flag by `flag` that also gave a `ball`
+    started or ended that ball's carry in place of the flag's. Since 0.20.0
+    an `npc_move`, `npc_hp`, `kill` or `npc_death`
     entry, and since 0.24.0 an `npc_gone` entry, whose `npc` is an NPC id
     may give `instance` (0–2147483647), as [Several NPCs of one
     id](#triggers) says; on any other entry, or with an index, it is
@@ -2609,7 +2615,11 @@ server's Lua sandbox, under its budgets.
   lowered, or a ball the zone moves ([Running quests](#running-quests)).
   A `ship_change` entry's `ship` may be 9, the spectator ship: a host
   reports a player going into spectator mode that way, which ends their
-  carry, and their `ship` reads 9. Earlier vector that changes: the
+  carry, and their `ship` reads 9. A ball entry reads only its `ball`
+  or `arena_ball`, and a flag entry only its `flag` or `arena_flag`:
+  before, a flag entry naming a spawned flag by `flag` that also gave a
+  `ball` moved that ball's carry in place of the flag's. Earlier vector
+  that changes: the
   refusal of a `ship_change` `ship` of the wrong form now gives 10, since
   9 is accepted. New vectors in `run-quests` and `run-quest-parts`:
   `ball_lost` meets no `ball_drop` or `ball_goal` goal (arena and spawned
@@ -2618,8 +2628,9 @@ server's Lua sandbox, under its budgets.
   does nothing on a flag's index or an unreported one; is among the
   losses for `to`, `sustain` and `carried`; bad input: no `pid`, both or
   neither of `ball` and `arena_ball`, `arena_ball` 256; a `ship_change`
-  to 9 ends a carry and reads as `ship` 9. Every npc vector file moves to
-  0.27.0.
+  to 9 ends a carry and reads as `ship` 9; a stray `ball` on a
+  `flag_pickup` and on a `flag_drop` of a spawned flag is ignored. Every
+  npc vector file moves to 0.27.0.
 - **0.26.0**: `carried` counts the seconds of an attempt in which the
   player carried at least one ball or flag, however many: before, a run
   counted one per ball or flag each tick, so a player with two counted two

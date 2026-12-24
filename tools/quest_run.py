@@ -465,11 +465,12 @@ class World:
             # has reported, does nothing
             return []
         elif do in ("ball_carry", "flag_pickup"):
-            b = s.get("ball", s.get("flag"))
+            # since 0.27.0: a ball entry reads only its ball, a flag entry only its flag
+            b = s.get("ball") if do in ("ball_carry", "ball_drop", "ball_goal", "ball_lost") else s.get("flag")
             if isinstance(b, int) and 0 <= b < len(self.balls):
                 self.balls[b]["carrier"] = s["pid"]
         elif do in ("ball_drop", "flag_drop", "ball_goal", "flag_lost", "ball_lost"):
-            b = s.get("ball", s.get("flag"))
+            b = s.get("ball") if do in ("ball_carry", "ball_drop", "ball_goal", "ball_lost") else s.get("flag")
             if isinstance(b, int) and 0 <= b < len(self.balls):
                 self.balls[b]["carrier"] = None
             if do in ("flag_lost", "ball_lost"):
