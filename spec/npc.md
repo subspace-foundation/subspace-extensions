@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.25.0
+version: 0.26.0
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: [bad_input]
@@ -978,9 +978,11 @@ removes right after spawning it for want of room or a free slot, with an
 None of these is `bad_input`, so a host's mistake does not fail the run.
 
 Without `instance`, an `npc_gone` is for the whole id, not for one NPC of
-it (said outright in 0.24.1). On an id that several NPCs share it resets
-the id for the ones still there too: their last health and position are
-no longer read, and the next death of any of them does nothing. A host
+it (said outright in 0.24.1). On an id read as one NPC that several NPCs
+share, it resets the id for the ones still there too: their last health
+and position are no longer read, and a death reported next does nothing
+unless an `npc_move` or an `npc_hp` above 0 has brought the id back first
+(said outright in 0.26.0). A host
 that can have several NPCs of one id SHOULD therefore give them
 `instance`, as [Several NPCs of one id](#triggers) allows, above all when
 it removes an NPC right at its spawn, while others of the id live on.
@@ -999,7 +1001,7 @@ grammar with these atoms:
 
 | Numbers (`name op number`) | True or false |
 |---|---|
-| `level`, `ship`, `items:<id>`, `standing:<faction>` or `standing:<pack_id>/<faction>` (the player); `hits_taken`, `deaths` (the player, this attempt); `elapsed` (seconds into the stage), `carried` (seconds the player has carried a ball or flag this attempt), `party` (participants); `hour` (0–23, UTC); `team_count:<area>` (living players in it, or `arena`); `npc_hp:@<ref>` (a fraction) | `alive`, `flag:<name>`, `title:<id>` (the player); `world:<name>`; `in:<area>` (the player is in it); `quest:<id> = <state>`; `chance:<n>` (true n times in 100, n 1–99); `script:<function>` |
+| `level`, `ship`, `items:<id>`, `standing:<faction>` or `standing:<pack_id>/<faction>` (the player); `hits_taken`, `deaths` (the player, this attempt); `elapsed` (seconds into the stage), `carried` (seconds of this attempt in which the player carried at least one ball or flag, however many: since 0.26.0 not once per ball or flag), `party` (participants); `hour` (0–23, UTC); `team_count:<area>` (living players in it, or `arena`); `npc_hp:@<ref>` (a fraction) | `alive`, `flag:<name>`, `title:<id>` (the player); `world:<name>`; `in:<area>` (the player is in it); `quest:<id> = <state>`; `chance:<n>` (true n times in 100, n 1–99); `script:<function>` |
 
 "Hits" are the clients' damage reports, so a "no hit" goal is only as
 trustworthy as the client: use it for titles and looks, not for anything
@@ -1904,13 +1906,25 @@ Triggers with their own state count per attempt and stage:
   A `ball_drop`, like a `flag_drop`, is only a deliberate drop or throw
   (since 0.19.0, said outright): a carrier who dies, changes ship or team,
   or leaves the arena loses the ball without dropping it, and a host
-  reports none of those as `ball_drop`; nor, for a flag, as `flag_drop`.
+  reports none of those as `ball_drop`; nor, for a flag, as `flag_drop`. A
+  `flag_drop` is any drop the carrier's client reports, by hand or when its
+  drop timer runs out (said outright in 0.26.0).
   Since 0.19.0 those four (a `death`, `ship_change`, `freq_change` or
-  `leave_arena` entry) end the player's carry of any ball or flag (a ball
-  spawned or the arena's own), as a `ball_drop`, `ball_goal` or
-  `flag_drop` entry does: from then on the player carries no ball or
+  `leave_arena` entry) end the player's carry of a ball or flag, spawned
+  or the arena's own, as a `ball_drop`, `ball_goal` or `flag_drop` entry
+  does: from then on the player carries no ball or
   flag, so `carried`, a `sustain` and `ball_carry` with `to` stop counting
   them, until a `ball_carry` or `flag_pickup` entry names them again.
+
+  Since 0.26.0 a host reports a flag whose carry ends in any other way
+  without a drop, such as a flag game reset, a game won, or a flag another
+  module takes back, with a `flag_lost` entry (`pid`, and `flag` or
+  `arena_flag`). It ends that flag's carry as a `flag_drop` does, whoever
+  carries it, and fires no trigger, as `npc_gone` does for an NPC: it
+  meets no `flag_drop` goal, and `carried`, a `sustain` and `ball_carry`
+  with `to` stop counting the flag. Like `flag_pickup` and `flag_drop`, a
+  `flag_lost` whose `flag` is the index a `spawn_ball` reported, or an
+  index no spawn has reported, does nothing.
   A `ball_carry` with `to` and a `ball` ref that names no ball yet (its
   spawn has not run) counts no ball, not every ball.
 - `ball_goal` with `at` (since 0.18.0): when the entry's `x` and `y` are
@@ -2345,10 +2359,10 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     number from 0 to 255, and a `ball_carry`, `ball_drop` or `ball_goal`
     entry that gives both `ball` and `arena_ball`, or neither, is
     `bad_input`; since 0.25.0 `arena_flag`, a whole number from 0 to 255,
-    and a `flag_pickup` or `flag_drop` entry that gives both `flag` and
-    `arena_flag`, or neither, is `bad_input`; `flag`, text in a `world`
-    entry and a whole number, 0 or more, in any other; `ship`, a whole
-    number from 1 to 8;
+    and a `flag_pickup`, `flag_drop` or (since 0.26.0) `flag_lost` entry
+    that gives both `flag` and `arena_flag`, or neither, is `bad_input`;
+    `flag`, text in a `world` entry and a whole number, 0 or more, in any
+    other; `ship`, a whole number from 1 to 8;
     since 0.17.0 `freq`, a whole number from 0 to 9999; `hp`, a number
     from 0 to 1 (a fraction of the NPC's health, an exponent allowed), read
     to the nearest millionth, halves away from zero; `x` and `y`, whole
@@ -2450,7 +2464,9 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     `ball_goal` (`ball`; since 0.18.0 `x`? and `y`?, the centre
     of the goal tile it scored in, 16 × tile + 8 pixels; with only one of
     them it fires no `ball_goal` that has `at`), `flag_pickup` and
-    `flag_drop` (`pid`, and `flag` or, since 0.25.0, `arena_flag`),
+    `flag_drop` (`pid`, and `flag` or, since 0.25.0, `arena_flag`), since
+    0.26.0 `flag_lost` (`pid`, and `flag` or `arena_flag`: a carry that
+    ends without a drop, as [Running quests](#running-quests) says),
     `npc_arrive` (`npc`, `at`, a place name), `npc_hp` (`npc`,
     `hp`, a fraction), `npc_death` (`npc`), `npc_phase` (`npc`, `phase`),
     `npc_state` (`npc`, `state`), `npc_move` (`npc`, `x`, `y`), since 0.24.0
@@ -2473,7 +2489,8 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     or an index no spawn has reported yet, does nothing, and is not
     `bad_input`, so a host reports the arena's own flags with
     `arena_flag` (since 0.25.0), never by a plain index. Since 0.25.0 a
-    `flag_pickup` or `flag_drop` entry may give `arena_flag` (0–255), one
+    `flag_pickup` or `flag_drop` entry, and since 0.26.0 a `flag_lost`
+    entry, may give `arena_flag` (0–255), one
     of the arena's own flags by the host's id, in place of `flag`; it gives
     exactly one of the two. An `arena_flag` is always valid: no spawn's
     index is checked against it, and it is never a ball. Since 0.19.0 a
@@ -2563,6 +2580,22 @@ server's Lua sandbox, under its budgets.
 
 ## Changes
 
+- **0.26.0**: `carried` counts the seconds of an attempt in which the
+  player carried at least one ball or flag, however many: before, a run
+  counted one per ball or flag each tick, so a player with two counted two
+  seconds a second. A new `run_quest` entry, `flag_lost` (`pid`, and
+  `flag` or `arena_flag`), ends a flag's carry without a drop and fires no
+  trigger, for a flag game reset, a game won, or a flag another module
+  takes back ([Running quests](#running-quests)). Said outright: a
+  `flag_drop` is any drop the carrier's client reports, by hand or by its
+  drop timer; an `npc_gone` without `instance` on an id read as one NPC
+  leaves it dead only until an `npc_move` or an `npc_hp` above 0 brings it
+  back. Vectors in `run-quests` and `run-quest-parts`: `flag_lost`; an
+  arena ball and an arena flag of one id; `sustain`, `carried` and the
+  four losses with an arena flag; `carried` with two flags at once; and
+  `gone-unknown-id-does-nothing` now reports the smuggler's position
+  before the entries it shows do nothing. Every npc vector file moves to
+  0.26.0.
 - **0.25.0**: Quests follow the arena's own flags again. Since 0.23.0 a
   `run_quest` `flag_pickup` or `flag_drop` entry counted only for a flag a
   `spawn_flag` reported, and nothing named one of the arena's own flags,
