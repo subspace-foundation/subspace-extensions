@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.39.1
+version: 0.40.0
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link, chat_token, check_chat_token, owner_script, rights, may, shown_level, trusted_login]
 errors: [malformed, oversize, unknown_type, bad_token, bad_mac, not_bound, expired, too_far, before_start, replayed]
@@ -765,6 +765,7 @@ switch binds everyone it names, staff included, as each op's section says.
 | `add_arena_comod` | `arena_comods` | `zonelink_arenas` | |
 | `remove_arena_comod` | `arena_comods` | `zonelink_arenas`; the player it names, themselves | |
 | `revive_arena` | | `zonelink_arenas`; the owner of an `archived` record | |
+| `archive_arena` (since 0.40.0) | | `zonelink_arenas`; the owner of the record | `OwnerControls` `discard`, for the owner only |
 | the other [staff ops](#who-may-use-the-arena-ops) | | `zonelink_arenas` | |
 
 `zonelink_arenas` and `zonelink_features` in the "also" column count only
@@ -1020,7 +1021,7 @@ zone's [arena policy](#policy) as a site shows it to players:
 | `features_max` | Since 0.5.0. As in the owner policy. |
 | `comods_max` | Since 0.10.0. `CoModsMax`, as in the policy. |
 | `timers_max` | Since 0.32.0. `TimersMax`, as in the owner policy. |
-| `owner_controls` | Since 0.16.0. The kinds of [arena control](#control-policy) the zone allows, each once, in the order `privacy`, `restart`, `messages`. |
+| `owner_controls` | Since 0.16.0. The kinds of [arena control](#control-policy) the zone allows, each once, in the order `privacy`, `restart`, `messages`, and since 0.40.0 `discard`. |
 | `invites_max`, `messages_max`, `message_min_secs`, `restarts_per_hour` | Since 0.16.0. As in the [control policy](#control-policy). |
 | `sources` | Since 0.4.0. The origins of `[Arenas] Sources` that the zone uses, in order, each as `https://` and the host, with `:` and the port unless it is 443. |
 
@@ -1954,7 +1955,7 @@ name replaces it.
 | `requested` | `approve_arena` | `active` | `approved`, `created` |
 | `requested` | `decline_arena` | `declined` | `declined` |
 | `active`, `archived` | `suspend_arena` | `suspended` | `suspended` |
-| `active` | `archive_arena`, or no one entered it for `ArchiveAfterDays` | `archived` | `archived` |
+| `active` | `archive_arena` (by staff, or since 0.40.0 by its owner), or no one entered it for `ArchiveAfterDays` | `archived` | `archived` |
 | `suspended`, `archived` | `revive_arena` | `active` | `revived` |
 | `active`, `suspended`, `archived` | `transfer_arena` | unchanged | `transferred` |
 | (none) | `adopt_arena` | `active` | `transferred` |
@@ -1989,10 +1990,13 @@ name replaces it.
   without a record and `transfer_arena` for one with a record (in
   oss-server, `?arenaowner <arena> <player>`).
 - **`suspended`** and **`archived`:** the arena does not run and no one may
-  enter it; players in it when it is suspended are sent to the zone's
-  default arena. Its files and configuration are kept.
+  enter it; players in it when it is suspended, or archived with
+  `move_players` (since 0.40.0), are sent to the zone's default arena. Its
+  files and configuration are kept.
 - The zone archives on its own only an arena no player is in, and
-  `archive_arena` on an arena with players in it is `occupied`.
+  `archive_arena` on an arena with players in it is `occupied`, unless it
+  asks to move them ([`archive_arena`](#archive_arena)'s `move_players`,
+  since 0.40.0).
 
 ### Log and events
 
@@ -2079,7 +2083,12 @@ The [co-moderator ops](#co-moderators) have their own rule, in their
 section.
 `revive_arena` needs the same, except that the owner of an `archived` record
 may revive their own arena; the owner of a record in any other state, without
-`zonelink_arenas`, is `forbidden`. Arena groups never allow a staff op: being an
+`zonelink_arenas`, is `forbidden`. Since 0.40.0 `archive_arena` needs the
+same, except that the owner of a record may archive (**discard**) their own
+arena when the zone's [`OwnerControls`](#control-policy) has `discard`; an
+owner who may not is `forbidden`. That switch limits owners only: staff
+archive as before, whatever `OwnerControls` holds. Co-moderators never may.
+Arena groups never allow a staff op: being an
 owner, or staff in one arena, gives no right over other arenas' records.
 
 ### Arguments of the arena ops
@@ -2172,8 +2181,23 @@ it. Result `{"arena": <record>}`.
 
 ### `archive_arena`
 
-Arguments: `name`. The record MUST be `active` (`wrong_state`), and no
-player may be in the arena (`occupied`). Result `{"arena": <record>}`.
+Arguments: `name`, and since 0.40.0 optionally `move_players`. The record
+MUST be `active` (`wrong_state`), and no player may be in the arena
+(`occupied`) unless `move_players` is `true`. Result `{"arena": <record>}`.
+
+- **`move_players`:** since 0.40.0, a boolean, `false` when absent; any
+  other value is `bad_request`. With `true`, the players in the arena are
+  sent to the zone's default arena, as for a suspended arena, each with an
+  arena message (chat type 0) saying that the arena was closed, and the
+  arena is archived. With `false`, an occupied arena is `occupied`, as
+  before 0.40.0.
+- **Discard.** Since 0.40.0 the record's owner may call it, as [Who may use
+  the arena ops](#who-may-use-the-arena-ops) says; the `archived` event's
+  `by` is then the owner. It is not a deletion: the arena's files and
+  configuration are kept, and the owner may [`revive_arena`](#revive_arena)
+  it, as for any `archived` record. Staff who want to keep it closed
+  suspend it. A site SHOULD ask the player to confirm a discard, naming the
+  arena, and SHOULD say how many players are in it.
 
 ### `revive_arena`
 
@@ -4025,7 +4049,7 @@ The zone's operator allows them in the same section as the rest of the
 
 | Key | Default | Meaning |
 |---|---|---|
-| `OwnerControls` | empty | Comma-separated, any of `privacy`, `restart` and `messages`: the kinds of control the zone allows. `privacy` allows `set_arena_privacy`; `restart` allows `restart_arena` and `cancel_restart`; `messages` allows `set_arena_messages`. Empty: none. |
+| `OwnerControls` | empty | Comma-separated, any of `privacy`, `restart`, `messages` and since 0.40.0 `discard`: the kinds of control the zone allows. `privacy` allows `set_arena_privacy`; `restart` allows `restart_arena` and `cancel_restart`; `messages` allows `set_arena_messages`; `discard` allows an arena's owner to [`archive_arena`](#archive_arena) it (staff archive whatever the key holds). Empty: none. |
 | `InvitesMax` | `50` | The most players one arena's invite list may hold. |
 | `MessagesMax` | `5` | The most timed messages one arena may have. `0`: none. |
 | `MessageMinSecs` | `300` | The shortest time between two sendings of one timed message, in seconds. |
@@ -4034,8 +4058,9 @@ The zone's operator allows them in the same section as the rest of the
 `InvitesMax` is a whole number from 0 to 1000, `MessagesMax` from 0 to 16,
 `MessageMinSecs` from 60 to 86400 and `RestartsPerHour` from 0 to 60. A
 value that is not is the default, and an entry of `OwnerControls` that is
-not one of the three words is ignored; either way the zone tells its
-operator. Entries are compared without regard to case.
+not one of those words is ignored; either way the zone tells its
+operator. A zone before 0.40.0 ignores `discard`, so its owners never
+discard. Entries are compared without regard to case.
 
 #### Who may use the control ops
 
@@ -4686,7 +4711,11 @@ The vectors drive fourteen pure functions, so a harness needs no network.
     every name in `bindings` and `records` is known too);
   - `now`: the time, in seconds since 1970-01-01 UTC;
   - since 0.21.0, `limits`: the players' [own limits](#policy), as
-    [`list_arena_limits`](#list_arena_limits) gives them (default `[]`).
+    [`list_arena_limits`](#list_arena_limits) gives them (default `[]`);
+  - since 0.40.0, in `policy`, `owner_controls` as the configuration's text
+    (default `""`), which an owner's [`archive_arena`](#archive_arena)
+    reads. Players moved by `move_players` are not modelled: the case
+    shows the arena archived where it would otherwise be `occupied`.
 
   `zone_info`'s `arenas` member then comes from `policy`, `owner_may` and
   `owner_list`, read as the zone reads `[Features] OwnerMay` and `OwnerList`
@@ -5101,6 +5130,16 @@ it can check for itself.
   (`Arenas`, `Features`, `ZoneLink`).
 
 ## Changes
+
+- **0.40.0** — **Discard**: an arena's owner may
+  [`archive_arena`](#archive_arena) their own record when the zone's
+  `OwnerControls` has `discard`, a new kind that limits owners only (staff
+  archive as before; co-moderators never may). `archive_arena` takes an
+  optional `move_players`: with `true`, the players in the arena are sent
+  to the default arena with a message and the arena is archived, instead
+  of `occupied`. An owner's discard is revived as any `archived` record
+  is, by the owner or staff. `zone_info`'s `owner_controls` may list
+  `discard`. Vectors in `arena-discard.json`.
 
 - **0.39.1** — Token logins through a biller drops an "even": with chat
   tokens off, a `zlc1.` password is an ordinary password. Two more
