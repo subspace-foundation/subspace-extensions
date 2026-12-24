@@ -1,7 +1,7 @@
-"""Vectors for lua-server-api 0.11.1: the grants global.
+"""Vectors for lua-server-api 0.11.1 and 0.15.0: the grants global, and a change the store could not write.
 
 The expectations are written by hand from the page, as the page's other vectors are; this file only keeps
-them in one place and writes conformance/vectors/lua-server-api/grants.json. Every name and number is invented.
+them in one place and writes conformance/vectors/lua-server-api/grants.json and grants-failed.json. Every name and number is invented.
 
     python3 tools/gen_lua_server_api_grants.py [--check]
 """
@@ -12,6 +12,7 @@ from pathlib import Path
 import genargs  # noqa: E402
 
 OUT = Path(__file__).resolve().parents[1] / "conformance" / "vectors" / "lua-server-api" / "grants.json"
+OUT_FAILED = OUT.with_name("grants-failed.json")
 
 PLAYERS = [{"pid": 1, "name": "Pilot One", "ship": 0, "freq": 0},
            {"pid": 2, "name": "Pilot Two", "ship": 3, "freq": 1},
@@ -27,10 +28,12 @@ ITEMS = {
 }
 
 
-def host(script_kinds=("banner",), held=None):
+def host(script_kinds=("banner",), held=None, write_fails=False):
     g = {"items": ITEMS, "script_kinds": list(script_kinds)}
     if held is not None:
         g["held"] = held
+    if write_fails:
+        g["write_fails"] = True
     return {"players": PLAYERS, "store": {}, "grants": g}
 
 
@@ -192,6 +195,59 @@ def build():
          ["negative"])
 
 
+def build_failed():
+    G = "grants"
+    held = {"1": [f"banner:{LANTERN}"]}
+    case("failed-give", "The store cannot write: a give that would change something answers nil, failed, and "
+         "changes nothing: has still answers false, and no grant_give is recorded.", G,
+         {"host": host(write_fails=True),
+          "source": f"local a, b = grants.give(1, 'banner', '{LANTERN}')\n"
+                    f"return a, b, grants.has(1, 'banner', '{LANTERN}')"},
+         ok([None, "failed", False]), ["negative"])
+    case("failed-take", "The store cannot write: a take of a held item answers nil, failed, and the player still "
+         "holds it.", G,
+         {"host": host(held=held, write_fails=True),
+          "source": f"local a, b = grants.take(1, 'banner', '{LANTERN}')\n"
+                    f"return a, b, grants.has(1, 'banner', '{LANTERN}')"},
+         ok([None, "failed", True]), ["negative"])
+    case("failed-false-needs-no-write", "A give of an item already held, and a take of one not held, change "
+         "nothing, so they answer false even when the store cannot write.", G,
+         {"host": host(held=held, write_fails=True),
+          "source": f"return grants.give(1, 'banner', '{LANTERN}'), grants.take(1, 'banner', '{EMBER}')"},
+         ok([False, False]))
+    case("failed-after-unknown-and-bot", "unknown and bot are checked before the write: with a store that cannot "
+         "write they answer as usual.", G,
+         {"host": host(write_fails=True),
+          "source": "local a, b = grants.give(1, 'banner', 'example.banners/nightjar')\n"
+                    f"local c, d = grants.give(7, 'banner', '{LANTERN}')\n"
+                    "return a, b, c, d"},
+         ok([None, "unknown", None, "bot"]), ["negative"])
+    case("failed-not-allowed-first", "The kind is checked before the write: a kind ScriptKinds doesn't list is "
+         "not_allowed, not failed.", G,
+         {"host": host(write_fails=True),
+          "source": "return grants.give(1, 'skin', 'example.looks/rust-warbird')"},
+         ok([None, "not_allowed"]), ["negative"])
+    case("failed-costs-quota", "A give that fails still costs its unit: after 99 score changes and the failed give, "
+         "the next give is quota, not failed.", "action-quota",
+         {"host": host(write_fails=True),
+          "source": "for i = 1, 99 do score.add(1, 1) end\n"
+                    f"local a, b = grants.give(1, 'banner', '{LANTERN}')\n"
+                    f"local c, d = grants.give(2, 'banner', '{LANTERN}')\n"
+                    "return a, b, c, d"},
+         ok([None, "failed", None, "quota"], [{"score": {"pid": 1, "points": 1}} for _ in range(99)]),
+         ["negative"])
+
+
+def render_failed():
+    CASES.clear()
+    build_failed()
+    doc = {"$schema": "../../schema/vectors.schema.json", "spec": "lua-server-api", "spec_version": "0.15.0",
+           "description": "Grants (0.15.0): failed, a give or take that would change something when the test "
+                          "host's grant store cannot write (grants.write_fails).",
+           "cases": CASES}
+    return json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
+
+
 def render():
     CASES.clear()
     build()
@@ -204,7 +260,7 @@ def render():
 
 
 def outputs():
-    return {OUT: render()}
+    return {OUT: render(), OUT_FAILED: render_failed()}
 
 
 if __name__ == "__main__":

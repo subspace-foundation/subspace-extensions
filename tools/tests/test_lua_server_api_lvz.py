@@ -35,8 +35,12 @@ class LuaServerApiLvz(unittest.TestCase):
         self.assertEqual(gen.OUT.read_text(encoding="utf-8"), self.text, "lvz.json is out of date: run python3 tools/gen_lua_server_api_lvz.py")
 
     def test_version_matches_page(self):
+        """The vectors are written at SPEC_VERSION, and the page is at that version or a later one that keeps them."""
         page = (ROOT / "spec" / "lua-server-api.md").read_text(encoding="utf-8")
-        self.assertIn(f"\nversion: {gen.SPEC_VERSION}\n", page)
+        m = re.search(r"\nversion: (\d+)\.(\d+)\.(\d+)\n", page)
+        self.assertIsNotNone(m)
+        self.assertGreaterEqual(tuple(int(x) for x in m.groups()),
+                                tuple(int(x) for x in gen.SPEC_VERSION.split(".")))
 
     def test_refusals_covered(self):
         for code in REFUSALS:
