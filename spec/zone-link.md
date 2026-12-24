@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.39.0
+version: 0.39.1
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link, chat_token, check_chat_token, owner_script, rights, may, shown_level, trusted_login]
 errors: [malformed, oversize, unknown_type, bad_token, bad_mac, not_bound, expired, too_far, before_start, replayed]
@@ -537,7 +537,7 @@ without a password.
 
 A zone sends trusted logins only when its operator has turned them on for
 its biller. They are off by default, and with them off a zone whose
-authenticator is a biller has no token logins: even with chat tokens on, a
+authenticator is a biller has no token logins: with chat tokens on, a
 password that begins `zlc1.` is refused as [a wrong
 password](#checking-a-token) and never forwarded to the biller, as a
 password or otherwise. An operator turns them on
@@ -5101,6 +5101,11 @@ it can check for itself.
   (`Arenas`, `Features`, `ZoneLink`).
 
 ## Changes
+
+- **0.39.1** — Token logins through a biller drops an "even": with chat
+  tokens off, a `zlc1.` password is an ordinary password. Two more
+  vectors in `arena-messages-blank.json`: a greeting of U+00A0 NO-BREAK
+  SPACE and a timed text of U+2003 EM SPACE and U+3000, both `bad_request`.
 
 - **0.39.0** — An arena's `greeting` and the `text` of each of its timed
   messages ([`set_arena_messages`](#set_arena_messages)) hold at least one

@@ -1,4 +1,4 @@
-"""The lua-server-api 0.11.1 grants vectors are up to date and cover their codes."""
+"""The lua-server-api grants vectors (0.11.1, and failed since 0.15.0) are up to date and cover their codes."""
 
 import json
 import sys
@@ -34,6 +34,27 @@ class LuaServerApiGrants(unittest.TestCase):
             for item in items:
                 self.assertTrue(item.startswith("example."), item)
         self.assertEqual(doc["spec_version"], "0.11.1")
+
+    def test_failed_up_to_date(self):
+        out = gen_lua_server_api_grants.OUT_FAILED
+        self.assertTrue(out.exists(), "run python3 tools/gen_lua_server_api_grants.py")
+        self.assertEqual(out.read_text(encoding="utf-8"), gen_lua_server_api_grants.render_failed(),
+                         "grants-failed.json is out of date: run python3 tools/gen_lua_server_api_grants.py")
+
+    def test_failed_cases(self):
+        doc = json.loads(gen_lua_server_api_grants.render_failed())
+        self.assertEqual(doc["spec_version"], "0.15.0")
+        cases = {c["id"]: c for c in doc["cases"]}
+        for c in cases.values():
+            self.assertTrue(c["input"]["host"]["grants"]["write_fails"], c["id"])
+            # A store that cannot write records no grant change.
+            fx = json.dumps(c["expect"])
+            self.assertNotIn("grant_give", fx, c["id"])
+            self.assertNotIn("grant_take", fx, c["id"])
+        self.assertEqual(cases["failed-give"]["expect"]["ok"]["load"]["values"], [None, "failed", False])
+        self.assertEqual(cases["failed-take"]["expect"]["ok"]["load"]["values"], [None, "failed", True])
+        self.assertEqual(cases["failed-false-needs-no-write"]["expect"]["ok"]["load"]["values"], [False, False])
+        self.assertEqual(cases["failed-costs-quota"]["expect"]["ok"]["load"]["values"][1:], ["failed", None, "quota"])
 
 
 if __name__ == "__main__":
