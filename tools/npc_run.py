@@ -363,6 +363,8 @@ def check_run_input(inp, quest=False):
                 for m, test in SCRIPT_FORMS.items():
                     if c.get(m) is not None and not test(c[m]):
                         bad(f"a {kind} call's {m} has the wrong form")
+                if c.get("pid") is not None and not whole(c["pid"]):
+                    bad("a call's pid is a whole number")
                 if c.get("pid") is not None and c["pid"] not in pids:
                     bad("a call's pid names no player")
     sample = inp.get("sample_every", 0)

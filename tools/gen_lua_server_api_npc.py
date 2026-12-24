@@ -38,6 +38,9 @@ PACKS = {
         "loot": {}, "quests": {}, "places": {},
     },
 }
+# since 0.17.0: the spawner cases' packs, with an area place
+AREA_PACKS = {k: dict(v, places=dict(v["places"], rift_field={"area": [4200, 4200]})) if k == RIFT else v
+              for k, v in PACKS.items()}
 
 
 def manifest(npc=True, npcs=None, access=None, mid="riftpack"):
@@ -60,6 +63,11 @@ def host(man=None, npc=True, **kw):
         n.update(kw)
         h["npc"] = n
     return h
+
+
+def ahost(**kw):
+    """A host whose own pack also has an area place, for the spawner cases."""
+    return host(packs=AREA_PACKS, **kw)
 
 
 def spawn_fx(handle, nid, x, y, params=None, group=None, pid=None, pack=RIFT, late=False):
@@ -164,45 +172,50 @@ def build():
                     {"game": "npc", "data": {"event": "despawn", "handle": 2}}]},
          ok([], [spawn_fx(i, "drone", 5, 5, group=1) for i in (1, 2)], [st(), st([], [{"print": "cleared 1"}])]))
     case("spawner", "A spawner is recorded with its settings, and stop ends it.", S,
-         {"host": host(), "source": "local s = npc.spawner('drone', { region = 'rift_home', max_alive = 4, "
+         {"host": ahost(), "source": "local s = npc.spawner('drone', { region = 'rift_field', max_alive = 4, "
                                     "respawn_s = 30 })\nreturn s:stop()"},
-         ok([True], [{"spawner": {"number": 1, "id": f"{RIFT}/drone", "region": "rift_home", "max_alive": 4,
+         ok([True], [{"spawner": {"number": 1, "id": f"{RIFT}/drone", "region": "rift_field", "max_alive": 4,
                                   "respawn_s": 30, "group_size": 1, "params": {}}}, {"spawner_stop": 1}]))
     case("spawner-range", "A spawner takes the ranges of a pack's spawners: max_alive up to 64, respawn_s from "
          "0; past them is a runtime error.", S,
-         {"host": host(), "source": "npc.spawner('drone', { region = 'rift_home', max_alive = 64, respawn_s = 0 })\n"
-                                    "function past() return npc.spawner('drone', { region = 'rift_home', "
+         {"host": ahost(), "source": "npc.spawner('drone', { region = 'rift_field', max_alive = 64, respawn_s = 0 })\n"
+                                    "function past() return npc.spawner('drone', { region = 'rift_field', "
                                     "max_alive = 65, respawn_s = 0 }) end",
           "steps": [{"call": "past"}]},
-         ok([], [{"spawner": {"number": 1, "id": f"{RIFT}/drone", "region": "rift_home", "max_alive": 64,
+         ok([], [{"spawner": {"number": 1, "id": f"{RIFT}/drone", "region": "rift_field", "max_alive": 64,
                               "respawn_s": 0, "group_size": 1, "params": {}}}], [{"error": "runtime"}]), ["negative"])
     case("spawner-group-size", "Since 0.17.0: a spawner takes group_size, 1 to 16, recorded as given; 17 is a "
          "runtime error.", S,
-         {"host": host(), "source": "npc.spawner('warden', { region = 'rift_home', max_alive = 6, respawn_s = 5, "
+         {"host": ahost(), "source": "npc.spawner('warden', { region = 'rift_field', max_alive = 6, respawn_s = 5, "
                                     "group_size = 3, params = { path = 'lane' } })\n"
-                                    "function past() return npc.spawner('drone', { region = 'rift_home', "
+                                    "function past() return npc.spawner('drone', { region = 'rift_field', "
                                     "max_alive = 6, respawn_s = 5, group_size = 17 }) end",
           "steps": [{"call": "past"}]},
-         ok([], [{"spawner": {"number": 1, "id": f"{RIFT}/warden", "region": "rift_home", "max_alive": 6,
+         ok([], [{"spawner": {"number": 1, "id": f"{RIFT}/warden", "region": "rift_field", "max_alive": 6,
                               "respawn_s": 5, "group_size": 3, "params": {"path": "lane"}}}],
             [{"error": "runtime"}]), ["negative"])
+    case("spawner-region-not-area", "Since 0.17.0: a spawner whose region is a point, not an area, is unknown, "
+         "and starts nothing.", S,
+         {"host": ahost(), "source": "return npc.spawner('drone', { region = 'rift_home', max_alive = 2, "
+                                    "respawn_s = 5 })"},
+         ok([None, "unknown"]), ["negative"])
     case("spawner-missing-param", "Since 0.17.0: a spawner that leaves out one of the NPC's spawn parameters is "
          "missing_param, and starts nothing.", S,
-         {"host": host(), "source": "return npc.spawner('warden', { region = 'rift_home', max_alive = 2, "
+         {"host": ahost(), "source": "return npc.spawner('warden', { region = 'rift_field', max_alive = 2, "
                                     "respawn_s = 5 })"},
          ok([None, "missing_param"]), ["negative"])
     case("spawner-limit", "Since 0.17.0: past the arena's module spawners (lowered here to 1) a spawner is limit "
          "and starts nothing; once one stops, another starts.", S,
-         {"host": host(spawner_limit=1),
-          "source": "local s = npc.spawner('drone', { region = 'rift_home', max_alive = 1, respawn_s = 5 })\n"
-                    "local a, b = npc.spawner('drone', { region = 'rift_home', max_alive = 1, respawn_s = 5 })\n"
+         {"host": ahost(spawner_limit=1),
+          "source": "local s = npc.spawner('drone', { region = 'rift_field', max_alive = 1, respawn_s = 5 })\n"
+                    "local a, b = npc.spawner('drone', { region = 'rift_field', max_alive = 1, respawn_s = 5 })\n"
                     "s:stop()\n"
-                    "local t = npc.spawner('drone', { region = 'rift_home', max_alive = 1, respawn_s = 5 })\n"
+                    "local t = npc.spawner('drone', { region = 'rift_field', max_alive = 1, respawn_s = 5 })\n"
                     "return a, b, t ~= nil"},
          ok([None, "limit", True],
-            [{"spawner": {"number": 1, "id": f"{RIFT}/drone", "region": "rift_home", "max_alive": 1,
+            [{"spawner": {"number": 1, "id": f"{RIFT}/drone", "region": "rift_field", "max_alive": 1,
                           "respawn_s": 5, "group_size": 1, "params": {}}}, {"spawner_stop": 1},
-             {"spawner": {"number": 2, "id": f"{RIFT}/drone", "region": "rift_home", "max_alive": 1,
+             {"spawner": {"number": 2, "id": f"{RIFT}/drone", "region": "rift_field", "max_alive": 1,
                           "respawn_s": 5, "group_size": 1, "params": {}}}]), ["negative"])
     case("find", "find returns the module's NPCs that match, in spawn order.", S,
          {"host": host(), "source": "npc.spawn('drone', { at = { 1, 1 } })\nnpc.spawn('drone', { at = { 2, 2 } })\n"
@@ -243,6 +256,11 @@ def build():
          ok([f"{RIFT}/drone", True, False, None, None, None, None, None, False, 100, 200],
             [spawn_fx(1, "drone", 100, 200, late=True)],
             [st([100, 300, 300, "patrol", 0, True])]))
+    case("handle-use-skill-pid-unknown", "Since 0.17.0: a use_skill whose pid is not a living player in the "
+         "arena is unknown, at call time, and records nothing.", HA,
+         {"host": host(), "source": "local h = npc.spawn('drone', { at = { 1, 1 } })\n"
+                                    "return h:use_skill('zap', 9)"},
+         ok([None, "unknown"], [spawn_fx(1, "drone", 1, 1)]), ["negative"])
     case("handle-actions-late", "Since 0.17.0: where the zone makes a spawn when the run that asked for it ends, "
          "actions in that run answer true as if the NPC had spawned, and are recorded after the spawn, in the "
          "order called.", HA,

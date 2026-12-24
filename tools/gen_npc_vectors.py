@@ -1875,7 +1875,11 @@ def build_run():
             ("input-spawn-call-wrong-form", "a spawn's move_to call whose x is text",
              [{"do": "move_to", "x": "1", "y": 1}]),
             ("input-spawn-call-pid-unknown", "a spawn's use_skill call whose pid names no player",
-             [{"do": "use_skill", "skill": "zap", "pid": 7}])):
+             [{"do": "use_skill", "skill": "zap", "pid": 7}]),
+            ("input-spawn-call-pid-wrong-form-list", "a spawn's use_skill call whose pid is a list",
+             [{"do": "use_skill", "skill": "zap", "pid": [1]}]),
+            ("input-spawn-call-pid-wrong-form-true", "a spawn's use_skill call whose pid is true",
+             [{"do": "use_skill", "skill": "zap", "pid": True}])):
         bad_run_case(N, cid, f"{what} is refused (since 0.32.0).", "errors", base | {"spawns": [s1 | {"calls": calls}]})
     assert "error" not in run_npc(base | {"spawns": [s1 | {"calls": [{"do": "say", "text": "x"}]}]})
     assert "error" not in run_npc(base | {"spawns": [s1 | {"calls": None}]})

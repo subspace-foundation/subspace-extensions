@@ -17539,6 +17539,114 @@
       ]
     },
     {
+      "id": "input-spawn-call-pid-wrong-form-list",
+      "description": "a spawn's use_skill call whose pid is a list is refused (since 0.32.0).",
+      "section": "errors",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/drift.npc.toml": "format = 1\nid = \"drift\"\nname = \"Drift\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"wander\", region = \"yard\", speed = 300, pause_ms = 500 } ]\n"
+        },
+        "players": [
+          {
+            "pid": 1,
+            "track": [
+              {
+                "tick": 0,
+                "x": 1200,
+                "y": 1200
+              }
+            ]
+          }
+        ],
+        "spawns": [
+          {
+            "npc": "drift",
+            "at": [
+              1500,
+              1500
+            ],
+            "calls": [
+              {
+                "do": "use_skill",
+                "skill": "zap",
+                "pid": [
+                  1
+                ]
+              }
+            ]
+          }
+        ],
+        "script": [
+          {
+            "tick": 5,
+            "do": "signal",
+            "name": "go"
+          }
+        ],
+        "ticks": 20
+      },
+      "expect": {
+        "error": "bad_input"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "input-spawn-call-pid-wrong-form-true",
+      "description": "a spawn's use_skill call whose pid is true is refused (since 0.32.0).",
+      "section": "errors",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/drift.npc.toml": "format = 1\nid = \"drift\"\nname = \"Drift\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"wander\", region = \"yard\", speed = 300, pause_ms = 500 } ]\n"
+        },
+        "players": [
+          {
+            "pid": 1,
+            "track": [
+              {
+                "tick": 0,
+                "x": 1200,
+                "y": 1200
+              }
+            ]
+          }
+        ],
+        "spawns": [
+          {
+            "npc": "drift",
+            "at": [
+              1500,
+              1500
+            ],
+            "calls": [
+              {
+                "do": "use_skill",
+                "skill": "zap",
+                "pid": true
+              }
+            ]
+          }
+        ],
+        "script": [
+          {
+            "tick": 5,
+            "do": "signal",
+            "name": "go"
+          }
+        ],
+        "ticks": 20
+      },
+      "expect": {
+        "error": "bad_input"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
       "id": "input-script-npc-never-made",
       "description": "A hit on an NPC index the run never made does nothing: the run is as without it (since 0.10.0).",
       "section": "operations",

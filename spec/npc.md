@@ -1931,7 +1931,7 @@ with `number` in place of `npc`.
   not an area (a circle, rect, polygon or region; a point, a path or gates
   is not one), or a parameter of the NPC that `params` does not fill is
   refused as `unknown`; then a `number` already running as `busy`; then,
-  with 32 module spawners running, as `limit`.
+  with 32 module spawners running in the arena, as `limit`.
 - `spawner_stop` ends the module spawner `number`: it spawns no more, and
   its NPCs stay until they die or a module despawns them. The number is
   then free, and a later `spawner_add` with it starts a new spawner. A
