@@ -467,7 +467,7 @@ def bundle_cases() -> list[dict]:
 
 
 def bundle_document() -> dict:
-    doc = json.loads(BUNDLE_OUT.read_text())
+    doc = json.loads(BUNDLE_OUT.read_text(encoding="utf-8"))
     doc["spec_version"] = BUNDLE_SPEC_VERSION
     doc["cases"] = [c for c in doc["cases"] if c["id"] not in BUNDLE_IDS] + bundle_cases()
     return doc

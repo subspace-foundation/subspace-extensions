@@ -97,7 +97,7 @@ def signature(sha):
 
 
 def base():
-    cases = json.loads((VEC / "zone-link" / "owner-features.json").read_text())["cases"]
+    cases = json.loads((VEC / "zone-link" / "owner-features.json").read_text(encoding="utf-8"))["cases"]
     inp = copy.deepcopy(next(c for c in cases if c["id"] == "set")["input"])
     inp["keys"] = inp["keys"] + [TEST_PUB]
     inp["owner_list"] = [HUNT, RELAY]
@@ -113,7 +113,7 @@ def duel(inp):
 
 
 def _lvz(name):
-    cases = json.loads((VEC / "zone-link" / "arenas-owner-may.json").read_text())["cases"]
+    cases = json.loads((VEC / "zone-link" / "arenas-owner-may.json").read_text(encoding="utf-8"))["cases"]
     c = next(c for c in cases if c["id"] == "ow-file-remove-zone")
     a = next(a for a in c["input"]["zone"]["arenas"] if a["name"] == "skyhall")
     return next(f for f in a["level_files"] + a["owner_files"] if f["name"] == name)["data_hex"]
@@ -503,7 +503,7 @@ def build():
          ["negative", "security"])
 
     # --- the reserved name ---
-    cases = json.loads((VEC / "zone-link" / "arenas-owner-may.json").read_text())["cases"]
+    cases = json.loads((VEC / "zone-link" / "arenas-owner-may.json").read_text(encoding="utf-8"))["cases"]
     c = copy.deepcopy(next(c for c in cases if c["id"] == "ow-file-taken"))
     name = gfx_name(HUNT)
     c["input"]["request"]["args"]["file"] = name

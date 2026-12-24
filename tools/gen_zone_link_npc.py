@@ -27,13 +27,13 @@ SERVER = {"server_api": "0.10.0", "capabilities": {"npc": 1}}
 
 
 def base():
-    cases = json.loads((VEC / "zone-link" / "owner-packs.json").read_text())["cases"]
+    cases = json.loads((VEC / "zone-link" / "owner-packs.json").read_text(encoding="utf-8"))["cases"]
     case = next(c for c in cases if c["id"] == "opk-no-prefix")
     return copy.deepcopy(case["input"]), copy.deepcopy(case["expect"]["ok"]["after"])
 
 
 def bundle_check(case_id):
-    cases = json.loads((VEC / "feature-bundle" / "npc.json").read_text())["cases"]
+    cases = json.loads((VEC / "feature-bundle" / "npc.json").read_text(encoding="utf-8"))["cases"]
     ok = next(c for c in cases if c["id"] == case_id)["expect"]["ok"]
     return {"code": ok["code"], "where": ok["where"], "message": ok["message"]}
 
@@ -109,7 +109,7 @@ def signature(sha):
 
 def install_owner_id():
     """install_feature of a signed, valid bundle whose own id starts with owner.: pack_conflict at checking."""
-    cases = json.loads((VEC / "zone-link" / "features.json").read_text())["cases"]
+    cases = json.loads((VEC / "zone-link" / "features.json").read_text(encoding="utf-8"))["cases"]
     inp = copy.deepcopy(next(c for c in cases if c["id"] == "install-no-ledger")["input"])
     name = "npc-data-only-owner.feature.zip"
     sha = fixture(name)["sha256"]

@@ -94,19 +94,19 @@ class SignedEntries(unittest.TestCase):
         self.assertEqual(len(gen._entry(gen._pack(3, False, 2, False))), 57)
 
     def test_frames_fit_480(self):
-        for case in json.loads(gen.EXT_OUT.read_text())["cases"]:
+        for case in json.loads(gen.EXT_OUT.read_text(encoding="utf-8"))["cases"]:
             for frame in case["input"].get("frames", []):
                 self.assertLessEqual(len(frame) // 2, 480)
 
 
 class BundleCases(unittest.TestCase):
     def test_pack_signature_is_not_a_bundle_signature(self):
-        cases = {c["id"]: c for c in json.loads(gen.BUNDLE_OUT.read_text())["cases"]}
+        cases = {c["id"]: c for c in json.loads(gen.BUNDLE_OUT.read_text(encoding="utf-8"))["cases"]}
         self.assertEqual(cases["pack-signature-file"]["expect"]["ok"]["code"], "bad_signature_file")
         self.assertEqual(cases["pack-domain-signature"]["expect"]["ok"]["code"], "bad_signature")
 
     def test_other_bundle_cases_kept(self):
-        cases = json.loads(gen.BUNDLE_OUT.read_text())["cases"]
+        cases = json.loads(gen.BUNDLE_OUT.read_text(encoding="utf-8"))["cases"]
         ids = [c["id"] for c in cases]
         self.assertEqual(
             ids,
@@ -134,7 +134,7 @@ class BundleCases(unittest.TestCase):
 class UpToDate(unittest.TestCase):
     def test_files_match_the_generator(self):
         for path, doc in gen.documents().items():
-            self.assertEqual(path.read_text(), gen.render(doc), f"{path.name}: run gen_pack_signature_vectors.py")
+            self.assertEqual(path.read_text(encoding="utf-8"), gen.render(doc), f"{path.name}: run gen_pack_signature_vectors.py")
 
 
 if __name__ == "__main__":

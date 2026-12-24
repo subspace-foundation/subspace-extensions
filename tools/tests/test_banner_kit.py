@@ -56,7 +56,7 @@ class Vectors(unittest.TestCase):
         self.assertTrue(files)
         count = 0
         for f in files:
-            for case in json.loads(f.read_text())["cases"]:
+            for case in json.loads(f.read_text(encoding="utf-8"))["cases"]:
                 with self.subTest(case=f"banners/{f.stem}/{case['id']}"):
                     self.assertEqual(run_case(case), case["expect"])
                 count += 1
@@ -64,7 +64,7 @@ class Vectors(unittest.TestCase):
 
     def test_encode_then_decode_gives_the_same_message(self):
         for f in sorted(VECTORS.glob("*.json")):
-            for case in json.loads(f.read_text())["cases"]:
+            for case in json.loads(f.read_text(encoding="utf-8"))["cases"]:
                 if case["op"] == "decode" and "ok" in case["expect"]:
                     body = bytes.fromhex(case["input"]["body_hex"])
                     m = kit.decode(case["input"]["msg"], body)
@@ -213,7 +213,7 @@ class Commands(unittest.TestCase):
         (pack / "manifest.toml").write_text(
             f'pack_id = "example.test"\nversion = "1.0.0"\napi_version = 2\nname = "T"\n'
             f'description = "T"\ncosmetic = {cosmetic}\n\n[[banner]]\nid = 1\nkey = "dot"\n'
-            f'name = "Dot"\nframes = "assets/banners/dot.png"\nhold = {hold}\n')
+            f'name = "Dot"\nframes = "assets/banners/dot.png"\nhold = {hold}\n', encoding="utf-8")
         return pack
 
     def test_strip_maps_to_nearest_and_keeps_see_through(self):

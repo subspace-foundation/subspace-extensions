@@ -48,7 +48,7 @@ def sha(text):
 
 
 def base():
-    cases = json.loads((VEC / "zone-link" / "owner-packs.json").read_text())["cases"]
+    cases = json.loads((VEC / "zone-link" / "owner-packs.json").read_text(encoding="utf-8"))["cases"]
     case = next(c for c in cases if c["id"] == "opk-no-prefix")
     return copy.deepcopy(case["input"]), copy.deepcopy(case["expect"]["ok"]["after"])
 
@@ -539,7 +539,7 @@ add("osc-wipe-suspended", "Wiping a suspended record's script data: wrong_state.
 
 
 def transfer_case():
-    cases = json.loads((VEC / "zone-link" / "arenas.json").read_text())["cases"]
+    cases = json.loads((VEC / "zone-link" / "arenas.json").read_text(encoding="utf-8"))["cases"]
     c = copy.deepcopy(next(c for c in cases if c["id"] == "transfer"))
     c["id"] = "osc-transfer"
     c["description"] = "transfer_arena disables every script of the arena; the data stays."
@@ -561,7 +561,7 @@ CASES.append(transfer_case())
 
 
 def install_clears_case():
-    cases = json.loads((VEC / "zone-link" / "owner-features.json").read_text())["cases"]
+    cases = json.loads((VEC / "zone-link" / "owner-features.json").read_text(encoding="utf-8"))["cases"]
     c = copy.deepcopy(next(c for c in cases if c["id"] == "install"))
     c["id"] = "osc-install-clears-section"
     c["description"] = ("With OwnerSettings all, an owner had written keys into a module's section before installing "
@@ -654,7 +654,7 @@ def update_adds_module_case():
     # built, never written, here: outputs() writes the zip, and only when run as a script
     data = skin_zip()
     digest = hashlib.sha256(data).hexdigest()
-    cases = json.loads((VEC / "zone-link" / "features.json").read_text())["cases"]
+    cases = json.loads((VEC / "zone-link" / "features.json").read_text(encoding="utf-8"))["cases"]
     c = copy.deepcopy(next(c for c in cases if c["id"] == "update-pack-only"))
     c["id"] = "osc-update-adds-module-clears"
     c["description"] = ("An update takes the pack-only beacon-skin to a version with a module. While it had none, the "
@@ -688,7 +688,7 @@ CASES.append(update_adds_module_case())
 
 
 def settings_secret_case():
-    cases = json.loads((VEC / "zone-link" / "answer.json").read_text())["cases"]
+    cases = json.loads((VEC / "zone-link" / "answer.json").read_text(encoding="utf-8"))["cases"]
     c = copy.deepcopy(next(c for c in cases if c["id"] == "settings-owner"))
     c["id"] = "osc-get-settings-secret"
     c["description"] = "get_settings leaves out every key named for a password, a secret or a token, in any section."
@@ -1022,7 +1022,7 @@ run("osr-score-shared", "score.add does nothing where other arenas share the are
 
 
 def zone_info_case():
-    cases = json.loads((VEC / "zone-link" / "arenas.json").read_text())["cases"]
+    cases = json.loads((VEC / "zone-link" / "arenas.json").read_text(encoding="utf-8"))["cases"]
     c = copy.deepcopy(next(c for c in cases if c["id"] == "zone-info-arenas-policy"))
     c["id"] = "osc-zone-info"
     c["description"] = ("zone_info with OwnerScripts on, scripts on OwnerWrites and OwnerSettings all: "

@@ -576,7 +576,7 @@ CASES.append({"id": "may-unknown-op", "description": "An op this page does not d
 
 
 def load(name, cid):
-    return copy.deepcopy(next(c for c in json.loads((VEC / name).read_text())["cases"] if c["id"] == cid))
+    return copy.deepcopy(next(c for c in json.loads((VEC / name).read_text(encoding="utf-8"))["cases"] if c["id"] == cid))
 
 
 def zone_info_base():

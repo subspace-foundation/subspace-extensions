@@ -225,7 +225,7 @@ class Invariants(unittest.TestCase):
         for name, text in gen.render().items():
             path = gen.OUT / name
             self.assertTrue(path.exists(), f"{name} is missing: run python3 tools/gen_hud_slots_vectors.py")
-            self.assertEqual(path.read_text(), text, f"{name} is out of date: run python3 tools/gen_hud_slots_vectors.py")
+            self.assertEqual(path.read_text(encoding="utf-8"), text, f"{name} is out of date: run python3 tools/gen_hud_slots_vectors.py")
             json.loads(text)
 
 

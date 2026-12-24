@@ -1,0 +1,6 @@
+# Text in the spec and the vectors is LF in every checkout: the generators write LF and --check compares bytes,
+# so a checkout that turned it to CRLF would fail although nothing is wrong. Binary files are left as they are.
+spec/** text=auto eol=lf
+conformance/** text=auto eol=lf
+# Fixtures are read byte for byte, text or not, so they are never converted.
+conformance/fixtures/** -text

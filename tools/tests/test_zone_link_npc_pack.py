@@ -29,7 +29,7 @@ class NpcPackTest(unittest.TestCase):
     def test_answers_since_0_19_have_npc_pack(self):
         checked = 0
         for p in sorted(VECTORS.glob("*.json")):
-            doc = json.loads(p.read_text())
+            doc = json.loads(p.read_text(encoding="utf-8"))
             if version(doc) < (0, 19, 0):
                 continue
             for c in doc["cases"]:

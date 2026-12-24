@@ -20,7 +20,7 @@ class LuaServerApiNpc(unittest.TestCase):
     def test_up_to_date(self):
         out = gen_lua_server_api_npc.OUT
         self.assertTrue(out.exists(), "run python3 tools/gen_lua_server_api_npc.py")
-        self.assertEqual(out.read_text(), gen_lua_server_api_npc.render(),
+        self.assertEqual(out.read_text(encoding="utf-8"), gen_lua_server_api_npc.render(),
                          "npc.json is out of date: run python3 tools/gen_lua_server_api_npc.py")
 
     def test_refusals_covered(self):
@@ -36,7 +36,7 @@ class LuaServerApiNpc(unittest.TestCase):
 class FeatureBundleNpc(unittest.TestCase):
     def test_up_to_date(self):
         text, zips = gen_feature_bundle_npc.render()
-        self.assertEqual(gen_feature_bundle_npc.OUT.read_text(), text,
+        self.assertEqual(gen_feature_bundle_npc.OUT.read_text(encoding="utf-8"), text,
                          "npc.json is out of date: run python3 tools/gen_feature_bundle_npc.py")
         for name, data in zips.items():
             path = gen_feature_bundle_npc.FIX / name
@@ -49,14 +49,14 @@ class FeatureBundleNpc(unittest.TestCase):
         self.assertEqual(BUNDLE_CODES - seen, set())
 
     def test_codes_in_page(self):
-        page = (gen_feature_bundle_npc.ROOT / "spec" / "feature-bundle.md").read_text()
+        page = (gen_feature_bundle_npc.ROOT / "spec" / "feature-bundle.md").read_text(encoding="utf-8")
         for code in BUNDLE_CODES:
             self.assertIn(f"| `{code}` |", page, f"{code} has no row on the page")
 
 
 class ZoneLinkNpc(unittest.TestCase):
     def test_up_to_date(self):
-        self.assertEqual(gen_zone_link_npc.OUT.read_text(), gen_zone_link_npc.render(),
+        self.assertEqual(gen_zone_link_npc.OUT.read_text(encoding="utf-8"), gen_zone_link_npc.render(),
                          "npc-packs.json is out of date: run python3 tools/gen_zone_link_npc.py")
 
     def test_refusals_covered(self):
