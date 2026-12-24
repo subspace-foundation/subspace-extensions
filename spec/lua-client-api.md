@@ -1,7 +1,7 @@
 ---
 id: lua-client-api
 title: Lua client pack API
-version: 0.19.0
+version: 0.19.1
 status: draft
 ops: [run, hud_slots]
 errors: []
@@ -860,13 +860,15 @@ takes keys from chat or from flying:
   `focus = true` does nothing. No widget event allows it, nor a `click` on a
   button: not `focus`, `submit`, `change`, `pick` or any other. So a field
   the player has just left, by Enter, Esc or a click elsewhere, cannot take
-  focus again until the player presses one of the pack's bound keys or
-  clicks the field. A pack cannot take focus while the player is doing
-  something else, nor keep it from them.
+  focus again until the player presses one of the pack's bound keys or the
+  key of one of its [actions](#actions), or clicks the field. A pack cannot
+  take focus while the player is doing something else, nor keep it from
+  them.
 - **One focus.** At most one field, among all packs, has focus. When a field
   takes it, the chat line closes (its text is kept), and a key capture any
   pack holds ends, with no `release` event, as `oss.chat_input` ends it.
-  While a field has focus, `oss.capture_keys()` returns `false`.
+  While a field has focus, `oss.capture_keys()` returns `false`, and no
+  [action](#actions) fires: its key goes to the field, as other keys do.
 - **The keys.** A focused field takes the keys the client's chat line takes
   while it is open: the keys that type, and the line's editing keys. Enter
   submits and Esc gives focus back. Every other key works as usual, flying
@@ -1472,8 +1474,9 @@ list them under the pack's name and, within it, their `group`, beside the
 game's own keys:
 
 - The client refuses for an action every key it refuses `oss.bind_key`,
-  whatever the player asks, and a key that a holder other than an action
-  has: the player frees that key first.
+  other than one that only an action holds, whatever the player asks, and a
+  key that a holder other than an action has: the player frees that key
+  first.
 - When the player binds an action to a key another action holds, of this
   pack or another, or binds a game key or a pack's key to it, the player
   wins: the action that held the key becomes unbound, and its saved
@@ -1485,7 +1488,12 @@ game's own keys:
   and pack as [saved data](#saved-data) is, and per action id, and never
   sends them. They are kept when an action is removed, so one declared
   again comes back on the player's key. It MUST keep at most 64 per pack in
-  a zone, dropping first the one whose action was declared longest ago.
+  a zone. Declaring an action, for the first time or again, counts as using
+  its binding, and the binding of an action that is declared now is never
+  dropped. When a binding beyond 64 is to be kept, the client drops the one,
+  among actions not declared now, whose action was declared longest ago. A
+  pack declares at most 32 actions at once, so there is always one to
+  drop.
 
 When the player presses an action's key, the pack receives `{ kind =
 "action", id = id }`: on the press only, not while the key is held, nor
@@ -2036,6 +2044,11 @@ their results.
 - Only a player the client shows can be selected, so the selection reveals
   no one the client hides (cloaked, out of radar range, in another arena).
 - Reserved keys keep a pack from firing, steering or chatting for the player.
+  An [action](#actions) never gets a key the client refuses packs: its
+  suggestion is never bound to one, and the player cannot bind one to it.
+  An action never takes a key from the game or from another holder, and it
+  fires only on the player's own press, never while the player types in the
+  chat line or a field.
   A capture takes only letters, digits, Backspace and Esc, ends on Esc, four
   idle seconds or any other key that types, and is started only by the
   player's own key or click, so a pack cannot make the player stop flying.
@@ -2132,6 +2145,12 @@ their results.
 
 ## Changes
 
+- **0.19.1**: Wording. The client refuses for an action every key it
+  refuses `oss.bind_key` other than one only an action holds. The cap of 64
+  saved action bindings: declaring an action counts as using its binding,
+  a declared action's binding is never dropped, and the one dropped is the
+  undeclared action's declared longest ago; vector `action-binding-cap`.
+  [Focus](#focus) and the security considerations mention actions.
 - **0.19.0**: [Actions](#actions): `oss.action`, `oss.remove_action` and
   `oss.action_key`, so a pack offers named actions the player binds in the
   client's key map; the `action` and `rebind` events; a suggested key bound

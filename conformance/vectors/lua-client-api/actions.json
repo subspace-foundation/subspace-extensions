@@ -1,7 +1,7 @@
 {
   "$schema": "../../schema/vectors.schema.json",
   "spec": "lua-client-api",
-  "spec_version": "0.19.0",
+  "spec_version": "0.19.1",
   "description": "Pack actions in the player's key map (0.19.0): oss.action, oss.remove_action, oss.action_key, the action and rebind events, binding a suggested key, and the player winning a key.",
   "cases": [
     {
@@ -5171,6 +5171,1032 @@
       "tags": [
         "negative"
       ]
+    },
+    {
+      "id": "action-binding-cap",
+      "description": "At most 64 saved bindings a pack in a zone (0.19.1): declaring an action, again included, counts as using its binding; a declared action's binding is never dropped; the one dropped is the undeclared action's declared longest ago.",
+      "section": "actions",
+      "op": "run",
+      "input": {
+        "profile": "client",
+        "host": {
+          "pack_idx": 3,
+          "me": {
+            "pid": 5,
+            "name": "Pilot Five",
+            "ship": 2,
+            "freq": 0,
+            "x": 8192,
+            "y": 8192
+          },
+          "visible_players": [
+            {
+              "pid": 5,
+              "name": "Pilot Five",
+              "ship": 2,
+              "freq": 0,
+              "x": 8192,
+              "y": 8192
+            },
+            {
+              "pid": 7,
+              "name": "Pilot Seven",
+              "ship": 0,
+              "freq": 1,
+              "x": 8300,
+              "y": 8150
+            }
+          ],
+          "arena_name": "0",
+          "sounds": [],
+          "reserved_keys": [
+            "Up",
+            "Down",
+            "Left",
+            "Right",
+            "Ctrl",
+            "Tab",
+            "Enter",
+            "Esc",
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F",
+            "G",
+            "H",
+            "I",
+            "J",
+            "K",
+            "L",
+            "M",
+            "N",
+            "O",
+            "P",
+            "Q",
+            "R",
+            "S",
+            "T",
+            "U",
+            "V",
+            "W",
+            "X",
+            "Y",
+            "Z",
+            "0",
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "Space",
+            "Numpad 0",
+            "Numpad 1",
+            "Numpad 2",
+            "Numpad 3",
+            "Numpad 4",
+            "Numpad 5",
+            "Numpad 6",
+            "Numpad 7",
+            "Numpad 8",
+            "Numpad 9",
+            "Numpad +",
+            "Numpad -",
+            "Numpad *",
+            "Numpad /"
+          ]
+        },
+        "source": "local function add(id, key) oss.action(id, {label = 'A', key = key}); oss.remove_action(id) end\nfunction on_load()\n  oss.action('keep', {label = 'K', key = 'F1'})\n  add('old', 'F3'); add('renewed', 'F4')\n  for i = 1, 61 do add('a' .. i, 'F2') end\n  oss.action('renewed', {label = 'A'}); oss.remove_action('renewed')\n  add('a62', 'F2'); add('a63', 'F2')\n  for _, id in ipairs({'a2', 'renewed', 'old', 'a1'}) do\n    oss.action(id, {label = 'A', key = id == 'renewed' and 'F6' or 'F7'})\n    print(id .. ' ' .. tostring(oss.action_key(id)))\n  end\n  print('keep ' .. tostring(oss.action_key('keep')))\nend",
+        "steps": []
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [],
+            "effects": [
+              {
+                "action": {
+                  "id": "keep",
+                  "label": "K",
+                  "group": null,
+                  "key": "F1"
+                }
+              },
+              {
+                "action": {
+                  "id": "old",
+                  "label": "A",
+                  "group": null,
+                  "key": "F3"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "old"
+                }
+              },
+              {
+                "action": {
+                  "id": "renewed",
+                  "label": "A",
+                  "group": null,
+                  "key": "F4"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "renewed"
+                }
+              },
+              {
+                "action": {
+                  "id": "a1",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a1"
+                }
+              },
+              {
+                "action": {
+                  "id": "a2",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a2"
+                }
+              },
+              {
+                "action": {
+                  "id": "a3",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a3"
+                }
+              },
+              {
+                "action": {
+                  "id": "a4",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a4"
+                }
+              },
+              {
+                "action": {
+                  "id": "a5",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a5"
+                }
+              },
+              {
+                "action": {
+                  "id": "a6",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a6"
+                }
+              },
+              {
+                "action": {
+                  "id": "a7",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a7"
+                }
+              },
+              {
+                "action": {
+                  "id": "a8",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a8"
+                }
+              },
+              {
+                "action": {
+                  "id": "a9",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a9"
+                }
+              },
+              {
+                "action": {
+                  "id": "a10",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a10"
+                }
+              },
+              {
+                "action": {
+                  "id": "a11",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a11"
+                }
+              },
+              {
+                "action": {
+                  "id": "a12",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a12"
+                }
+              },
+              {
+                "action": {
+                  "id": "a13",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a13"
+                }
+              },
+              {
+                "action": {
+                  "id": "a14",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a14"
+                }
+              },
+              {
+                "action": {
+                  "id": "a15",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a15"
+                }
+              },
+              {
+                "action": {
+                  "id": "a16",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a16"
+                }
+              },
+              {
+                "action": {
+                  "id": "a17",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a17"
+                }
+              },
+              {
+                "action": {
+                  "id": "a18",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a18"
+                }
+              },
+              {
+                "action": {
+                  "id": "a19",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a19"
+                }
+              },
+              {
+                "action": {
+                  "id": "a20",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a20"
+                }
+              },
+              {
+                "action": {
+                  "id": "a21",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a21"
+                }
+              },
+              {
+                "action": {
+                  "id": "a22",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a22"
+                }
+              },
+              {
+                "action": {
+                  "id": "a23",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a23"
+                }
+              },
+              {
+                "action": {
+                  "id": "a24",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a24"
+                }
+              },
+              {
+                "action": {
+                  "id": "a25",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a25"
+                }
+              },
+              {
+                "action": {
+                  "id": "a26",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a26"
+                }
+              },
+              {
+                "action": {
+                  "id": "a27",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a27"
+                }
+              },
+              {
+                "action": {
+                  "id": "a28",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a28"
+                }
+              },
+              {
+                "action": {
+                  "id": "a29",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a29"
+                }
+              },
+              {
+                "action": {
+                  "id": "a30",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a30"
+                }
+              },
+              {
+                "action": {
+                  "id": "a31",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a31"
+                }
+              },
+              {
+                "action": {
+                  "id": "a32",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a32"
+                }
+              },
+              {
+                "action": {
+                  "id": "a33",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a33"
+                }
+              },
+              {
+                "action": {
+                  "id": "a34",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a34"
+                }
+              },
+              {
+                "action": {
+                  "id": "a35",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a35"
+                }
+              },
+              {
+                "action": {
+                  "id": "a36",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a36"
+                }
+              },
+              {
+                "action": {
+                  "id": "a37",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a37"
+                }
+              },
+              {
+                "action": {
+                  "id": "a38",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a38"
+                }
+              },
+              {
+                "action": {
+                  "id": "a39",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a39"
+                }
+              },
+              {
+                "action": {
+                  "id": "a40",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a40"
+                }
+              },
+              {
+                "action": {
+                  "id": "a41",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a41"
+                }
+              },
+              {
+                "action": {
+                  "id": "a42",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a42"
+                }
+              },
+              {
+                "action": {
+                  "id": "a43",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a43"
+                }
+              },
+              {
+                "action": {
+                  "id": "a44",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a44"
+                }
+              },
+              {
+                "action": {
+                  "id": "a45",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a45"
+                }
+              },
+              {
+                "action": {
+                  "id": "a46",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a46"
+                }
+              },
+              {
+                "action": {
+                  "id": "a47",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a47"
+                }
+              },
+              {
+                "action": {
+                  "id": "a48",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a48"
+                }
+              },
+              {
+                "action": {
+                  "id": "a49",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a49"
+                }
+              },
+              {
+                "action": {
+                  "id": "a50",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a50"
+                }
+              },
+              {
+                "action": {
+                  "id": "a51",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a51"
+                }
+              },
+              {
+                "action": {
+                  "id": "a52",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a52"
+                }
+              },
+              {
+                "action": {
+                  "id": "a53",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a53"
+                }
+              },
+              {
+                "action": {
+                  "id": "a54",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a54"
+                }
+              },
+              {
+                "action": {
+                  "id": "a55",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a55"
+                }
+              },
+              {
+                "action": {
+                  "id": "a56",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a56"
+                }
+              },
+              {
+                "action": {
+                  "id": "a57",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a57"
+                }
+              },
+              {
+                "action": {
+                  "id": "a58",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a58"
+                }
+              },
+              {
+                "action": {
+                  "id": "a59",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a59"
+                }
+              },
+              {
+                "action": {
+                  "id": "a60",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a60"
+                }
+              },
+              {
+                "action": {
+                  "id": "a61",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a61"
+                }
+              },
+              {
+                "action": {
+                  "id": "renewed",
+                  "label": "A",
+                  "group": null,
+                  "key": "F4"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "renewed"
+                }
+              },
+              {
+                "action": {
+                  "id": "a62",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a62"
+                }
+              },
+              {
+                "action": {
+                  "id": "a63",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "remove_action": {
+                  "id": "a63"
+                }
+              },
+              {
+                "action": {
+                  "id": "a2",
+                  "label": "A",
+                  "group": null,
+                  "key": "F2"
+                }
+              },
+              {
+                "print": "a2 F2"
+              },
+              {
+                "action": {
+                  "id": "renewed",
+                  "label": "A",
+                  "group": null,
+                  "key": "F4"
+                }
+              },
+              {
+                "print": "renewed F4"
+              },
+              {
+                "action": {
+                  "id": "old",
+                  "label": "A",
+                  "group": null,
+                  "key": "F7"
+                }
+              },
+              {
+                "print": "old F7"
+              },
+              {
+                "action": {
+                  "id": "a1",
+                  "label": "A",
+                  "group": null,
+                  "key": null
+                }
+              },
+              {
+                "print": "a1 nil"
+              },
+              {
+                "print": "keep F1"
+              }
+            ]
+          },
+          "steps": []
+        }
+      }
     }
   ]
 }
