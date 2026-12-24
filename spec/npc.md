@@ -1853,23 +1853,29 @@ Otherwise:
   `trigger = "command"` encounter stays the host's `engage`.
 - `use_skill` (`skill`, and `pid` when given) puts one of the NPC's skills
   first for the [main slot](#skill-choice). It is checked in this order, and
-  the first that applies is the answer: a skill the NPC does not have is
-  refused as `unknown`; then a `pid` that is not a living player in the arena
-  as `unknown`; then, in a `return` or `flee` state or after a hard enrage,
-  the call is refused as `busy`. Otherwise it waits, and replaces one already
-  waiting, which is not reported. At the NPC's update, after its background
-  skills start, it starts on the first tick on which the main slot is free (no
-  skill or sequence running) and was not freed on that tick, so it starts on
-  the tick after a main skill or a sequence ends; its skill's cooldown is
-  over; and it has a target, `pid` or else the NPC's own. It ignores the
-  skill's `when` and range, the gap and the phase's list. Its cooldown starts
-  then, as for any skill, and it is reported as a `skill` event. While it
-  runs, and while a `move` step of it resolves, every selector except `self`
-  and `charge` gives the `pid` alone, or nobody once that player is dead or
-  gone, and `target` means their position. One waiting is dropped, as `busy`,
-  if the NPC is in a `return` or `flee` state or hard-enraged when it updates.
-  It is dropped, unreported, on a reset or a death, or when its `pid` dies or
-  leaves the arena.
+  the first that applies is the answer: a skill the NPC does not have, or one
+  that a phase lists in `background`, is refused as `unknown`; then a `pid`
+  that is not a living player in the arena as `unknown`; then, in a `return`
+  or `flee` state or after a hard enrage, the call is refused as `busy`.
+  Otherwise it waits, and replaces one already waiting, which is not reported.
+  At the NPC's update, after its background skills start, it starts on the
+  first tick on which the main slot is free (no skill or sequence running) and
+  was not freed on that tick, so it starts on the tick after a main skill, a
+  sequence or a phase change frees it; its skill's cooldown is over; and it
+  has a target, `pid` or else the NPC's own. On the tick the slot frees, while
+  one waits whose cooldown is over and which has a target, no ordinary skill
+  takes the main slot. It ignores the skill's `when` and range, the gap and
+  the phase's list. Its cooldown starts then, as for any skill, and it is
+  reported as a `skill` event. While it runs, every selector of its steps (and
+  of its `move` step, while that resolves) except `self` and `charge` gives
+  the `pid` alone, and `target` means their position; the state's own movement
+  and its selectors are unchanged. While that player is dead or gone they give
+  nobody, and once the player is alive in the arena again, while the run or
+  the move goes on, they give that player again. One waiting is dropped, as
+  `busy`, if the NPC is in a `return` or `flee` state or hard-enraged when it
+  updates. It is dropped, unreported, on a reset or a death, or when its `pid`
+  dies or leaves the arena, which is checked first: in an update when both
+  apply, it is dropped unreported.
 - `move_to` (`x`, `y`, pixels) replaces the NPC's movement as a `move` step
   does, toward the point with each coordinate clamped to 0–16383, at the NPC's
   speed. On arriving it holds there (a ship brakes), reported once as an

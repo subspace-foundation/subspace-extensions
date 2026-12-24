@@ -3209,6 +3209,543 @@
       }
     },
     {
+      "id": "host-use-skill-phase-cut",
+      "description": "A phase change with no steps cuts a running skill and frees the main slot; a use_skill waiting, off cooldown and with a target, starts on the next tick, and the new phase's ready skill does not take the slot ahead of it on that tick (since 0.30.0).",
+      "section": "host-calls-at-run-time",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/c.npc.toml": "format = 1\nid = \"c\"\nname = \"C\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"f\"\naggro_radius = 3000\nstates = [ { id = \"f\", kind = \"idle\" }, { id = \"home\", kind = \"return\" }, { id = \"run\", kind = \"flee\", from = \"nearest\", to = [50, 50] } ]\n[[skill]]\nid = \"nope\"\ncooldown_ms = 60000\nrange = [0, 1]\nwhen = \"hp < 0.01\"\nunfair_ok = true\nsteps = [ { do = \"emit\", pattern = \"aimed\", target = \"top_threat\", weapon = \"bullet\" } ]\n[[skill]]\nid = \"long\"\ncooldown_ms = 100\nrange = [0, 1]\nwhen = \"hp < 0.01\"\nunfair_ok = true\nsteps = [ { at_ms = 0, do = \"telegraph\", shape = \"circle\", target = \"top_threat\", size = 50, ms = 500 } ]\n[[skill]]\nid = \"alt\"\ncooldown_ms = 100\nrange = [0, 1]\nwhen = \"hp < 0.01\"\nunfair_ok = true\nsteps = [ { do = \"say\", text = \"Alt.\", to = \"local\" } ]\n[[skill]]\nid = \"zap\"\ncooldown_ms = 100\nrange = [0, 3000]\nunfair_ok = true\nsteps = [ { do = \"signal\", name = \"zap\" } ]\n[[phase]]\nid = \"one\"\nskills = [\"nope\"]\nuntil_hp = 0.5\n[[phase]]\nid = \"two\"\nskills = [\"zap\"]\n"
+        },
+        "players": [
+          {
+            "pid": 1,
+            "name": "Pilot1",
+            "track": [
+              {
+                "tick": 0,
+                "x": 1500,
+                "y": 1000
+              }
+            ]
+          }
+        ],
+        "spawns": [
+          {
+            "npc": "c",
+            "at": [
+              1000,
+              1000
+            ]
+          }
+        ],
+        "script": [
+          {
+            "tick": 10,
+            "do": "use_skill",
+            "npc": 0,
+            "skill": "long"
+          },
+          {
+            "tick": 11,
+            "do": "use_skill",
+            "npc": 0,
+            "skill": "alt"
+          },
+          {
+            "tick": 20,
+            "do": "hit",
+            "pid": 1,
+            "npc": 0,
+            "damage": 600
+          }
+        ],
+        "ticks": 30
+      },
+      "expect": {
+        "ok": {
+          "events": [
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 0,
+              "id": "c",
+              "x": 1000,
+              "y": 1000,
+              "hp": 1000
+            },
+            {
+              "tick": 0,
+              "ev": "aggro",
+              "npc": 0,
+              "pid": 1
+            },
+            {
+              "tick": 0,
+              "ev": "phase",
+              "npc": 0,
+              "phase": 1,
+              "id": "one",
+              "banner": ""
+            },
+            {
+              "tick": 10,
+              "ev": "skill",
+              "npc": 0,
+              "skill": "long"
+            },
+            {
+              "tick": 10,
+              "ev": "telegraph",
+              "npc": 0,
+              "skill": "long",
+              "shape": "circle",
+              "x": 1500,
+              "y": 1000,
+              "rot": [
+                10
+              ],
+              "size": 50,
+              "size2": 0,
+              "ms": 500,
+              "hold_ms": 0,
+              "safe": false
+            },
+            {
+              "tick": 20,
+              "ev": "hit",
+              "npc": 0,
+              "pid": 1,
+              "part": null,
+              "amount": 600,
+              "kind": "hit"
+            },
+            {
+              "tick": 20,
+              "ev": "phase",
+              "npc": 0,
+              "phase": 2,
+              "id": "two",
+              "banner": ""
+            },
+            {
+              "tick": 21,
+              "ev": "skill",
+              "npc": 0,
+              "skill": "alt"
+            },
+            {
+              "tick": 21,
+              "ev": "say",
+              "npc": 0,
+              "text": "Alt.",
+              "to": "local"
+            },
+            {
+              "tick": 22,
+              "ev": "skill",
+              "npc": 0,
+              "skill": "zap"
+            },
+            {
+              "tick": 22,
+              "ev": "signal",
+              "npc": 0,
+              "name": "zap"
+            }
+          ],
+          "npcs": [
+            {
+              "npc": 0,
+              "id": "c",
+              "alive": true,
+              "x": 1000,
+              "y": 1000,
+              "hp": 400,
+              "hp_max": 1000,
+              "state": "f",
+              "phase": 2,
+              "target": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "host-use-skill-background-unknown",
+      "description": "use_skill names a main-slot skill: one a phase runs in the background is unknown (since 0.30.0).",
+      "section": "host-calls-at-run-time",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/c.npc.toml": "format = 1\nid = \"c\"\nname = \"C\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"f\"\naggro_radius = 3000\nstates = [ { id = \"f\", kind = \"idle\" }, { id = \"home\", kind = \"return\" }, { id = \"run\", kind = \"flee\", from = \"nearest\", to = [50, 50] } ]\n[[skill]]\nid = \"nope\"\ncooldown_ms = 60000\nrange = [0, 1]\nwhen = \"hp < 0.01\"\nunfair_ok = true\nsteps = [ { do = \"emit\", pattern = \"aimed\", target = \"top_threat\", weapon = \"bullet\" } ]\n[[skill]]\nid = \"long\"\ncooldown_ms = 100\nrange = [0, 1]\nwhen = \"hp < 0.01\"\nunfair_ok = true\nsteps = [ { at_ms = 0, do = \"telegraph\", shape = \"circle\", target = \"top_threat\", size = 50, ms = 500 } ]\n[[skill]]\nid = \"alt\"\ncooldown_ms = 100\nrange = [0, 1]\nwhen = \"hp < 0.01\"\nunfair_ok = true\nsteps = [ { do = \"say\", text = \"Alt.\", to = \"local\" } ]\n[[skill]]\nid = \"bg\"\ncooldown_ms = 100\nrange = [0, 3000]\nunfair_ok = true\nsteps = [ { do = \"signal\", name = \"tick\" } ]\n[[phase]]\nid = \"one\"\nskills = [\"nope\"]\nbackground = [\"bg\"]\n"
+        },
+        "players": [
+          {
+            "pid": 1,
+            "name": "Pilot1",
+            "track": [
+              {
+                "tick": 0,
+                "x": 1500,
+                "y": 1000
+              }
+            ]
+          }
+        ],
+        "spawns": [
+          {
+            "npc": "c",
+            "at": [
+              1000,
+              1000
+            ]
+          }
+        ],
+        "script": [
+          {
+            "tick": 5,
+            "do": "use_skill",
+            "npc": 0,
+            "skill": "bg"
+          }
+        ],
+        "ticks": 6
+      },
+      "expect": {
+        "ok": {
+          "events": [
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 0,
+              "id": "c",
+              "x": 1000,
+              "y": 1000,
+              "hp": 1000
+            },
+            {
+              "tick": 0,
+              "ev": "aggro",
+              "npc": 0,
+              "pid": 1
+            },
+            {
+              "tick": 0,
+              "ev": "phase",
+              "npc": 0,
+              "phase": 1,
+              "id": "one",
+              "banner": ""
+            },
+            {
+              "tick": 0,
+              "ev": "skill",
+              "npc": 0,
+              "skill": "bg"
+            },
+            {
+              "tick": 0,
+              "ev": "signal",
+              "npc": 0,
+              "name": "tick"
+            },
+            {
+              "tick": 5,
+              "ev": "call_refused",
+              "do": "use_skill",
+              "npc": 0,
+              "why": "unknown"
+            }
+          ],
+          "npcs": [
+            {
+              "npc": 0,
+              "id": "c",
+              "alive": true,
+              "x": 1000,
+              "y": 1000,
+              "hp": 1000,
+              "hp_max": 1000,
+              "state": "f",
+              "phase": 1,
+              "target": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "host-use-skill-pid-gone-busy",
+      "description": "When a waiting use_skill's pid dies in the update the NPC enters a flee state, it is dropped unreported, not as busy (since 0.30.0).",
+      "section": "host-calls-at-run-time",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/c.npc.toml": "format = 1\nid = \"c\"\nname = \"C\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"f\"\naggro_radius = 3000\nstates = [ { id = \"f\", kind = \"idle\" }, { id = \"home\", kind = \"return\" }, { id = \"run\", kind = \"flee\", from = \"nearest\", to = [50, 50] } ]\n[[skill]]\nid = \"nope\"\ncooldown_ms = 60000\nrange = [0, 1]\nwhen = \"hp < 0.01\"\nunfair_ok = true\nsteps = [ { do = \"emit\", pattern = \"aimed\", target = \"top_threat\", weapon = \"bullet\" } ]\n[[skill]]\nid = \"long\"\ncooldown_ms = 100\nrange = [0, 1]\nwhen = \"hp < 0.01\"\nunfair_ok = true\nsteps = [ { at_ms = 0, do = \"telegraph\", shape = \"circle\", target = \"top_threat\", size = 50, ms = 500 } ]\n[[skill]]\nid = \"alt\"\ncooldown_ms = 100\nrange = [0, 1]\nwhen = \"hp < 0.01\"\nunfair_ok = true\nsteps = [ { do = \"say\", text = \"Alt.\", to = \"local\" } ]\n"
+        },
+        "players": [
+          {
+            "pid": 1,
+            "name": "Pilot1",
+            "track": [
+              {
+                "tick": 0,
+                "x": 1500,
+                "y": 1000
+              }
+            ]
+          },
+          {
+            "pid": 2,
+            "name": "Pilot2",
+            "track": [
+              {
+                "tick": 0,
+                "x": 1000,
+                "y": 1500
+              }
+            ]
+          }
+        ],
+        "spawns": [
+          {
+            "npc": "c",
+            "at": [
+              1000,
+              1000
+            ]
+          }
+        ],
+        "script": [
+          {
+            "tick": 5,
+            "do": "use_skill",
+            "npc": 0,
+            "skill": "long"
+          },
+          {
+            "tick": 6,
+            "do": "use_skill",
+            "npc": 0,
+            "skill": "alt",
+            "pid": 2
+          },
+          {
+            "tick": 20,
+            "do": "death",
+            "pid": 2
+          },
+          {
+            "tick": 20,
+            "do": "set_state",
+            "npc": 0,
+            "state": "run"
+          }
+        ],
+        "ticks": 30
+      },
+      "expect": {
+        "ok": {
+          "events": [
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 0,
+              "id": "c",
+              "x": 1000,
+              "y": 1000,
+              "hp": 1000
+            },
+            {
+              "tick": 0,
+              "ev": "aggro",
+              "npc": 0,
+              "pid": 1
+            },
+            {
+              "tick": 5,
+              "ev": "skill",
+              "npc": 0,
+              "skill": "long"
+            },
+            {
+              "tick": 5,
+              "ev": "telegraph",
+              "npc": 0,
+              "skill": "long",
+              "shape": "circle",
+              "x": 1500,
+              "y": 1000,
+              "rot": [
+                10
+              ],
+              "size": 50,
+              "size2": 0,
+              "ms": 500,
+              "hold_ms": 0,
+              "safe": false
+            },
+            {
+              "tick": 20,
+              "ev": "state",
+              "npc": 0,
+              "from": "f",
+              "to": "run",
+              "why": "host"
+            }
+          ],
+          "npcs": [
+            {
+              "npc": 0,
+              "id": "c",
+              "alive": true,
+              "x": 984,
+              "y": 984,
+              "hp": 1000,
+              "hp_max": 1000,
+              "state": "run",
+              "phase": 0,
+              "target": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "host-use-skill-pid-respawn",
+      "description": "While a use_skill's run goes on, its pid is its target whenever that player is alive: a volley falling due while they are dead is skipped, and once they respawn the next aims at them again (since 0.30.0).",
+      "section": "host-calls-at-run-time",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/c.npc.toml": "format = 1\nid = \"c\"\nname = \"C\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"f\"\naggro_radius = 3000\nstates = [ { id = \"f\", kind = \"idle\" }, { id = \"home\", kind = \"return\" }, { id = \"run\", kind = \"flee\", from = \"nearest\", to = [50, 50] } ]\n[[skill]]\nid = \"nope\"\ncooldown_ms = 60000\nrange = [0, 1]\nwhen = \"hp < 0.01\"\nunfair_ok = true\nsteps = [ { do = \"emit\", pattern = \"aimed\", target = \"top_threat\", weapon = \"bullet\" } ]\n[[skill]]\nid = \"long\"\ncooldown_ms = 100\nrange = [0, 1]\nwhen = \"hp < 0.01\"\nunfair_ok = true\nsteps = [ { at_ms = 0, do = \"telegraph\", shape = \"circle\", target = \"top_threat\", size = 50, ms = 500 } ]\n[[skill]]\nid = \"alt\"\ncooldown_ms = 100\nrange = [0, 1]\nwhen = \"hp < 0.01\"\nunfair_ok = true\nsteps = [ { do = \"say\", text = \"Alt.\", to = \"local\" } ]\n[[skill]]\nid = \"volley\"\ncooldown_ms = 60000\nrange = [0, 1]\nwhen = \"hp < 0.01\"\nunfair_ok = true\nsteps = [ { do = \"emit\", pattern = \"aimed\", target = \"top_threat\", weapon = \"bullet\", shots = 3, every_ms = 500 } ]\n"
+        },
+        "players": [
+          {
+            "pid": 1,
+            "name": "Pilot1",
+            "track": [
+              {
+                "tick": 0,
+                "x": 1500,
+                "y": 1000
+              }
+            ]
+          },
+          {
+            "pid": 2,
+            "name": "Pilot2",
+            "track": [
+              {
+                "tick": 0,
+                "x": 1000,
+                "y": 1500
+              }
+            ]
+          }
+        ],
+        "spawns": [
+          {
+            "npc": "c",
+            "at": [
+              1000,
+              1000
+            ]
+          }
+        ],
+        "script": [
+          {
+            "tick": 10,
+            "do": "use_skill",
+            "npc": 0,
+            "skill": "volley",
+            "pid": 2
+          },
+          {
+            "tick": 30,
+            "do": "death",
+            "pid": 2
+          },
+          {
+            "tick": 70,
+            "do": "respawn",
+            "pid": 2
+          }
+        ],
+        "ticks": 120
+      },
+      "expect": {
+        "ok": {
+          "events": [
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 0,
+              "id": "c",
+              "x": 1000,
+              "y": 1000,
+              "hp": 1000
+            },
+            {
+              "tick": 0,
+              "ev": "aggro",
+              "npc": 0,
+              "pid": 1
+            },
+            {
+              "tick": 10,
+              "ev": "skill",
+              "npc": 0,
+              "skill": "volley"
+            },
+            {
+              "tick": 10,
+              "ev": "emit",
+              "npc": 0,
+              "skill": "volley",
+              "pattern": "aimed",
+              "weapon": "bullet",
+              "level": 1,
+              "x": 1000,
+              "y": 1014,
+              "rot": [
+                20
+              ]
+            },
+            {
+              "tick": 110,
+              "ev": "emit",
+              "npc": 0,
+              "skill": "volley",
+              "pattern": "aimed",
+              "weapon": "bullet",
+              "level": 1,
+              "x": 1000,
+              "y": 1014,
+              "rot": [
+                20
+              ]
+            }
+          ],
+          "npcs": [
+            {
+              "npc": 0,
+              "id": "c",
+              "alive": true,
+              "x": 1000,
+              "y": 1000,
+              "hp": 1000,
+              "hp_max": 1000,
+              "state": "f",
+              "phase": 0,
+              "target": 1
+            }
+          ]
+        }
+      }
+    },
+    {
       "id": "host-use-skill-hard-enrage",
       "description": "A use_skill waiting is dropped as busy when the NPC hard-enrages, and one called after it is busy (since 0.30.0).",
       "section": "host-calls-at-run-time",

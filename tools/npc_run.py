@@ -1198,7 +1198,9 @@ def host_call(w, n, s):
         n.late_open = s["open"]
         w.emit("encounter", npc=n.index, state=n.encounter, late_join="open" if s["open"] else "locked")
     elif do == "use_skill":
-        if s["skill"] not in {x["id"] for x in n.d["skill"]}:
+        # a skill a phase runs in the background is not one for the main slot
+        background = {sid for ph in n.d["phase"] for sid in ph["background"]}
+        if s["skill"] not in {x["id"] for x in n.d["skill"]} or s["skill"] in background:
             return refuse("unknown")
         pid = s.get("pid")
         if pid is not None and not (w.players[pid].alive and w.players[pid].present):
@@ -1221,13 +1223,17 @@ def forced_blocked(w, n):
 
 def forced_skill(w, n):
     """since 0.30.0: a host use_skill takes the main slot on the first tick it is free and its skill's cooldown
-    is over, with a target (its pid, or the NPC's), ignoring when, range, the gap and the phase's list."""
+    is over, with a target (its pid, or the NPC's), ignoring when, range, the gap and the phase's list. True when
+    it started, or when it is ready and holds the slot freed this tick: no ordinary main skill starts then."""
     f = n.forced
-    # it starts on the tick after the slot frees, whether a main run or a sequence freed it
-    if w.t <= n.freed_at or w.t < n.cooldown.get(f["skill"], 0):
+    if w.t < n.cooldown.get(f["skill"], 0):
         return False
     if f["pid"] is None and n.target is None:
         return False
+    # it starts on the tick after the slot frees, whether a main run, a sequence or a phase change freed it;
+    # on that tick no ordinary main skill takes the slot ahead of it
+    if w.t <= n.freed_at:
+        return True
     n.forced = None
     start_skill(w, n, skill_def(n, f["skill"]), pid=f["pid"])
     return True
@@ -1865,14 +1871,15 @@ def skills(w, n):
     t = w.t
     n.aim_goal = None
     # since 0.30.0: a host use_skill still waiting is dropped when the NPC enters return or flee or hard enrages
-    if n.forced and forced_blocked(w, n):
-        n.forced = None
-        w.emit("call_refused", do="use_skill", npc=n.index, why="busy")
-    # since 0.30.0: one waiting whose pid has died or left is dropped, unreported, as on a reset
+    # since 0.30.0: one waiting whose pid has died or left is dropped, unreported, as on a reset; this comes
+    # before the busy drop, so a pid gone in the update the NPC enters a blocking state is not reported
     if n.forced and n.forced["pid"] is not None:
         p = w.players[n.forced["pid"]]
         if not (p.alive and p.present):
             n.forced = None
+    if n.forced and forced_blocked(w, n):
+        n.forced = None
+        w.emit("call_refused", do="use_skill", npc=n.index, why="busy")
     # a running sequence (phase change, part destroyed) goes first
     if n.seq:
         advance(w, n, n.seq)

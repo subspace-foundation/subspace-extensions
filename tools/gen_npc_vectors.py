@@ -2350,6 +2350,49 @@ def build_host():
                    {"tick": 6, "do": "use_skill", "npc": 0, "skill": "alt", "pid": 2},
                    {"tick": 10, "do": "death", "pid": 2}, {"tick": 20, "do": "respawn", "pid": 2}], "ticks": 120},
         lambda o: [(e["tick"], e["skill"]) for e in evs(o, "skill")] == [(5, "long")] and not evs(o, "call_refused"))
+    cut = caster + ('[[skill]]\nid = "zap"\ncooldown_ms = 100\nrange = [0, 3000]\nunfair_ok = true\n'
+                    'steps = [ { do = "signal", name = "zap" } ]\n'
+                    '[[phase]]\nid = "one"\nskills = ["nope"]\nuntil_hp = 0.5\n'
+                    '[[phase]]\nid = "two"\nskills = ["zap"]\n')
+    run_case(H, "host-use-skill-phase-cut", "A phase change with no steps cuts a running skill and frees the main "
+             "slot; a use_skill waiting, off cooldown and with a target, starts on the next tick, and the new "
+             "phase's ready skill does not take the slot ahead of it on that tick (since 0.30.0).",
+             "host-calls-at-run-time", {
+        "files": {"server/npcs/c.npc.toml": npc("c", cut, hp=1000)},
+        "players": [pl(1, 1500, 1000)], "spawns": [{"npc": "c", "at": [1000, 1000]}],
+        "script": [{"tick": 10, "do": "use_skill", "npc": 0, "skill": "long"},
+                   {"tick": 11, "do": "use_skill", "npc": 0, "skill": "alt"},
+                   {"tick": 20, "do": "hit", "pid": 1, "npc": 0, "damage": 600}], "ticks": 30},
+        lambda o: [(e["tick"], e["phase"]) for e in evs(o, "phase")] == [(0, 1), (20, 2)]
+        and [(e["tick"], e["skill"]) for e in evs(o, "skill")] == [(10, "long"), (21, "alt"), (22, "zap")])
+    run_case(H, "host-use-skill-background-unknown", "use_skill names a main-slot skill: one a phase runs in the "
+             "background is unknown (since 0.30.0).", "host-calls-at-run-time", {
+        "files": {"server/npcs/c.npc.toml": npc("c", bgc, hp=1000)},
+        "players": [pl(1, 1500, 1000)], "spawns": [{"npc": "c", "at": [1000, 1000]}],
+        "script": [{"tick": 5, "do": "use_skill", "npc": 0, "skill": "bg"}], "ticks": 6},
+        lambda o: [(e["tick"], e["why"]) for e in evs(o, "call_refused")] == [(5, "unknown")]
+        and [(e["tick"], e["skill"]) for e in evs(o, "skill")] == [(0, "bg")])
+    run_case(H, "host-use-skill-pid-gone-busy", "When a waiting use_skill's pid dies in the update the NPC enters "
+             "a flee state, it is dropped unreported, not as busy (since 0.30.0).", "host-calls-at-run-time", {
+        "files": {"server/npcs/c.npc.toml": npc("c", caster, hp=1000)},
+        "players": [pl(1, 1500, 1000), pl(2, 1000, 1500)], "spawns": [{"npc": "c", "at": [1000, 1000]}],
+        "script": [{"tick": 5, "do": "use_skill", "npc": 0, "skill": "long"},
+                   {"tick": 6, "do": "use_skill", "npc": 0, "skill": "alt", "pid": 2},
+                   {"tick": 20, "do": "death", "pid": 2}, {"tick": 20, "do": "set_state", "npc": 0, "state": "run"}],
+        "ticks": 30},
+        lambda o: not evs(o, "call_refused") and [(e["tick"], e["skill"]) for e in evs(o, "skill")] == [(5, "long")]
+        and [(e["tick"], e["to"]) for e in evs(o, "state")] == [(20, "run")])
+    volley = caster + ('[[skill]]\nid = "volley"\ncooldown_ms = 60000\nrange = [0, 1]\nwhen = "hp < 0.01"\n'
+                       'unfair_ok = true\nsteps = [ { do = "emit", pattern = "aimed", target = "top_threat", '
+                       'weapon = "bullet", shots = 3, every_ms = 500 } ]\n')
+    run_case(H, "host-use-skill-pid-respawn", "While a use_skill's run goes on, its pid is its target whenever that "
+             "player is alive: a volley falling due while they are dead is skipped, and once they respawn the next "
+             "aims at them again (since 0.30.0).", "host-calls-at-run-time", {
+        "files": {"server/npcs/c.npc.toml": npc("c", volley, hp=1000)},
+        "players": [pl(1, 1500, 1000), pl(2, 1000, 1500)], "spawns": [{"npc": "c", "at": [1000, 1000]}],
+        "script": [{"tick": 10, "do": "use_skill", "npc": 0, "skill": "volley", "pid": 2},
+                   {"tick": 30, "do": "death", "pid": 2}, {"tick": 70, "do": "respawn", "pid": 2}], "ticks": 120},
+        lambda o: [(e["tick"], e["rot"]) for e in evs(o, "emit")] == [(10, [20]), (110, [20])])
     enr = caster + '[enrage]\nhard_at = 1\n'
     run_case(H, "host-use-skill-hard-enrage", "A use_skill waiting is dropped as busy when the NPC hard-enrages, "
              "and one called after it is busy (since 0.30.0).", "host-calls-at-run-time", {
