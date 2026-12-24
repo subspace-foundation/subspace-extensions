@@ -1,9 +1,9 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.36.0
+version: 0.37.0
 status: draft
-ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link, chat_token, check_chat_token, owner_script, rights, may]
+ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link, chat_token, check_chat_token, owner_script, rights, may, shown_level]
 errors: [malformed, oversize, unknown_type, bad_token, bad_mac, not_bound, expired, too_far, before_start, replayed]
 ---
 
@@ -693,6 +693,37 @@ before, and `request_arena`, `arena_status`, `list_my_arenas`,
 binding. Anyone else is `forbidden`, at step 7 of [Authorizing a
 request](#authorizing-a-request). A [zone arena](#zone-arenas) has no
 record, so only the player's groups and the "also" column count there.
+
+### Showing staff levels
+
+Since 0.37.0. A zone may show its staff to players whose extension clients
+ask for it ([`STAFF_LEVELS`](extension-packet.md#staff_levels-s2c-0x1f)),
+and such a client marks them in its player list: `M` for a mod, `S` for an
+smod and `Z` for a sysop. It is off unless the zone's operator turns it on,
+since otherwise a zone tells no ordinary player who its staff are (as
+[commands](commands.md) keeps the staff commands from doing). The operator
+sets it in section `[Staff]`:
+
+| Key | Default | Meaning |
+|---|---|---|
+| `ShowLevels` | `none` | The lowest level shown: `none`, `mod`, `smod` or `sysop`. `none` shows nobody; `smod`, say, shows smods and sysops. |
+
+A value that is not one of the four, compared without regard to case, is
+`none`, and the zone tells its operator.
+
+**The level shown is the player's zone-wide level**: the level of their
+zone-wide group ([Scopes](#scopes)), `default` when they have none. A sysop
+is a sysop in every arena. A group that counts in one arena only (the staff
+list's entry for that arena, or `arenaowner` and `arenacomod` from a
+record) never shows, not even in that arena: an arena's owner and co-mods
+have powers there, but they are not the zone's staff. A level below
+`ShowLevels` is sent as none (0), so a zone that shows only its sysops says
+nothing of its mods.
+
+When a player's shown level changes, because their zone-wide group changes
+or `ShowLevels` does, the zone sends it again to every player in the same
+arena who was granted `staff_levels`, as `STAFF_LEVELS` says. The harness
+op `shown_level` is the level a zone sends.
 
 ## Authorizing a request
 
@@ -4442,6 +4473,13 @@ The vectors drive twelve pure functions, so a harness needs no network.
   not an owner setting, say) are not looked at: the arguments are taken as
   valid and the arena as existing. An `op` that is not an op of this page
   is the error `malformed`.
+- **`shown_level`**: since 0.37.0, the level a zone sends for one player
+  in [`STAFF_LEVELS`](extension-packet.md#staff_levels-s2c-0x1f), by
+  [Showing staff levels](#showing-staff-levels). Input: that of `rights`,
+  and `show_levels`, `ShowLevels` as the configuration's text (absent:
+  `none`). Only the zone-wide group counts, so `staff`'s `arenas` and the
+  `records` never change the result. Result `{"level": <0–3>}`: 0 none,
+  1 mod, 2 smod, 3 sysop. It is never an error.
 - **`answer`**: a zone's answer to one `req`. Input:
   - `zone`: `{"name", "software", "players", "arenas": [...]}`; each arena
     `{"name", "live", "players", "settings": [{"section", "key", "value"}],
@@ -4944,6 +4982,13 @@ it can check for itself.
 
 ## Changes
 
+- **0.37.0** — [Showing staff levels](#showing-staff-levels): a zone may
+  show players' zone-wide staff levels to extension clients in
+  `STAFF_LEVELS` (extension-packet 0.18.0), which mark them `M`, `S` or `Z`
+  in the player list. It is off unless `[Staff] ShowLevels` names the
+  lowest level shown. A group for one arena never shows, an arena's owner
+  and co-mods included. New harness op `shown_level`; vectors in
+  `staff-shown.json`.
 - **0.36.0** — [Timers](#timers): a timer's `label`, and a `message` or
   `banner` action's `text`, holds at least one character that is not white
   space; one made only of spaces is `bad_timer` (`label` or `on_end`).

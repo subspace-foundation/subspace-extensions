@@ -1,9 +1,9 @@
 ---
 id: extension-packet
 title: Extension packet and capability handshake
-version: 0.17.1
+version: 0.18.0
 status: draft
-ops: [decode, encode, check_ack, transport_limits, assemble_pack_list, hud_policy]
+ops: [decode, encode, check_ack, transport_limits, assemble_pack_list, hud_policy, staff_levels]
 errors: [truncated, wrong_type, unknown_proto, unknown_msg, length_mismatch, oversize, bad_pack_idx, malformed, not_offered]
 ---
 
@@ -164,6 +164,7 @@ page.
 | `0x1C` | `BANNER_SEQ` | S2C | yes | [BANNER_SEQ and BANNER_SEQ_SET](#banner_seq-s2c-0x1c-banner_seq_set-c2s-0x1d), body in [banners](banners.md) (draft) |
 | `0x1D` | `BANNER_SEQ_SET` | C2S | yes | the same |
 | `0x1E` | `HUD_POLICY` | S2C | yes | [HUD_POLICY](#hud_policy-s2c-0x1e) |
+| `0x1F` | `STAFF_LEVELS` | S2C | yes | [STAFF_LEVELS](#staff_levels-s2c-0x1f) |
 
 A message sent in the wrong direction is ignored.
 
@@ -535,6 +536,57 @@ bf 03                     pack_slots 0x03BF
 01                        personal styles allowed
 ```
 
+### `STAFF_LEVELS` (S2C, 0x1F)
+
+Since 0.18.0. The staff levels of players in the receiver's arena, so that a
+client can mark the zone's staff in its player list. A server sends it only
+after `staff_levels` was granted, and only when its zone shows staff levels
+([Showing staff levels](zone-link.md#showing-staff-levels)), as a reliable
+control message (`pack_idx` `0xFFFF`). A client that was not granted
+`staff_levels` ignores it.
+
+| Size | Type | Field | Meaning |
+|---|---|---|---|
+| 1 | u8 | `version` | 0. Any other value is `malformed`. |
+| 1 | u8 | `full` | 1: the entries are the whole list and replace it. 0: they update it, each replacing that player's entry. Any other value is `malformed`. |
+| 2 | u16 | `count` | The number of entries. |
+| 3 × `count` | | entries | Each a u16 `pid` and a u8 `level`: 0 none, 1 mod, 2 smod, 3 sysop. Any other level is `malformed`, and so is a `pid` that comes twice in one body. |
+
+The fields are read in order and each is checked as it is read, so a body
+whose `version` is not 0 is `malformed` even when it is too short to hold
+the rest, and a body with fewer than `count` entries is `truncated`. The
+decoded body is `{ version, full, entries }`, `full` a boolean and each
+entry `{ pid, level }` in the order sent.
+
+**What a server sends.** On each arena entry, once the player is in the
+arena, a full list: every player in the arena whose level is above 0, or no
+entry when there is none. While the player stays, an update when a player
+whose level is above 0 enters the arena, and when a player's level changes,
+with level 0 when it drops to none. A list that does not fit one frame is
+sent as a full list of its first part and updates for the rest. A player
+who leaves the arena needs no entry. The level is the one the zone shows
+for that player, which is never an arena's own staff or owner.
+
+**What a client does.** It keeps one list per arena, empty on entry: a full
+list replaces it, an update replaces the listed players' entries, an entry
+with level 0 removes its player, and a player who leaves the arena is
+removed. It marks each listed player in its player list with a one-letter
+tag beside the name: `M` for mod, `S` for smod and `Z` for sysop. A player
+not in the list is not marked, and a client never marks anyone from any
+other source. A client SHOULD let its user hide the tags, with the tags
+shown by default.
+
+For example, a full list in which pid 5 is a sysop and pid 42 a mod:
+
+```
+40 01 1f 00 ff ff 0a 00   header: STAFF_LEVELS, 10 bytes
+00                        version 0
+01                        full list
+02 00                     2 entries
+05 00 03                  pid 5, sysop
+2a 00 01                  pid 42, mod
+```
+
 ## Capabilities
 
 Capabilities are a list of entries, each:
@@ -563,9 +615,10 @@ Capabilities are a list of entries, each:
 | `0x0E` | `animated_banners` | none | `BANNER_SEQ` and `BANNER_SEQ_SET` messages: players' banners may be sequences of frames that the client animates ([animated banners](banners.md)). | Every banner is the still 12×8 core banner. |
 | `0x0F` | `hud_layout` | none | The zone sends [`HUD_POLICY`](#hud_policy-s2c-0x1e) on each arena entry: which [HUD slots](lua-client-api.md#hud-slots-api-2) packs may take, and whether personal HUD styles may run. | The client applies no zone rule to HUD slots. |
 | `0x10` | `pack_signatures` | none | Pack entries may carry the pack's [signature](pack-format.md#signatures) ([signed pack entries](#signed-pack-entries)). | No entry carries a signature. |
+| `0x11` | `staff_levels` | none | The zone may send [`STAFF_LEVELS`](#staff_levels-s2c-0x1f): the staff levels of players in the arena, for the client's player list. | No player is marked as staff. |
 
 `ext_protocol` is a field of `CAPS` and `CAPS_ACK` rather than a capability
-entry. Ids `0x11`–`0xFF` are reserved for later versions; `0x00` is never
+entry. Ids `0x12`–`0xFF` are reserved for later versions; `0x00` is never
 used. Encoders SHOULD write entries in ascending `cap_id` order; decoders MUST
 accept any order. How each feature behaves is defined by its own page; this
 page only negotiates it.
@@ -751,7 +804,7 @@ Vectors use these operations. Bytes are hex, as in
   `"compressed"`, `"data"`, `"tile_layer"`, `"ship_visual"`, `"cmd_list_req"`,
   `"cmd_list"`, `"cmd_list_changed"`, `"pack_list"`, `"settings"`,
   `"settings_set"`, `"settings_result"`, `"pack_list_add"`, `"banner_seq"`,
-  `"banner_seq_set"`) and `body` is:
+  `"banner_seq_set"`, `"staff_levels"`) and `body` is:
   - `caps`: `{ "ext_protocol", "api_version", "caps", "packs" }`
   - `caps_ack`: `{ "ext_protocol", "caps", "packs" }`, each pack also with
     `"required"` (boolean) and `"pack_idx"`, and a signed pack with
@@ -768,6 +821,8 @@ Vectors use these operations. Bytes are hex, as in
   - `banner_seq`, `banner_seq_set`: `{ "body_hex" }`
   - `pack_list`: `{ "total", "packs" }`, each pack as in `caps_ack`
   - `pack_list_add`: `{ "packs" }`, each pack as in `caps_ack`
+  - `staff_levels`: `{ "version", "full", "entries" }`, each entry
+    `{ "pid", "level" }`
   - `ship_visual`: `{ "pid", "radius_px", "ship_kind", "sprite_id",
     "sheet_pack_idx" }`, with `sprite_id` and `sheet_pack_idx` `null` when
     absent
@@ -813,6 +868,17 @@ Vectors use these operations. Bytes are hex, as in
   before, and a frame that does not decode, or is not a `HUD_POLICY`, changes
   nothing.
 
+- **`staff_levels`** — since 0.18.0, input `{ "granted", "steps", "show"? }`:
+  whether `staff_levels` was granted; what happened to a client, in order,
+  each step `{ "frame" }` (a frame received, as a datagram), `{ "enter":
+  true }` (the player entered an arena) or `{ "leave" }` (the player with
+  that pid left the arena); and `show`, the client's setting for the tags
+  (default `true`). The result is every player the client marks, pid as a
+  decimal string → `"M"`, `"S"` or `"Z"`, `{}` for none, by
+  [`STAFF_LEVELS`](#staff_levels-s2c-0x1f). Without the grant, or with
+  `show` `false`, nobody is marked. A frame that does not decode, or is not
+  a `STAFF_LEVELS`, changes nothing.
+
 ## Errors
 
 - **`truncated`** — the input ended before a complete header, payload or field.
@@ -846,6 +912,18 @@ Vectors use these operations. Bytes are hex, as in
   exactly as without the grant.
 
 ## Changes
+
+- **0.18.0** — Assigns capability `0x11` to `staff_levels`, which takes
+  no value, and msg `0x1F` to [`STAFF_LEVELS`](#staff_levels-s2c-0x1f)
+  (S2C): the staff levels of players in the arena, which a client shows as
+  the tags `M`, `S` and `Z` in its player list, shown by default. A zone
+  sends it only when it shows staff levels (zone-link 0.37.0), which it
+  does not unless its operator turns it on. Capability ids `0x12`–`0xFF`
+  are reserved. The `staff_levels` operation gives the tags a client shows
+  after a sequence of frames and arena events; vectors `staff-levels.json`,
+  with decode and encode cases in `decode.json` and `encode.json`. The
+  `decode-unknown-msg-0x1f` vector, which used `0x1F` as unassigned, is now
+  `decode-unknown-msg-0x20`.
 
 - **0.17.1** — A server whose `CAPS_ACK` packs do not all fit sends entries
   unsigned before it leaves any pack out. Says that only `CAPS_ACK` can leave
