@@ -541,9 +541,13 @@ bf 03                     pack_slots 0x03BF
 Since 0.18.0. The staff levels of players in the receiver's arena, so that a
 client can mark the zone's staff in its player list. A server sends it only
 after `staff_levels` was granted, and only when its zone shows staff levels
-([Showing staff levels](zone-link.md#showing-staff-levels)), as a reliable
-control message (`pack_idx` `0xFFFF`). A client that was not granted
-`staff_levels` ignores it.
+([Showing staff levels](zone-link.md#showing-staff-levels)), as a control
+message (`pack_idx` `0xFFFF`) in reliable datagrams within the frame limit,
+never in a sized transfer, as `PACK_LIST` is, so that an update never
+overtakes the full list before it. When the zone stops showing staff levels
+(its `ShowLevels` becomes `none`), the server sends each granted player in
+an arena one last full list with no entry, and then nothing more. A client
+that was not granted `staff_levels` ignores it.
 
 | Size | Type | Field | Meaning |
 |---|---|---|---|
@@ -918,7 +922,9 @@ Vectors use these operations. Bytes are hex, as in
   (S2C): the staff levels of players in the arena, which a client shows as
   the tags `M`, `S` and `Z` in its player list, shown by default. A zone
   sends it only when it shows staff levels (zone-link 0.37.0), which it
-  does not unless its operator turns it on. Capability ids `0x12`–`0xFF`
+  does not unless its operator turns it on, in reliable datagrams and never
+  in a sized transfer. A zone that stops showing them sends one last empty
+  full list. Capability ids `0x12`–`0xFF`
   are reserved. The `staff_levels` operation gives the tags a client shows
   after a sequence of frames and arena events; vectors `staff-levels.json`,
   with decode and encode cases in `decode.json` and `encode.json`. The

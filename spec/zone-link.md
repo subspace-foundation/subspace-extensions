@@ -722,7 +722,10 @@ nothing of its mods.
 
 When a player's shown level changes, because their zone-wide group changes
 or `ShowLevels` does, the zone sends it again to every player in the same
-arena who was granted `staff_levels`, as `STAFF_LEVELS` says. The harness
+arena who was granted `staff_levels`, as `STAFF_LEVELS` says. When
+`ShowLevels` becomes `none`, the zone instead sends each such player one
+last full list with no entry, so that no tag stays, and then sends nothing
+more until it shows staff levels again. The harness
 op `shown_level` is the level a zone sends.
 
 ## Authorizing a request
@@ -4381,7 +4384,7 @@ conformance vectors expect them:
 
 ## Harness operations
 
-The vectors drive twelve pure functions, so a harness needs no network.
+The vectors drive thirteen pure functions, so a harness needs no network.
 
 - **`parse_frame`**: input `{"text": <string>, "max_bytes": <integer, optional>}`.
   Parse one frame as a receiver would, with a limit of `max_bytes` (4 194 304
@@ -4987,7 +4990,8 @@ it can check for itself.
   `STAFF_LEVELS` (extension-packet 0.18.0), which mark them `M`, `S` or `Z`
   in the player list. It is off unless `[Staff] ShowLevels` names the
   lowest level shown. A group for one arena never shows, an arena's owner
-  and co-mods included. New harness op `shown_level`; vectors in
+  and co-mods included. A zone whose `ShowLevels` becomes `none` sends one
+  last empty full list. New harness op `shown_level`; vectors in
   `staff-shown.json`.
 - **0.36.0** — [Timers](#timers): a timer's `label`, and a `message` or
   `banner` action's `text`, holds at least one character that is not white
