@@ -157,13 +157,13 @@ class ZoneLinkGraphicsVectors(unittest.TestCase):
         cls.cases = json.loads(cls.text)["cases"]
 
     def test_up_to_date(self):
-        self.assertEqual(gen.OUT.read_text(), self.text, "run python3 tools/gen_zone_link_graphics.py")
+        self.assertEqual(gen.OUT.read_text(encoding="utf-8"), self.text, "run python3 tools/gen_zone_link_graphics.py")
         for name, data in self.zips.items():
             self.assertEqual((FIX / "zone-link" / name).read_bytes(), data, name)
 
     def test_version_matches_page(self):
         """The vectors' version is the page's, or an earlier one that a later page keeps."""
-        page = (ROOT / "spec" / "zone-link.md").read_text()
+        page = (ROOT / "spec" / "zone-link.md").read_text(encoding="utf-8")
         m = re.search(r"\nversion: (\d+)\.(\d+)\.(\d+)\n", page)
         self.assertIsNotNone(m)
         self.assertGreaterEqual(tuple(int(x) for x in m.groups()),
@@ -272,7 +272,7 @@ class ZoneLinkGraphicsVectors(unittest.TestCase):
     def test_zone_info_lists_the_op(self):
         seen = 0
         for f in sorted(VEC.glob("*.json")):
-            for c in json.loads(f.read_text())["cases"]:
+            for c in json.loads(f.read_text(encoding="utf-8"))["cases"]:
                 inp = c["input"]
                 if not isinstance(inp, dict) or inp.get("request", {}).get("op") != "zone_info":
                     continue

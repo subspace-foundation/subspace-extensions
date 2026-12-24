@@ -26,7 +26,7 @@ class MyRightsStaffTest(unittest.TestCase):
         self.doc = json.loads(gen.render())
 
     def test_up_to_date(self):
-        self.assertEqual(gen.OUT.read_text(), gen.render(),
+        self.assertEqual(gen.OUT.read_text(encoding="utf-8"), gen.render(),
                          "my-rights-staff.json is out of date: run tools/gen_zone_link_my_rights_staff.py")
 
     def test_every_entry_has_staff(self):

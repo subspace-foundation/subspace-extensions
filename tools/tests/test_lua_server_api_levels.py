@@ -109,7 +109,7 @@ class LuaServerApiLevels(unittest.TestCase):
 
     def test_up_to_date(self):
         self.assertTrue(gen.OUT.exists(), "run python3 tools/gen_lua_server_api_levels.py")
-        self.assertEqual(gen.OUT.read_text(), gen.render(),
+        self.assertEqual(gen.OUT.read_text(encoding="utf-8"), gen.render(),
                          "staff-levels.json is out of date: run python3 tools/gen_lua_server_api_levels.py")
 
     def test_levels(self):
@@ -142,7 +142,7 @@ class LuaServerApiLevels(unittest.TestCase):
         """The vectors are written at 0.13.0, and the page is at that version or a later one that keeps them."""
         doc = json.loads(gen.render())
         self.assertEqual(doc["spec_version"], "0.13.0")
-        page = (Path(gen.__file__).resolve().parents[1] / "spec" / "lua-server-api.md").read_text()
+        page = (Path(gen.__file__).resolve().parents[1] / "spec" / "lua-server-api.md").read_text(encoding="utf-8")
         m = re.search(r"\nversion: (\d+)\.(\d+)\.(\d+)\n", page)
         self.assertIsNotNone(m)
         self.assertGreaterEqual(tuple(int(x) for x in m.groups()), (0, 13, 0))

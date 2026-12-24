@@ -23,7 +23,7 @@ FIX = ROOT / "conformance" / "fixtures"
 
 def stock_sheets():
     """Sheet name -> (width, height), read from pack-format's Stock sheets tables."""
-    text = (ROOT / "spec" / "pack-format.md").read_text()
+    text = (ROOT / "spec" / "pack-format.md").read_text(encoding="utf-8")
     part = text[text.index("### Stock sheets"):text.index("### Compatibility gates")]
     sizes = {}
     for name, w, h in re.findall(r"`(\w+)` \| (\d+) × (\d+)", part):
@@ -181,12 +181,12 @@ class GraphicsVectors(unittest.TestCase):
         cls.cases = json.loads(cls.text)["cases"]
 
     def test_up_to_date(self):
-        self.assertEqual(gen.OUT.read_text(), self.text, "run python3 tools/gen_feature_bundle_graphics.py")
+        self.assertEqual(gen.OUT.read_text(encoding="utf-8"), self.text, "run python3 tools/gen_feature_bundle_graphics.py")
         for name, data in self.zips.items():
             self.assertEqual((FIX / "feature-bundle" / name).read_bytes(), data, name)
 
     def test_version_matches_page(self):
-        page = (ROOT / "spec" / "feature-bundle.md").read_text()
+        page = (ROOT / "spec" / "feature-bundle.md").read_text(encoding="utf-8")
         m = re.search(r"\nversion: (\d+)\.(\d+)\.(\d+)\n", page)
         self.assertGreaterEqual(tuple(int(x) for x in m.groups()),
                                 tuple(int(x) for x in gen.SPEC_VERSION.split(".")))

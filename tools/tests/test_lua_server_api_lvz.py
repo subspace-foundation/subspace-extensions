@@ -32,10 +32,10 @@ class LuaServerApiLvz(unittest.TestCase):
 
     def test_up_to_date(self):
         self.assertTrue(gen.OUT.exists(), "run python3 tools/gen_lua_server_api_lvz.py")
-        self.assertEqual(gen.OUT.read_text(), self.text, "lvz.json is out of date: run python3 tools/gen_lua_server_api_lvz.py")
+        self.assertEqual(gen.OUT.read_text(encoding="utf-8"), self.text, "lvz.json is out of date: run python3 tools/gen_lua_server_api_lvz.py")
 
     def test_version_matches_page(self):
-        page = (ROOT / "spec" / "lua-server-api.md").read_text()
+        page = (ROOT / "spec" / "lua-server-api.md").read_text(encoding="utf-8")
         self.assertIn(f"\nversion: {gen.SPEC_VERSION}\n", page)
 
     def test_refusals_covered(self):

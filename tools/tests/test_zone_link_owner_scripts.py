@@ -15,7 +15,7 @@ from zone_link_content import missing_npc_pack  # noqa: E402
 
 class OwnerScriptsVectorsTest(unittest.TestCase):
     def test_up_to_date(self):
-        self.assertEqual(gen.OUT.read_text(), gen.render(),
+        self.assertEqual(gen.OUT.read_text(encoding="utf-8"), gen.render(),
                          "owner-scripts.json is out of date: run tools/gen_zone_link_owner_scripts.py")
 
     def test_answers_have_npc_pack(self):

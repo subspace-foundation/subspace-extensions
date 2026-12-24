@@ -141,7 +141,7 @@ class NpcVectorsTest(unittest.TestCase):
         for name, text in gen_npc_vectors.render().items():
             path = gen_npc_vectors.OUT / name
             self.assertTrue(path.exists(), f"{name} is missing: run python3 tools/gen_npc_vectors.py")
-            self.assertEqual(path.read_text(), text, f"{name} is out of date: run python3 tools/gen_npc_vectors.py")
+            self.assertEqual(path.read_text(encoding="utf-8"), text, f"{name} is out of date: run python3 tools/gen_npc_vectors.py")
 
     def test_examples_are_clean(self):
         gen_npc_vectors.render()
@@ -158,7 +158,7 @@ class NpcVectorsTest(unittest.TestCase):
         from quest_run import run_quest
         ops = {"check_npc_pack": check_npc_pack, "run_npc": run_npc, "run_quest": run_quest}
         for path in sorted(gen_npc_vectors.OUT.glob("*.json")):
-            for case in json.loads(path.read_text())["cases"]:
+            for case in json.loads(path.read_text(encoding="utf-8"))["cases"]:
                 got = ops[case["op"]](case["input"])
                 if "error" in case["expect"]:
                     self.assertEqual(got, {"error": case["expect"]["error"]}, f"{path.name}: {case['id']}")

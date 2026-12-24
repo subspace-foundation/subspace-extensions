@@ -142,7 +142,7 @@ for tag, op, args, arena, cap in checks:
     assert (got == "allowed") == held, (tag, got)
 
 # my_rights over the link, as staff-levels.json's ans-my-rights-owner, at 0.34.0.
-src = {c["id"]: c for c in json.loads(sl.OUT.read_text())["cases"]}["ans-my-rights-owner"]
+src = {c["id"]: c for c in json.loads(sl.OUT.read_text(encoding="utf-8"))["cases"]}["ans-my-rights-owner"]
 c = copy.deepcopy(src)
 inp = c["input"]
 player = inp["bindings"][inp["request"]["binding"]].lower()

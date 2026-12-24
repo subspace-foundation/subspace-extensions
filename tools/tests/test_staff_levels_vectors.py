@@ -72,7 +72,7 @@ def answers(doc, actor):
 class StaffLevels(unittest.TestCase):
     def test_up_to_date(self):
         self.assertTrue(gen.OUT.exists(), "run python3 tools/gen_zone_link_staff_levels.py")
-        self.assertEqual(gen.OUT.read_text(), gen.render(),
+        self.assertEqual(gen.OUT.read_text(encoding="utf-8"), gen.render(),
                          "staff-levels.json is out of date: run python3 tools/gen_zone_link_staff_levels.py")
 
     def test_table(self):
@@ -89,7 +89,7 @@ class StaffLevels(unittest.TestCase):
         for f in sorted(glob.glob(str(gen.VEC / "*.json"))):
             if f == str(gen.OUT):
                 continue
-            for c in json.loads(Path(f).read_text())["cases"]:
+            for c in json.loads(Path(f).read_text(encoding="utf-8"))["cases"]:
                 if c["op"] != "answer":
                     continue
                 inp, req = c["input"], c["input"]["request"]

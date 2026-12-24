@@ -15,7 +15,7 @@ class LuaServerApiGrants(unittest.TestCase):
     def test_up_to_date(self):
         out = gen_lua_server_api_grants.OUT
         self.assertTrue(out.exists(), "run python3 tools/gen_lua_server_api_grants.py")
-        self.assertEqual(out.read_text(), gen_lua_server_api_grants.render(),
+        self.assertEqual(out.read_text(encoding="utf-8"), gen_lua_server_api_grants.render(),
                          "grants.json is out of date: run python3 tools/gen_lua_server_api_grants.py")
 
     def test_refusals_covered(self):
