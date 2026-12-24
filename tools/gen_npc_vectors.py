@@ -2305,6 +2305,101 @@ def build_host():
                    {"tick": 72, "do": "use_skill", "npc": 0, "skill": "nope"}], "ticks": 120},
         lambda o: [(e["tick"], e["skill"]) for e in evs(o, "skill")] == [(10, "alt"), (15, "long"), (70, "nope")]
         and [e["phase"] for e in evs(o, "phase")] == [1] and not evs(o, "call_refused"))
+    mover_sk = ('[behaviour]\ninitial = "f"\naggro_radius = 3000\nstates = [ { id = "f", kind = "idle" } ]\n'
+                '[[skill]]\nid = "lunge"\ncooldown_ms = 60000\nrange = [0, 1]\nwhen = "hp < 0.01"\nunfair_ok = true\n'
+                'steps = [ { do = "move", kind = "to", to = "target", speed = 400 } ]\n'
+                '[[skill]]\nid = "blink"\ncooldown_ms = 60000\nrange = [0, 1]\nwhen = "hp < 0.01"\nunfair_ok = true\n'
+                'steps = [ { do = "move", kind = "warp", to = "target" } ]\n')
+    run_case(H, "host-use-skill-pid-move", "use_skill's pid stays the target while its skill's move step resolves, "
+             "after the step itself: a move to target flies at the pid, and a warp to target lands on the pid, "
+             "not the NPC's own target (since 0.30.0).", "host-calls-at-run-time", {
+        "files": {"server/npcs/m.npc.toml": npc("m", mover_sk, hp=1000)},
+        "players": [pl(1, 1500, 1000), pl(2, 1000, 1500), pl(3, 5500, 5000), pl(4, 5000, 5500)],
+        "spawns": [{"npc": "m", "at": [1000, 1000]}, {"npc": "m", "at": [5000, 5000]}],
+        "script": [{"tick": 10, "do": "use_skill", "npc": 0, "skill": "lunge", "pid": 2},
+                   {"tick": 10, "do": "use_skill", "npc": 1, "skill": "blink", "pid": 4}], "ticks": 200},
+        lambda o: [(e["tick"], e["npc"], e["x"], e["y"]) for e in evs(o, "warp")] == [(10, 1, 5000, 5500)]
+        and (o["npcs"][0]["x"], o["npcs"][0]["y"]) == (1000, 1500)
+        and [n["target"] for n in o["npcs"]] == [1, 3])
+    bgc = caster + ('[[skill]]\nid = "bg"\ncooldown_ms = 100\nrange = [0, 3000]\nunfair_ok = true\n'
+                    'steps = [ { do = "signal", name = "tick" } ]\n'
+                    '[[phase]]\nid = "one"\nskills = ["nope"]\nbackground = ["bg"]\n')
+    run_case(H, "host-use-skill-background", "A use_skill start does not hold back the phase's background skills: "
+             "one ready on the tick the use_skill starts starts first, on that tick (since 0.30.0).",
+             "host-calls-at-run-time", {
+        "files": {"server/npcs/c.npc.toml": npc("c", bgc, hp=1000)},
+        "players": [pl(1, 1500, 1000)], "spawns": [{"npc": "c", "at": [1000, 1000]}],
+        "script": [{"tick": 10, "do": "use_skill", "npc": 0, "skill": "alt"}], "ticks": 12},
+        lambda o: [(e["tick"], e["skill"]) for e in evs(o, "skill")] == [(0, "bg"), (10, "bg"), (10, "alt")])
+    seqc = caster + ('[[phase]]\nid = "one"\nskills = ["nope"]\nuntil_hp = 0.5\n'
+                     'on_exit = [ { at_ms = 0, do = "telegraph", shape = "circle", target = "top_threat", size = 50, '
+                     'ms = 300 } ]\n[[phase]]\nid = "two"\nskills = ["nope"]\n')
+    run_case(H, "host-use-skill-after-sequence", "A use_skill waiting while a phase change's sequence runs starts on "
+             "the tick after the sequence ends, as after a main skill (since 0.30.0).", "host-calls-at-run-time", {
+        "files": {"server/npcs/c.npc.toml": npc("c", seqc, hp=1000)},
+        "players": [pl(1, 1500, 1000)], "spawns": [{"npc": "c", "at": [1000, 1000]}],
+        "script": [{"tick": 20, "do": "hit", "pid": 1, "npc": 0, "damage": 600},
+                   {"tick": 21, "do": "use_skill", "npc": 0, "skill": "alt"}], "ticks": 80},
+        lambda o: [e["tick"] for e in evs(o, "telegraph")] == [20]
+        and [(e["tick"], e["skill"]) for e in evs(o, "skill")] == [(51, "alt")])
+    run_case(H, "host-use-skill-pid-gone", "A use_skill waiting whose pid dies is dropped, unreported: it does not "
+             "start when that player respawns (since 0.30.0).", "host-calls-at-run-time", {
+        "files": {"server/npcs/c.npc.toml": npc("c", caster, hp=1000)},
+        "players": [pl(1, 1500, 1000), pl(2, 1000, 1500)], "spawns": [{"npc": "c", "at": [1000, 1000]}],
+        "script": [{"tick": 5, "do": "use_skill", "npc": 0, "skill": "long"},
+                   {"tick": 6, "do": "use_skill", "npc": 0, "skill": "alt", "pid": 2},
+                   {"tick": 10, "do": "death", "pid": 2}, {"tick": 20, "do": "respawn", "pid": 2}], "ticks": 120},
+        lambda o: [(e["tick"], e["skill"]) for e in evs(o, "skill")] == [(5, "long")] and not evs(o, "call_refused"))
+    enr = caster + '[enrage]\nhard_at = 1\n'
+    run_case(H, "host-use-skill-hard-enrage", "A use_skill waiting is dropped as busy when the NPC hard-enrages, "
+             "and one called after it is busy (since 0.30.0).", "host-calls-at-run-time", {
+        "files": {"server/npcs/c.npc.toml": npc("c", enr, hp=1000)},
+        "players": [pl(1, 1500, 1000)], "spawns": [{"npc": "c", "at": [1000, 1000]}],
+        "script": [{"tick": 5, "do": "use_skill", "npc": 0, "skill": "nope"},
+                   {"tick": 6, "do": "use_skill", "npc": 0, "skill": "nope"},
+                   {"tick": 110, "do": "use_skill", "npc": 0, "skill": "alt"}], "ticks": 111},
+        lambda o: [(e["tick"], e["stage"]) for e in evs(o, "enrage")] == [(100, "hard")]
+        and [(e["tick"], e["why"]) for e in evs(o, "call_refused")] == [(100, "busy"), (110, "busy")]
+        and [(e["tick"], e["skill"]) for e in evs(o, "skill")] == [(5, "nope")])
+    calm = caster.replace('aggro_radius = 3000', 'aggro_radius = 0')
+    run_case(H, "host-use-skill-waits-for-target", "A use_skill without a pid waits for the NPC to have a target: "
+             "it starts on the tick a hit gives it one (since 0.30.0).", "host-calls-at-run-time", {
+        "files": {"server/npcs/c.npc.toml": npc("c", calm, hp=1000)},
+        "players": [pl(1, 1500, 1000)], "spawns": [{"npc": "c", "at": [1000, 1000]}],
+        "script": [{"tick": 5, "do": "use_skill", "npc": 0, "skill": "alt"},
+                   {"tick": 50, "do": "hit", "pid": 1, "npc": 0, "damage": 10}], "ticks": 60},
+        lambda o: [(e["tick"], e["skill"]) for e in evs(o, "skill")] == [(50, "alt")]
+        and [e["tick"] for e in evs(o, "aggro")] == [50])
+    hop = ('[behaviour]\ninitial = "f"\nstates = [ { id = "f", kind = "idle" }, { id = "s", kind = "idle" } ]\n'
+           '[[skill]]\nid = "hop"\ncooldown_ms = 60000\nrange = [0, 1]\nwhen = "hp < 0.01"\nunfair_ok = true\n'
+           'steps = [ { do = "move", kind = "to", to = [1400, 1000], speed = 400 } ]\n')
+    run_case(H, "host-move-to-step-first", "A skill's move step goes first over a move_to: the NPC flies the step "
+             "to its point, then resumes the move_to and arrives (since 0.30.0).", "host-calls-at-run-time", {
+        "files": {"server/npcs/h.npc.toml": npc("h", hop, hp=1000, hostile=False, speed=400)},
+        "players": [pl(1, 9000, 9000)], "spawns": [{"npc": "h", "at": [1000, 1000]}],
+        "script": [{"tick": 5, "do": "move_to", "npc": 0, "x": 1000, "y": 1600},
+                   {"tick": 6, "do": "use_skill", "npc": 0, "skill": "hop", "pid": 1}], "ticks": 500,
+        "sample_every": 25},
+        lambda o: max(e["x"] for e in evs(o, "pos")) >= 1379
+        and [(e["tick"], e["x"], e["y"]) for e in evs(o, "arrive")] == [(287, 1000, 1600)]
+        and (o["npcs"][0]["x"], o["npcs"][0]["y"]) == (1000, 1600))
+    run_case(H, "host-move-to-set-state", "A host set_state ends a move_to: the NPC stops where it is and never "
+             "arrives (since 0.30.0).", "host-calls-at-run-time", {
+        "files": {"server/npcs/h.npc.toml": npc("h", hop, hp=1000, hostile=False, speed=400)},
+        "spawns": [{"npc": "h", "at": [1000, 1000]}],
+        "script": [{"tick": 5, "do": "move_to", "npc": 0, "x": 3000, "y": 1000},
+                   {"tick": 60, "do": "set_state", "npc": 0, "state": "s"}], "ticks": 200},
+        lambda o: not evs(o, "arrive") and (o["npcs"][0]["x"], o["npcs"][0]["y"]) == (1220, 1000))
+    run_case(H, "host-move-to-ship", "A ship brakes into a move_to's point and holds there: arrive is reported "
+             "once, and its speed comes to 0 there (since 0.30.0).",
+             "host-calls-at-run-time", {
+        "files": {"server/npcs/h.npc.toml": npc("h", hop, hp=1000, hostile=False, speed=400, flight=None)},
+        "spawns": [{"npc": "h", "at": [1000, 1000]}],
+        "script": [{"tick": 5, "do": "move_to", "npc": 0, "x": 1600, "y": 1000}], "ticks": 600,
+        "sample_every": 50},
+        lambda o: [(e["tick"], e["x"], e["y"]) for e in evs(o, "arrive")] == [(435, 1600, 1000)]
+        and max(e["vx"] for e in evs(o, "pos")) > 0
+        and [(e["x"], e["y"], e["vx"], e["vy"]) for e in evs(o, "pos") if e["tick"] >= 500] == [(1600, 1000, 0, 0)] * 3)
     walk = ('[behaviour]\ninitial = "f"\nstates = [ { id = "f", kind = "idle" }, { id = "g", kind = "patrol", '
             'path = [[2000, 2000], [2400, 2000]] } ]\non = [ { from = "f", when = "timer 3000", to = "g" } ]\n')
     run_case(H, "host-move-to", "move_to flies to the point at the NPC's speed, reports arrive once, and holds "

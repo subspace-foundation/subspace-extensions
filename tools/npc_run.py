@@ -761,6 +761,7 @@ class World:
         n.forced = None
         n.host_move = None
         n.run_pid = None
+        n.freed_at = -1
         n.parts = {p["id"]: {"hp": p["hp"], "active": p["active"], "destroyed": False} for p in d["part"]}
         n.enrage = None
         n.engaged = False
@@ -1222,13 +1223,10 @@ def forced_skill(w, n):
     """since 0.30.0: a host use_skill takes the main slot on the first tick it is free and its skill's cooldown
     is over, with a target (its pid, or the NPC's), ignoring when, range, the gap and the phase's list."""
     f = n.forced
-    if w.t < n.cooldown.get(f["skill"], 0):
+    # it starts on the tick after the slot frees, whether a main run or a sequence freed it
+    if w.t <= n.freed_at or w.t < n.cooldown.get(f["skill"], 0):
         return False
-    if f["pid"] is not None:
-        p = w.players[f["pid"]]
-        if not (p.alive and p.present):
-            return False
-    elif n.target is None:
+    if f["pid"] is None and n.target is None:
         return False
     n.forced = None
     start_skill(w, n, skill_def(n, f["skill"]), pid=f["pid"])
@@ -1678,6 +1676,8 @@ def enter_phase(w, n, k):
     steps = list(old["on_exit"]) if old else []
     length = max([s["at_ms"] for s in steps] + [0]) + 10 if steps else 0
     steps += [dict(s, at_ms=s["at_ms"] + length) for s in ph["on_enter"]]
+    if n.run:
+        n.freed_at = w.t
     n.run = None
     n.cycle_i = 0
     if ph["state"] is not None and ph["state"] != n.state:
@@ -1795,6 +1795,7 @@ def finish_main(w, n):
         gap = ph["gap_ms"] if ph else 0
         n.gap_until = w.t + 1 + gap * PPM // w.rate(n) // 10
         n.run = None
+        n.freed_at = w.t
 
 
 def advance(w, n, run):
@@ -1867,12 +1868,18 @@ def skills(w, n):
     if n.forced and forced_blocked(w, n):
         n.forced = None
         w.emit("call_refused", do="use_skill", npc=n.index, why="busy")
+    # since 0.30.0: one waiting whose pid has died or left is dropped, unreported, as on a reset
+    if n.forced and n.forced["pid"] is not None:
+        p = w.players[n.forced["pid"]]
+        if not (p.alive and p.present):
+            n.forced = None
     # a running sequence (phase change, part destroyed) goes first
     if n.seq:
         advance(w, n, n.seq)
         if n.seq and n.seq["next"] >= len(n.seq["items"]) and t >= n.seq["end"]:
             n.seq = None
             n.gap_until = t + 1
+            n.freed_at = t
         if n.seq:
             return
     for sid, run in list(n.bg_runs.items()):
@@ -1883,21 +1890,24 @@ def skills(w, n):
         advance(w, n, n.run)
         finish_main(w, n)
         return
-    if n.forced and forced_skill(w, n):
-        return
-    if n.target is None or (w.state_def(n) or {}).get("kind") in ("return", "flee"):
-        return
+    free = n.target is not None and (w.state_def(n) or {}).get("kind") not in ("return", "flee")
     ph = current_phase(n)
-    if n.enrage == "hard" and n.d["enrage"]["hard_skill"]:
-        sk = skill_def(n, n.d["enrage"]["hard_skill"])
-        if w.t >= n.gap_until:
-            start_skill(w, n, sk)
-        return
-    if ph:
+    hard_on = n.enrage == "hard" and n.d["enrage"]["hard_skill"]
+    if free and ph and not hard_on:
         for sid in ph["background"]:
             sk = skill_def(n, sid)
             if sid not in n.bg_runs and ready(w, n, sk):
                 start_skill(w, n, sk, background=True)
+    # since 0.30.0: a host use_skill, after the background starts; with a pid it needs no target of the NPC's own
+    if n.forced and forced_skill(w, n):
+        return
+    if not free:
+        return
+    if hard_on:
+        sk = skill_def(n, n.d["enrage"]["hard_skill"])
+        if w.t >= n.gap_until:
+            start_skill(w, n, sk)
+        return
     if t < n.gap_until:
         return
     hard = (n.d["enrage"] or {}).get("hard_skill")
@@ -1958,7 +1968,8 @@ def do_step(w, n, s, volley, skill):
                    rot=[(rot + a * 40 // s["arms"]) % 40 for a in range(s["arms"])], size=s["size"],
                    size2=s["size2"], ms=s["ms"], hold_ms=s["hold_ms"], safe=s["safe"])
     elif do == "move":
-        n.move = {"s": s, "start": w.t, "k": None, "overshoot": None}
+        # since 0.30.0: a host use_skill's pid stays the target while its move step resolves
+        n.move = {"s": s, "start": w.t, "k": None, "overshoot": None, "pid": n.run_pid}
     elif do in ("open", "close"):
         n.parts[s["part"]]["active"] = do == "open"
         w.emit("part", npc=n.index, part=s["part"], state="open" if do == "open" else "closed")
@@ -2160,8 +2171,12 @@ def start_reaction(w, n):
 def plan(w, n, events):
     t = w.t
     if n.move:
-        if move_step(w, n, n.move):
-            n.move = None
+        n.run_pid = n.move.get("pid")
+        try:
+            if move_step(w, n, n.move):
+                n.move = None
+        finally:
+            n.run_pid = None
         return
     # since 0.30.0: a host move_to replaces the movement, as a move step does, and holds at its point
     if n.host_move:

@@ -1631,7 +1631,8 @@ The host's player positions are clamped to the map: each of `x` and `y` to
 
 ### Skill choice
 
-An NPC uses skills while it has a target and is not in `return` or `flee`.
+An NPC uses skills while it has a target (or, for a host `use_skill` with
+`pid`, its player) and is not in `return` or `flee`.
 A sequence (a phase change's `on_exit` and `on_enter` steps, or a part's
 `on_destroy`) runs first, and no skill runs while it does.
 
@@ -1851,29 +1852,36 @@ Otherwise:
   refused as `unknown`. Starting a
   `trigger = "command"` encounter stays the host's `engage`.
 - `use_skill` (`skill`, and `pid` when given) puts one of the NPC's skills
-  first for the [main slot](#skill-choice). It starts on the first
-  tick the slot is free (no skill or sequence running), its cooldown is
-  over, and it has a target: `pid`, or else the NPC's own. It ignores the
-  skill's `when` and range, the gap and the phase's list. Its cooldown
-  starts then, as for any skill, and it is reported as a `skill` event.
-  While it runs, `pid` is its target: each of its steps' selectors gives
-  that player alone, and `target` means their position. A skill the NPC
-  does not have, or a `pid` that is not a living player in the arena, is
-  refused as `unknown`. It is refused as `busy` in a `return` or `flee`
-  state or after a hard enrage, and one still waiting is dropped, as
-  `busy`, when the NPC enters one of those. A second `use_skill` before
-  the first starts replaces it; the first is not reported. A reset or a
-  death drops one waiting, unreported.
-- `move_to` (`x`, `y`, pixels, each clamped to 0–16383) replaces the
-  NPC's movement as a `move` step does, toward that point at the NPC's
+  first for the [main slot](#skill-choice). It is checked in this order, and
+  the first that applies is the answer: a skill the NPC does not have is
+  refused as `unknown`; then a `pid` that is not a living player in the arena
+  as `unknown`; then, in a `return` or `flee` state or after a hard enrage,
+  the call is refused as `busy`. Otherwise it waits, and replaces one already
+  waiting, which is not reported. At the NPC's update, after its background
+  skills start, it starts on the first tick on which the main slot is free (no
+  skill or sequence running) and was not freed on that tick, so it starts on
+  the tick after a main skill or a sequence ends; its skill's cooldown is
+  over; and it has a target, `pid` or else the NPC's own. It ignores the
+  skill's `when` and range, the gap and the phase's list. Its cooldown starts
+  then, as for any skill, and it is reported as a `skill` event. While it
+  runs, and while a `move` step of it resolves, every selector except `self`
+  and `charge` gives the `pid` alone, or nobody once that player is dead or
+  gone, and `target` means their position. One waiting is dropped, as `busy`,
+  if the NPC is in a `return` or `flee` state or hard-enraged when it updates.
+  It is dropped, unreported, on a reset or a death, or when its `pid` dies or
+  leaves the arena.
+- `move_to` (`x`, `y`, pixels) replaces the NPC's movement as a `move` step
+  does, toward the point with each coordinate clamped to 0–16383, at the NPC's
   speed. On arriving it holds there (a ship brakes), reported once as an
-  `arrive` event (`npc`, `x`, `y`). The move and the hold last until a
-  transition is taken, a host `set_state` included, or another `move_to`.
-  Threat, skills and transitions go on, and a skill's `move` step goes
-  first. Home does not move, so the [leash](#aggro-threat-and-leash)
-  still applies: past it the NPC raises `leash`, and a transition on it
-  ends the move. In a `return` state it is refused as `busy`. `arrive` is
-  an event of this call only, not a `when` for `on`.
+  `arrive` event (`npc`, and `x`, `y`: the point after clamping). The move and
+  the hold last until another `move_to`, or until a transition is taken (a
+  host `set_state` and a phase's `state` included), the NPC is reset (a host
+  `reset` or an encounter's reset) or it dies. Threat, skills and transitions
+  go on; a skill's `move` step goes first, and the `move_to` resumes after it.
+  Home does not move, so the [leash](#aggro-threat-and-leash) still applies:
+  past it the NPC raises `leash`, and a transition on it ends the move. In a
+  `return` state it is refused as `busy`. `arrive` is an event of this call
+  only, not a `when` for `on`.
 
 **Phase and state.** A host follows each NPC's state and phase from the
 events it already gets: the `spawn` event (the NPC's `initial` state, phase
@@ -2714,17 +2722,19 @@ server's Lua sandbox, under its budgets.
 
 ## Changes
 
-- **0.30.0**: two more [host calls](#host-calls-at-run-time). `use_skill`
-  puts a skill first for the main slot: it starts once the slot is free,
-  its cooldown is over and it has a target, ignoring `when`, range, the
-  gap and the phase's list, with an optional `pid` as its run's target.
-  `move_to` replaces the movement with a move to a point clamped to the
-  map, and holds there until a transition or another `move_to`; home does
-  not move, so the leash applies. A new refusal, `busy` (`use_skill` in
-  `return` or `flee` or after a hard enrage, `move_to` in `return`), and a
-  new event, `arrive`. New `run_npc` script entries `use_skill` and
-  `move_to`, and `run-host.json` cases for each. Every npc vector file
-  moves to 0.30.0.
+- **0.30.0**: two more [host calls](#host-calls-at-run-time). `use_skill` puts
+  a skill first for the main slot: refused in order as `unknown` (skill, then
+  `pid`) or `busy`, it starts on the tick after the slot frees, once its
+  cooldown is over and it has a target, after the background skills start,
+  ignoring `when`, range, the gap and the phase's list; its optional `pid` is
+  the target of all its selectors but `self` and `charge`, its move steps
+  included. `move_to` replaces the movement with a move to a point clamped to
+  the map, and holds there until another `move_to`, a transition, a reset or a
+  death; home does not move, so the leash applies. A new refusal, `busy`
+  (`use_skill` in `return` or `flee` or after a hard enrage, `move_to` in
+  `return`), and a new event, `arrive`. Skill choice names the `pid` as a
+  target. New `run_npc` script entries `use_skill` and `move_to`, and
+  `run-host.json` cases for each. Every npc vector file moves to 0.30.0.
 - **0.29.0**: [Host calls at run time](#host-calls-at-run-time), the first of
   the calls a server module makes through an NPC handle. They take effect at
   the start of the next tick the engine runs, in order, are refused as `dead`
