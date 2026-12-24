@@ -167,6 +167,7 @@ QUEST_SCRIPT_NEEDS = {
     "prize": ("pid", "kind"), "attach": ("pid",), "hit_taken": ("pid",), "death": ("pid",), "respawn": ("pid",),
     "leave_arena": ("pid",), "enter_arena": ("pid",), "kill": ("pid", "npc"), "ship_change": ("pid", "ship"),
     "freq_change": ("pid", "freq"), "ball_carry": ("pid",), "ball_drop": ("pid",), "ball_goal": (),
+    "ball_lost": ("pid",),
     "flag_pickup": ("pid",), "flag_drop": ("pid",), "flag_lost": ("pid",), "npc_arrive": ("npc", "at"),
     "npc_hp": ("npc", "hp"), "npc_death": ("npc",), "npc_phase": ("npc", "phase"), "npc_state": ("npc", "state"),
     "npc_move": ("npc", "x", "y"), "npc_gone": ("npc",), "signal": ("name",), "world": ("flag",)}
@@ -209,7 +210,9 @@ SCRIPT_FORMS = {
     "option": _count}
 QUEST_SCRIPT_FORMS = {
     "npc": lambda v: _count(v) or _text(v), "node": _text, "option": _count, "quest": _text, "kind": _text,
-    "ship": PLAYER_FORMS["ship"], "freq": lambda v: _whole(v) and 0 <= v <= 9999, "ball": _count, "at": _text,
+    # since 0.27.0: a ship_change may be to 9, the spectator ship
+    "ship": lambda v: _whole(v) and 1 <= v <= 9, "freq": lambda v: _whole(v) and 0 <= v <= 9999, "ball": _count,
+    "at": _text,
     "hp": lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v <= 1, "phase": _text, "state": _text,
     "x": _whole, "y": _whole, "name": _text,
     # since 0.19.0: one of the arena's own balls, by its id
@@ -219,7 +222,7 @@ QUEST_SCRIPT_FORMS = {
     # since 0.20.0: one of several NPCs of one id, by the host's number for it
     "instance": lambda v: _whole(v) and 0 <= v <= 2147483647}
 # since 0.19.0: entries that name a ball by its spawn's index or by arena_ball, exactly one
-QUEST_BALL_ENTRIES = ("ball_carry", "ball_drop", "ball_goal")
+QUEST_BALL_ENTRIES = ("ball_carry", "ball_drop", "ball_goal", "ball_lost")  # ball_lost since 0.27.0
 # since 0.25.0: entries that name a flag by its spawn's index or by arena_flag, exactly one
 QUEST_FLAG_ENTRIES = ("flag_pickup", "flag_drop", "flag_lost")  # flag_lost since 0.26.0
 
