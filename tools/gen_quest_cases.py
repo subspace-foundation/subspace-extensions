@@ -1930,6 +1930,33 @@ goals = [ {{ id = "dropped", on = "ball_drop", ball = "@b", at = "@spot" }} ]
                          {"tick": 10, "ev": "signal", "name": "check"}], "ticks": 20},
              lambda o: o["players"][0]["standing"] == {"example.npc-dock/dock": 10, "example.npc-harbour/dock": 50}
              and evs(o, "complete"))
+    # since 0.28.0: flags and quest states are per pack too
+    flags_q = (MINIQ.replace('start = { on = "enter", region = "needle_start" }',
+                             'start = { talk = "smuggler", node = "job" }')
+               .replace('goals = [ { id = "g", on = "enter", region = "fence" } ]',
+                        'on_enter = [ { do = "set_flag", flag = "met_ilse" }, { do = "clear_flag", flag = "trusted" } ]\n'
+                        'rules = [ { on = "signal", name = "check", if = "flag:met_ilse and not flag:trusted", '
+                        'do = [{ do = "complete" }] } ]'))
+    run_case(Z, "flags-by-pack", "Flags are kept per pack (since 0.28.0): another pack's trusted and met_ilse, given "
+             "as example.npc-harbour/..., pass no bare flag: condition, and set_flag and clear_flag change only this "
+             "pack's.", "lasting-results",
+             {"files": quest_only(flags_q), "pack_id": "example.npc-dock",
+              "players": [pl(1, 100, 100, flags=["example.npc-harbour/met_ilse", "example.npc-harbour/trusted"])],
+              "script": [{"tick": 5, "ev": "talk", "pid": 1, "npc": "smuggler", "node": "job"},
+                         {"tick": 10, "ev": "signal", "name": "check"}], "ticks": 20},
+             lambda o: o["players"][0]["flags"] == ["example.npc-harbour/met_ilse", "example.npc-harbour/trusted",
+                                                    "met_ilse"] and evs(o, "complete"))
+    quests_q = MINIQ.replace('start = { on = "enter", region = "needle_start" }',
+                             'start = { talk = "smuggler", node = "job" }\nrequires = "quest:q = none"').replace(
+        'goals = [ { id = "g", on = "enter", region = "fence" } ]', 'on_enter = [ { do = "complete" } ]')
+    run_case(Z, "quests-by-pack", "Quest states are kept per pack (since 0.28.0): another pack's quest q, done, "
+             "is not this pack's q: requires quest:q = none passes, q starts although it never repeats, and ends "
+             "done beside it.", "lasting-results",
+             {"files": quest_only(quests_q), "pack_id": "example.npc-dock",
+              "players": [pl(1, 100, 100, quests={"example.npc-harbour/q": "done"})],
+              "script": [{"tick": 5, "ev": "talk", "pid": 1, "npc": "smuggler", "node": "job"}], "ticks": 10},
+             lambda o: evs(o, "start") and evs(o, "complete")
+             and o["players"][0]["quests"] == {"example.npc-harbour/q": "done", "q": "done"})
     xp_a = (MINIQ.replace('id = "q"', 'id = "first"')
             .replace('start = { on = "enter", region = "needle_start" }', 'start = { talk = "smuggler", node = "job" }\nwho = "arena"')
             .replace('goals = [ { id = "g", on = "enter", region = "fence" } ]',
