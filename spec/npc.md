@@ -2730,8 +2730,8 @@ server's Lua sandbox, under its budgets.
   effect at the start of the next tick the engine runs, in order, are
   refused as `dead` for an NPC not alive, and are reported, when refused,
   as a `call_refused` event. This version has `set_state` (a taken
-  transition, `why` `"host"`), `say` (a local `say`) and `set_encounter_open` (late join, until a reset or a
-  defeat). The `encounter` event gains `late_join`, given only when a host
+  transition, `why` `"host"`), `say` (a local `say`) and
+  `set_encounter_open` (late join, until a reset or a defeat). The `encounter` event gains `late_join`, given only when a host
   call sets it, so earlier vectors are unchanged. A host follows each NPC's
   state and phase from the `spawn`, `state` and `phase` events. New
   `run_npc` script entries `set_state`, `say` and `set_encounter_open`, and
