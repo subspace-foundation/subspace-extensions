@@ -145,6 +145,13 @@ class SignedEntryCheck(unittest.TestCase):
         other_hash = hashlib.sha256(gen._archive(gen.OTHER_PACK)).hexdigest()
         worst = dict(self.ok, id="example.other", sha256_hex=other_hash)
         self.assertEqual(self.check(worst, keys=[])["code"], "entry_hash_mismatch")
+        # The hash is checked before the archive checks: an archive that would fail them still reports the hash.
+        self.assertEqual(self.check(dict(self.ok, sha256_hex=other_hash), archive=gen.SYMLINK_PACK)["code"],
+                         "entry_hash_mismatch")
+        # The archive checks come before Verifying.
+        sym = hashlib.sha256(gen._archive(gen.SYMLINK_PACK)).hexdigest()
+        self.assertEqual(self.check(dict(self.ok, sha256_hex=sym), archive=gen.SYMLINK_PACK, keys=[])["code"],
+                         "symlink")
         self.assertEqual(self.check(dict(self.ok, id="example.other"), keys=[])["code"], "entry_mismatch")
         self.assertEqual(self.check(self.ok, keys=[])["code"], "untrusted_key")
         bad = dict(self.ok, signature=dict(self.ok["signature"], sig_hex="00" * 64))

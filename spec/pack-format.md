@@ -1071,8 +1071,10 @@ pack/1 sign\n<archive sha256>\n
 ```
 
 where `<archive sha256>` is the pack's archive hash in 64 lower-case hex
-digits. Signing the hash rather than the contents means the signature is
-checked **before** anything in the archive is read. The `pack/1` prefix keeps
+digits. Signing the hash rather than the contents means the signature can
+be checked without reading anything in the archive; [Checking a signed
+entry](#checking-a-signed-entry) gives the order in which problems are
+reported. The `pack/1` prefix keeps
 a pack signature and a [feature bundle
 signature](feature-bundle.md#what-is-signed) apart: a publisher who signs a
 bundle and the pack inside it with one key makes two signatures over two

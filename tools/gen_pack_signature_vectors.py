@@ -360,6 +360,11 @@ def signed_entry_cases() -> list[dict]:
          entry(PACK, SEED_A, signed_over=OTHER_PACK), PACK, [a], both),
         ("entry-hash-before-id", "Order: an entry with another archive's hash and another id reports the hash.",
          entry(PACK, SEED_A, pack_id="example.other", sha_of=OTHER_PACK), PACK, [a], neg),
+        ("entry-hash-before-archive", "Order: an archive that would fail the archive checks, named by an entry "
+         "with another archive's hash, reports the hash: the hash is checked first.",
+         entry(SYMLINK_PACK, SEED_A, sha_of=OTHER_PACK), SYMLINK_PACK, [a], neg),
+        ("entry-archive-before-key", "Order: an archive that fails the archive checks, signed by an untrusted key, "
+         "reports the archive check: Verifying comes last.", entry(SYMLINK_PACK, SEED_B), SYMLINK_PACK, [a], neg),
         ("entry-archive-before-id", "Order: an archive that fails the archive checks, listed under another id, "
          "reports the archive check.", entry(SYMLINK_PACK, SEED_A, pack_id="example.other"), SYMLINK_PACK, [a], neg),
         ("entry-id-before-key", "Order: another id and an untrusted key report the id: the manifest is checked "

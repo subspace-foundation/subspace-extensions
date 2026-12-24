@@ -319,6 +319,70 @@
       ]
     },
     {
+      "id": "entry-hash-before-archive",
+      "description": "Order: an archive that would fail the archive checks, named by an entry with another archive's hash, reports the hash: the hash is checked first.",
+      "section": "checking-a-signed-entry",
+      "op": "check_signed_entry",
+      "input": {
+        "entry": {
+          "id": "example.voice-menu",
+          "version": "1.0.0",
+          "sha256_hex": "960c087842bff6785b0787e346ff6bdeaab14bcd49a075f5baaebe64530add69",
+          "signature": {
+            "key_hex": "8df0e938e841f2a0b5b05a96acaef9ebba44dcd5d33e78f394f24a6a5b33ed0b",
+            "sig_hex": "da17435a1babe0ae1d348937327b0f34fda731f3029d36b900cd848eb7e0c5b835d8d68dc526193177ae9c4ce4efaf1a72ea0541a3b316cdbf4712236e4ec90c"
+          }
+        },
+        "archive_file": "pack-format/symlink.zip",
+        "keys": [
+          "8df0e938e841f2a0b5b05a96acaef9ebba44dcd5d33e78f394f24a6a5b33ed0b"
+        ]
+      },
+      "expect": {
+        "ok": {
+          "signed": false,
+          "code": "entry_hash_mismatch",
+          "where": null,
+          "message": "The archive is not the one the entry names."
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "entry-archive-before-key",
+      "description": "Order: an archive that fails the archive checks, signed by an untrusted key, reports the archive check: Verifying comes last.",
+      "section": "checking-a-signed-entry",
+      "op": "check_signed_entry",
+      "input": {
+        "entry": {
+          "id": "example.voice-menu",
+          "version": "1.0.0",
+          "sha256_hex": "506d74984a958a7de84676d004c38a75adab9d6ad07acd2cdf3e8d95befb3835",
+          "signature": {
+            "key_hex": "c8ffaae264c9d1f4b6816a5c77d32877e891b6ca87fe765d1f4f198222e6709f",
+            "sig_hex": "d079eab633e41c4eb920fea340dfff342ad99daad55b6df925c49c999f4135752075ae04d5f5796417e89eaf6bea0cb970709678f97ddf5d2632bd90b1231e0f"
+          }
+        },
+        "archive_file": "pack-format/symlink.zip",
+        "keys": [
+          "8df0e938e841f2a0b5b05a96acaef9ebba44dcd5d33e78f394f24a6a5b33ed0b"
+        ]
+      },
+      "expect": {
+        "ok": {
+          "signed": false,
+          "code": "symlink",
+          "where": "scripts/main.lua",
+          "message": "scripts/main.lua is a symbolic link; packs may not contain links."
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
       "id": "entry-archive-before-id",
       "description": "Order: an archive that fails the archive checks, listed under another id, reports the archive check.",
       "section": "checking-a-signed-entry",
