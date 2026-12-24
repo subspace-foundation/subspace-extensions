@@ -224,7 +224,7 @@ def may(inp):
         grants = set(SMOD_CAPS)
     held = cap in E or cap in grants
     if op in READS:
-        held = held or "zonelink_zone" in G or "zonelink_arena" in E
+        held = held or "zonelink_zone" in G or "zonelink_arena" in E or "zonelink_arenas" in G  # since 0.43.0
     held = held or any(c in G for c in also)
     if op == "remove_arena_comod" and args.get("player", "").lower() == player:
         held = True
@@ -659,7 +659,7 @@ def render():
     doc = {
         "$schema": "../../schema/vectors.schema.json",
         "spec": "zone-link",
-        "spec_version": "0.28.1",
+        "spec_version": "0.43.0",
         "description": "Staff levels and scopes (0.28.0): rights and my_rights, step 7 of Authorizing a request "
                        "for every op by capability, and staff cases replayed with arena capabilities.",
         "cases": CASES,

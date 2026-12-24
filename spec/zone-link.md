@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.42.3
+version: 0.43.0
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link, chat_token, check_chat_token, owner_script, rights, may, shown_level, trusted_login]
 errors: [malformed, oversize, unknown_type, bad_token, bad_mac, not_bound, expired, too_far, before_start, replayed]
@@ -707,7 +707,7 @@ the arena the op names:
 | `arena_privacy` | `smod` | [`set_arena_privacy`](#set_arena_privacy). |
 | `arena_comods` | `smod` | [`add_arena_comod`](#add_arena_comod), [`remove_arena_comod`](#remove_arena_comod). |
 | `arena_scripts` | `smod` | [`set_arena_script`](#set_arena_script), [`remove_arena_script`](#remove_arena_script), [`set_arena_script_enabled`](#set_arena_script_enabled), [`wipe_arena_script_data`](#wipe_arena_script_data). |
-| `zonelink_arenas` | `sysop`, zone-wide only | The [staff ops](#who-may-use-the-arena-ops): approving, declining, suspending, archiving, reviving, transferring, adopting and creating arenas, and players' limits; and, as before 0.28.0, the owner ops in every arena (the "also" column of [Who may use each op](#who-may-use-each-op)). |
+| `zonelink_arenas` | `sysop`, zone-wide only | The [staff ops](#who-may-use-the-arena-ops): approving, declining, suspending, archiving, reviving, transferring, adopting and creating arenas, and players' limits; and, as before 0.28.0, the owner ops in every arena (the "also" column of [Who may use each op](#who-may-use-each-op)); and, since 0.43.0, the read ops for every arena. |
 | `zonelink_features` | `sysop`, zone-wide only | The [feature ops](#who-may-change-features), and with them zone-wide features and the zone's own Lua modules. |
 | `zonelink_zone` | zone-wide only | The read ops for every arena. |
 | `zonelink_arena` | any | The read ops for the arena. |
@@ -747,7 +747,7 @@ switch binds everyone it names, staff included, as each op's section says.
 
 | Op | Capability | Also | Switches |
 |---|---|---|---|
-| `get_settings`, `get_map`, `list_files` | `arena_settings` (a record grant only while `active`) | `zonelink_zone` zone-wide, `zonelink_arena` | |
+| `get_settings`, `get_map`, `list_files` | `arena_settings` (a record grant only while `active`) | `zonelink_zone` zone-wide, `zonelink_arena`, and since 0.43.0 `zonelink_arenas` | |
 | `arena_content`, `list_arena_scripts`, `get_arena_script`, `arena_script_log` | `arena_settings` | `zonelink_arenas` | |
 | `set_arena_settings` | `arena_settings` | `zonelink_arenas` | `OwnerWrites` `settings`; `OwnerSettings` |
 | `get_arena_timers` (since 0.32.0) | `arena_settings` | `zonelink_arenas` | |
@@ -782,6 +782,14 @@ record, so only the player's groups and the "also" column count there.
 For `arena_zone_packs` and `set_arena_zone_pack`, `zonelink_arenas` in
 the "also" column does not count on a zone arena ([Zone
 arenas](#zone-arenas)).
+
+Since 0.43.0 `zonelink_arenas` also allows the read ops that name an arena,
+`get_settings`, `get_map` and `list_files`, in every arena, and so counts
+for [`list_arenas`](#list_arenas)' `may_edit`. Staff who may write an
+arena may read it: they may replace its map, settings and files, so a site
+that lets them do that needs to show them what is there now. Before 0.43.0
+staff whose groups had `zonelink_arenas` and none of the read rights could
+change an arena they could not read, and saw `may_edit` false on it.
 
 ### Showing staff levels
 
@@ -866,7 +874,8 @@ applies:
 
 The player of a binding may use a read op that names an arena when their group has
 `zonelink_zone` globally, or when their group **in that arena** has
-`zonelink_arena` or, since 0.28.0, `arena_settings`. Before 0.28.0 a player's
+`zonelink_arena` or, since 0.28.0, `arena_settings`, or, since 0.43.0, when
+their **global** group has `zonelink_arenas`. Before 0.28.0 a player's
 group in an arena was the one the zone's staff list gives that name for that
 arena, or else their global group; since 0.28.0 a capability holds in an
 arena when any of their groups that count there has it ([Scopes](#scopes)),
@@ -1042,7 +1051,7 @@ No arguments. Result `{"arenas": [...]}`, sorted by name, each:
 | `name` | The arena's name, lower case. |
 | `live` | Whether it is running now. |
 | `players` | Players in it now (0 when not live). |
-| `may_edit` | Whether this binding may use the read ops that name it ([Authorizing a request](#authorizing-a-request)). |
+| `may_edit` | Whether this binding may use the read ops that name it ([Authorizing a request](#authorizing-a-request)); since 0.43.0 that includes staff whose global group has `zonelink_arenas` ([Who may use each op](#who-may-use-each-op)). |
 | `map` | `{"name", "size", "sha256"}` of its map file, or `null` when it has none. |
 | `record` | Since 0.25.0. Whether the arena has a [record](#records) that is not `declined`: `false` for a [zone arena](#zone-arenas), such as a public arena or one from the zone's own configuration, so a site can show it as the zone's rather than an owner's. A site that sees no such member (a zone before 0.25.0) does not know. |
 
@@ -5329,6 +5338,15 @@ it can check for itself.
   (`Arenas`, `Features`, `ZoneLink`).
 
 ## Changes
+
+- **0.43.0** — [Who may use each op](#who-may-use-each-op): `zonelink_arenas`
+  zone-wide also allows `get_settings`, `get_map` and `list_files` in every
+  arena, and counts for `list_arenas`' `may_edit`, since staff who may write
+  an arena may read it. New `answer.json` cases for a player whose only
+  right is `zonelink_arenas`, zone-wide and in one arena's group. In
+  `arena-controls.json`, `list-staff` now expects `may_edit` true, and in
+  `staff-levels.json` the six read cases for a group with `zonelink_arenas`
+  alone are allowed. The three files move to 0.43.0.
 
 - **0.42.3** — Vector fix: `arena-timers.json`'s `timers-zone-info` gives
   `policy`'s `timers_max` 12, and its `zone_info` answer now reports

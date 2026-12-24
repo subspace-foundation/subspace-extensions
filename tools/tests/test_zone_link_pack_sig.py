@@ -229,7 +229,9 @@ class PackSignatureFiles(unittest.TestCase):
         self.assertIn("an install\n    or update that brings none removes it", page)
         page_version = re.search(r"^version: (\d+)\.(\d+)\.(\d+)$", page, re.M).groups()
         vectors_version = self.doc["spec_version"].split(".")
-        self.assertEqual(page_version[:2], tuple(vectors_version[:2]))
+        # The vectors come from the minor that brought pack signature files; later minors of the page
+        # leave them where they are.
+        self.assertGreaterEqual(tuple(map(int, vectors_version)), (0, 42, 0))
         self.assertGreaterEqual(tuple(map(int, page_version)), tuple(map(int, vectors_version)))
 
 

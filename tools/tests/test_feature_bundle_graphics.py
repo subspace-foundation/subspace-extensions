@@ -271,6 +271,7 @@ class GraphicsVectors(unittest.TestCase):
             with self.subTest(c["id"]):
                 if exp["valid"]:
                     self.assertIsNone(got)
+                    self.assertEqual(exp["feature"]["graphics_slots"], [slot_out(s) for s in slots])
                 else:
                     self.assertEqual((exp["code"], exp["where"], exp["message"]), got)
             checked += 1
