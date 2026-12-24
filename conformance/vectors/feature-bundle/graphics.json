@@ -1,7 +1,7 @@
 {
   "$schema": "../../schema/vectors.schema.json",
   "spec": "feature-bundle",
-  "spec_version": "0.12.1",
+  "spec_version": "0.13.3",
   "description": "Graphics slots (0.12.0, vectors 0.12.1): [[graphics_slot]] in feature.toml, and the stock pictures in graphics/ that slots name.",
   "cases": [
     {
@@ -1732,7 +1732,7 @@
               {
                 "id": "beacon",
                 "label": "Beacon",
-                "hint": "The beacon the attackers push along the route.",
+                "hint": null,
                 "sheet": null,
                 "object": 7000,
                 "max_width": 96,
@@ -1922,6 +1922,16 @@
             "pack_settings": {},
             "kind": null,
             "graphics_slots": [
+              {
+                "id": "flag",
+                "label": "Flag",
+                "hint": "The flags on the map and on a carrier.",
+                "sheet": "flag",
+                "object": null,
+                "max_width": null,
+                "max_height": null,
+                "stock": null
+              },
               {
                 "id": "beacon",
                 "label": "Beacon",

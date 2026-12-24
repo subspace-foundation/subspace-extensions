@@ -20,7 +20,7 @@ import genargs  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 FIX = ROOT / "conformance" / "fixtures" / "feature-bundle"
 OUT = ROOT / "conformance" / "vectors" / "feature-bundle" / "graphics.json"
-SPEC_VERSION = "0.12.1"
+SPEC_VERSION = "0.13.3"
 
 FID = "example.beacon-run"
 HEAD = ('id = "example.beacon-run"\nversion = "1.0.0"\nname = "Beacon run"\n'
@@ -387,7 +387,7 @@ def build():
                        "graphics/beacon.bmp is not a BMP image whose size can be read."), S)
     png_slot = toml(slot(id="beacon", label="Beacon", object=7000, max_width=96, max_height=96,
                          stock="graphics/beacon.png"))
-    png_slot_out = dict(BEACON_OUT, stock="graphics/beacon.png")
+    png_slot_out = dict(BEACON_OUT, hint=None, stock="graphics/beacon.png")
     check_case("png-exactly-24", "Exactly the 24 bytes a PNG's size is read from, and nothing after: the size is read "
                "(96x96) and fits.", dict(base, **{"feature.toml": png_slot, "graphics/beacon.png": png(96, 96)[:24]}),
                {"valid": True, "feature": feature_out([png_slot_out]), "module": module_out, "pack": None,
@@ -412,7 +412,7 @@ def build():
                        "graphics/beacon.bmp is not a BMP image whose size can be read."), S)
     check_case("bmp-header-huge", "A BMP header size of 0xFFFFFFFF is at least 40, and is never used to read further: "
                "the 26 bytes give 8x8, which fits.", dict(base, **{"graphics/beacon.bmp": bmp_head(0xFFFFFFFF, 8, 8)}),
-               {"valid": True, "feature": feature_out([BEACON_OUT]), "module": module_out, "pack": None,
+               {"valid": True, "feature": feature_out([FLAG_OUT, BEACON_OUT]), "module": module_out, "pack": None,
                 "npc_pack": None}, ["security"])
     check_case("graphics-symlink", "A stock picture that is a symbolic link.",
                dict(base, **{"graphics/beacon.bmp": ("link", "../feature.toml")}),

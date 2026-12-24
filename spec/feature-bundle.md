@@ -1,7 +1,7 @@
 ---
 id: feature-bundle
 title: Feature bundles
-version: 0.13.2
+version: 0.13.3
 status: draft
 ops: [parse_feature, check_feature, resolve, migrate, verify_signature, pack_signature]
 errors: []
@@ -1325,6 +1325,11 @@ result that says it is invalid. So this page defines no error codes.
 
 ## Changes
 
+- **0.13.3** — Vectors: in `graphics.json`, `png-exactly-24` and
+  `bmp-header-huge` expect the graphics slots their own fixtures declare.
+  The first's slot has no `hint`, so it is `null`; the second lists both
+  of its manifest's slots, `flag` then `beacon`. Their checks were right.
+  The file's vectors move to 0.13.3.
 - **0.13.2** — Wording: [NPC packs](#npc-packs) says an installed NPC
   pack's pack id is its bundle's `id`, the same at every version, and that
   each NPC pack an arena runs keeps its own.

@@ -30,7 +30,7 @@ directory of conformance vectors, `conformance/vectors/<page id>/`.
 | [Pack settings](pack-settings.md) | 0.4.0 | draft | [pack-settings](../conformance/vectors/pack-settings/) |
 | [Name effects DATA messages](name-effects.md) | 0.1.0 | draft | [name-effects](../conformance/vectors/name-effects/) |
 | [Game HUD DATA messages](game-hud.md) | 0.4.1 | draft | [game-hud](../conformance/vectors/game-hud/) |
-| [Feature bundles](feature-bundle.md) | 0.13.2 | draft | [feature-bundle](../conformance/vectors/feature-bundle/) |
+| [Feature bundles](feature-bundle.md) | 0.13.3 | draft | [feature-bundle](../conformance/vectors/feature-bundle/) |
 | [A pilot's own graphics](own-graphics.md) | 0.1.0 | draft | [own-graphics](../conformance/vectors/own-graphics/) |
 | [NPC packs](npc.md) | 0.32.0 | draft | [npc](../conformance/vectors/npc/) |
 | [Animated banners](banners.md) | 0.1.0 | draft | [banners](../conformance/vectors/banners/) |
