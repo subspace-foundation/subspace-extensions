@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.28.0
+version: 0.29.0
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: [bad_input]
@@ -1811,6 +1811,50 @@ of 0 never respawns. A spawn the NPC limit refuses is logged as
 [Zone limits](#zone-limits) says: once for the spawner, until one of its
 spawns succeeds.
 
+### Host calls at run time
+
+Since 0.29.0. A server module acts on an NPC through its handle
+([lua-server-api](lua-server-api.md#npcs-rpg-and-quests)); each such action
+is a **host call** to the engine. A host call takes effect at the start of
+the next tick the engine runs (in `run_npc`, the entry's tick), before the
+NPCs update, after the calls made before it. In `run_npc` it is a script
+entry, like `heal` and `reset`.
+
+`set_state`, `say` and `set_encounter_open` name an NPC; one that is not
+alive is refused as `dead`. (`heal` and `reset` keep their own rule: on a
+dead NPC they do nothing, and report nothing.) A refused call changes
+nothing and is reported as a `call_refused` event (`do`, `npc`, `why`).
+Otherwise:
+
+- `set_state` (`state`) enters that state of the NPC's `[behaviour]`
+  exactly as a taken [transition](#transitions) does: its timer and
+  movement plan start again, a hit reaction ends, and entering `return`
+  clears its threat, target and skills. It is reported as `state` with
+  `why` `"host"`. A state the NPC does not have is refused as `unknown`.
+  Its current state is no change and no event, as `on` never enters a
+  state the NPC is in.
+- `say` (`text`, 1–200 bytes) is a `say` step with `to = "local"`,
+  reported as a `say` event. Its text is used as given: no
+  [text tokens](#text-tokens) are replaced. The engine sets no limit on
+  how often; the script API's limits do.
+- `set_encounter_open` (`open`, true or false) sets who may join the NPC's
+  [encounter](#encounters-at-run-time) under way: true as `late_join =
+  "open"`, false as `"locked"`, in place of its `late_join` until the
+  encounter resets or is defeated. It is reported as an `encounter` event
+  with the encounter's `state` and `late_join` (`open` or `locked`). On an
+  encounter not under way (`idle`) the setting is kept, reported with
+  state `idle`, and holds once the encounter engages, until it resets or is
+  defeated. Such an event reports the setting only: it is not an engage, a
+  reset or a defeat, and nothing that follows those (an engage's hooks, its
+  phase 1, its `announce`) happens on it. An NPC with no `[encounter]` is
+  refused as `unknown`. Starting a
+  `trigger = "command"` encounter stays the host's `engage`.
+
+**Phase and state.** A host follows each NPC's state and phase from the
+events it already gets: the `spawn` event (the NPC's `initial` state, phase
+0), then each `state` and `phase` event. That is how a server answers a
+handle's `h:state()` and `h:phase()`; there is no call to read them.
+
 ### Dialogue at run time
 
 A player may open a conversation with a living NPC that is not hostile, has
@@ -2349,7 +2393,9 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     `engage` (`npc`), `open` (`pid`, `npc`), `pick` (`pid`, `npc`, `node`,
     `option`, the node's index in the file), `close` (`pid`, `npc`,
     `node`); since 0.6.0, `heal` (`npc`, `amount`) and `reset` (`npc`), the
-    host's calls in [Damage](#damage).
+    host's calls in [Damage](#damage); since 0.29.0, `set_state` (`npc`,
+    `state`), `say` (`npc`, `text`) and `set_encounter_open` (`npc`,
+    `open`), the [host calls](#host-calls-at-run-time).
   - `ticks`: the run covers ticks 0 to `ticks`.
   - `sample_every`: when above 0, a `pos` event for each living NPC every
     that many ticks, after the NPCs' updates.
@@ -2390,7 +2436,9 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     has its form in any entry, whether or not the entry's `do` or `ev` lists
     it, when given and not `null`. For `run_npc`: `part`, `weapon` and `name`,
     text; `damage` and `amount`, whole numbers (a negative one does what the
-    host call does with it); `node` and `option`, whole numbers, 0 or more.
+    host call does with it); `node` and `option`, whole numbers, 0 or more;
+    since 0.29.0, `state`, text; `text`, text of 1–200 bytes of UTF-8;
+    `open`, true or false.
     For `run_quest`: an `npc`, a whole number, 0 or more, or text; `node`,
     `quest`, `kind`, `at`, `phase`, `state` and `name`, text; `option` and
     `ball`, whole numbers, 0 or more; since 0.19.0 `arena_ball`, a whole
@@ -2464,7 +2512,8 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
   | `dialog` | `npc`, `pid`, `node`, `text`, `options` (`text`, `enabled`, `reason`) |
   | `dialog_close` | `npc`, `pid` |
   | `action` | `npc`, `pid`, `do`, `arg`, `amount`, `count` |
-  | `encounter` | `npc`, `state` (`engaged`, `resetting`, `idle`, `defeated`), and `players`, `lock`, `announce` or `hp` |
+  | `encounter` | `npc`, `state` (`engaged`, `resetting`, `idle`, `defeated`), and `players`, `lock`, `announce` or `hp`; since 0.29.0, `late_join` (`open`, `locked`) when a host call sets it |
+  | `call_refused` | since 0.29.0: `do`, `npc`, `why` (`dead`, `unknown`): a [host call](#host-calls-at-run-time) that changed nothing |
   | `pos` | `npc`, `x`, `y`, `hp`, `state`; since 0.16.0 `rot` (the facing), `vx` and `vy` (the velocity, milli-pixels a tick) |
 
   `npcs` gives each NPC's end state: `{ "npc", "id", "alive", "x", "y",
@@ -2636,6 +2685,17 @@ server's Lua sandbox, under its budgets.
 
 ## Changes
 
+- **0.29.0**: [Host calls at run time](#host-calls-at-run-time), the first
+  of the calls a server module makes through an NPC handle. They take
+  effect at the start of their tick in order, are refused as `dead` for an
+  NPC not alive, and are reported, when refused, as a `call_refused` event.
+  This version has `set_state` (a taken transition, `why` `"host"`), `say`
+  (a local `say`) and `set_encounter_open` (late join, until a reset or a
+  defeat). The `encounter` event gains `late_join`, given only when a host
+  call sets it, so earlier vectors are unchanged. A host follows each NPC's
+  state and phase from the `spawn`, `state` and `phase` events. New
+  `run_npc` script entries `set_state`, `say` and `set_encounter_open`, and
+  `run-host.json` cases for each. Every npc vector file moves to 0.29.0.
 - **0.28.0**: [Lasting results](#lasting-results): player flags and quest
   states are kept per pack, as standing is. A bare name or id in a pack's
   files is its own pack's, and nothing in a pack's data files reads or

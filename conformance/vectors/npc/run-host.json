@@ -1,7 +1,7 @@
 {
   "$schema": "../../schema/vectors.schema.json",
   "spec": "npc",
-  "spec_version": "0.28.0",
+  "spec_version": "0.29.0",
   "description": "run_npc: host calls (reset, heal), script failures, spawner refusals and the clamps on hits, positions and script shots.",
   "cases": [
     {
@@ -913,6 +913,1050 @@
               "state": "f",
               "phase": 0,
               "target": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "host-set-state",
+      "description": "set_state enters the state as a taken transition, why host, and the state's own transitions run from there (rest's timer of 2000 ms runs from tick 10); its own state is no change, and does not start the timer again; a state the NPC has not got is unknown and a dead NPC dead, each a call_refused (since 0.29.0).",
+      "section": "host-calls-at-run-time",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/w.npc.toml": "format = 1\nid = \"w\"\nname = \"W\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 100\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"walk\"\nstates = [ { id = \"walk\", kind = \"patrol\", path = [[1000, 1000], [1400, 1000]], speed = 400 }, { id = \"rest\", kind = \"idle\" }, { id = \"home\", kind = \"return\" } ]\non = [ { from = \"rest\", when = \"timer 2000\", to = \"walk\" } ]\n"
+        },
+        "players": [
+          {
+            "pid": 1,
+            "name": "Pilot1",
+            "track": [
+              {
+                "tick": 0,
+                "x": 1500,
+                "y": 1500
+              }
+            ]
+          }
+        ],
+        "spawns": [
+          {
+            "npc": "w",
+            "at": [
+              1000,
+              1000
+            ]
+          }
+        ],
+        "script": [
+          {
+            "tick": 10,
+            "do": "set_state",
+            "npc": 0,
+            "state": "rest"
+          },
+          {
+            "tick": 10,
+            "do": "set_state",
+            "npc": 0,
+            "state": "rest"
+          },
+          {
+            "tick": 20,
+            "do": "set_state",
+            "npc": 0,
+            "state": "dance"
+          },
+          {
+            "tick": 150,
+            "do": "set_state",
+            "npc": 0,
+            "state": "rest"
+          },
+          {
+            "tick": 400,
+            "do": "hit",
+            "pid": 1,
+            "npc": 0,
+            "damage": 100
+          },
+          {
+            "tick": 401,
+            "do": "set_state",
+            "npc": 0,
+            "state": "walk"
+          }
+        ],
+        "ticks": 402
+      },
+      "expect": {
+        "ok": {
+          "events": [
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 0,
+              "id": "w",
+              "x": 1000,
+              "y": 1000,
+              "hp": 100
+            },
+            {
+              "tick": 10,
+              "ev": "state",
+              "npc": 0,
+              "from": "walk",
+              "to": "rest",
+              "why": "host"
+            },
+            {
+              "tick": 20,
+              "ev": "call_refused",
+              "do": "set_state",
+              "npc": 0,
+              "why": "unknown"
+            },
+            {
+              "tick": 210,
+              "ev": "state",
+              "npc": 0,
+              "from": "rest",
+              "to": "walk",
+              "why": "timer 2000"
+            },
+            {
+              "tick": 400,
+              "ev": "hit",
+              "npc": 0,
+              "pid": 1,
+              "part": null,
+              "amount": 100,
+              "kind": "kill"
+            },
+            {
+              "tick": 400,
+              "ev": "death",
+              "npc": 0,
+              "killer": 1,
+              "contributors": [
+                1
+              ]
+            },
+            {
+              "tick": 400,
+              "ev": "xp",
+              "pid": 1,
+              "npc": 0,
+              "amount": 10,
+              "reason": "kill"
+            },
+            {
+              "tick": 401,
+              "ev": "call_refused",
+              "do": "set_state",
+              "npc": 0,
+              "why": "dead"
+            }
+          ],
+          "npcs": [
+            {
+              "npc": 0,
+              "id": "w",
+              "alive": false,
+              "x": 1076,
+              "y": 1000,
+              "hp": 0,
+              "hp_max": 100,
+              "state": "walk",
+              "phase": 0,
+              "target": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "host-set-state-return",
+      "description": "set_state into a return state clears the NPC's threat and target, as entering it by a transition does (since 0.29.0).",
+      "section": "host-calls-at-run-time",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/w.npc.toml": "format = 1\nid = \"w\"\nname = \"W\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"walk\"\naggro_radius = 800\nstates = [ { id = \"walk\", kind = \"patrol\", path = [[1000, 1000], [1400, 1000]], speed = 400 }, { id = \"rest\", kind = \"idle\" }, { id = \"home\", kind = \"return\" } ]\non = [ { from = \"rest\", when = \"timer 2000\", to = \"walk\" } ]\n"
+        },
+        "players": [
+          {
+            "pid": 1,
+            "name": "Pilot1",
+            "track": [
+              {
+                "tick": 0,
+                "x": 1200,
+                "y": 1000
+              }
+            ]
+          }
+        ],
+        "spawns": [
+          {
+            "npc": "w",
+            "at": [
+              1000,
+              1000
+            ]
+          }
+        ],
+        "script": [
+          {
+            "tick": 30,
+            "do": "set_state",
+            "npc": 0,
+            "state": "home"
+          }
+        ],
+        "ticks": 31
+      },
+      "expect": {
+        "ok": {
+          "events": [
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 0,
+              "id": "w",
+              "x": 1000,
+              "y": 1000,
+              "hp": 1000
+            },
+            {
+              "tick": 0,
+              "ev": "aggro",
+              "npc": 0,
+              "pid": 1
+            },
+            {
+              "tick": 30,
+              "ev": "state",
+              "npc": 0,
+              "from": "walk",
+              "to": "home",
+              "why": "host"
+            }
+          ],
+          "npcs": [
+            {
+              "npc": 0,
+              "id": "w",
+              "alive": true,
+              "x": 1112,
+              "y": 1000,
+              "hp": 1000,
+              "hp_max": 1000,
+              "state": "home",
+              "phase": 0,
+              "target": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "host-say",
+      "description": "say is a local say with the text as given, no tokens replaced; a dead NPC's say is refused (since 0.29.0).",
+      "section": "host-calls-at-run-time",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/m.npc.toml": "format = 1\nid = \"m\"\nname = \"M\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 10\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"f\"\nstates = [ { id = \"f\", kind = \"idle\" } ]\n"
+        },
+        "players": [
+          {
+            "pid": 1,
+            "name": "Pilot1",
+            "track": [
+              {
+                "tick": 0,
+                "x": 1300,
+                "y": 1000
+              }
+            ]
+          }
+        ],
+        "spawns": [
+          {
+            "npc": "m",
+            "at": [
+              1000,
+              1000
+            ]
+          }
+        ],
+        "script": [
+          {
+            "tick": 5,
+            "do": "say",
+            "npc": 0,
+            "text": "Halt, {player}."
+          },
+          {
+            "tick": 6,
+            "do": "hit",
+            "pid": 1,
+            "npc": 0,
+            "damage": 10
+          },
+          {
+            "tick": 7,
+            "do": "say",
+            "npc": 0,
+            "text": "Ugh."
+          }
+        ],
+        "ticks": 8
+      },
+      "expect": {
+        "ok": {
+          "events": [
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 0,
+              "id": "m",
+              "x": 1000,
+              "y": 1000,
+              "hp": 10
+            },
+            {
+              "tick": 5,
+              "ev": "say",
+              "npc": 0,
+              "text": "Halt, {player}.",
+              "to": "local"
+            },
+            {
+              "tick": 6,
+              "ev": "hit",
+              "npc": 0,
+              "pid": 1,
+              "part": null,
+              "amount": 10,
+              "kind": "kill"
+            },
+            {
+              "tick": 6,
+              "ev": "death",
+              "npc": 0,
+              "killer": 1,
+              "contributors": [
+                1
+              ]
+            },
+            {
+              "tick": 6,
+              "ev": "xp",
+              "pid": 1,
+              "npc": 0,
+              "amount": 10,
+              "reason": "kill"
+            },
+            {
+              "tick": 7,
+              "ev": "call_refused",
+              "do": "say",
+              "npc": 0,
+              "why": "dead"
+            }
+          ],
+          "npcs": [
+            {
+              "npc": 0,
+              "id": "m",
+              "alive": false,
+              "x": 1000,
+              "y": 1000,
+              "hp": 0,
+              "hp_max": 10,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "host-encounter-open",
+      "description": "set_encounter_open true lets a player who is not engaged hit a locked encounter, false locks it again, and a reset ends the override; an NPC with no encounter is unknown (since 0.29.0).",
+      "section": "host-calls-at-run-time",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/k.npc.toml": "format = 1\nid = \"k\"\nname = \"K\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 100000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"wait\"\nstates = [ { id = \"wait\", kind = \"idle\" } ]\n[encounter]\ntrigger = \"command\"\nreset_after = 30\nlate_join = \"locked\"\n",
+          "server/npcs/m.npc.toml": "format = 1\nid = \"m\"\nname = \"M\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 100\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"f\"\nstates = [ { id = \"f\", kind = \"idle\" } ]\n"
+        },
+        "players": [
+          {
+            "pid": 1,
+            "name": "Pilot1",
+            "track": [
+              {
+                "tick": 0,
+                "x": 1500,
+                "y": 1500
+              }
+            ]
+          },
+          {
+            "pid": 2,
+            "name": "Pilot2",
+            "track": [
+              {
+                "tick": 0,
+                "x": 1600,
+                "y": 1500
+              }
+            ]
+          }
+        ],
+        "spawns": [
+          {
+            "npc": "k",
+            "at": [
+              1500,
+              1500
+            ]
+          },
+          {
+            "npc": "m",
+            "at": [
+              500,
+              500
+            ]
+          }
+        ],
+        "script": [
+          {
+            "tick": 5,
+            "do": "engage",
+            "npc": 0
+          },
+          {
+            "tick": 4,
+            "do": "death",
+            "pid": 2
+          },
+          {
+            "tick": 6,
+            "do": "respawn",
+            "pid": 2
+          },
+          {
+            "tick": 10,
+            "do": "hit",
+            "pid": 2,
+            "npc": 0,
+            "damage": 10
+          },
+          {
+            "tick": 4,
+            "do": "set_encounter_open",
+            "npc": 1,
+            "open": true
+          },
+          {
+            "tick": 20,
+            "do": "set_encounter_open",
+            "npc": 0,
+            "open": true
+          },
+          {
+            "tick": 21,
+            "do": "hit",
+            "pid": 2,
+            "npc": 0,
+            "damage": 10
+          },
+          {
+            "tick": 30,
+            "do": "set_encounter_open",
+            "npc": 0,
+            "open": false
+          },
+          {
+            "tick": 31,
+            "do": "hit",
+            "pid": 2,
+            "npc": 0,
+            "damage": 10
+          },
+          {
+            "tick": 40,
+            "do": "set_encounter_open",
+            "npc": 0,
+            "open": true
+          },
+          {
+            "tick": 50,
+            "do": "reset",
+            "npc": 0
+          },
+          {
+            "tick": 54,
+            "do": "death",
+            "pid": 2
+          },
+          {
+            "tick": 55,
+            "do": "engage",
+            "npc": 0
+          },
+          {
+            "tick": 56,
+            "do": "respawn",
+            "pid": 2
+          },
+          {
+            "tick": 60,
+            "do": "hit",
+            "pid": 2,
+            "npc": 0,
+            "damage": 10
+          }
+        ],
+        "ticks": 61
+      },
+      "expect": {
+        "ok": {
+          "events": [
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 0,
+              "id": "k",
+              "x": 1500,
+              "y": 1500,
+              "hp": 100000
+            },
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 1,
+              "id": "m",
+              "x": 500,
+              "y": 500,
+              "hp": 100
+            },
+            {
+              "tick": 4,
+              "ev": "call_refused",
+              "do": "set_encounter_open",
+              "npc": 1,
+              "why": "unknown"
+            },
+            {
+              "tick": 5,
+              "ev": "encounter",
+              "npc": 0,
+              "state": "engaged",
+              "players": [
+                1
+              ],
+              "lock": [],
+              "announce": ""
+            },
+            {
+              "tick": 5,
+              "ev": "aggro",
+              "npc": 0,
+              "pid": 1
+            },
+            {
+              "tick": 10,
+              "ev": "hit",
+              "npc": 0,
+              "pid": 2,
+              "part": null,
+              "amount": 0,
+              "kind": "blocked"
+            },
+            {
+              "tick": 20,
+              "ev": "encounter",
+              "npc": 0,
+              "state": "engaged",
+              "late_join": "open"
+            },
+            {
+              "tick": 21,
+              "ev": "hit",
+              "npc": 0,
+              "pid": 2,
+              "part": null,
+              "amount": 10,
+              "kind": "hit"
+            },
+            {
+              "tick": 30,
+              "ev": "encounter",
+              "npc": 0,
+              "state": "engaged",
+              "late_join": "locked"
+            },
+            {
+              "tick": 31,
+              "ev": "hit",
+              "npc": 0,
+              "pid": 2,
+              "part": null,
+              "amount": 0,
+              "kind": "blocked"
+            },
+            {
+              "tick": 40,
+              "ev": "encounter",
+              "npc": 0,
+              "state": "engaged",
+              "late_join": "open"
+            },
+            {
+              "tick": 50,
+              "ev": "encounter",
+              "npc": 0,
+              "state": "resetting",
+              "announce": ""
+            },
+            {
+              "tick": 50,
+              "ev": "encounter",
+              "npc": 0,
+              "state": "idle",
+              "hp": 100000
+            },
+            {
+              "tick": 55,
+              "ev": "encounter",
+              "npc": 0,
+              "state": "engaged",
+              "players": [
+                1
+              ],
+              "lock": [],
+              "announce": ""
+            },
+            {
+              "tick": 55,
+              "ev": "aggro",
+              "npc": 0,
+              "pid": 1
+            },
+            {
+              "tick": 60,
+              "ev": "hit",
+              "npc": 0,
+              "pid": 2,
+              "part": null,
+              "amount": 0,
+              "kind": "blocked"
+            }
+          ],
+          "npcs": [
+            {
+              "npc": 0,
+              "id": "k",
+              "alive": true,
+              "x": 1500,
+              "y": 1500,
+              "hp": 100000,
+              "hp_max": 100000,
+              "state": "wait",
+              "phase": 0,
+              "target": 1
+            },
+            {
+              "npc": 1,
+              "id": "m",
+              "alive": true,
+              "x": 500,
+              "y": 500,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "host-encounter-open-idle",
+      "description": "set_encounter_open on an idle encounter is kept, reported with state idle, and holds once it engages: a player not engaged then hits it (since 0.29.0).",
+      "section": "host-calls-at-run-time",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/k.npc.toml": "format = 1\nid = \"k\"\nname = \"K\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 100000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"wait\"\nstates = [ { id = \"wait\", kind = \"idle\" } ]\n[encounter]\ntrigger = \"command\"\nreset_after = 30\nlate_join = \"locked\"\n"
+        },
+        "players": [
+          {
+            "pid": 1,
+            "name": "Pilot1",
+            "track": [
+              {
+                "tick": 0,
+                "x": 1500,
+                "y": 1500
+              }
+            ]
+          },
+          {
+            "pid": 2,
+            "name": "Pilot2",
+            "track": [
+              {
+                "tick": 0,
+                "x": 1600,
+                "y": 1500
+              }
+            ]
+          }
+        ],
+        "spawns": [
+          {
+            "npc": "k",
+            "at": [
+              1500,
+              1500
+            ]
+          }
+        ],
+        "script": [
+          {
+            "tick": 2,
+            "do": "set_encounter_open",
+            "npc": 0,
+            "open": true
+          },
+          {
+            "tick": 4,
+            "do": "death",
+            "pid": 2
+          },
+          {
+            "tick": 5,
+            "do": "engage",
+            "npc": 0
+          },
+          {
+            "tick": 6,
+            "do": "respawn",
+            "pid": 2
+          },
+          {
+            "tick": 10,
+            "do": "hit",
+            "pid": 2,
+            "npc": 0,
+            "damage": 10
+          }
+        ],
+        "ticks": 11
+      },
+      "expect": {
+        "ok": {
+          "events": [
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 0,
+              "id": "k",
+              "x": 1500,
+              "y": 1500,
+              "hp": 100000
+            },
+            {
+              "tick": 2,
+              "ev": "encounter",
+              "npc": 0,
+              "state": "idle",
+              "late_join": "open"
+            },
+            {
+              "tick": 5,
+              "ev": "encounter",
+              "npc": 0,
+              "state": "engaged",
+              "players": [
+                1
+              ],
+              "lock": [],
+              "announce": ""
+            },
+            {
+              "tick": 5,
+              "ev": "aggro",
+              "npc": 0,
+              "pid": 1
+            },
+            {
+              "tick": 10,
+              "ev": "hit",
+              "npc": 0,
+              "pid": 2,
+              "part": null,
+              "amount": 10,
+              "kind": "hit"
+            }
+          ],
+          "npcs": [
+            {
+              "npc": 0,
+              "id": "k",
+              "alive": true,
+              "x": 1500,
+              "y": 1500,
+              "hp": 99990,
+              "hp_max": 100000,
+              "state": "wait",
+              "phase": 0,
+              "target": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "host-encounter-open-defeat",
+      "description": "A defeat ends set_encounter_open's setting: after the NPC respawns and engages again, a player not engaged is blocked (since 0.29.0).",
+      "section": "host-calls-at-run-time",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/k.npc.toml": "format = 1\nid = \"k\"\nname = \"K\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 100\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"wait\"\nstates = [ { id = \"wait\", kind = \"idle\" } ]\n[encounter]\ntrigger = \"command\"\nreset_after = 30\nrespawn = 1\nlate_join = \"locked\"\n"
+        },
+        "players": [
+          {
+            "pid": 1,
+            "name": "Pilot1",
+            "track": [
+              {
+                "tick": 0,
+                "x": 1500,
+                "y": 1500
+              }
+            ]
+          },
+          {
+            "pid": 2,
+            "name": "Pilot2",
+            "track": [
+              {
+                "tick": 0,
+                "x": 1600,
+                "y": 1500
+              }
+            ]
+          }
+        ],
+        "spawns": [
+          {
+            "npc": "k",
+            "at": [
+              1500,
+              1500
+            ]
+          }
+        ],
+        "script": [
+          {
+            "tick": 4,
+            "do": "death",
+            "pid": 2
+          },
+          {
+            "tick": 5,
+            "do": "engage",
+            "npc": 0
+          },
+          {
+            "tick": 6,
+            "do": "respawn",
+            "pid": 2
+          },
+          {
+            "tick": 8,
+            "do": "set_encounter_open",
+            "npc": 0,
+            "open": true
+          },
+          {
+            "tick": 10,
+            "do": "hit",
+            "pid": 2,
+            "npc": 0,
+            "damage": 10
+          },
+          {
+            "tick": 20,
+            "do": "hit",
+            "pid": 1,
+            "npc": 0,
+            "damage": 1000
+          },
+          {
+            "tick": 150,
+            "do": "death",
+            "pid": 2
+          },
+          {
+            "tick": 151,
+            "do": "engage",
+            "npc": 0
+          },
+          {
+            "tick": 152,
+            "do": "respawn",
+            "pid": 2
+          },
+          {
+            "tick": 160,
+            "do": "hit",
+            "pid": 2,
+            "npc": 0,
+            "damage": 10
+          }
+        ],
+        "ticks": 161
+      },
+      "expect": {
+        "ok": {
+          "events": [
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 0,
+              "id": "k",
+              "x": 1500,
+              "y": 1500,
+              "hp": 100
+            },
+            {
+              "tick": 5,
+              "ev": "encounter",
+              "npc": 0,
+              "state": "engaged",
+              "players": [
+                1
+              ],
+              "lock": [],
+              "announce": ""
+            },
+            {
+              "tick": 5,
+              "ev": "aggro",
+              "npc": 0,
+              "pid": 1
+            },
+            {
+              "tick": 8,
+              "ev": "encounter",
+              "npc": 0,
+              "state": "engaged",
+              "late_join": "open"
+            },
+            {
+              "tick": 10,
+              "ev": "hit",
+              "npc": 0,
+              "pid": 2,
+              "part": null,
+              "amount": 10,
+              "kind": "hit"
+            },
+            {
+              "tick": 20,
+              "ev": "hit",
+              "npc": 0,
+              "pid": 1,
+              "part": null,
+              "amount": 1000,
+              "kind": "kill"
+            },
+            {
+              "tick": 20,
+              "ev": "death",
+              "npc": 0,
+              "killer": 1,
+              "contributors": [
+                1,
+                2
+              ]
+            },
+            {
+              "tick": 20,
+              "ev": "encounter",
+              "npc": 0,
+              "state": "defeated",
+              "announce": ""
+            },
+            {
+              "tick": 20,
+              "ev": "xp",
+              "pid": 1,
+              "npc": 0,
+              "amount": 9,
+              "reason": "kill"
+            },
+            {
+              "tick": 120,
+              "ev": "spawn",
+              "npc": 0,
+              "id": "k",
+              "x": 1500,
+              "y": 1500,
+              "hp": 100,
+              "respawn": true
+            },
+            {
+              "tick": 151,
+              "ev": "encounter",
+              "npc": 0,
+              "state": "engaged",
+              "players": [
+                1
+              ],
+              "lock": [],
+              "announce": ""
+            },
+            {
+              "tick": 151,
+              "ev": "aggro",
+              "npc": 0,
+              "pid": 1
+            },
+            {
+              "tick": 160,
+              "ev": "hit",
+              "npc": 0,
+              "pid": 2,
+              "part": null,
+              "amount": 0,
+              "kind": "blocked"
+            }
+          ],
+          "npcs": [
+            {
+              "npc": 0,
+              "id": "k",
+              "alive": true,
+              "x": 1500,
+              "y": 1500,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "wait",
+              "phase": 0,
+              "target": 1
             }
           ]
         }

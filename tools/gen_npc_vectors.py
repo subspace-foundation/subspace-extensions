@@ -22,7 +22,7 @@ import genargs  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
 OUT = REPO / "conformance" / "vectors" / "npc"
-SPEC_VERSION = "0.28.0"
+SPEC_VERSION = "0.29.0"
 
 # ---------------------------------------------------------------- example packs
 
@@ -1818,7 +1818,7 @@ def build_run():
              {"players": [p1 | {m: v}]}) for m, v in (
                 ("name", 5), ("level", 0), ("ship", 9), ("freq", 1.5), ("flags", "won"), ("items", {"gem": "1"}),
                 ("standing", {"example.pack/rift": 1.5}), ("titles", [1]), ("quests", {"first-light": 1}))) + tuple(
-            (f"input-script-{e['do']}-{m}-wrong-form", f"a {e['do']} entry whose {m} is {e[m]!r}", {"script": [e]})
+            (f"input-script-{e['do'].replace('_', '-')}-{m}-wrong-form", f"a {e['do']} entry whose {m} is {e[m]!r}", {"script": [e]})
             for m, e in (
                 ("part", {"tick": 5, "do": "hit", "pid": 1, "npc": 0, "damage": 40, "part": 1}),
                 ("weapon", {"tick": 5, "do": "hit", "pid": 1, "npc": 0, "damage": 40, "weapon": 1}),
@@ -1826,8 +1826,17 @@ def build_run():
                 ("amount", {"tick": 5, "do": "heal", "npc": 0, "amount": "40"}),
                 ("name", {"tick": 5, "do": "signal", "name": 1}),
                 ("node", {"tick": 5, "do": "close", "pid": 1, "npc": 0, "node": -1}),
-                ("option", {"tick": 5, "do": "pick", "pid": 1, "npc": 0, "node": 0, "option": "0"}))):
-        bad_run_case(N, cid, f"{what} is refused (since 0.10.0).", "errors", base | change)
+                ("option", {"tick": 5, "do": "pick", "pid": 1, "npc": 0, "node": 0, "option": "0"}),
+                # since 0.29.0: the host calls' members
+                ("state", {"tick": 5, "do": "set_state", "npc": 0, "state": 3}),
+                ("text", {"tick": 5, "do": "say", "npc": 0, "text": ""}),
+                ("open", {"tick": 5, "do": "set_encounter_open", "npc": 0, "open": "yes"}))):
+        since = "0.29.0" if cid.startswith(("input-script-set-state", "input-script-say",
+                                            "input-script-set-encounter-open")) else "0.10.0"
+        bad_run_case(N, cid, f"{what} is refused (since {since}).", "errors", base | change)
+    bad_run_case(N, "input-script-say-text-201-bytes", "A say entry whose text is 201 bytes of UTF-8, 100 "
+                 "two-byte letters and one more, is refused (since 0.29.0).", "errors",
+                 base | {"script": [{"tick": 5, "do": "say", "npc": 0, "text": "\u00e9" * 100 + "a"}]})
     # the members above, each of the right form, run
     assert "error" not in run_npc(base | {"players": [p1 | {
         "name": "Ace", "level": 3, "ship": 8, "freq": -1, "flags": ["won"], "items": {"gem": 1},
@@ -2130,6 +2139,97 @@ def build_host():
         lambda o: [(e["npc"], e["x"], e["y"], e["hp"]) for e in evs(o, "reset")] == [(0, 1000, 1000, 1000)]
         and [e["state"] for e in evs(o, "encounter")] == ["engaged", "resetting", "idle"]
         and o["npcs"][0]["state"] == "walk")
+    # since 0.29.0: the host calls
+    hc = ('[behaviour]\ninitial = "walk"\nstates = [ { id = "walk", kind = "patrol", path = [[1000, 1000], '
+          '[1400, 1000]], speed = 400 }, { id = "rest", kind = "idle" }, { id = "home", kind = "return" } ]\n'
+          'on = [ { from = "rest", when = "timer 2000", to = "walk" } ]\n')
+    run_case(H, "host-set-state", "set_state enters the state as a taken transition, why host, and the state's "
+             "own transitions run from there (rest's timer of 2000 ms runs from tick 10); its own state is no change, and does not start the timer again; a state "
+             "the NPC has not got is unknown and a dead NPC dead, each a call_refused (since 0.29.0).",
+             "host-calls-at-run-time", {
+        "files": {"server/npcs/w.npc.toml": npc("w", hc, hp=100)},
+        "players": [pl(1, 1500, 1500)], "spawns": [{"npc": "w", "at": [1000, 1000]}],
+        "script": [{"tick": 10, "do": "set_state", "npc": 0, "state": "rest"},
+                   {"tick": 10, "do": "set_state", "npc": 0, "state": "rest"},
+                   {"tick": 20, "do": "set_state", "npc": 0, "state": "dance"},
+                   {"tick": 150, "do": "set_state", "npc": 0, "state": "rest"},
+                   {"tick": 400, "do": "hit", "pid": 1, "npc": 0, "damage": 100},
+                   {"tick": 401, "do": "set_state", "npc": 0, "state": "walk"}], "ticks": 402},
+        lambda o: [(e["tick"], e["to"]) for e in evs(o, "state")] == [(10, "rest"), (210, "walk")]
+        and evs(o, "state")[0]["why"] == "host" and [(e["tick"], e["do"], e["why"]) for e in evs(o, "call_refused")]
+        == [(20, "set_state", "unknown"), (401, "set_state", "dead")])
+    run_case(H, "host-set-state-return", "set_state into a return state clears the NPC's threat and target, as "
+             "entering it by a transition does (since 0.29.0).", "host-calls-at-run-time", {
+        "files": {"server/npcs/w.npc.toml": npc("w", hc.replace('initial = "walk"', 'initial = "walk"\naggro_radius = 800'),
+                                                hp=1000)},
+        "players": [pl(1, 1200, 1000)], "spawns": [{"npc": "w", "at": [1000, 1000]}],
+        "script": [{"tick": 30, "do": "set_state", "npc": 0, "state": "home"}], "ticks": 31},
+        lambda o: [(e["tick"], e["to"], e["why"]) for e in evs(o, "state")] == [(30, "home", "host")]
+        and evs(o, "aggro") and o["npcs"][0]["target"] is None)
+    run_case(H, "host-say", "say is a local say with the text as given, no tokens replaced; a dead NPC's say is "
+             "refused (since 0.29.0).", "host-calls-at-run-time", {
+        "files": {"server/npcs/m.npc.toml": npc("m", idle, hp=10)},
+        "players": [pl(1, 1300, 1000)], "spawns": [{"npc": "m", "at": [1000, 1000]}],
+        "script": [{"tick": 5, "do": "say", "npc": 0, "text": "Halt, {player}."},
+                   {"tick": 6, "do": "hit", "pid": 1, "npc": 0, "damage": 10},
+                   {"tick": 7, "do": "say", "npc": 0, "text": "Ugh."}], "ticks": 8},
+        lambda o: [(e["tick"], e["text"], e["to"]) for e in evs(o, "say")] == [(5, "Halt, {player}.", "local")]
+        and [(e["tick"], e["why"]) for e in evs(o, "call_refused")] == [(7, "dead")])
+    locked = ('[behaviour]\ninitial = "wait"\nstates = [ { id = "wait", kind = "idle" } ]\n'
+              '[encounter]\ntrigger = "command"\nreset_after = 30\nlate_join = "locked"\n')
+    run_case(H, "host-encounter-open", "set_encounter_open true lets a player who is not engaged hit a locked "
+             "encounter, false locks it again, and a reset ends the override; an NPC with no encounter is unknown "
+             "(since 0.29.0).", "host-calls-at-run-time", {
+        "files": {"server/npcs/k.npc.toml": npc("k", locked, hp=100000),
+                  "server/npcs/m.npc.toml": npc("m", idle, hp=100)},
+        "players": [pl(1, 1500, 1500), pl(2, 1600, 1500)],
+        "spawns": [{"npc": "k", "at": [1500, 1500]}, {"npc": "m", "at": [500, 500]}],
+        "script": [{"tick": 5, "do": "engage", "npc": 0},
+                   {"tick": 4, "do": "death", "pid": 2}, {"tick": 6, "do": "respawn", "pid": 2},
+                   {"tick": 10, "do": "hit", "pid": 2, "npc": 0, "damage": 10},
+                   {"tick": 4, "do": "set_encounter_open", "npc": 1, "open": True},
+                   {"tick": 20, "do": "set_encounter_open", "npc": 0, "open": True},
+                   {"tick": 21, "do": "hit", "pid": 2, "npc": 0, "damage": 10},
+                   {"tick": 30, "do": "set_encounter_open", "npc": 0, "open": False},
+                   {"tick": 31, "do": "hit", "pid": 2, "npc": 0, "damage": 10},
+                   {"tick": 40, "do": "set_encounter_open", "npc": 0, "open": True},
+                   {"tick": 50, "do": "reset", "npc": 0},
+                   {"tick": 54, "do": "death", "pid": 2}, {"tick": 55, "do": "engage", "npc": 0},
+                   {"tick": 56, "do": "respawn", "pid": 2},
+                   {"tick": 60, "do": "hit", "pid": 2, "npc": 0, "damage": 10}], "ticks": 61},
+        lambda o: [(e["tick"], e["kind"]) for e in evs(o, "hit") if e["pid"] == 2]
+        == [(10, "blocked"), (21, "hit"), (31, "blocked"), (60, "blocked")]
+        and [(e["tick"], e.get("late_join")) for e in evs(o, "encounter") if "late_join" in e]
+        == [(20, "open"), (30, "locked"), (40, "open")]
+        and [(e["tick"], e["why"]) for e in evs(o, "call_refused")] == [(4, "unknown")])
+    run_case(H, "host-encounter-open-idle", "set_encounter_open on an idle encounter is kept, reported with state "
+             "idle, and holds once it engages: a player not engaged then hits it (since 0.29.0).",
+             "host-calls-at-run-time", {
+        "files": {"server/npcs/k.npc.toml": npc("k", locked, hp=100000)},
+        "players": [pl(1, 1500, 1500), pl(2, 1600, 1500)], "spawns": [{"npc": "k", "at": [1500, 1500]}],
+        "script": [{"tick": 2, "do": "set_encounter_open", "npc": 0, "open": True},
+                   {"tick": 4, "do": "death", "pid": 2}, {"tick": 5, "do": "engage", "npc": 0},
+                   {"tick": 6, "do": "respawn", "pid": 2},
+                   {"tick": 10, "do": "hit", "pid": 2, "npc": 0, "damage": 10}], "ticks": 11},
+        lambda o: [(e["tick"], e["state"], e.get("late_join")) for e in evs(o, "encounter")]
+        == [(2, "idle", "open"), (5, "engaged", None)]
+        and [(e["tick"], e["kind"]) for e in evs(o, "hit")] == [(10, "hit")])
+    back = locked.replace("reset_after = 30\n", "reset_after = 30\nrespawn = 1\n")
+    run_case(H, "host-encounter-open-defeat", "A defeat ends set_encounter_open's setting: after the NPC respawns "
+             "and engages again, a player not engaged is blocked (since 0.29.0).", "host-calls-at-run-time", {
+        "files": {"server/npcs/k.npc.toml": npc("k", back, hp=100)},
+        "players": [pl(1, 1500, 1500), pl(2, 1600, 1500)], "spawns": [{"npc": "k", "at": [1500, 1500]}],
+        "script": [{"tick": 4, "do": "death", "pid": 2}, {"tick": 5, "do": "engage", "npc": 0},
+                   {"tick": 6, "do": "respawn", "pid": 2},
+                   {"tick": 8, "do": "set_encounter_open", "npc": 0, "open": True},
+                   {"tick": 10, "do": "hit", "pid": 2, "npc": 0, "damage": 10},
+                   {"tick": 20, "do": "hit", "pid": 1, "npc": 0, "damage": 1000},
+                   {"tick": 150, "do": "death", "pid": 2}, {"tick": 151, "do": "engage", "npc": 0},
+                   {"tick": 152, "do": "respawn", "pid": 2},
+                   {"tick": 160, "do": "hit", "pid": 2, "npc": 0, "damage": 10}], "ticks": 161},
+        lambda o: [(e["tick"], e["kind"]) for e in evs(o, "hit") if e["pid"] == 2] == [(10, "hit"), (160, "blocked")]
+        and [e["state"] for e in evs(o, "encounter")] == ["engaged", "engaged", "defeated", "engaged"]
+        and any(e.get("respawn") for e in evs(o, "spawn")))
     hooks = {"server/scripts/warden.lua": "-- hooks\n"}
     mover = ('[behaviour]\ninitial = "go"\nstates = [ { id = "go", kind = "script", fn = "edge" } ]\n')
     run_case(H, "waypoint-off-map", "A script behaviour's point off the map is clamped to it, 0 to 16383.",

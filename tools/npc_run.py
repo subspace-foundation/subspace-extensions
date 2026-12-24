@@ -161,7 +161,9 @@ SCRIPT_NEEDS = {
     "hit": ("pid", "npc", "damage"), "death": ("pid",), "respawn": ("pid",), "leave": ("pid",),
     "enter": ("pid",), "signal": ("name",), "engage": ("npc",), "open": ("pid", "npc"),
     "pick": ("pid", "npc", "node", "option"), "close": ("pid", "npc", "node"), "heal": ("npc", "amount"),
-    "reset": ("npc",)}
+    "reset": ("npc",),
+    # since 0.29.0: the host calls a server module makes through a handle
+    "set_state": ("npc", "state"), "say": ("npc", "text"), "set_encounter_open": ("npc", "open")}
 QUEST_SCRIPT_NEEDS = {
     "talk": ("pid", "npc", "node"), "choice": ("pid", "npc", "node", "option"), "start_quest": ("pid", "quest"),
     "prize": ("pid", "kind"), "attach": ("pid",), "hit_taken": ("pid",), "death": ("pid",), "respawn": ("pid",),
@@ -207,7 +209,10 @@ QUEST_PLAYER_FORMS = PLAYER_FORMS | {
 # since 0.10.0: the forms of a script entry's members, when given (not null), by member
 SCRIPT_FORMS = {
     "part": _text, "weapon": _text, "damage": _whole, "amount": _whole, "name": _text, "node": _count,
-    "option": _count}
+    "option": _count,
+    # since 0.29.0
+    "state": _text, "text": lambda v: _text(v) and 1 <= len(v.encode("utf-8")) <= 200,
+    "open": lambda v: isinstance(v, bool)}
 QUEST_SCRIPT_FORMS = {
     "npc": lambda v: _count(v) or _text(v), "node": _text, "option": _count, "quest": _text, "kind": _text,
     # since 0.27.0: a ship_change may be to 9, the spectator ship
@@ -746,6 +751,8 @@ class World:
         n.phase_start = self.t
         n.seq = None
         n.shield_until = None
+        # since 0.29.0: a host's set_encounter_open, until the encounter resets or is defeated
+        n.late_open = None
         n.parts = {p["id"]: {"hp": p["hp"], "active": p["active"], "destroyed": False} for p in d["part"]}
         n.enrage = None
         n.engaged = False
@@ -1146,6 +1153,35 @@ def respawns(w):
             w.emit("spawn", npc=n.index, id=n.id, x=n.x // 1000, y=n.y // 1000, hp=n.hp, respawn=True)
 
 
+# since 0.29.0: the host calls a server module makes through a handle, each answered by its event or by
+# call_refused (do, npc, why): dead for an NPC not alive, unknown for a state it does not have or an encounter
+# it has not got
+HOST_CALLS = ("set_state", "say", "set_encounter_open")
+
+
+def host_call(w, n, s):
+    do = s["do"]
+
+    def refuse(why):
+        w.emit("call_refused", do=do, npc=n.index, why=why)
+
+    if not n.alive:
+        return refuse("dead")
+    if do == "set_state":
+        if s["state"] not in {x["id"] for x in n.d["behaviour"]["states"]}:
+            return refuse("unknown")
+        # exactly a taken transition; its own state is no change, as on never enters its own state
+        if s["state"] != n.state:
+            enter_state(w, n, s["state"], "host")
+    elif do == "say":
+        w.emit("say", npc=n.index, text=s["text"], to="local")
+    elif do == "set_encounter_open":
+        if n.encounter is None:
+            return refuse("unknown")
+        n.late_open = s["open"]
+        w.emit("encounter", npc=n.index, state=n.encounter, late_join="open" if s["open"] else "locked")
+
+
 def script_entry(w, s):
     do = s["do"]
     # since 0.10.0: an entry whose do lists npc, naming an index the run has not made yet, does nothing
@@ -1162,6 +1198,8 @@ def script_entry(w, s):
             before = n.hp
             n.hp = max(before, min(n.hp_max, n.hp + max(0, min(s["amount"], MAX_HIT_DAMAGE))))
             w.emit("heal", npc=n.index, amount=n.hp - before)
+    elif do in HOST_CALLS:
+        host_call(w, w.npcs[s["npc"]], s)
     elif do == "reset":
         n = w.npcs[s["npc"]]
         if not n.alive:
@@ -1217,8 +1255,7 @@ def hit(w, n, pid, part, weapon, damage):
     if part is not None:
         target_part = next((x for x in d["part"] if x["id"] == part), None)
     blocked = d["stats"]["invulnerable"] or n.shield_until is not None or n.state == "__never__"
-    if n.encounter == "engaged" and n.d["encounter"]["late_join"] != "open" and not lateopen(w, n) \
-            and pid not in n.engaged_set:
+    if n.encounter == "engaged" and not lateopen(w, n) and pid not in n.engaged_set:
         blocked = True
     if target_part is not None:
         st = n.parts[target_part["id"]]
@@ -1267,6 +1304,9 @@ def hit(w, n, pid, part, weapon, damage):
 
 
 def lateopen(w, n):
+    # since 0.29.0: a host's set_encounter_open overrides late_join
+    if n.late_open is not None:
+        return n.late_open
     lj = n.d["encounter"]["late_join"]
     if lj == "setting":
         return w.std("LateJoin") == "open"
