@@ -177,7 +177,7 @@ class Actions(unittest.TestCase):
                 declared.discard(e["remove_action"]["id"])
         self.assertLessEqual(len(saved), 64)
         prints = [e["print"] for e in effects if "print" in e]
-        self.assertEqual(prints, ["a2 F2", "renewed F4", "old F7", "a1 F8", "keep F1"])
+        self.assertEqual(prints, ["a2 F2", "renewed F4", "a1 F8", "old F7", "keep F1"])
         # 'old' and 'a1' were dropped, so they take their new suggestions, not F3 and F2; 'keep', declared while
         # the cap was passed, kept its binding, so declared again suggesting F9 it comes back on F1.
         source = self.cases["action-binding-cap"]["input"]["source"]

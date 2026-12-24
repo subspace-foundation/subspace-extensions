@@ -5271,7 +5271,7 @@
             "Numpad /"
           ]
         },
-        "source": "local function add(id, key) oss.action(id, {label = 'A', key = key}); oss.remove_action(id) end\nfunction on_load()\n  oss.action('keep', {label = 'K', key = 'F1'})\n  add('old', 'F3'); add('renewed', 'F4')\n  for i = 1, 61 do add('a' .. i, 'F2') end\n  oss.action('renewed', {label = 'A'}); oss.remove_action('renewed')\n  add('a62', 'F2'); add('a63', 'F2')\n  for _, id in ipairs({'a2', 'renewed', 'old', 'a1'}) do\n    local key = ({renewed = 'F6', a1 = 'F8'})[id] or 'F7'\n    oss.action(id, {label = 'A', key = key})\n    print(id .. ' ' .. tostring(oss.action_key(id)))\n  end\n  oss.remove_action('keep'); oss.action('keep', {label = 'K', key = 'F9'})\n  print('keep ' .. tostring(oss.action_key('keep')))\nend",
+        "source": "local function add(id, key) oss.action(id, {label = 'A', key = key}); oss.remove_action(id) end\nfunction on_load()\n  oss.action('keep', {label = 'K', key = 'F1'})\n  add('old', 'F3'); add('renewed', 'F4')\n  for i = 1, 61 do add('a' .. i, 'F2') end\n  oss.action('renewed', {label = 'A'}); oss.remove_action('renewed')\n  add('a62', 'F2'); add('a63', 'F2')\n  for _, id in ipairs({'a2', 'renewed', 'a1', 'old'}) do\n    local key = ({renewed = 'F6', a1 = 'F8'})[id] or 'F7'\n    oss.action(id, {label = 'A', key = key})\n    print(id .. ' ' .. tostring(oss.action_key(id)))\n  end\n  oss.remove_action('keep'); oss.action('keep', {label = 'K', key = 'F9'})\n  print('keep ' .. tostring(oss.action_key('keep')))\nend",
         "steps": []
       },
       "expect": {
@@ -6169,17 +6169,6 @@
               },
               {
                 "action": {
-                  "id": "old",
-                  "label": "A",
-                  "group": null,
-                  "key": "F7"
-                }
-              },
-              {
-                "print": "old F7"
-              },
-              {
-                "action": {
                   "id": "a1",
                   "label": "A",
                   "group": null,
@@ -6188,6 +6177,17 @@
               },
               {
                 "print": "a1 F8"
+              },
+              {
+                "action": {
+                  "id": "old",
+                  "label": "A",
+                  "group": null,
+                  "key": "F7"
+                }
+              },
+              {
+                "print": "old F7"
               },
               {
                 "remove_action": {
