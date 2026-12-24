@@ -3190,6 +3190,8 @@
               "install_arena_feature",
               "set_arena_feature_settings",
               "set_arena_feature_graphics",
+              "arena_zone_packs",
+              "set_arena_zone_pack",
               "remove_arena_feature",
               "get_arena_timers",
               "set_arena_timers",
