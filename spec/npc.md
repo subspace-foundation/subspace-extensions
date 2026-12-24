@@ -1903,18 +1903,20 @@ Triggers with their own state count per attempt and stage:
 - `ball_drop` and `flag_drop` with `at` (since 0.18.0 for `ball_drop`):
   when the participant who drops it is inside `at` on that tick.
 
-  A `ball_drop`, like a `flag_drop`, is only a deliberate drop or throw
-  (since 0.19.0, said outright): a carrier who dies, changes ship or team,
-  or leaves the arena loses the ball without dropping it, and a host
-  reports none of those as `ball_drop`; nor, for a flag, as `flag_drop`. A
-  `flag_drop` is any drop the carrier's client reports, by hand or when its
-  drop timer runs out (said outright in 0.26.0).
+  A `ball_drop` is only a deliberate drop or throw (since 0.19.0, said
+  outright): a carrier who dies, changes ship or team, or leaves the arena
+  loses the ball without dropping it, and a host reports none of those as
+  `ball_drop`; nor, for a flag, as `flag_drop`. A `flag_drop` is any drop
+  the carrier's client reports, by hand or when its drop timer runs out
+  (said outright in 0.26.0).
   Since 0.19.0 those four (a `death`, `ship_change`, `freq_change` or
   `leave_arena` entry) end the player's carry of a ball or flag, spawned
   or the arena's own, as a `ball_drop`, `ball_goal` or `flag_drop` entry
   does: from then on the player carries no ball or
   flag, so `carried`, a `sustain` and `ball_carry` with `to` stop counting
   them, until a `ball_carry` or `flag_pickup` entry names them again.
+  A `ball_carry` with `to` and a `ball` ref that names no ball yet (its
+  spawn has not run) counts no ball, not every ball.
 
   Since 0.26.0 a host reports a flag whose carry ends in any other way
   without a drop, such as a flag game reset, a game won, or a flag another
@@ -1925,8 +1927,6 @@ Triggers with their own state count per attempt and stage:
   with `to` stop counting the flag. Like `flag_pickup` and `flag_drop`, a
   `flag_lost` whose `flag` is the index a `spawn_ball` reported, or an
   index no spawn has reported, does nothing.
-  A `ball_carry` with `to` and a `ball` ref that names no ball yet (its
-  spawn has not run) counts no ball, not every ball.
 - `ball_goal` with `at` (since 0.18.0): when the entry's `x` and `y` are
   inside `at`. The host reports the centre of the goal tile it scored in,
   16 × tile + 8 pixels on each axis. An entry missing either one does not
@@ -2464,9 +2464,12 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     `ball_goal` (`ball`; since 0.18.0 `x`? and `y`?, the centre
     of the goal tile it scored in, 16 × tile + 8 pixels; with only one of
     them it fires no `ball_goal` that has `at`), `flag_pickup` and
-    `flag_drop` (`pid`, and `flag` or, since 0.25.0, `arena_flag`), since
-    0.26.0 `flag_lost` (`pid`, and `flag` or `arena_flag`: a carry that
-    ends without a drop, as [Running quests](#running-quests) says),
+    `flag_drop` (`pid`, and `flag` or, since 0.25.0, `arena_flag`; a
+    `flag_drop` for any drop the carrier's client reports, by hand or by
+    its drop timer, and none for a death, a ship or team change, or
+    leaving), since 0.26.0 `flag_lost` (`pid`, and `flag` or `arena_flag`:
+    a carry that ends without a drop, as [Running quests](#running-quests)
+    says),
     `npc_arrive` (`npc`, `at`, a place name), `npc_hp` (`npc`,
     `hp`, a fraction), `npc_death` (`npc`), `npc_phase` (`npc`, `phase`),
     `npc_state` (`npc`, `state`), `npc_move` (`npc`, `x`, `y`), since 0.24.0

@@ -1658,6 +1658,26 @@ goals = [ { id = "t", on = "signal", name = "never" } ]
              "goal with to is not met at the area (since 0.26.0).", "running-quests",
              flag_run('on = "ball_carry", to = "fence"', [picked, lost_spawned]),
              lambda o: evs(o, "start") and not evs(o, "complete"))
+    for kind, pick, lost in (("arena", arena_pick, lost_arena), ("spawned", picked, lost_spawned)):
+        run_case(R, f"flag-lost-{kind}-other-pid-ends-carry", f"Pilot 1 picks up {'an arena' if kind == 'arena' else 'the spawned'} "
+                 "flag; a flag_lost for it names pilot 2, who never carried it: it ends the flag's carry whoever "
+                 "carries it, so pilot 1 meets no ball_carry goal with to at the area (since 0.26.0).",
+                 "running-quests",
+                 dict((arena_run if kind == "arena" else flag_run)('on = "ball_carry", to = "fence"', [pick, dict(lost, pid=2)]),
+                      players=[track(1, to_fence), track(2, [(0, 2000, 600)])]),
+                 lambda o: evs(o, "start") and not evs(o, "complete"))
+    run_case(R, "flag-lost-inside-at-no-flag-drop", "An arena flag picked up at 11 and lost at 12 inside the area: "
+             "the loss is no drop, so a flag_drop goal with at is not met there (since 0.26.0).", "running-quests",
+             arena_run('on = "flag_drop", at = "fence"',
+                       [{"tick": 11, "ev": "flag_pickup", "pid": 1, "arena_flag": 2},
+                        dict(lost_arena, tick=12)]),
+             lambda o: evs(o, "start") and not evs(o, "complete"))
+    run_case(R, "flag-lost-keeps-arena-ball", "A pilot carries the arena ball 2; a flag_lost of the arena flag 2 "
+             "ends no ball's carry, so a ball_carry goal with to is met at the area (since 0.26.0).",
+             "running-quests",
+             arena_run('on = "ball_carry", to = "fence"',
+                       [{"tick": 3, "ev": "ball_carry", "pid": 1, "arena_ball": 2}, lost_arena]),
+             lambda o: evs(o, "complete", tick=10))
     run_case(R, "flag-lost-names-a-ball-does-nothing", "The quest's ball, index 0, carried; then a flag_lost "
              "naming flag 0, a ball's index, and one naming flag 9, an index no spawn has reported: both do "
              "nothing, so the ball's carry goes on and a ball_carry goal with to is met at the area (since "
