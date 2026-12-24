@@ -147,6 +147,24 @@ class PackSignatureFiles(unittest.TestCase):
         self.assertEqual(list(no_pack), ["example.look-hud-1.0.0.pack.sig"])
         self.assertEqual(no_pack["example.look-hud-1.0.0.pack.sig"]["vouchers"], [])
         self.assertIsNone(c["psf-update-no-pack"]["expect"]["ok"]["after"]["features"][0]["pack"])
+        # The same archive, by its only voucher, with none or a file that fails: the file goes.
+        for cid in ("psf-update-same-archive-none", "psf-update-same-archive-bad"):
+            inp = c[cid]["input"]
+            old = bundle(inp["installed"][0]["bundle_file"])
+            new = bundle(inp["fetch"][inp["request"]["args"]["url"]]["archive_file"])
+            self.assertEqual(old["sig_name"], new["sig_name"], cid)
+            self.assertIsNone(verified(new), cid)
+            self.assertEqual(files(cid, "before")[old["sig_name"]]["vouchers"], [inp["request"]["args"]["id"]], cid)
+            self.assertEqual(files(cid, "after"), {}, cid)
+        self.assertIsNotNone(bundle(c["psf-update-same-archive-bad"]["input"]["fetch"].copy().popitem()[1]
+                                    ["archive_file"])["sig"])
+        # No pack, and the old archive held by no one else: the file still stays, with no voucher.
+        alone = c["psf-update-no-pack-alone"]
+        self.assertEqual(len(alone["input"]["installed"]), 1)
+        self.assertNotIn("zone_packs", alone["input"])
+        self.assertIsNone(alone["expect"]["ok"]["after"]["features"][0]["pack"])
+        self.assertEqual(files("psf-update-no-pack-alone", "after"),
+                         {gen.HUD_10: dict(files("psf-update-no-pack-alone", "before")[gen.HUD_10], vouchers=[])})
         for cid in ("psf-rollback-absent", "psf-rollback-restores", "psf-rollback-update-vouched"):
             self.assertEqual(files(cid, "after"), files(cid, "before"), cid)
             self.assertEqual(c[cid]["expect"]["ok"]["frames"][-1]["error"]["rolled_back"], True)
@@ -179,6 +197,31 @@ class PackSignatureFiles(unittest.TestCase):
         self.assertIsNotNone(bundle("zone-link/psf-skin-1.1.0-bad.feature.zip")["sig"])
         for name in ("voice-a", "voice-b", "skin-a", "skin-1.1.0-a", "run-a", "run-0.3.0-b", "look-a", "glow-a"):
             self.assertIsNotNone(verified(bundle(f"zone-link/psf-{name}.feature.zip")), name)
+
+    def test_requests_name_the_bundle(self):
+        # zone-link checking step 2 (bundle_mismatch) and feature-bundle Checking 11.3 (version_mismatch): a request
+        # that succeeds names the fetched bundle's id and version, and the bundle's module, if any, has that version.
+        checked = 0
+        for case in self.doc["cases"]:
+            inp = case["input"]
+            args = inp["request"]["args"]
+            if inp["request"]["op"] not in ("install_feature", "update_feature") or args.get("url") not in inp.get(
+                    "fetch", {}):
+                continue
+            with zipfile.ZipFile(FIX / inp["fetch"][args["url"]]["archive_file"]) as z:
+                toml = tomllib.loads(z.read("feature.toml").decode())
+                module = tomllib.loads(z.read("server/module.toml").decode()) if "server/module.toml" in z.namelist() \
+                    else None
+            with self.subTest(case=case["id"]):
+                self.assertEqual((args["id"], args["version"]), (toml["id"], toml["version"]))
+                if toml.get("pack") is None:  # client_api is only allowed with a pack (bad_requires)
+                    self.assertNotIn("client_api", toml.get("requires", {}))
+                if module is not None:
+                    self.assertEqual(module["version"], toml["version"])
+                    if toml.get("pack") is None:
+                        self.assertNotIn("pack", module)
+            checked += 1
+        self.assertGreaterEqual(checked, 15)
 
     def test_page(self):
         page = PAGE.read_text(encoding="utf-8")

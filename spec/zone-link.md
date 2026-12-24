@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.42.1
+version: 0.42.2
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link, chat_token, check_chat_token, owner_script, rights, may, shown_level, trusted_login]
 errors: [malformed, oversize, unknown_type, bad_token, bad_mac, not_bound, expired, too_far, before_start, replayed]
@@ -5329,6 +5329,12 @@ it can check for itself.
   (`Arenas`, `Features`, `ZoneLink`).
 
 ## Changes
+
+- **0.42.2** — More `pack-signature-files.json` cases: an update that
+  keeps the same pack archive and brings no pack signature, or one that
+  fails, by the file's only voucher, which removes the file; and an update
+  to a version with no pack whose old archive no one else holds, which
+  leaves the file with no voucher.
 
 - **0.42.1** — [Applying](#applying): an install or update that brings no
   pack signature removes a file no feature vouches for (the update was
