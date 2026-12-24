@@ -1,7 +1,7 @@
 ---
 id: lua-server-api
 title: Lua server module API
-version: 0.17.0
+version: 0.17.1
 status: draft
 ops: [run, parse_settings]
 errors: [bad_manifest, unbound]
@@ -1807,7 +1807,7 @@ zone has none, and `npc`, `rpg` and `quest` are `nil`.
 
 | Member | Meaning | Default |
 |---|---|---|
-| `packs` | Pack id → what the pack has: `npcs` (id → `{ "params", "hp", "initial", "states", "skills" }`, the spawn parameters without `$`, health, first state, and the state and skill ids), `loot` (table → its drops, each `{ "kind", "amount", "item", "chance" }`, `chance` a whole percentage), `quests` (id → the reason `quest.start` is refused, or `null` to start it) and `places` (name → `[x, y]`, a point; since 0.17.0 also `{ "area": [x, y] }`, an area with that centre). | `{}` |
+| `packs` | Pack id → what the pack has: `npcs` (id → `{ "params", "hp", "initial", "states", "skills" }`, the spawn parameters without `$`, health, first state, and the state and skill ids; since 0.17.1 also `background`, the skill ids a phase lists in `background`, default `[]`, and `encounter`, whether the NPC has an `[encounter]`, default `false`), `loot` (table → its drops, each `{ "kind", "amount", "item", "chance" }`, `chance` a whole percentage), `quests` (id → the reason `quest.start` is refused, or `null` to start it) and `places` (name → `[x, y]`, a point; since 0.17.0 also `{ "area": [x, y] }`, an area with that centre). | `{}` |
 | `own` | The own pack's id. | the manifest's `id` |
 | `admitted` | `[Lua] NpcModules` admits the module. | `true` |
 | `limit` | NPCs that may be alive. | `24` |
@@ -2108,6 +2108,10 @@ implement, by the rule in [Module manifest](#module-manifest), is
 
 ## Changes
 
+- **0.17.1**: Vectors for two of 0.17.0's call-time `unknown` answers: a
+  `use_skill` of a background skill and a `set_encounter_open` on an NPC
+  with no `[encounter]`. The test host's NPCs gain `background` and
+  `encounter`, whose defaults leave every earlier case as it was.
 - **0.17.0**: [Handles](#spawning) and the NPC engine's
   [host calls](npc.md#host-calls-at-run-time): `h:set_state`, `h:say`,
   `h:use_skill`, `h:move_to` and `h:set_encounter_open` are those calls,

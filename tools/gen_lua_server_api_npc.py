@@ -1,4 +1,4 @@
-"""Vectors for lua-server-api 0.10.0 to 0.17.0: the npc, rpg and quest globals.
+"""Vectors for lua-server-api 0.10.0 to 0.17.1: the npc, rpg and quest globals.
 
 The expectations are written by hand from the page, as the page's other vectors are; this file only keeps
 them in one place and writes conformance/vectors/lua-server-api/npc.json. Every name and number is invented.
@@ -63,6 +63,20 @@ def host(man=None, npc=True, **kw):
         n.update(kw)
         h["npc"] = n
     return h
+
+
+# since 0.17.1: the drone also has a background skill, and the keeper an encounter
+CALL_PACKS = {k: dict(v, npcs=dict(
+    v["npcs"],
+    drone=dict(v["npcs"]["drone"], skills=["zap", "pulse"], background=["pulse"]),
+    keeper={"name": "Gate Keeper", "params": [], "hp": 8000, "initial": "watch", "states": ["watch"],
+            "skills": [], "encounter": True})) if k == RIFT else v
+    for k, v in PACKS.items()}
+
+
+def chost(**kw):
+    """A host whose NPCs say which skills are background ones and which NPCs have an encounter."""
+    return host(packs=CALL_PACKS, **kw)
 
 
 def ahost(**kw):
@@ -261,6 +275,22 @@ def build():
          {"host": host(), "source": "local h = npc.spawn('drone', { at = { 1, 1 } })\n"
                                     "return h:use_skill('zap', 9)"},
          ok([None, "unknown"], [spawn_fx(1, "drone", 1, 1)]), ["negative"])
+    case("handle-use-skill-background", "Since 0.17.1: a use_skill of a skill that a phase lists in background "
+         "is unknown, at call time, and records nothing; the NPC's other skill is used.", HA,
+         {"host": chost(), "source": "local h = npc.spawn('drone', { at = { 1, 1 } })\n"
+                                     "local a, b = h:use_skill('pulse')\nreturn a, b, h:use_skill('zap')"},
+         ok([None, "unknown", True], [spawn_fx(1, "drone", 1, 1),
+                                      {"npc_action": {"handle": 1, "do": "use_skill", "skill": "zap", "pid": None}}]),
+         ["negative"])
+    case("handle-encounter-open-no-encounter", "Since 0.17.1: set_encounter_open on an NPC with no [encounter] is "
+         "unknown, at call time, and records nothing; on one with an encounter it acts.", HA,
+         {"host": chost(), "source": "local d = npc.spawn('drone', { at = { 1, 1 } })\n"
+                                     "local k = npc.spawn('keeper', { at = { 2, 2 } })\n"
+                                     "local a, b = d:set_encounter_open(true)\n"
+                                     "return a, b, k:set_encounter_open(false)"},
+         ok([None, "unknown", True], [spawn_fx(1, "drone", 1, 1), spawn_fx(2, "keeper", 2, 2),
+                                      {"npc_action": {"handle": 2, "do": "set_encounter_open", "open": False}}]),
+         ["negative"])
     case("handle-actions-late", "Since 0.17.0: where the zone makes a spawn when the run that asked for it ends, "
          "actions in that run answer true as if the NPC had spawned, and are recorded after the spawn, in the "
          "order called.", HA,
@@ -497,8 +527,8 @@ def build():
 def render():
     CASES.clear()
     build()
-    doc = {"$schema": "../../schema/vectors.schema.json", "spec": "lua-server-api", "spec_version": "0.17.0",
-           "description": "NPCs, RPG and quests (0.10.0 to 0.17.0): access, spawning, handles, hooks, script callbacks, rpg, "
+    doc = {"$schema": "../../schema/vectors.schema.json", "spec": "lua-server-api", "spec_version": "0.17.1",
+           "description": "NPCs, RPG and quests (0.10.0 to 0.17.1): access, spawning, handles, hooks, script callbacks, rpg, "
                           "quest and costs, against the test host's npc member.",
            "cases": CASES}
     return json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
