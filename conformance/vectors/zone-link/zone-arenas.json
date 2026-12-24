@@ -6462,7 +6462,9 @@
                     "Base": "base_a"
                   },
                   "state": "running",
-                  "error": null
+                  "error": null,
+                  "graphics": {},
+                  "graphics_name": null
                 }
               }
             }
@@ -6579,7 +6581,9 @@
                     "Base": "base_a"
                   },
                   "state": "running",
-                  "error": null
+                  "error": null,
+                  "graphics": {},
+                  "graphics_name": null
                 }
               ]
             }

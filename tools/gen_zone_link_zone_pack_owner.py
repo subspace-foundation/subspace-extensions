@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 VEC = ROOT / "conformance" / "vectors" / "zone-link"
 OUT = VEC / "zone-packs-owner.json"
 TEMPLATE = VEC / "zone-packs.json"
-SPEC_VERSION = "0.41.0"
+SPEC_VERSION = "0.44.0"
 NOW = 1766000000
 HUD = "example.zone-hud"
 
@@ -151,6 +151,18 @@ ZA_STORES_AFTER = copy.deepcopy(STORES_BEFORE)
 ZA_STORES_AFTER[ZA][HUD] = dict(sorted(dict(ZA_STORES_AFTER[ZA][HUD], **{k.lower(): v for k, v in
                                                                          ZA_SETTINGS.items()}).items()))
 ZA_CHANGES = [{"key": k, "old": None, "new": v} for k, v in sorted(ZA_SETTINGS.items())]
+
+# A zone arena whose name ends in a digit (since 0.44.0 no owner feature op reaches it): duel2, which loads duel's
+# configuration. Only its own case has it, so every other case's input stays as it was.
+NUMBERED = {"name": "duel2", "live": False, "players": 0, "regions": [], "settings": [], "map": None,
+            "level_files": []}
+NUMBERED_STORES = dict(sorted(dict(STORES_BEFORE, **{NUMBERED["name"]: copy.deepcopy(STORES_BEFORE[ZA])}).items()))
+
+
+def numbered_input(op, binding, args):
+    inp = base(op, binding, args)
+    inp["zone"]["arenas"] = sorted(inp["zone"]["arenas"] + [copy.deepcopy(NUMBERED)], key=lambda a: a["name"])
+    return inp
 
 
 def _look_hud_entry():
@@ -313,6 +325,12 @@ def cases() -> list[dict]:
         ("zone-packs-owner-zone-arena-set-player", S, "An arena's owner has no rights in a zone arena: forbidden.",
          base(S, "b_owner", {"name": ZA, "pack_id": HUD, "settings": ZA_SETTINGS}),
          refused(feature_error("forbidden")), ["negative"]),
+        ("zone-packs-owner-numbered-arena", S, "Since 0.44.0, on duel2, a zone arena whose name ends in a digit and "
+         "so loads duel's configuration, staff with zonelink_features are name_refused, before no_such_pack and "
+         "not in the audit log.",
+         numbered_input(S, "b_sys", {"name": NUMBERED["name"], "pack_id": "example.nothing", "settings": ZA_SETTINGS}),
+         {"ok": {"frames": res_error(feature_error("name_refused")),
+                 "after": dict(after(), stores=NUMBERED_STORES)}}, ["negative"]),
         ("zone-packs-owner-look-text-refused", S, "With OwnerLookText off an owner may not set a text look "
          "setting: not_owner, bad_settings at checking, in the audit log.",
          look_input(S, "b_owner", {"name": "duel", "pack_id": LOOK, "settings": TEXT}),
@@ -370,7 +388,8 @@ def document() -> dict:
         "spec": "zone-link",
         "spec_version": SPEC_VERSION,
         "description": "Zone packs for owners (0.41.0): arena_zone_packs and set_arena_zone_pack, an owner's own "
-                       "arena's look values for the zone's packs.",
+                       "arena's look values for the zone's packs; since 0.44.0 none in an arena whose name ends "
+                       "in a digit.",
         "cases": cases(),
     }
 
