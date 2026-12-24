@@ -1,7 +1,7 @@
 {
   "$schema": "../../schema/vectors.schema.json",
   "spec": "npc",
-  "spec_version": "0.31.0",
+  "spec_version": "0.32.0",
   "description": "run_npc: host calls (reset, heal), script failures, spawner refusals and the clamps on hits, positions and script shots.",
   "cases": [
     {
@@ -6706,6 +6706,312 @@
               "hp": 100,
               "hp_max": 100,
               "state": "f",
+              "phase": 0,
+              "target": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "spawn-param-point-form",
+      "description": "A parameter filling a point field is a point only as exactly two whole numbers x,y: 1500,1500 is one, so that guard walks there; a,b, 1,2,3 and 1, 2 name no point, so those guards have none and stay (since 0.32.0).",
+      "section": "spawning",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/gd.npc.toml": "format = 1\nid = \"gd\"\nname = \"Gd\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 100\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"g\"\nstates = [ { id = \"g\", kind = \"guard\", at = \"$post\", radius = 0 } ]\n"
+        },
+        "spawns": [
+          {
+            "npc": "gd",
+            "at": [
+              1000,
+              1000
+            ],
+            "params": {
+              "post": "1500,1500"
+            }
+          },
+          {
+            "npc": "gd",
+            "at": [
+              1000,
+              1000
+            ],
+            "params": {
+              "post": "a,b"
+            }
+          },
+          {
+            "npc": "gd",
+            "at": [
+              1000,
+              1000
+            ],
+            "params": {
+              "post": "1,2,3"
+            }
+          },
+          {
+            "npc": "gd",
+            "at": [
+              1000,
+              1000
+            ],
+            "params": {
+              "post": "1, 2"
+            }
+          }
+        ],
+        "ticks": 100
+      },
+      "expect": {
+        "ok": {
+          "events": [
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 0,
+              "id": "gd",
+              "x": 1000,
+              "y": 1000,
+              "hp": 100
+            },
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 1,
+              "id": "gd",
+              "x": 1000,
+              "y": 1000,
+              "hp": 100
+            },
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 2,
+              "id": "gd",
+              "x": 1000,
+              "y": 1000,
+              "hp": 100
+            },
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 3,
+              "id": "gd",
+              "x": 1000,
+              "y": 1000,
+              "hp": 100
+            }
+          ],
+          "npcs": [
+            {
+              "npc": 0,
+              "id": "gd",
+              "alive": true,
+              "x": 1142,
+              "y": 1142,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "g",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 1,
+              "id": "gd",
+              "alive": true,
+              "x": 1000,
+              "y": 1000,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "g",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 2,
+              "id": "gd",
+              "alive": true,
+              "x": 1000,
+              "y": 1000,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "g",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 3,
+              "id": "gd",
+              "alive": true,
+              "x": 1000,
+              "y": 1000,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "g",
+              "phase": 0,
+              "target": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "host-spawn-calls",
+      "description": "A spawn's calls take effect right after its NPC is made and before its first update, in order: it enters hold before its guard state ever moves it, so it stays where it spawned (an entry on the same tick is a step too late: the NPC is not made yet), and says its line (since 0.32.0).",
+      "section": "host-calls-at-run-time",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/w.npc.toml": "format = 1\nid = \"w\"\nname = \"W\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 100\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"g\"\nstates = [ { id = \"g\", kind = \"guard\", at = [2000, 2000], radius = 0 }, { id = \"h\", kind = \"hold\" } ]\n"
+        },
+        "spawns": [
+          {
+            "npc": "w",
+            "at": [
+              1000,
+              1000
+            ],
+            "calls": [
+              {
+                "do": "set_state",
+                "state": "h"
+              },
+              {
+                "do": "say",
+                "text": "Holding."
+              }
+            ]
+          }
+        ],
+        "ticks": 20
+      },
+      "expect": {
+        "ok": {
+          "events": [
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 0,
+              "id": "w",
+              "x": 1000,
+              "y": 1000,
+              "hp": 100
+            },
+            {
+              "tick": 0,
+              "ev": "state",
+              "npc": 0,
+              "from": "g",
+              "to": "h",
+              "why": "host"
+            },
+            {
+              "tick": 0,
+              "ev": "say",
+              "npc": 0,
+              "text": "Holding.",
+              "to": "local"
+            }
+          ],
+          "npcs": [
+            {
+              "npc": 0,
+              "id": "w",
+              "alive": true,
+              "x": 1000,
+              "y": 1000,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "h",
+              "phase": 0,
+              "target": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "host-spawn-calls-refused",
+      "description": "A spawn's call is refused as any host call is, with the NPC it made; a spawn not made, at the NPC limit, drops its calls unreported (since 0.32.0).",
+      "section": "host-calls-at-run-time",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/w.npc.toml": "format = 1\nid = \"w\"\nname = \"W\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 100\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"g\"\nstates = [ { id = \"g\", kind = \"guard\", at = [2000, 2000], radius = 0 }, { id = \"h\", kind = \"hold\" } ]\n"
+        },
+        "zone": {
+          "MaxPerArena": 1
+        },
+        "spawns": [
+          {
+            "npc": "w",
+            "at": [
+              1000,
+              1000
+            ],
+            "calls": [
+              {
+                "do": "set_state",
+                "state": "dance"
+              }
+            ]
+          },
+          {
+            "npc": "w",
+            "at": [
+              1200,
+              1200
+            ],
+            "calls": [
+              {
+                "do": "set_state",
+                "state": "dance"
+              }
+            ]
+          }
+        ],
+        "ticks": 5
+      },
+      "expect": {
+        "ok": {
+          "events": [
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 0,
+              "id": "w",
+              "x": 1000,
+              "y": 1000,
+              "hp": 100
+            },
+            {
+              "tick": 0,
+              "ev": "call_refused",
+              "do": "set_state",
+              "npc": 0,
+              "why": "unknown"
+            },
+            {
+              "tick": 0,
+              "ev": "spawn_refused",
+              "id": "w",
+              "why": "limit"
+            }
+          ],
+          "npcs": [
+            {
+              "npc": 0,
+              "id": "w",
+              "alive": true,
+              "x": 1008,
+              "y": 1008,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "g",
               "phase": 0,
               "target": null
             }

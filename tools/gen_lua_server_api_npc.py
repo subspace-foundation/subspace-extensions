@@ -1,4 +1,4 @@
-"""Vectors for lua-server-api 0.10.0 to 0.16.0: the npc, rpg and quest globals.
+"""Vectors for lua-server-api 0.10.0 to 0.17.0: the npc, rpg and quest globals.
 
 The expectations are written by hand from the page, as the page's other vectors are; this file only keeps
 them in one place and writes conformance/vectors/lua-server-api/npc.json. Every name and number is invented.
@@ -167,7 +167,7 @@ def build():
          {"host": host(), "source": "local s = npc.spawner('drone', { region = 'rift_home', max_alive = 4, "
                                     "respawn_s = 30 })\nreturn s:stop()"},
          ok([True], [{"spawner": {"number": 1, "id": f"{RIFT}/drone", "region": "rift_home", "max_alive": 4,
-                                  "respawn_s": 30, "params": {}}}, {"spawner_stop": 1}]))
+                                  "respawn_s": 30, "group_size": 1, "params": {}}}, {"spawner_stop": 1}]))
     case("spawner-range", "A spawner takes the ranges of a pack's spawners: max_alive up to 64, respawn_s from "
          "0; past them is a runtime error.", S,
          {"host": host(), "source": "npc.spawner('drone', { region = 'rift_home', max_alive = 64, respawn_s = 0 })\n"
@@ -175,7 +175,35 @@ def build():
                                     "max_alive = 65, respawn_s = 0 }) end",
           "steps": [{"call": "past"}]},
          ok([], [{"spawner": {"number": 1, "id": f"{RIFT}/drone", "region": "rift_home", "max_alive": 64,
-                              "respawn_s": 0, "params": {}}}], [{"error": "runtime"}]), ["negative"])
+                              "respawn_s": 0, "group_size": 1, "params": {}}}], [{"error": "runtime"}]), ["negative"])
+    case("spawner-group-size", "Since 0.17.0: a spawner takes group_size, 1 to 16, recorded as given; 17 is a "
+         "runtime error.", S,
+         {"host": host(), "source": "npc.spawner('warden', { region = 'rift_home', max_alive = 6, respawn_s = 5, "
+                                    "group_size = 3, params = { path = 'lane' } })\n"
+                                    "function past() return npc.spawner('drone', { region = 'rift_home', "
+                                    "max_alive = 6, respawn_s = 5, group_size = 17 }) end",
+          "steps": [{"call": "past"}]},
+         ok([], [{"spawner": {"number": 1, "id": f"{RIFT}/warden", "region": "rift_home", "max_alive": 6,
+                              "respawn_s": 5, "group_size": 3, "params": {"path": "lane"}}}],
+            [{"error": "runtime"}]), ["negative"])
+    case("spawner-missing-param", "Since 0.17.0: a spawner that leaves out one of the NPC's spawn parameters is "
+         "missing_param, and starts nothing.", S,
+         {"host": host(), "source": "return npc.spawner('warden', { region = 'rift_home', max_alive = 2, "
+                                    "respawn_s = 5 })"},
+         ok([None, "missing_param"]), ["negative"])
+    case("spawner-limit", "Since 0.17.0: past the arena's module spawners (lowered here to 1) a spawner is limit "
+         "and starts nothing; once one stops, another starts.", S,
+         {"host": host(spawner_limit=1),
+          "source": "local s = npc.spawner('drone', { region = 'rift_home', max_alive = 1, respawn_s = 5 })\n"
+                    "local a, b = npc.spawner('drone', { region = 'rift_home', max_alive = 1, respawn_s = 5 })\n"
+                    "s:stop()\n"
+                    "local t = npc.spawner('drone', { region = 'rift_home', max_alive = 1, respawn_s = 5 })\n"
+                    "return a, b, t ~= nil"},
+         ok([None, "limit", True],
+            [{"spawner": {"number": 1, "id": f"{RIFT}/drone", "region": "rift_home", "max_alive": 1,
+                          "respawn_s": 5, "group_size": 1, "params": {}}}, {"spawner_stop": 1},
+             {"spawner": {"number": 2, "id": f"{RIFT}/drone", "region": "rift_home", "max_alive": 1,
+                          "respawn_s": 5, "group_size": 1, "params": {}}}]), ["negative"])
     case("find", "find returns the module's NPCs that match, in spawn order.", S,
          {"host": host(), "source": "npc.spawn('drone', { at = { 1, 1 } })\nnpc.spawn('drone', { at = { 2, 2 } })\n"
                                     "npc.spawn('warden', { at = { 3, 3 }, params = { path = 'p' } })\n"
@@ -202,9 +230,9 @@ def build():
              {"npc_action": {"handle": 1, "do": "say", "text": "Intruder."}},
              {"npc_action": {"handle": 1, "do": "move_to", "x": 10, "y": 20}},
              {"npc_action": {"handle": 1, "do": "use_skill", "skill": "zap", "pid": 2}}]))
-    case("handle-reads-late", "Since 0.16.0: where the zone makes a spawn when the call returns, the spawning call "
-         "reads id, alive, pending and the asked point, and nil for pid, health, state and phase; the next step "
-         "reads them all.", HA,
+    case("handle-reads-late", "Since 0.16.0: where the zone makes a spawn when the run that asked for it ends, "
+         "that run reads id, alive, pending and the asked point, and nil for pid, health, state and phase; once "
+         "the spawn is made, the next step reads them all.", HA,
          {"host": host(late_spawn=True),
           "source": "h = npc.spawn('drone', { at = { 100, 200 } })\n"
                     "function after() return h:pid(), h:hp(), h:hp_max(), h:state(), h:phase(), "
@@ -215,6 +243,32 @@ def build():
          ok([f"{RIFT}/drone", True, False, None, None, None, None, None, False, 100, 200],
             [spawn_fx(1, "drone", 100, 200, late=True)],
             [st([100, 300, 300, "patrol", 0, True])]))
+    case("handle-actions-late", "Since 0.17.0: where the zone makes a spawn when the run that asked for it ends, "
+         "actions in that run answer true as if the NPC had spawned, and are recorded after the spawn, in the "
+         "order called.", HA,
+         {"host": host(late_spawn=True),
+          "source": "local h = npc.spawn('drone', { at = { 100, 200 } })\n"
+                    "return h:set_state('chase'), h:move_to(300, 400), h:say('Online.')"},
+         ok([True, True, True],
+            [spawn_fx(1, "drone", 100, 200, late=True),
+             {"npc_action": {"handle": 1, "do": "set_state", "state": "chase"}},
+             {"npc_action": {"handle": 1, "do": "move_to", "x": 300, "y": 400}},
+             {"npc_action": {"handle": 1, "do": "say", "text": "Online."}}]))
+    case("handle-pending", "Since 0.17.0: every action on a pending handle answers pending and records nothing; "
+         "once its NPC spawns, actions act.", HA,
+         {"host": host(limit=1),
+          "source": "npc.spawn('drone', { at = { 10, 10 } })\n"
+                    "q = npc.spawn('drone', { at = { 30, 30 }, queue = true })\n"
+                    "function later() return q:say('Here.') end\n"
+                    "local a, b = q:say('Waiting.')\nlocal c, d = q:set_state('chase')\n"
+                    "local e, f = q:despawn()\nreturn a, b, c, d, e, f",
+          "steps": [{"game": "npc", "data": {"event": "death", "handle": 1, "contributors": []}},
+                    {"game": "npc", "data": {"event": "spawned", "handle": 2}},
+                    {"call": "later"}]},
+         ok([None, "pending", None, "pending", None, "pending"],
+            [spawn_fx(1, "drone", 10, 10), {"npc_pending": {"handle": 2, "id": f"{RIFT}/drone"}}],
+            [st(), st([], [spawn_fx(2, "drone", 30, 30)]),
+             st([True], [{"npc_action": {"handle": 2, "do": "say", "text": "Here."}}])]), ["negative"])
     case("handle-dead", "After death a handle's actions are dead and its reads nil, but id and alive answer.", HA,
          {"host": host(), "source": "h = npc.spawn('drone', { at = { 1, 1 } })\n"
                                     "function after() local a, b = h:say('x') "
@@ -425,8 +479,8 @@ def build():
 def render():
     CASES.clear()
     build()
-    doc = {"$schema": "../../schema/vectors.schema.json", "spec": "lua-server-api", "spec_version": "0.16.0",
-           "description": "NPCs, RPG and quests (0.10.0 to 0.16.0): access, spawning, handles, hooks, script callbacks, rpg, "
+    doc = {"$schema": "../../schema/vectors.schema.json", "spec": "lua-server-api", "spec_version": "0.17.0",
+           "description": "NPCs, RPG and quests (0.10.0 to 0.17.0): access, spawning, handles, hooks, script callbacks, rpg, "
                           "quest and costs, against the test host's npc member.",
            "cases": CASES}
     return json.dumps(doc, indent=2, ensure_ascii=False) + "\n"

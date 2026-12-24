@@ -1,7 +1,7 @@
 {
   "$schema": "../../schema/vectors.schema.json",
   "spec": "npc",
-  "spec_version": "0.31.0",
+  "spec_version": "0.32.0",
   "description": "run_npc: exact rounding, the seed's range and inclusive bounds, and input the run refuses.",
   "cases": [
     {
@@ -17039,6 +17039,494 @@
             "do": "say",
             "npc": 0,
             "text": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééa"
+          }
+        ],
+        "ticks": 20
+      },
+      "expect": {
+        "error": "bad_input"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "input-script-spawner-stop-number-too-big",
+      "description": "A spawner_stop entry whose number is 2147483648, one past the largest, is refused (since 0.32.0).",
+      "section": "errors",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/drift.npc.toml": "format = 1\nid = \"drift\"\nname = \"Drift\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"wander\", region = \"yard\", speed = 300, pause_ms = 500 } ]\n"
+        },
+        "players": [
+          {
+            "pid": 1,
+            "track": [
+              {
+                "tick": 0,
+                "x": 1200,
+                "y": 1200
+              }
+            ]
+          }
+        ],
+        "spawns": [
+          {
+            "npc": "drift",
+            "at": [
+              1500,
+              1500
+            ]
+          }
+        ],
+        "script": [
+          {
+            "tick": 5,
+            "do": "spawner_stop",
+            "number": 2147483648
+          }
+        ],
+        "ticks": 20
+      },
+      "expect": {
+        "error": "bad_input"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "input-script-spawner-stop-number-largest",
+      "description": "A spawner_stop entry whose number is 2147483647, the largest, is accepted: no spawner runs with it, so it is refused as unknown (since 0.32.0).",
+      "section": "operations",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/react.npc.toml": "format = 1\nid = \"react\"\nname = \"React\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\narmor = { bullet = 0.5, bomb = 1.0 }\n[behaviour]\ninitial = \"a\"\nstates = [ { id = \"a\", kind = \"idle\" }, { id = \"b\", kind = \"idle\" } ]\non = [ { from = \"a\", when = \"signal go\", to = \"b\" } ]\n"
+        },
+        "players": [
+          {
+            "pid": 1,
+            "track": [
+              {
+                "tick": 0,
+                "x": 1200,
+                "y": 1200
+              }
+            ]
+          }
+        ],
+        "spawns": [
+          {
+            "npc": "react",
+            "at": [
+              1500,
+              1500
+            ]
+          }
+        ],
+        "script": [
+          {
+            "tick": 5,
+            "do": "spawner_stop",
+            "number": 2147483647
+          }
+        ],
+        "ticks": 20
+      },
+      "expect": {
+        "ok": {
+          "events": [
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 0,
+              "id": "react",
+              "x": 1500,
+              "y": 1500,
+              "hp": 1000
+            },
+            {
+              "tick": 5,
+              "ev": "call_refused",
+              "do": "spawner_stop",
+              "number": 2147483647,
+              "why": "unknown"
+            }
+          ],
+          "npcs": [
+            {
+              "npc": 0,
+              "id": "react",
+              "alive": true,
+              "x": 1500,
+              "y": 1500,
+              "hp": 1000,
+              "hp_max": 1000,
+              "state": "a",
+              "phase": 0,
+              "target": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "input-spawn-calls-not-a-list",
+      "description": "a spawn whose calls is an object is refused (since 0.32.0).",
+      "section": "errors",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/drift.npc.toml": "format = 1\nid = \"drift\"\nname = \"Drift\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"wander\", region = \"yard\", speed = 300, pause_ms = 500 } ]\n"
+        },
+        "players": [
+          {
+            "pid": 1,
+            "track": [
+              {
+                "tick": 0,
+                "x": 1200,
+                "y": 1200
+              }
+            ]
+          }
+        ],
+        "spawns": [
+          {
+            "npc": "drift",
+            "at": [
+              1500,
+              1500
+            ],
+            "calls": {
+              "do": "say",
+              "text": "x"
+            }
+          }
+        ],
+        "script": [
+          {
+            "tick": 5,
+            "do": "signal",
+            "name": "go"
+          }
+        ],
+        "ticks": 20
+      },
+      "expect": {
+        "error": "bad_input"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "input-spawn-call-not-a-host-call",
+      "description": "a spawn's call that is a hit is refused (since 0.32.0).",
+      "section": "errors",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/drift.npc.toml": "format = 1\nid = \"drift\"\nname = \"Drift\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"wander\", region = \"yard\", speed = 300, pause_ms = 500 } ]\n"
+        },
+        "players": [
+          {
+            "pid": 1,
+            "track": [
+              {
+                "tick": 0,
+                "x": 1200,
+                "y": 1200
+              }
+            ]
+          }
+        ],
+        "spawns": [
+          {
+            "npc": "drift",
+            "at": [
+              1500,
+              1500
+            ],
+            "calls": [
+              {
+                "do": "hit",
+                "pid": 1,
+                "damage": 1
+              }
+            ]
+          }
+        ],
+        "script": [
+          {
+            "tick": 5,
+            "do": "signal",
+            "name": "go"
+          }
+        ],
+        "ticks": 20
+      },
+      "expect": {
+        "error": "bad_input"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "input-spawn-call-names-npc",
+      "description": "a spawn's call that names an npc is refused (since 0.32.0).",
+      "section": "errors",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/drift.npc.toml": "format = 1\nid = \"drift\"\nname = \"Drift\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"wander\", region = \"yard\", speed = 300, pause_ms = 500 } ]\n"
+        },
+        "players": [
+          {
+            "pid": 1,
+            "track": [
+              {
+                "tick": 0,
+                "x": 1200,
+                "y": 1200
+              }
+            ]
+          }
+        ],
+        "spawns": [
+          {
+            "npc": "drift",
+            "at": [
+              1500,
+              1500
+            ],
+            "calls": [
+              {
+                "do": "say",
+                "npc": 0,
+                "text": "x"
+              }
+            ]
+          }
+        ],
+        "script": [
+          {
+            "tick": 5,
+            "do": "signal",
+            "name": "go"
+          }
+        ],
+        "ticks": 20
+      },
+      "expect": {
+        "error": "bad_input"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "input-spawn-call-has-tick",
+      "description": "a spawn's call that has a tick is refused (since 0.32.0).",
+      "section": "errors",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/drift.npc.toml": "format = 1\nid = \"drift\"\nname = \"Drift\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"wander\", region = \"yard\", speed = 300, pause_ms = 500 } ]\n"
+        },
+        "players": [
+          {
+            "pid": 1,
+            "track": [
+              {
+                "tick": 0,
+                "x": 1200,
+                "y": 1200
+              }
+            ]
+          }
+        ],
+        "spawns": [
+          {
+            "npc": "drift",
+            "at": [
+              1500,
+              1500
+            ],
+            "calls": [
+              {
+                "do": "say",
+                "tick": 0,
+                "text": "x"
+              }
+            ]
+          }
+        ],
+        "script": [
+          {
+            "tick": 5,
+            "do": "signal",
+            "name": "go"
+          }
+        ],
+        "ticks": 20
+      },
+      "expect": {
+        "error": "bad_input"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "input-spawn-call-member-missing",
+      "description": "a spawn's say call without text is refused (since 0.32.0).",
+      "section": "errors",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/drift.npc.toml": "format = 1\nid = \"drift\"\nname = \"Drift\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"wander\", region = \"yard\", speed = 300, pause_ms = 500 } ]\n"
+        },
+        "players": [
+          {
+            "pid": 1,
+            "track": [
+              {
+                "tick": 0,
+                "x": 1200,
+                "y": 1200
+              }
+            ]
+          }
+        ],
+        "spawns": [
+          {
+            "npc": "drift",
+            "at": [
+              1500,
+              1500
+            ],
+            "calls": [
+              {
+                "do": "say"
+              }
+            ]
+          }
+        ],
+        "script": [
+          {
+            "tick": 5,
+            "do": "signal",
+            "name": "go"
+          }
+        ],
+        "ticks": 20
+      },
+      "expect": {
+        "error": "bad_input"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "input-spawn-call-wrong-form",
+      "description": "a spawn's move_to call whose x is text is refused (since 0.32.0).",
+      "section": "errors",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/drift.npc.toml": "format = 1\nid = \"drift\"\nname = \"Drift\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"wander\", region = \"yard\", speed = 300, pause_ms = 500 } ]\n"
+        },
+        "players": [
+          {
+            "pid": 1,
+            "track": [
+              {
+                "tick": 0,
+                "x": 1200,
+                "y": 1200
+              }
+            ]
+          }
+        ],
+        "spawns": [
+          {
+            "npc": "drift",
+            "at": [
+              1500,
+              1500
+            ],
+            "calls": [
+              {
+                "do": "move_to",
+                "x": "1",
+                "y": 1
+              }
+            ]
+          }
+        ],
+        "script": [
+          {
+            "tick": 5,
+            "do": "signal",
+            "name": "go"
+          }
+        ],
+        "ticks": 20
+      },
+      "expect": {
+        "error": "bad_input"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "input-spawn-call-pid-unknown",
+      "description": "a spawn's use_skill call whose pid names no player is refused (since 0.32.0).",
+      "section": "errors",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/drift.npc.toml": "format = 1\nid = \"drift\"\nname = \"Drift\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"wander\", region = \"yard\", speed = 300, pause_ms = 500 } ]\n"
+        },
+        "players": [
+          {
+            "pid": 1,
+            "track": [
+              {
+                "tick": 0,
+                "x": 1200,
+                "y": 1200
+              }
+            ]
+          }
+        ],
+        "spawns": [
+          {
+            "npc": "drift",
+            "at": [
+              1500,
+              1500
+            ],
+            "calls": [
+              {
+                "do": "use_skill",
+                "skill": "zap",
+                "pid": 7
+              }
+            ]
+          }
+        ],
+        "script": [
+          {
+            "tick": 5,
+            "do": "signal",
+            "name": "go"
           }
         ],
         "ticks": 20

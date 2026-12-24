@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.31.0
+version: 0.32.0
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: [bad_input]
@@ -1387,7 +1387,8 @@ Each tick, in order:
 1. The script's entries for this tick, in input order: hits, deaths and
    respawns of players, players leaving and entering, signals, dialogue
    opens, picks and closes, and encounter starts by command.
-2. Spawns due this tick, in input order; then spawners, in order (since
+2. Spawns due this tick, in input order, each followed by its host calls
+   (since 0.32.0); then spawners, in order (since
    0.31.0 the pack's, then the module's in the order added); then
    encounter respawns that are due.
 3. Each living NPC, in index order (the order NPCs were spawned):
@@ -1414,7 +1415,11 @@ An NPC spawns at its given position, or at its encounter's `home`. Its home
 is where it spawned, or that `home`. It starts in its `initial` state, at
 full health, facing rotation 20, with no threat. An NPC whose `Enabled.<id>`
 is false does not spawn. Spawn parameters come from the spawn (a place
-name, or `x,y` in pixels).
+name, or `x,y` in pixels). Since 0.32.0, a value with a comma is a point
+only when it is exactly two whole numbers, each digits with an optional
+leading `-`, joined by one comma with no spaces; any other, such as `a,b`,
+`1,2,3` or `1, 2`, names no point, so a point field it fills is as if not
+given.
 
 Its full health is `stats.hp` (or the arena's value of its setting) ×
 `Difficulty`'s health factor × `HpScale`, and with scaling on and `n`
@@ -1890,6 +1895,15 @@ Otherwise:
   past it the NPC raises `leash`, and a transition on it ends the move. In a
   `return` state it is refused as `busy`. `arrive` is an event of this call
   only, not a `when` for `on`.
+
+**With a spawn.** Since 0.32.0, the host calls a module makes on an NPC
+in the same run of its code that asked for the spawn
+([lua-server-api](lua-server-api.md#spawning)) go with the spawn. They
+take effect right after the NPC is made, in the order made, before its
+first update, so its first update already has them; they are checked and
+refused as any host call is. A spawn that is not made (the NPC limit, or
+`Enabled.<id>` false) drops them, unreported. In `run_npc` they are the
+spawn's `calls`.
 
 **Module spawners.** Since 0.31.0, two host calls name no NPC:
 `spawner_add` (`number`, `id`, `region`, `max_alive`, `respawn_s`, and
@@ -2455,7 +2469,10 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     keyframes is linear between them, rounded down, and before the first or
     after the last it is that keyframe's. Since 0.6.0, each keyframe's `x`
     and `y` are clamped to the map first, as the host's positions are.
-  - `spawns`: `{ "npc", "at", "tick"?, "params"?, "group"? }`.
+  - `spawns`: `{ "npc", "at", "tick"?, "params"?, "group"?, "calls"? }`;
+    since 0.32.0, `calls` the [host calls](#host-calls-at-run-time) made
+    with the spawn, each a `set_state`, `say`, `set_encounter_open`,
+    `use_skill` or `move_to` entry without `npc` and `tick`.
   - `script`: entries with `tick` and `do`: `hit` (`pid`, `npc` index,
     `part`?, `weapon`? default `bullet`, `damage`), `death`, `respawn`,
     `leave`, `enter` (`pid`), `signal` (`name`, `npc`? for one NPC),
@@ -2500,7 +2517,10 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     and `banners`, lists of text, and `wearing`, text.
   - `spawns`: a list of objects, each with an `npc` id as text, `at` a list of
     two whole numbers, and a `tick`, when given, a whole number; since 0.10.0,
-    `params`, when given, an object of text, and `group` text.
+    `params`, when given, an object of text, and `group` text; since 0.32.0,
+    `calls`, when given, a list of objects, each with a `do` that is a host
+    call naming an NPC, its members as a script entry has them, and no `npc`
+    or `tick`.
   - `script`: a list of objects, each with a whole-number `tick`, its `do`
     (`ev` for `run_quest`) as text, and the members its `do` or `ev` lists; a
     `pid`, when given, a whole number; for `run_npc` an `npc`, when given, a
@@ -2512,7 +2532,8 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     host call does with it); `node` and `option`, whole numbers, 0 or more;
     since 0.29.0, `state`, text; `text`, text of 1–200 bytes of UTF-8;
     `open`, true or false; since 0.30.0, `skill`, text; `x` and `y`,
-    whole numbers; since 0.31.0, `number`, a whole number, 0 or more; `id`
+    whole numbers; since 0.31.0, `number`, a whole number, 0 or more (since
+    0.32.0, at most 2147483647); `id`
     and `region`, text; `max_alive`, 1–64, `respawn_s`, 0–86400, and
     `group_size`, 1–16, whole numbers; `params`, an object of text of 1–64
     bytes.
@@ -2763,6 +2784,14 @@ server's Lua sandbox, under its budgets.
 
 ## Changes
 
+- **0.32.0**: [host calls](#host-calls-at-run-time) made with a spawn, for
+  lua-server-api's handle actions in the run that spawned the NPC: they
+  take effect right after the NPC is made, before its first update, and a
+  spawn not made drops them. In `run_npc` they are a spawn's new `calls`.
+  A parameter's value with a comma is a point only as exactly two whole
+  numbers `x,y`; any other names no point, where one with too many parts
+  or a part not a number made the run fail. A module spawner's `number`
+  is at most 2147483647. Every npc vector file moves to 0.32.0.
 - **0.31.0**: module spawners, the last of the
   [host calls](#host-calls-at-run-time). `spawner_add` starts a spawner
   that follows a pack spawner's rules and ranges, drawing from its own

@@ -195,6 +195,12 @@ def _count(v):
     return _whole(v) and v >= 0
 
 
+# since 0.32.0: a parameter's value as a point, x,y in pixels
+POINT_PARAM_RE = re.compile(r"(-?[0-9]+),(-?[0-9]+)")
+# since 0.32.0: the largest module spawner number
+MAX_SPAWNER_NUMBER = 2147483647
+
+
 def _texts(v):
     return isinstance(v, list) and all(isinstance(x, str) for x in v)
 
@@ -220,7 +226,7 @@ SCRIPT_FORMS = {
     # since 0.30.0
     "skill": _text, "x": _whole, "y": _whole,
     # since 0.31.0, with a pack spawner's ranges
-    "number": _count, "id": _text, "region": _text,
+    "number": lambda v: _count(v) and v <= MAX_SPAWNER_NUMBER, "id": _text, "region": _text,
     "max_alive": lambda v: _whole(v) and 1 <= v <= 64, "respawn_s": lambda v: _whole(v) and 0 <= v <= 86400,
     "group_size": lambda v: _whole(v) and 1 <= v <= 16,
     "params": lambda v: _object_of(_text)(v) and all(1 <= len(s.encode("utf-8")) <= 64 for s in v.values())}
@@ -341,6 +347,24 @@ def check_run_input(inp, quest=False):
         # since 0.10.0: params, when given, an object; group, when given, text
         if ("params" in s and not _object_of(_text)(s["params"])) or ("group" in s and not _text(s["group"])):
             bad("a spawn's params is an object of text and its group text")
+        # since 0.32.0: calls, when given and not null, the host calls made with the spawn, on its NPC
+        calls = s.get("calls")
+        if calls is not None:
+            if not isinstance(calls, list) or not all(isinstance(c, dict) for c in calls):
+                bad("a spawn's calls is a list of objects")
+            for c in calls:
+                kind = c.get("do")
+                if kind not in HOST_CALLS:
+                    bad("a spawn's call is a host call naming an NPC")
+                if c.get("npc") is not None or c.get("tick") is not None:
+                    bad("a spawn's call names no npc and no tick: it is the spawn's")
+                if any(c.get(m) is None for m in SCRIPT_NEEDS[kind] if m != "npc"):
+                    bad(f"a {kind} call needs its members")
+                for m, test in SCRIPT_FORMS.items():
+                    if c.get(m) is not None and not test(c[m]):
+                        bad(f"a {kind} call's {m} has the wrong form")
+                if c.get("pid") is not None and c["pid"] not in pids:
+                    bad("a call's pid names no player")
     sample = inp.get("sample_every", 0)
     if not whole(sample) or sample < 0:
         bad("sample_every must be a whole number, 0 or more")
@@ -665,9 +689,12 @@ class World:
             v = n.params.get(v[1:])
             if v is None:
                 return None
+            # since 0.32.0: x,y is exactly two whole numbers; any other value with a comma names no point
+            m = POINT_PARAM_RE.fullmatch(v)
+            if m:
+                return int(m.group(1)) * 1000, int(m.group(2)) * 1000
             if "," in v:
-                x, y = v.split(",")
-                return int(x) * 1000, int(y) * 1000
+                return None
         if v in self.places.geo:
             x, y = self.places.point(v)
             return x * 1000, y * 1000
@@ -1121,7 +1148,12 @@ def tick(w: World):
         script_entry(w, s)
     # 2. spawns
     for _, s in [e for e in w.spawns if e[1].get("tick", 0) == w.t]:
-        w.spawn(s["npc"], (s["at"][0] * 1000, s["at"][1] * 1000), s.get("params"), s.get("group"))
+        m = w.spawn(s["npc"], (s["at"][0] * 1000, s["at"][1] * 1000), s.get("params"), s.get("group"))
+        # since 0.32.0: the spawn's host calls, in order, right after its NPC is made and before it first
+        # updates; a spawn not made drops them, unreported
+        if m is not None:
+            for c in s.get("calls") or []:
+                host_call(w, m, c)
     spawners(w)
     respawns(w)
     # 3. each NPC in spawn order
