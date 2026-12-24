@@ -27,7 +27,7 @@ EXPECTED = {
     "other-smod":   "FFFFF" "FFFFF" "FFF" "FFFFF" "FFFF" "FFFFF" "FF" "FF" "FFF",
     "plain":        "FFFFF" "FFFFF" "FFF" "FFFFF" "FFFF" "FFFFF" "FF" "FF" "FFF",
     "referee":      "FFFFF" "FFFFF" "FFF" "FFFFF" "FFFF" "FFFFF" "FF" "FF" "FFF",
-    "arenastaff":   "FFFAA" "AAAAA" "AAA" "AAAAA" "FFFA" "AAAAA" "AA" "AA" "AAA",
+    "arenastaff":   "AAAAA" "AAAAA" "AAA" "AAAAA" "FFFA" "AAAAA" "AA" "AA" "AAA",
     "featurestaff": "AAAFF" "FFFFF" "FFF" "FFFFF" "AAAA" "FFFFF" "FF" "FF" "FFF",
 }
 
@@ -126,7 +126,7 @@ class StaffLevels(unittest.TestCase):
         self.assertGreater(checked, 700)
 
     def test_version(self):
-        self.assertEqual(json.loads(gen.render())["spec_version"], "0.28.1")
+        self.assertEqual(json.loads(gen.render())["spec_version"], "0.43.0")
 
     def test_base_names(self):
         # Written by hand from Scopes (0.28.1).
