@@ -190,7 +190,7 @@ class GraphicsVectors(unittest.TestCase):
         m = re.search(r"\nversion: (\d+)\.(\d+)\.(\d+)\n", page)
         self.assertGreaterEqual(tuple(int(x) for x in m.groups()),
                                 tuple(int(x) for x in gen.SPEC_VERSION.split(".")))
-        self.assertEqual(json.loads(self.text)["spec_version"], "0.12.1")
+        self.assertEqual(json.loads(self.text)["spec_version"], "0.13.3")
 
     def test_sheet_table_read(self):
         self.assertEqual(SHEETS["flag"], (160, 32))
