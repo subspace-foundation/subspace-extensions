@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.37.0
+version: 0.37.1
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link, chat_token, check_chat_token, owner_script, rights, may, shown_level]
 errors: [malformed, oversize, unknown_type, bad_token, bad_mac, not_bound, expired, too_far, before_start, replayed]
@@ -723,9 +723,9 @@ nothing of its mods.
 When a player's shown level changes, because their zone-wide group changes
 or `ShowLevels` does, the zone sends it again to every player in the same
 arena who was granted `staff_levels`, as `STAFF_LEVELS` says. When
-`ShowLevels` becomes `none`, the zone instead sends each such player one
-last full list with no entry, so that no tag stays, and then sends nothing
-more until it shows staff levels again. The harness
+`ShowLevels` becomes `none`, the zone instead sends each granted player in
+every arena one last full list with no entry, so that no tag stays, and
+then sends nothing more until it shows staff levels again. The harness
 op `shown_level` is the level a zone sends.
 
 ## Authorizing a request
@@ -4984,6 +4984,11 @@ it can check for itself.
   (`Arenas`, `Features`, `ZoneLink`).
 
 ## Changes
+
+- **0.37.1** — [Showing staff levels](#showing-staff-levels) says outright
+  that when `ShowLevels` becomes `none` the last empty full list goes to
+  each granted player in every arena. A new vector: `ShowLevels` `none`
+  and a player with no staff entry. No change to required behaviour.
 
 - **0.37.0** — [Showing staff levels](#showing-staff-levels): a zone may
   show players' zone-wide staff levels to extension clients in

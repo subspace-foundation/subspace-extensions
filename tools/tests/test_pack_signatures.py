@@ -131,6 +131,46 @@ class BundleCases(unittest.TestCase):
         )
 
 
+class SignedEntryCheck(unittest.TestCase):
+    def setUp(self):
+        self.ok = next(c for c in gen.signed_entry_cases() if c["id"] == "entry-signed")["input"]["entry"]
+
+    def check(self, entry, archive=gen.PACK, keys=None):
+        return gen.check_signed_entry(entry, archive, [gen.KEY_A.hex()] if keys is None else keys)
+
+    def test_valid(self):
+        self.assertEqual(self.check(self.ok), {"signed": True, "key": gen.KEY_A.hex()})
+
+    def test_order(self):
+        other_hash = hashlib.sha256(gen._archive(gen.OTHER_PACK)).hexdigest()
+        worst = dict(self.ok, id="example.other", sha256_hex=other_hash)
+        self.assertEqual(self.check(worst, keys=[])["code"], "entry_hash_mismatch")
+        # The hash is checked before the archive checks: an archive that would fail them still reports the hash.
+        self.assertEqual(self.check(dict(self.ok, sha256_hex=other_hash), archive=gen.SYMLINK_PACK)["code"],
+                         "entry_hash_mismatch")
+        # The archive checks come before Verifying.
+        sym = hashlib.sha256(gen._archive(gen.SYMLINK_PACK)).hexdigest()
+        self.assertEqual(self.check(dict(self.ok, sha256_hex=sym), archive=gen.SYMLINK_PACK, keys=[])["code"],
+                         "symlink")
+        self.assertEqual(self.check(dict(self.ok, id="example.other"), keys=[])["code"], "entry_mismatch")
+        self.assertEqual(self.check(self.ok, keys=[])["code"], "untrusted_key")
+        bad = dict(self.ok, signature=dict(self.ok["signature"], sig_hex="00" * 64))
+        self.assertEqual(self.check(bad)["code"], "bad_signature")
+
+    def test_archive_check_before_manifest(self):
+        sym = hashlib.sha256(gen._archive(gen.SYMLINK_PACK)).hexdigest()
+        r = self.check(dict(self.ok, id="example.other", sha256_hex=sym), archive=gen.SYMLINK_PACK)
+        self.assertEqual((r["code"], r["where"]), ("symlink", "scripts/main.lua"))
+
+    def test_version_compared(self):
+        self.assertEqual(self.check(dict(self.ok, version="1.0.1"))["code"], "entry_mismatch")
+
+    def test_cases_reach_every_code(self):
+        codes = {c["expect"]["ok"].get("code", "signed") for c in gen.signed_entry_cases()}
+        self.assertTrue({"signed", "entry_hash_mismatch", "symlink", "entry_mismatch", "untrusted_key",
+                         "bad_signature"} <= codes, codes)
+
+
 class UpToDate(unittest.TestCase):
     def test_files_match_the_generator(self):
         for path, doc in gen.documents().items():

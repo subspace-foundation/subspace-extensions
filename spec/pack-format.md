@@ -1,9 +1,9 @@
 ---
 id: pack-format
 title: Pack format, zone declaration, download and cache
-version: 0.15.1
+version: 0.16.0
 status: draft
-ops: [check_image, validate_manifest, validate_archive, content_hash, parse_packs_setting, personal_packs, load_layouts, load_hud, load_look, read_look_value, stock_sheets, verify_pack_signature]
+ops: [check_image, validate_manifest, validate_archive, content_hash, parse_packs_setting, personal_packs, load_layouts, load_hud, load_look, read_look_value, stock_sheets, verify_pack_signature, check_signed_entry]
 errors: []
 ---
 
@@ -1071,8 +1071,10 @@ pack/1 sign\n<archive sha256>\n
 ```
 
 where `<archive sha256>` is the pack's archive hash in 64 lower-case hex
-digits. Signing the hash rather than the contents means the signature is
-checked **before** anything in the archive is read. The `pack/1` prefix keeps
+digits. Signing the hash rather than the contents means the signature can
+be checked without reading anything in the archive; [Checking a signed
+entry](#checking-a-signed-entry) gives the order in which problems are
+reported. The `pack/1` prefix keeps
 a pack signature and a [feature bundle
 signature](feature-bundle.md#what-is-signed) apart: a publisher who signs a
 bundle and the pack inside it with one key makes two signatures over two
@@ -1133,6 +1135,31 @@ A client MUST NOT treat a pack as signed unless all of these hold:
    manifest's `pack_id` and `version` equal the entry's id and version. The
    signature covers the bytes, not the label the zone put on them, so a pack
    offered under another pack's name or version is not signed.
+
+### Checking a signed entry
+
+Since 0.16.0. The three conditions above, checked for one signed entry, as a
+client checks them before it treats the pack as signed. In this order,
+stopping at the first problem:
+
+1. The SHA-256 of the archive bytes the client holds equals the entry's
+   hash: `entry_hash_mismatch`.
+2. The archive passes the [archive checks](#archive-checks), each with its
+   own code.
+3. The manifest's `pack_id` and `version` equal the entry's id and version:
+   `entry_mismatch`.
+4. The entry's key and signature pass [Verifying](#verifying) against the
+   client's own trusted keys, from its step 2, since a signed entry's key
+   and signature always have the file's form: `untrusted_key` or
+   `bad_signature`.
+
+| Code | Message |
+|---|---|
+| `entry_hash_mismatch` | The archive is not the one the entry names. |
+| `entry_mismatch` | The archive's manifest names another pack or version than the entry. |
+
+These two, like the signature codes, report `where` as `null`; an archive
+check reports its own.
 
 Which keys to trust, and what to do with an unsigned pack, is the client's
 choice. A client MAY let the player choose to run only the scripts of packs
@@ -1250,6 +1277,15 @@ cannot add, require or remove one. A zone's own packs stay the zone's choice.
   that signed it in lower-case hex, or `{ "valid": false, "code", "where",
   "message" }` with a [signature](#verifying) code. Like validation, it never
   fails as an operation.
+- **`check_signed_entry`** — since 0.16.0, input `{ "entry",
+  "archive_file", "keys" }`: a signed pack entry as extension-packet's
+  `decode` gives it, of which only `{ "id", "version", "sha256_hex",
+  "signature": { "key_hex", "sig_hex" } }` is read; the archive the client
+  holds for it; and the client's trusted keys in hex, upper or lower case.
+  Result `{ "signed": true, "key" }`, the key that signed it in lower-case
+  hex, or `{ "signed": false, "code", "where", "message" }` by [Checking a
+  signed entry](#checking-a-signed-entry). Like validation, it never fails
+  as an operation.
 - **`parse_packs_setting`** — input `{ "required", "optional" }`, the two
   setting values as text. Result `{ "valid": true, "required": [...],
   "optional": [...] }` with entries `{ "pack_id", "version" }` in order, or the
@@ -1403,14 +1439,24 @@ result that says it is invalid. So this page defines no error codes.
 
 ## Changes
 
+- **0.16.0** — Adds [Checking a signed entry](#checking-a-signed-entry):
+  the three conditions of
+  [Where a signature travels](#where-a-signature-travels) for one signed
+  entry, in order (the entry's hash against the archive, the
+  archive checks, the manifest's `pack_id` and `version` against the entry,
+  then Verifying), with the new codes `entry_hash_mismatch` and
+  `entry_mismatch`, and a `check_signed_entry` operation with its vectors in
+  `signed-entry.json`. A client that already applied the three conditions
+  changes nothing. The 0.15.1 entry now names condition 3's archive checks.
+
 - **0.15.1** — Tightens [Where a signature travels](#where-a-signature-travels):
   a client MUST NOT treat a pack as signed unless the signature verifies against
   trusted keys that MUST NOT come from the zone, for archive bytes whose hash
-  the client computed itself, and when the archive's manifest `pack_id` and
-  `version` equal the entry's. Security considerations say that a signature
-  has no expiry or revocation, and what that means for a player who runs only
-  signed packs' scripts. The content hash no longer says it is for later
-  signing. No wire or vector change.
+  the client computed itself, and when the archive passes the archive checks
+  and its manifest's `pack_id` and `version` equal the entry's. Security
+  considerations say that a signature has no expiry or revocation, and what
+  that means for a player who runs only signed packs' scripts. The content
+  hash no longer says it is for later signing. No wire or vector change.
 
 - **0.15.0** — Adds [signatures](#signatures): a detached Ed25519 signature
   file `<pack_id>-<version>.pack.sig` over the message `pack/1 sign`, the
