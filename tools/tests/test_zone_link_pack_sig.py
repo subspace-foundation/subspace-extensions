@@ -1,8 +1,9 @@
 """zone-link's pack-signature-files.json, checked against the page's rules without the generator's model.
 
-Each case is replayed from its own input: the installed features' bundles, the bundle the request fetches, and the
-features listed after the op. The files after it are worked out file by file from zone-link's Applying, Rollback
-and remove_feature, and compared with the case's `after`.
+Each case is replayed from its own input: the installed features' bundles and the bundle the request fetches. The
+files after it are worked out file by file from zone-link's Applying, Rollback and remove_feature, and compared
+with the case's `after`. No op deletes a pack archive (remove_feature keeps it until restart), so no file goes
+because its archive's last user left.
 """
 
 import hashlib
@@ -27,10 +28,13 @@ PAGE = ROOT / "spec" / "zone-link.md"
 def bundle(path):
     with zipfile.ZipFile(BytesIO((FIX / path).read_bytes())) as z:
         files = {n: z.read(n) for n in z.namelist()}
-    pack = tomllib.loads(files["feature.toml"].decode())["pack"]
+    toml = tomllib.loads(files["feature.toml"].decode())
+    pack = toml.get("pack")
+    if pack is None:
+        return {"id": toml["id"], "sig_name": None, "archive": None, "sig": None}
     stem = f"{pack['id']}-{pack['version']}"
-    return {"id": tomllib.loads(files["feature.toml"].decode())["id"], "sig_name": f"{stem}.pack.sig",
-            "archive": files[f"pack/{stem}.zip"], "sig": files.get(f"pack/{stem}.pack.sig")}
+    return {"id": toml["id"], "sig_name": f"{stem}.pack.sig", "archive": files[f"pack/{stem}.zip"],
+            "sig": files.get(f"pack/{stem}.pack.sig")}
 
 
 def verified(b):
@@ -53,14 +57,12 @@ def replay(case):
     if "error" in frames[-1]:
         # Refused or rolled back: every file as it was, its vouchers included.
         return before
-    used_after = {f"{f['pack']['id']}-{f['pack']['version']}.pack.sig"
-                  for f in case["expect"]["ok"]["after"]["features"] if f.get("pack")}
     installed = {bundle(i["bundle_file"])["id"]: bundle(i["bundle_file"]) for i in inp.get("installed", [])}
     brought = None
     if op in ("install_feature", "update_feature") and req["args"].get("url") in inp.get("fetch", {}):
         brought = bundle(inp["fetch"][req["args"]["url"]]["archive_file"])
     after = {}
-    names = set(before) | ({brought["sig_name"]} if brought else set())
+    names = set(before) | ({brought["sig_name"]} if brought and brought["sig_name"] else set())
     for name in sorted(names):
         text = before.get(name, {}).get("text")
         vouchers = set(before.get(name, {}).get("vouchers", []))
@@ -75,9 +77,6 @@ def replay(case):
                 text, vouchers = verified(brought), vouchers | {fid}
             elif not vouchers:
                 text = None  # none, or one that fails: a file nobody vouches for is removed
-        was_used = any(b["sig_name"] == name for b in installed.values())
-        if was_used and name not in used_after:
-            text = None  # the archive went, and its signature file with it
         if text is not None:
             after[name] = {"text": text, "vouchers": sorted(vouchers)}
     return after
@@ -128,18 +127,37 @@ class PackSignatureFiles(unittest.TestCase):
         for cid in ("psf-install-none-removes-operator", "psf-install-bad-removes-operator",
                     "psf-update-none-removes-operator"):
             self.assertEqual(files(cid, "after"), {}, cid)
-        for cid in ("psf-shared-bad-keeps", "psf-shared-none-keeps"):
+        for cid in ("psf-shared-bad-keeps", "psf-shared-none-keeps", "psf-update-none-shared",
+                    "psf-update-bad-shared"):
             self.assertEqual(files(cid, "after"), files(cid, "before"), cid)
+            self.assertNotEqual(files(cid, "after"), {}, cid)
         self.assertEqual(files("psf-shared-valid-adds", "after")[gen.HUD_10]["vouchers"],
                          ["example.beacon-skin", "example.beacon-voice"])
-        self.assertEqual(files("psf-remove-archive-stays", "after")[gen.HUD_10]["vouchers"], [])
-        self.assertEqual(files("psf-remove-last", "after"), {})
-        change = files("psf-update-pack-change", "after")
-        self.assertEqual(change[gen.HUD_10]["vouchers"], [])
-        self.assertEqual(change[gen.HUD_11]["vouchers"], ["example.beacon-skin"])
-        for cid in ("psf-rollback-absent", "psf-rollback-restores"):
+        # Ending the vouching never removes a file: the archive is kept until restart, its last user gone or not.
+        for cid in ("psf-remove-archive-stays", "psf-remove-last"):
+            self.assertEqual(files(cid, "after"), {gen.HUD_10: dict(files(cid, "before")[gen.HUD_10], vouchers=[])},
+                             cid)
+        self.assertEqual([f["id"] for f in c["psf-remove-last"]["expect"]["ok"]["after"]["features"]], [])
+        for cid in ("psf-update-pack-change", "psf-update-pack-change-alone"):
+            change = files(cid, "after")
+            self.assertEqual(change[gen.HUD_10], dict(files(cid, "before")[gen.HUD_10], vouchers=[]), cid)
+            self.assertEqual(change[gen.HUD_11]["vouchers"], ["example.beacon-skin"], cid)
+        self.assertEqual(len(c["psf-update-pack-change-alone"]["input"]["installed"]), 1)
+        no_pack = files("psf-update-no-pack", "after")
+        self.assertEqual(list(no_pack), ["example.look-hud-1.0.0.pack.sig"])
+        self.assertEqual(no_pack["example.look-hud-1.0.0.pack.sig"]["vouchers"], [])
+        self.assertIsNone(c["psf-update-no-pack"]["expect"]["ok"]["after"]["features"][0]["pack"])
+        for cid in ("psf-rollback-absent", "psf-rollback-restores", "psf-rollback-update-vouched"):
             self.assertEqual(files(cid, "after"), files(cid, "before"), cid)
             self.assertEqual(c[cid]["expect"]["ok"]["frames"][-1]["error"]["rolled_back"], True)
+        # The rolled-back update's bundle carries a verified file for another archive, and the feature vouched for
+        # the old one: a zone that kept either change, or put back the text without the voucher, would differ.
+        rolled = c["psf-rollback-update-vouched"]["input"]
+        new = bundle(rolled["fetch"][rolled["request"]["args"]["url"]]["archive_file"])
+        self.assertIsNotNone(verified(new))
+        self.assertNotIn(new["sig_name"], files("psf-rollback-update-vouched", "before"))
+        self.assertEqual(files("psf-rollback-update-vouched", "after")[gen.HUD_02]["vouchers"],
+                         ["example.beacon-run"])
         # The rolled-back bundle carries a file that verifies, so a zone that did not put things back would differ.
         rolled = c["psf-rollback-restores"]["input"]
         self.assertIsNotNone(verified(bundle(rolled["fetch"][rolled["request"]["args"]["url"]]["archive_file"])))
@@ -157,7 +175,9 @@ class PackSignatureFiles(unittest.TestCase):
                     self.assertEqual(hashlib.sha256(data).hexdigest(), args["sha256"], case["id"])
         self.assertIsNone(verified(bundle("zone-link/psf-voice-bad.feature.zip")))
         self.assertIsNotNone(bundle("zone-link/psf-voice-bad.feature.zip")["sig"])
-        for name in ("voice-a", "voice-b", "skin-a", "skin-1.1.0-a", "run-a"):
+        self.assertIsNone(verified(bundle("zone-link/psf-skin-1.1.0-bad.feature.zip")))
+        self.assertIsNotNone(bundle("zone-link/psf-skin-1.1.0-bad.feature.zip")["sig"])
+        for name in ("voice-a", "voice-b", "skin-a", "skin-1.1.0-a", "run-a", "run-0.3.0-b", "look-a", "glow-a"):
             self.assertIsNotNone(verified(bundle(f"zone-link/psf-{name}.feature.zip")), name)
 
     def test_page(self):
