@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.35.1
+version: 0.36.0
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link, chat_token, check_chat_token, owner_script, rights, may]
 errors: [malformed, oversize, unknown_type, bad_token, bad_mac, not_bound, expired, too_far, before_start, replayed]
@@ -3756,7 +3756,7 @@ the others have the defaults shown.
 | Member | Default | Value |
 |---|---|---|
 | `id` | | 1–32 characters from `a`–`z`, `0`–`9`, `_` and `-`, no two timers of an arena the same. |
-| `label` | | What it counts, such as "Next wave": 1–32 bytes of UTF-8, no control character. |
+| `label` | | What it counts, such as "Next wave": 1–32 bytes of UTF-8, no control character, and since 0.36.0 at least one character that is not white space. |
 | `seconds` | | Its length, a whole number from 1 to 86400. |
 | `place` | `{"anchor": "tc", "dx": 0, "dy": 0}` | Where the HUD's timer panel starts, as `HUD_TIMER`'s `place`: `anchor` one of `tl`, `tc`, `tr`, `ml`, `mc`, `mr`, `bl`, `bc`, `br`, and `dx` and `dy` whole numbers from −1000 to 1000. |
 | `look` | `"clock"` | `"clock"` or `"bar"`. |
@@ -3783,6 +3783,14 @@ An action is one of:
 - `{"do": "start", "timer"}`: starts the timer of the same list with that
   id, as a `start` trigger would;
 - `{"do": "reset_flags"}`: resets the arena's own flag game with no winner.
+
+Since 0.36.0 a `label`, and a `message` or `banner` action's `text`, holds
+at least one character that is not white space (Unicode's `White_Space`,
+such as U+0020 SPACE or U+3000 IDEOGRAPHIC SPACE). One made only of spaces
+would put a nameless timer on the HUD, or a blank message or banner in the
+arena, which an owner never means: it is `bad_timer`, with `field`
+`label` or `on_end`. White space at either end of a text that has more is
+kept as given.
 
 **Shape and values.** What does not have the shape above is `bad_request`:
 a timer that is not an object, lacks `id`, `label` or `seconds`, or has a
@@ -4936,6 +4944,10 @@ it can check for itself.
 
 ## Changes
 
+- **0.36.0** — [Timers](#timers): a timer's `label`, and a `message` or
+  `banner` action's `text`, holds at least one character that is not white
+  space; one made only of spaces is `bad_timer` (`label` or `on_end`).
+  Vectors in `arena-timers-blank.json`.
 - **0.35.1** — [Settings](#settings) step 3, said outright: a `stops`
   value is checked against its path's zone value as the op leaves it, or,
   where that is absent or not valid, the path's `default`; with neither,
