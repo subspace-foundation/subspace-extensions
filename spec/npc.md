@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.27.2
+version: 0.28.0
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: [bad_input]
@@ -1093,7 +1093,8 @@ rules are the host's: the engine reports the action, with its `index` for a
 
 What a quest or an NPC gives a player belongs to the zone, not to the pack
 or the arena: every pack, and the zone's own features, read and add to the
-same records.
+same records. Standing, flags and quest states are kept per pack, as below,
+so two packs never share them.
 
 - **Standing** is per player and faction, −1000 to 1000, kept zone-wide
   under `<pack_id>/<faction>`. A pack writes only its own factions: its
@@ -1126,6 +1127,13 @@ same records.
   player granted a banner while they wear nothing but a still banner wears
   it at once, as [banners](banners.md#grants-and-choosing) says.
 - **Unlocks** are player flags that arenas, doors and dialogue check.
+- **Flags and quest states** (since 0.28.0) are per player and pack, kept
+  zone-wide under `<pack_id>/<name>` and `<pack_id>/<quest id>`, as
+  standing is. A pack names only its own, by a bare name or id: `flag:`,
+  `quest:`, `set_flag`, `clear_flag`, `unlock`, `start_quest` and a quest
+  file's own id. So two packs that both have a `met_ilse` flag or a
+  `lantern-run` quest keep two of each. A pack never reads or changes
+  another pack's flags or quest states.
 - **Records** keep each player's best (lowest) time on a named board.
 
 **What lasts.** A player's XP, credits and items (the ledger), standing,
@@ -2363,9 +2371,11 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     and needs a `ship_change` entry to 9, since 0.27.0); `freq`, a whole
     number; `flags` and
     `titles`, lists of text; `items` and `standing`, objects of whole numbers;
-    `quests`, an object of text; and for `run_quest`, `xp` and `credits`,
-    whole numbers, 0 or more, `looks` and `banners`, lists of text, and
-    `wearing`, text.
+    `quests`, an object of text (since 0.28.0, `flags` and `quests` hold the
+    run's own pack's by bare name or id, and other packs' as
+    `<pack_id>/<name>`, which nothing in the run matches or changes); and
+    for `run_quest`, `xp` and `credits`, whole numbers, 0 or more, `looks`
+    and `banners`, lists of text, and `wearing`, text.
   - `spawns`: a list of objects, each with an `npc` id as text, `at` a list of
     two whole numbers, and a `tick`, when given, a whole number; since 0.10.0,
     `params`, when given, an object of text, and `group` text.
@@ -2623,6 +2633,14 @@ server's Lua sandbox, under its budgets.
 
 ## Changes
 
+- **0.28.0**: [Lasting results](#lasting-results): player flags and quest
+  states are kept per pack, as standing is. A bare name or id in a pack's
+  files is its own pack's, and a pack never reads or changes another
+  pack's, so same-named flags or quests of two packs never collide. In
+  `run_npc` and `run_quest` a player's `flags` and `quests` may hold other
+  packs' entries as `<pack_id>/<name>`. New `run-quest-zone.json` cases
+  `flags-by-pack` and `quests-by-pack`. Every npc vector file moves to
+  0.28.0.
 - **0.27.2**: Wording only; no behaviour changes. [Lasting
   results](#lasting-results) says an NPC pack installed from a feature
   bundle has the bundle's `id` as its pack id, at every version.

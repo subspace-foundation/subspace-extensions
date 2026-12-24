@@ -36,7 +36,7 @@ class ZoneInfoTimersMax(unittest.TestCase):
             seen += 1
             given += "timers_max" in policy
         self.assertGreaterEqual(given, 1)
-        self.assertGreaterEqual(seen, given)
+        self.assertGreaterEqual(seen - given, 1)  # the default of 8 is checked too
 
 
 if __name__ == "__main__":
