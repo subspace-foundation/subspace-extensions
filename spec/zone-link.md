@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.38.0
+version: 0.39.0
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link, chat_token, check_chat_token, owner_script, rights, may, shown_level, trusted_login]
 errors: [malformed, oversize, unknown_type, bad_token, bad_mac, not_bound, expired, too_far, before_start, replayed]
@@ -537,7 +537,10 @@ without a password.
 
 A zone sends trusted logins only when its operator has turned them on for
 its biller. They are off by default, and with them off a zone whose
-authenticator is a biller has no token logins. An operator turns them on
+authenticator is a biller has no token logins: even with chat tokens on, a
+password that begins `zlc1.` is refused as [a wrong
+password](#checking-a-token) and never forwarded to the biller, as a
+password or otherwise. An operator turns them on
 only for a biller that implements them, since another biller may let a
 trusted login in, as the end of this section says.
 
@@ -560,8 +563,9 @@ One description of the packet calls the 2 bytes after the timezone unused,
 and another makes them the upper half of a 32-bit timezone, which a zone
 fills with its sign bits, `0x0000` or `0xFFFF`. Either way the timezone
 stays in the 16 bits before them. A zone sets the marker only for a login
-whose token passed. Any other login it sends with the timezone's sign bits
-there, whatever a client sends, so no other login carries the marker.
+whose token passed, and never forwards `54 5a` there in any other login,
+whatever a client sends: where those 2 bytes would hold `54 5a`, it sends
+the timezone's sign bits instead, so no other login carries the marker.
 
 When the biller lets a trusted login in, the zone:
 
@@ -2096,7 +2100,7 @@ owner, or staff in one arena, gives no right over other arenas' records.
 | `privacy` | `"open"`, `"invite"` or `"hidden"`. Since 0.16.0, as are the four below. |
 | `invited` | A list of 0–1000 player [names](#frames), none twice compared without regard to case. |
 | `at` | A whole number from 0 to 9007199254740991. |
-| `greeting` | A string of 1–200 characters, none of them a control character, or `null`. |
+| `greeting` | A string of 1–200 characters, none of them a control character, and since 0.39.0 at least one that is not white space, as [`set_arena_messages`](#set_arena_messages) says; or `null`. |
 | `timed` | A list of 0–16 objects, each with exactly `text`, a string as `greeting` is (not `null`), and `every`, a whole number from 1 to 86400. |
 | `file` | A [file name](#files). |
 | `url` | A string of at most 2048 characters, or `null` where [`set_arena_pack`](#set_arena_pack) or, since 0.19.0, [`set_arena_npc_pack`](#set_arena_npc_pack) allows it. |
@@ -4195,9 +4199,13 @@ arena (`no_restart`). The restart is dropped; the `change` is `{"what":
 Arguments: `name`, and at least one of `greeting`, a text or `null` to have
 none, and `timed`, a list of `{"text", "every"}` objects, which replaces the
 arena's timed messages (`[]` for none). A text is 1–200 characters, none of
-them a control character; `every` is a whole number of seconds, at most
-86400. A member left out is kept. After the two steps of [carrying out a
-control op](#carrying-out-a-control-op), it checks, in this order:
+them a control character, and since 0.39.0 at least one of them not white
+space (Unicode's `White_Space`, such as U+0020 SPACE or U+3000
+IDEOGRAPHIC SPACE): a text made only of spaces would show players a blank
+line. White space around other text is kept as given. `every` is a whole
+number of seconds, at most 86400. A member left out is kept. After the two
+steps of [carrying out a control op](#carrying-out-a-control-op), it
+checks, in this order:
 
 1. `timed` has at most `MessagesMax` messages (`limit_reached`, `limit`
    `"messages"`);
@@ -4463,7 +4471,7 @@ conformance vectors expect them:
 
 ## Harness operations
 
-The vectors drive thirteen pure functions, so a harness needs no network.
+The vectors drive fourteen pure functions, so a harness needs no network.
 
 - **`parse_frame`**: input `{"text": <string>, "max_bytes": <integer, optional>}`.
   Parse one frame as a receiver would, with a limit of `max_bytes` (4 194 304
@@ -5094,6 +5102,17 @@ it can check for itself.
 
 ## Changes
 
+- **0.39.0** — An arena's `greeting` and the `text` of each of its timed
+  messages ([`set_arena_messages`](#set_arena_messages)) hold at least one
+  character that is not white space, as owner timers' texts have since
+  0.36.0; one made only of spaces is `bad_request`. White space around
+  other text is kept as given. Vectors in `arena-messages-blank.json`.
+  Wording from 0.38.0's review: with chat tokens on and trusted logins off,
+  a `zlc1.` password on a biller-checked zone is a wrong password and never
+  reaches the biller; a zone never forwards `54 5a` in a login that is not
+  a token's, as `trusted_login` says; fourteen harness operations; and the
+  0.38.0 entry counts three security considerations.
+
 - **0.38.0** — [Token logins through a
   biller](#token-logins-through-a-biller): a zone whose authenticator is a
   biller, and whose operator has turned trusted logins on for it (off by
@@ -5105,7 +5124,7 @@ it can check for itself.
   by default, each known only by its own zone password; bans and lockouts
   still apply, and it is never a verified password and yields no
   credential. A biller that does not implement it refuses unless it would
-  accept an empty password for the name. Two new security considerations.
+  accept an empty password for the name. Three new security considerations.
   New harness op `trusted_login`; vectors in `trusted-login.json`.
 
 - **0.37.1** — [Showing staff levels](#showing-staff-levels) says outright
