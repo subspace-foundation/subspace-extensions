@@ -39,6 +39,11 @@ Copy [spec/_template.md](spec/_template.md) to `spec/<id>.md` and follow
 as tables with worked examples; normative words (MUST, SHOULD, MAY) only where
 you mean them.
 
+The table of pages in spec/README.md is generated from the front matter.
+After adding a page, or changing a page's `version` or `status`, run
+`python3 tools/gen_spec_index.py` rather than editing the table; the tests
+fail while it is out of date.
+
 ## Writing vectors
 
 Follow [conformance/README.md](conformance/README.md). Cover the failures as
