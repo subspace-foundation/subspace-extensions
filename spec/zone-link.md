@@ -779,6 +779,9 @@ before, and `request_arena`, `arena_status`, `list_my_arenas`,
 binding. Anyone else is `forbidden`, at step 7 of [Authorizing a
 request](#authorizing-a-request). A [zone arena](#zone-arenas) has no
 record, so only the player's groups and the "also" column count there.
+For `arena_zone_packs` and `set_arena_zone_pack`, `zonelink_arenas` in
+the "also" column does not count on a zone arena ([Zone
+arenas](#zone-arenas)).
 
 ### Showing staff levels
 
