@@ -1,7 +1,7 @@
 ---
 id: pack-format
 title: Pack format, zone declaration, download and cache
-version: 0.16.0
+version: 0.16.1
 status: draft
 ops: [check_image, validate_manifest, validate_archive, content_hash, parse_packs_setting, personal_packs, load_layouts, load_hud, load_look, read_look_value, stock_sheets, verify_pack_signature, check_signed_entry]
 errors: []
@@ -1105,14 +1105,19 @@ These problems report `where` as `null`.
 
 - **Publisher.** The publisher writes `<pack_id>-<version>.pack.sig` with the
   key it signs its feature bundles with, or another, and publishes it beside
-  the pack or the bundle that carries it.
+  the pack or the bundle that carries it, or, since feature-bundle 0.13.0,
+  inside that bundle, beside the pack ([The pack's
+  signature](feature-bundle.md#the-packs-signature)).
 - **Zone.** A zone that holds a pack signature file beside an archive it
   serves (`<pack_id>-<version>.pack.sig` beside `<pack_id>-<version>.zip`, see
   [Zone declaration](#zone-declaration)) MAY send it with the pack's entry, to
   a client granted [`pack_signatures`](extension-packet.md#signed-pack-entries),
   as the file's key and signature. A zone SHOULD verify the signature against
   the archive's hash, with the key it carries as the one trusted key, when
-  it loads the arena, and send none that fails.
+  it loads the arena, and send none that fails. A zone that installs a
+  feature bundle carrying the pack's signature holds it, when it verifies,
+  as such a file, as [The pack's
+  signature](feature-bundle.md#the-packs-signature) says.
 - **Client.** A signed entry's key and signature are the file's, as bytes. A
   client that wants to know whether a pack is signed by a key it trusts runs
   [Verifying](#verifying) on them, with the archive hash from the entry and
@@ -1438,6 +1443,12 @@ result that says it is invalid. So this page defines no error codes.
   sheet's frames land anywhere the game does not expect.
 
 ## Changes
+
+- **0.16.1** — [Where a signature travels](#where-a-signature-travels)
+  says that a publisher may put a pack's signature file inside the feature
+  bundle that carries the pack, and that a zone installing such a bundle
+  holds it as a file beside the archive when it verifies (feature-bundle
+  0.13.0). No change to a pack, a client or the vectors.
 
 - **0.16.0** — Adds [Checking a signed entry](#checking-a-signed-entry):
   the three conditions of
