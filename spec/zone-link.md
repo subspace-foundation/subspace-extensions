@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.42.2
+version: 0.42.3
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link, chat_token, check_chat_token, owner_script, rights, may, shown_level, trusted_login]
 errors: [malformed, oversize, unknown_type, bad_token, bad_mac, not_bound, expired, too_far, before_start, replayed]
@@ -5329,6 +5329,11 @@ it can check for itself.
   (`Arenas`, `Features`, `ZoneLink`).
 
 ## Changes
+
+- **0.42.3** — Vector fix: `arena-timers.json`'s `timers-zone-info` gives
+  `policy`'s `timers_max` 12, and its `zone_info` answer now reports
+  `timers_max` 12 rather than the default 8, as the harness says. The file
+  moves to 0.42.3.
 
 - **0.42.2** — More `pack-signature-files.json` cases: an update that
   keeps the same pack archive and brings no pack signature, or one that
