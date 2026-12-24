@@ -4,6 +4,8 @@ in step with the pages' front matter.
     python -m unittest discover -s tools/tests -v
 """
 
+import contextlib
+import io
 import sys
 import tempfile
 import unittest
@@ -26,17 +28,17 @@ class SpecIndexTest(unittest.TestCase):
         (self.root / "spec").mkdir()
         self.page("beta", "Beta messages", "0.2.0")
         self.page("alpha", "Alpha messages", "0.1.0")
-        (self.root / "spec" / "_template.md").write_text(PAGE.format(id="x", title="Template", version="0.0.1"))
+        (self.root / "spec" / "_template.md").write_text(PAGE.format(id="x", title="Template", version="0.0.1"), encoding="utf-8")
 
     def tearDown(self):
         self.tmp.cleanup()
 
     def page(self, pid, title, version):
-        (self.root / "spec" / f"{pid}.md").write_text(PAGE.format(id=pid, title=title, version=version))
+        (self.root / "spec" / f"{pid}.md").write_text(PAGE.format(id=pid, title=title, version=version), encoding="utf-8")
 
     def readme(self, rows, begin=gen.BEGIN, end=gen.END):
         lines = ["# The specification", "", begin, *gen.HEADER, *rows, end, "", "Text after the table."]
-        (self.root / "spec" / "README.md").write_text("\n".join(lines) + "\n")
+        (self.root / "spec" / "README.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     def table(self):
         lines = gen.render(self.root).split("\n")
@@ -83,10 +85,49 @@ class SpecIndexTest(unittest.TestCase):
             gen.render(self.root)
 
     def test_page_without_version_refused(self):
-        (self.root / "spec" / "alpha.md").write_text("---\nid: alpha\ntitle: Alpha\nstatus: draft\n---\n")
+        (self.root / "spec" / "alpha.md").write_text("---\nid: alpha\ntitle: Alpha\nstatus: draft\n---\n", encoding="utf-8")
         self.readme([])
         with self.assertRaisesRegex(gen.SpecIndexError, "no version"):
             gen.render(self.root)
+
+    def test_page_with_bad_yaml_refused_by_name(self):
+        (self.root / "spec" / "alpha.md").write_text("---\nid: alpha\ntitle: [unclosed\n---\n", encoding="utf-8")
+        self.readme([])
+        with self.assertRaisesRegex(gen.SpecIndexError, r"spec/alpha\.md: front matter is not YAML"):
+            gen.render(self.root)
+
+    def readme_text(self):
+        return (self.root / "spec" / "README.md").read_text(encoding="utf-8")
+
+    def test_check_stale_fails_and_writes_nothing(self):
+        self.readme([row("alpha", "Alpha messages", "0.0.9")])
+        before = self.readme_text()
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(gen.main(self.root, ["--check"]), 1)
+        self.assertIn("out of date", err.getvalue())
+        self.assertEqual(self.readme_text(), before)
+
+    def test_check_current_passes(self):
+        self.readme([row("alpha", "Alpha messages", "0.1.0"), row("beta", "Beta messages", "0.2.0")])
+        before = self.readme_text()
+        self.assertEqual(gen.main(self.root, ["--check"]), 0)
+        self.assertEqual(self.readme_text(), before)
+
+    def test_write_makes_check_pass(self):
+        self.readme([row("alpha", "Alpha messages", "0.0.9")])
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(gen.main(self.root, []), 0)
+        self.assertEqual(self.readme_text(), gen.render(self.root))
+        self.assertEqual(gen.main(self.root, ["--check"]), 0)
+
+    def test_main_error_exits_non_zero(self):
+        self.readme([], begin="no marker")
+        before = self.readme_text()
+        for argv in (["--check"], []):
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(gen.main(self.root, argv), 1)
+            self.assertIn("exactly one line", err.getvalue())
+            self.assertEqual(self.readme_text(), before)
 
 
 if __name__ == "__main__":

@@ -36,10 +36,13 @@ def page_ids(root):
 
 
 def front_matter(root, pid):
-    front, _ = split_front_matter((root / "spec" / f"{pid}.md").read_text())
+    front, _ = split_front_matter((root / "spec" / f"{pid}.md").read_text(encoding="utf-8"))
     if front is None:
         raise SpecIndexError(f"spec/{pid}.md has no front matter")
-    meta = yaml.safe_load(front)
+    try:
+        meta = yaml.safe_load(front)
+    except yaml.YAMLError as exc:
+        raise SpecIndexError(f"spec/{pid}.md: front matter is not YAML: {exc}") from None
     for key in ("title", "version", "status"):
         if not isinstance(meta, dict) or meta.get(key) in (None, ""):
             raise SpecIndexError(f"spec/{pid}.md: front matter has no {key}")
@@ -58,7 +61,7 @@ def row(root, pid):
 
 def render(root=ROOT):
     """The README with its table regenerated."""
-    text = (root / README).read_text()
+    text = (root / README).read_text(encoding="utf-8")
     lines = text.split("\n")
     if lines.count(BEGIN) != 1 or lines.count(END) != 1:
         raise SpecIndexError(f"{README} needs exactly one line {BEGIN!r} and one line {END!r}")
@@ -75,22 +78,28 @@ def render(root=ROOT):
 
 def is_current(root=ROOT):
     """Whether the README's table is what render() gives; raises SpecIndexError as render() does."""
-    return (root / README).read_text() == render(root)
+    return (root / README).read_text(encoding="utf-8") == render(root)
 
 
-def main():
+def main(root=ROOT, argv=None):
+    """Regenerate the table, or with --check only compare it. Returns the exit status: 0, or 1 with a message
+    on stderr when the table is out of date (--check) or cannot be regenerated. --check never writes."""
+    argv = sys.argv[1:] if argv is None else argv
     try:
-        text = render()
+        text = render(root)
     except SpecIndexError as exc:
-        sys.exit(str(exc))
-    out = ROOT / README
-    if "--check" in sys.argv:
-        if out.read_text() != text:
-            sys.exit(f"{README} is out of date: run tools/gen_spec_index.py")
-        return
-    out.write_text(text)
-    print(f"wrote the table of {len(page_ids(ROOT))} pages to {README}")
+        print(exc, file=sys.stderr)
+        return 1
+    out = root / README
+    if "--check" in argv:
+        if out.read_text(encoding="utf-8") != text:
+            print(f"{README} is out of date: run tools/gen_spec_index.py", file=sys.stderr)
+            return 1
+        return 0
+    out.write_text(text, encoding="utf-8")
+    print(f"wrote the table of {len(page_ids(root))} pages to {README}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
