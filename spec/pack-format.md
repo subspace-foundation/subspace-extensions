@@ -1453,8 +1453,8 @@ result that says it is invalid. So this page defines no error codes.
   the client computed itself, and when the archive passes the archive checks
   and its manifest's `pack_id` and `version` equal the entry's. Security
   considerations say that a signature has no expiry or revocation, and what
-  that means for a player who runs only signed packs' scripts. The content hash no longer says it is for later
-  signing. No wire or vector change.
+  that means for a player who runs only signed packs' scripts. The content
+  hash no longer says it is for later signing. No wire or vector change.
 
 - **0.15.0** — Adds [signatures](#signatures): a detached Ed25519 signature
   file `<pack_id>-<version>.pack.sig` over the message `pack/1 sign`, the
