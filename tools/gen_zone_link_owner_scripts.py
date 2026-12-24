@@ -17,6 +17,7 @@ import zipfile
 from pathlib import Path
 
 from zone_link_content import with_npc_pack
+import genargs  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 VEC = ROOT / "conformance" / "vectors"
@@ -622,6 +623,7 @@ def skin_zip():
             info = zipfile.ZipInfo(path, date_time=(1980, 1, 1, 0, 0, 0))
             info.compress_type = zipfile.ZIP_STORED
             info.external_attr = 0o644 << 16
+            info.create_system = 3  # Unix, whatever the platform
             z.writestr(info, data)
     return buf.getvalue()
 
@@ -649,12 +651,8 @@ def signature(digest):
 
 
 def update_adds_module_case():
+    # built, never written, here: outputs() writes the zip, and only when run as a script
     data = skin_zip()
-    if "--check" in sys.argv:
-        if not SKIN_FIXTURE.exists() or SKIN_FIXTURE.read_bytes() != data:
-            sys.exit(f"{SKIN_FIXTURE} is out of date: run tools/gen_zone_link_owner_scripts.py")
-    else:
-        SKIN_FIXTURE.write_bytes(data)
     digest = hashlib.sha256(data).hexdigest()
     cases = json.loads((VEC / "zone-link" / "features.json").read_text())["cases"]
     c = copy.deepcopy(next(c for c in cases if c["id"] == "update-pack-only"))
@@ -1065,15 +1063,9 @@ def render():
     return json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
 
 
-def main():
-    text = render()
-    if "--check" in sys.argv:
-        if not OUT.exists() or OUT.read_text() != text:
-            sys.exit(f"{OUT} is out of date: run tools/gen_zone_link_owner_scripts.py")
-        return
-    OUT.write_text(text)
-    print(f"wrote {len(CASES)} cases to {OUT.relative_to(ROOT)}")
+def outputs():
+    return {OUT: render(), SKIN_FIXTURE: skin_zip()}
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(genargs.run(outputs, "gen_zone_link_owner_scripts.py"))

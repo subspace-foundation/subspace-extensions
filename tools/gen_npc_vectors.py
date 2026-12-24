@@ -18,6 +18,7 @@ from npc_check import check_npc_pack  # noqa: E402
 from npc_run import ROT, run_npc  # noqa: E402
 from quest_run import run_quest  # noqa: E402
 from gen_quest_cases import build_quests  # noqa: E402
+import genargs  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
 OUT = REPO / "conformance" / "vectors" / "npc"
@@ -2234,19 +2235,9 @@ def render():
     return out
 
 
-def main():
-    files = render()
-    if "--check" in sys.argv:
-        stale = [n for n, text in files.items() if not (OUT / n).exists() or (OUT / n).read_text() != text]
-        if stale:
-            print("out of date: " + ", ".join(stale) + " (run python3 tools/gen_npc_vectors.py)")
-            sys.exit(1)
-        return
-    OUT.mkdir(parents=True, exist_ok=True)
-    for n, text in files.items():
-        (OUT / n).write_text(text)
-    print(f"wrote {len(files)} files, {sum(len(c) for c in FILES.values())} cases")
+def outputs():
+    return {OUT / n: text for n, text in render().items()}
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(genargs.run(outputs, "gen_npc_vectors.py"))

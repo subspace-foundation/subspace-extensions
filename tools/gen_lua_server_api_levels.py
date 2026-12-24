@@ -12,6 +12,7 @@ Every name is invented.
 import json
 import sys
 from pathlib import Path
+import genargs  # noqa: E402
 
 OUT = Path(__file__).resolve().parents[1] / "conformance" / "vectors" / "lua-server-api" / "staff-levels.json"
 SPEC_VERSION = "0.13.0"
@@ -353,12 +354,10 @@ def render():
     return json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
 
 
+
+def outputs():
+    return {OUT: render()}
+
+
 if __name__ == "__main__":
-    text = render()
-    if "--check" in sys.argv:
-        if not OUT.exists() or OUT.read_text() != text:
-            sys.exit(f"{OUT} is out of date: run python3 tools/gen_lua_server_api_levels.py")
-        print("ok")
-    else:
-        OUT.write_text(text)
-        print(f"wrote {OUT.name}, {len(CASES)} cases")
+    sys.exit(genargs.run(outputs, "gen_lua_server_api_levels.py"))

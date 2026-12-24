@@ -15,6 +15,7 @@ import struct
 import sys
 import zlib
 from pathlib import Path
+import genargs  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 FIX = ROOT / "conformance" / "fixtures" / "feature-bundle"
@@ -447,15 +448,11 @@ def render():
     return json.dumps(doc, indent=2, ensure_ascii=False) + "\n", dict(ZIPS)
 
 
-if __name__ == "__main__":
+
+def outputs():
     text, zips = render()
-    if "--check" in sys.argv:
-        stale = [n for n, d in zips.items() if not (FIX / n).exists() or (FIX / n).read_bytes() != d]
-        if stale or not OUT.exists() or OUT.read_text() != text:
-            sys.exit("feature-bundle graphics vectors are out of date: run python3 tools/gen_feature_bundle_graphics.py")
-        print("ok")
-    else:
-        for n, d in zips.items():
-            (FIX / n).write_bytes(d)
-        OUT.write_text(text)
-        print(f"wrote {OUT.name}, {len(CASES)} cases, {len(zips)} fixtures")
+    return {OUT: text, **{FIX / n: d for n, d in zips.items()}}
+
+
+if __name__ == "__main__":
+    sys.exit(genargs.run(outputs, "gen_feature_bundle_graphics.py"))

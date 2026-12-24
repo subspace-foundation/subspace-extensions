@@ -16,6 +16,7 @@ import io
 import sys
 import zipfile
 from pathlib import Path
+import genargs  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 FIX = ROOT / "conformance" / "fixtures" / "feature-bundle"
@@ -39,6 +40,7 @@ def build_zip(files):
             info = zipfile.ZipInfo(path, date_time=(1980, 1, 1, 0, 0, 0))
             info.compress_type = zipfile.ZIP_STORED
             info.external_attr = 0o644 << 16
+            info.create_system = 3  # Unix, whatever the platform
             z.writestr(info, data)
     return buf.getvalue()
 
@@ -60,13 +62,10 @@ def build():
     return build_zip({"feature.toml": feature, PACK: new_pack})
 
 
+
+def outputs():
+    return {FIX / OUT: build()}
+
+
 if __name__ == "__main__":
-    data = build()
-    if "--check" in sys.argv:
-        if not (FIX / OUT).exists() or (FIX / OUT).read_bytes() != data:
-            sys.exit("feature-bundle look fixtures are out of date: "
-                     "run python3 tools/gen_feature_bundle_look_fixtures.py")
-        print("ok")
-    else:
-        (FIX / OUT).write_bytes(data)
-        print(f"wrote {OUT}")
+    sys.exit(genargs.run(outputs, "gen_feature_bundle_look_fixtures.py"))
