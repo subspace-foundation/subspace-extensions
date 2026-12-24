@@ -1,7 +1,7 @@
 ---
 id: lua-client-api
 title: Lua client pack API
-version: 0.18.0
+version: 0.19.0
 status: draft
 ops: [run, hud_slots]
 errors: []
@@ -92,6 +92,9 @@ its listed values, is a runtime error.
 | `oss.chat_input(text)` | `true`: `text` is now in the [chat line](#the-chat-line), unsent. |
 | `oss.is_wall(x, y)` | Whether the map stops a ship at a world pixel, or `nil`. |
 | `oss.bind_key(key)` | `true` if the key is now bound to the pack. |
+| `oss.action(id, opts)` | Since 0.19.0: `true` if the [action](#actions) is declared or updated, `false` otherwise. |
+| `oss.remove_action(id)` | Since 0.19.0: `true` if the [action](#actions) was declared and is now removed. |
+| `oss.action_key(id)` | Since 0.19.0: the key the [action](#actions) is bound to now, or `nil`. |
 | `oss.bind_menu_key(key)` | `true` if the key now [opens the pack's menu](#menu-keys-and-key-capture). |
 | `oss.capture_keys(opts?)` | `true` if the pack now [holds the keyboard's letters](#menu-keys-and-key-capture); `opts.edit` (since 0.17.0) asks for Enter, Delete and the arrow keys too. |
 | `oss.release_keys()` | `true` if the pack held the capture and gave it back. |
@@ -1268,6 +1271,10 @@ widgets, and while either is open no pack receives input.
   changes, and
 - `{ kind = "release", reason = why }` when the client ended the pack's
   [key capture](#menu-keys-and-key-capture), and
+- since 0.19.0, `{ kind = "action", id = id }` when the player presses the
+  key of one of the pack's [actions](#actions), and `{ kind = "rebind", id =
+  id, key = name or nil }` when the player binds one to another key or
+  none, and
 - in API 2, the events of the pack's [widgets](#widgets-api-2).
 
 A pack asks for a key with `oss.bind_key(name)`, usually in `on_load`. Key
@@ -1397,6 +1404,65 @@ chat line. Then the only message a letter menu can catch is one whose first
 letters spell a whole path to a line (with the Voice Menu pack, "vgo" says
 "Oops!");
 the player can turn the pack's letter key off.
+
+### Actions
+
+Since 0.19.0. A pack may offer **actions**, such as "Use Capacitor Bank":
+named things the player can do, which the player binds to keys in the
+client's own key map like any game key. A pack that only needs a fixed key
+uses `oss.bind_key`; an action is for a key the player chooses.
+
+`oss.action(id, opts)` declares an action, or updates one already declared:
+
+- `id` is 1 to 32 characters, each a lower-case ASCII letter, a digit, `_`,
+  `.` or `-`;
+- `opts` is a table: `label`, 1 to 40 characters, required, the name the
+  key map shows; `group`, 1 to 24 characters, optional, a heading it is
+  shown under, such as `"Abilities"`; and `key`, optional, a key name from
+  the [key table](#input), the key the pack suggests.
+
+It returns `false`, and declares nothing, for anything else, and for a 33rd
+action: a pack has at most 32. Declaring an id that is declared already
+updates its label, group and suggested key, and keeps its binding, bound or
+not: the new suggestion is used only the next time the action is declared
+with no binding of the player's saved. `oss.remove_action(id)` removes one:
+it no longer fires, and its key is free for others, until it is declared
+again. `oss.action_key(id)` returns the key an action is bound to now, or
+`nil` when it is unbound, removed or never declared. Actions can be declared
+and removed at any time, as a hull gains or loses an ability.
+
+When an action is declared, its key is, in this order:
+
+1. the player's own binding for it, saved before, when there is one: a key,
+   or none if the player unbound it. If another holder (below) has that key
+   now, the action is unbound: no key has two holders;
+2. otherwise the suggested `key`, when `oss.bind_key` would take it (not a
+   key the client refuses, as [Input](#input) says) and no other holder has
+   it. The client then saves it as the player's binding;
+3. otherwise none: the action is unbound. A suggestion never takes a key
+   from anything that holds it.
+
+A key's **holders** are the game's own keys, other packs' keys and actions,
+the pack's keys from `oss.bind_key` and its menu key, and its other
+declared actions.
+
+The player binds and unbinds actions in the client's key map, which SHOULD
+list them under the pack's name and, within it, their `group`, beside the
+game's own keys. The client refuses for an action every key it refuses
+`oss.bind_key`, whatever the player asks, and never gives one key to two
+holders. It saves the player's bindings per pack and action id, on the
+player's machine, and never sends them; they are kept when an action is
+removed, so one declared again comes back on the player's key. When the
+player changes one, the pack receives `{ kind = "rebind", id = id, key =
+name or nil }`, so it can show the key, for example on its button.
+
+When the player presses an action's key, the pack receives `{ kind =
+"action", id = id }`: on the press only, not while the key is held, nor
+when it is let go. As for the game's own keys, no `action` event comes
+while the chat line is open, a [text field](#focus) has focus, or a menu
+or editor of the client's that takes keys is open. That press counts as
+a press of a key bound to the pack, for
+[`oss.chat_input`](#the-chat-line) and [focus](#focus).
 
 ### Selecting a ship
 
@@ -1652,6 +1718,8 @@ The [`run`](lua-sandbox.md#operations) operation with `profile` `"client"`.
 | `arena_name` | What `oss.arena_name()` returns. |
 | `sounds` | The pack's sound paths, for `oss.sound` and `oss.music`. |
 | `reserved_keys` | Keys `oss.bind_key` refuses, besides `Esc`, `Enter`, `Tab`, `Shift`, `Ctrl` and `Alt`, which it always refuses. |
+| `keys_taken` | Optional, since 0.19.0: keys other holders have, the game's other keys and other packs', which an [action](#actions) cannot be bound to. Absent means none. |
+| `action_keys` | Optional, since 0.19.0: the player's saved [action](#actions) bindings at start, an object of action id to a key name, or `null` for one the player unbound. Absent means none. |
 | `store` | Optional: the pack's saved data at start, an object of strings and numbers. Absent means empty. |
 | `commands` | Optional: the list `oss.commands()` returns at start, in its order. Absent means empty. |
 | `walls` | Optional: a list of `[tx, ty]` tiles that stop a ship. Absent or `null` means the host has no map. |
@@ -1726,6 +1794,11 @@ besides `print`:
 
   A widget's `style` holds only the [widget style](#widget-style) options.
 - `{ "chat_input": { "text" } }`
+- `{ "action": { "id", "label", "group", "key" } }` (since 0.19.0) for each
+  `oss.action` that returned `true`, with `group` `null` when absent and
+  `key` the key the action is bound to after it, or `null`; and
+  `{ "remove_action": { "id" } }` for each `oss.remove_action` that
+  returned `true`.
 - `{ "configure": { "base", "changes" } }` when `oss.configure` sends a
   request: the revision held, and an object of key to the new value, or
   `null` for a delete (`false` and `""` alike).
@@ -1744,8 +1817,9 @@ to `on_ui_event` with `kind` `"key"`, for a key the pack has bound (with
 `true`, and that key not already down from an earlier step without a step
 with `down` `false` between (a repeat), is the one input that allows
 `focus = true`: the next `call` step to `on_draw_hud` may give a field
-focus. No other step allows it, `click`, `widget` and `focus` steps among
-them.
+focus. Since 0.19.0 a `press` game step that delivers an `action` event
+allows it too, and `oss.chat_input` during it. No other step allows it,
+`click`, `widget` and `focus` steps among them.
 
 **The test host's widget sizes.** A window's title bar is 16 units tall and
 its frame 4 wide, so its content box is `x + 4, y + 20, w − 8, h − 24`, a
@@ -1844,6 +1918,18 @@ effects.
   With `id` `null` the player pressed Esc or clicked elsewhere: a field with
   focus loses it, and the host calls `on_ui_event` with `value = false`.
   Otherwise nothing is delivered.
+- `{ "game": "press", "data": { "key" } }` (since 0.19.0): the player
+  pressed `key`. If one of the pack's declared [actions](#actions) is bound
+  to it, and the chat line is not open and no field has focus, the host
+  calls `on_ui_event` with `{ kind = "action", id }`; otherwise nothing is
+  delivered.
+- `{ "game": "rebind", "data": { "id", "key" } }` (since 0.19.0): the
+  player bound the declared action `id` to `key`, or unbound it (`null`).
+  If the action is declared, `key` is `null` or one the client allows for
+  an action and no other holder has, and the action is not already bound to
+  it, the host binds it, saves it as the player's binding and calls
+  `on_ui_event` with `{ kind = "rebind", id, key }`; otherwise nothing is
+  delivered.
 - `{ "game": "chat", "data": { "kind", "from", "text" } }`. `kind` is any of
   the client's message kinds: `"public"`, `"team"`, `"freq"`, `"arena"`,
   `"private"`, `"remote"`, `"channel"` or `"moderator"`. `from` is a player
@@ -2002,6 +2088,17 @@ their results.
     places are kept on their machine and never sent.
 
 ## Changes
+
+- **0.19.0**: [Actions](#actions): `oss.action`, `oss.remove_action` and
+  `oss.action_key`, so a pack offers named actions the player binds in the
+  client's key map; the `action` and `rebind` events; a suggested key bound
+  only when it is free and one `oss.bind_key` would take, never taken from
+  another holder; the player's saved binding first, and kept when an action
+  is removed or declared again; no `action` event while chat or a text
+  field has focus or a client menu takes keys; at most 32 actions a
+  pack. The host's `keys_taken` and
+  `action_keys`, the `action` and `remove_action` effects, and the `press`
+  and `rebind` game steps. Vectors `actions.json`.
 
 - **0.18.0**: [HUD slots (API 2)](#hud-slots-api-2): the [slot table](#the-slots) (`energy_bar`, `energy_number`, `effects`, `status`, `items`, `weapons`, `radar`, `stat_box`, `chat`, `centre_note`), with each slot's home, its `ui.ref` points and its sizes; [`ui.slot`, `oss.hud_take` and `oss.hud_release`](#reading-and-taking-a-slot); the [`on_hud_slot`](#hud-slot-events) hook; the [owner order](#who-owns-a-slot), with the player first; [pack panels](#pack-panels) (`oss.hud_panel`), which the player can place and which by default are [kept clear](#where-slots-go) of other slots; [HUD styles](#hud-styles), which run the HUD part of the API only; [the player's side](#the-players-side). The [`hud_slots`](#the-hud_slots-operation) operation, its reference resolver `tools/hud_slots.py`, and vectors `hud-slots.json`.
 - **0.17.1**: Wording only. The functions table marks `opts` optional, `oss.capture_keys(opts?)`, as the page marks optional arguments; the rules on when `oss.capture_keys` may be called and when it returns `false` are listed for every capture, not under the editing capture.
