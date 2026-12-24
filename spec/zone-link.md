@@ -828,8 +828,10 @@ applies:
    ops](#owner-features) and `arena_content` included,
    the arena the op names has no [record](#records), except that since
    0.25.0 the owner writes, `arena_content`, the owner feature ops and the
-   control ops, since 0.27.0 the [script ops](#owner-scripts), and since
-   0.32.0 the [timer ops](#owner-timers), also take a [zone
+   control ops, since 0.27.0 the [script ops](#owner-scripts), since
+   0.32.0 the [timer ops](#owner-timers), and since 0.41.0
+   [`arena_zone_packs`](#arena_zone_packs) and
+   [`set_arena_zone_pack`](#set_arena_zone_pack), also take a [zone
    arena](#zone-arenas), an arena that exists
    with no record: for those, `not_found` means the arena neither has a
    record nor exists; `request_arena` and,
@@ -844,6 +846,7 @@ applies:
    feature op](#owner-features) included) and another op that changes
    features is in progress in the zone, from any connection. Since 0.30.0
    a [dry run](#feature-settings-dry-run) of `set_arena_feature_settings`
+   and, since 0.41.0, one of [`set_arena_zone_pack`](#set_arena_zone_pack)
    is refused `busy` as the op is; it changes nothing, so it is never the
    feature op in progress that makes another `busy`.
 9. For feature ops: `blocked`, when the op changes features and the zone
@@ -2117,7 +2120,7 @@ owner, or staff in one arena, gives no right over other arenas' records.
 | `after` | A whole number from 0, default 0. |
 | `with_changes` | Boolean, default `false`. Since 0.4.0. |
 | `changes` | For `set_arena_settings`: as [that op](#set_arena_settings) says. Each change has exactly the three members. |
-| `dry_run` | Boolean, default `false`. Since 0.14.0, for [`set_arena_settings`](#set_arena_settings); since 0.30.0 also for [`set_arena_feature_settings`](#set_arena_feature_settings). |
+| `dry_run` | Boolean, default `false`. Since 0.14.0, for [`set_arena_settings`](#set_arena_settings); since 0.30.0 also for [`set_arena_feature_settings`](#set_arena_feature_settings); since 0.41.0 also for [`set_arena_zone_pack`](#set_arena_zone_pack). |
 | `privacy` | `"open"`, `"invite"` or `"hidden"`. Since 0.16.0, as are the four below. |
 | `invited` | A list of 0–1000 player [names](#frames), none twice compared without regard to case. |
 | `move_players` | Boolean, default `false`. Since 0.40.0, for [`archive_arena`](#archive_arena). |
@@ -2440,8 +2443,10 @@ group has:
   ops](#owner-scripts), and since 0.32.0 the [timer
   ops](#owner-timers);
 - `zonelink_features` may use `install_arena_feature`,
-  `set_arena_feature_settings` and, since 0.29.0,
-  `set_arena_feature_graphics`;
+  `set_arena_feature_settings`, since 0.29.0
+  `set_arena_feature_graphics` and, since 0.41.0, `arena_zone_packs` and
+  `set_arena_zone_pack`: on a zone arena they are for that staff alone,
+  `zonelink_arenas` not being enough, since nobody owns the arena;
 - `zonelink_arenas` or `zonelink_features` may use `remove_arena_feature`.
 
 Since 0.28.0 a player with the op's [capability](#capabilities) in the
@@ -3529,7 +3534,9 @@ zone adds for installed features' packs.
 - since 0.41.0, `set_arena_zone_pack` and the read op `arena_zone_packs`:
   `arena_settings` in the arena (an owner, a co-mod of an `active`
   record), or a player whose **global** group has `zonelink_arenas` or
-  `zonelink_features`. `set_arena_zone_pack` is `forbidden` unless
+  `zonelink_features`; on a [zone arena](#zone-arenas), which has no
+  owner, only `zonelink_features` (or the op's capability there, as that
+  section says). `set_arena_zone_pack` is `forbidden` unless
   `OwnerWrites` names `look`, for staff too; `OwnerMay` and `OwnerList`
   have no say over it, since a zone pack is not a feature.
 - `remove_arena_feature`: the owner (since 0.28.0, `arena_features` in
@@ -3581,7 +3588,8 @@ them as it covers the feature ops.
 Their errors have the members of [feature
 errors](#errors-of-the-feature-ops). The [audit log](#audit-log) records an
 op that got past step 4, as it records the ops that change features, except
-a [dry run](#feature-settings-dry-run): `from`
+a dry run, of [`set_arena_feature_settings`](#feature-settings-dry-run) or,
+since 0.41.0, of [`set_arena_zone_pack`](#set_arena_zone_pack): `from`
 is the version installed before it, or `null`; `to` is the version the arena
 runs after it, `null` after a removal, and for a failed install the version
 asked for; `sha256` is the request's archive, or the installed one.
@@ -3893,8 +3901,8 @@ gave them.
 
 #### `arena_zone_packs`
 
-Since 0.41.0. Arguments: `name`, an arena that exists, owned or not
-(`not_found` otherwise, at step 5 of [Authorizing a
+Since 0.41.0. Arguments: `name`, an arena that exists, owned or a [zone
+arena](#zone-arenas) (`not_found` otherwise, at step 5 of [Authorizing a
 request](#authorizing-a-request)). Read-only, and allowed by [Who may use
 each op](#who-may-use-each-op) whatever `OwnerWrites` says, so a site can
 show an arena's zone pack looks before it offers to change them. Result
@@ -3920,7 +3928,9 @@ it, two keys that differ only in case being `bad_request`; and `dry_run`
 (boolean, default `false`). It sets the arena's own values for one of the
 zone's packs, the values [`configure_zone_pack`](#configure_zone_pack) sets
 with the arena as `target`: the two ops write the same values, and staff
-see an owner's in `list_zone_packs`. It never sets the zone's values.
+see an owner's in `list_zone_packs`. It never sets the zone's values. It
+takes a [zone arena](#zone-arenas) too, for staff with `zonelink_features`,
+carried out as that section says: no `wrong_state` check and no event.
 
 It is an [owner feature op](#owner-features), carried out as [Carrying out
 an owner feature op](#carrying-out-an-owner-feature-op) says, and allowed
@@ -3957,8 +3967,11 @@ of Carrying out an owner feature op, `settings`' own form and
 `no_such_pack` above, all answered as errors, and changes, counts, logs and
 appends nothing. Then, rather than answer `bad_settings`, it lists what the
 check finds. Result `{"arena": <name>, "pack_id": <pack_id>, "dry_run":
-true, "changes": [...], "refused": [...]}`, `changes` and `refused` as for
-that op: `refused` is empty exactly when the write would pass `checking`.
+true, "changes": [...], "refused": [...]}`. `changes` is the write's, as
+`configure_zone_pack` gives it: every key whose text would change, a
+removed kept value the pack does not read included, over the keys
+`refused` leaves out. `refused` is as for that op, and is empty exactly
+when the write would pass `checking`.
 
 #### `remove_arena_feature`
 
@@ -5295,6 +5308,11 @@ it can check for itself.
   revive rate](#owner-discard-and-revive-rate) says it shares that count
   and slows, rather than stops, repeated discards; 0.40.0's entry says
   that with `WritesPerMinute` `0` an owner can no longer revive.
+  On a [zone arena](#zone-arenas) both new ops are for staff with
+  `zonelink_features`, as `set_arena_feature_settings` is. A
+  `set_arena_zone_pack` dry run is refused `busy` as the write is, is in
+  no audit log, and lists in `changes` the removed kept values the pack
+  does not read, as the write does.
 - **0.40.0** — **Discard**: an arena's owner may
   [`archive_arena`](#archive_arena) their own record when the zone's
   `OwnerControls` has `discard`, a new kind that limits owners only (staff

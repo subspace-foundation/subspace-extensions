@@ -134,6 +134,83 @@ def refused(err, audit_rows=(), **after_kw):
     return {"ok": {"frames": res_error(err), "after": after(audit=audit_rows, **after_kw)}}
 
 
+# A zone arena: pub exists and has no record. Staff with zonelink_features run it.
+ZA = "pub"
+ZA_SETTINGS = {"look.Notice_Secs": "7", "look.Notices": "1"}
+
+
+def _with_arena_values(packs, arena, values):
+    out = copy.deepcopy(packs)
+    p = _hud(out)
+    p["settings"] = dict(sorted(dict(p["settings"], **{arena: values}).items()))
+    return out
+
+
+ZA_PACKS_AFTER = _with_arena_values(PACKS_BEFORE, ZA, ZA_SETTINGS)
+ZA_STORES_AFTER = copy.deepcopy(STORES_BEFORE)
+ZA_STORES_AFTER[ZA][HUD] = dict(sorted(dict(ZA_STORES_AFTER[ZA][HUD], **{k.lower(): v for k, v in
+                                                                         ZA_SETTINGS.items()}).items()))
+ZA_CHANGES = [{"key": k, "old": None, "new": v} for k, v in sorted(ZA_SETTINGS.items())]
+
+
+def _look_hud_entry():
+    cases = {c["id"]: c for c in json.loads(TEMPLATE.read_text(encoding="utf-8"))["cases"]}
+    c = cases["zone-packs-feature-pack-arena"]
+    return (next(p for p in c["expect"]["ok"]["frames"][0]["ok"]["packs"] if p["pack_id"] == LOOK),
+            c["input"]["zone_pack_files"][LOOK + " 1.0.0"])
+
+
+# OwnerLookText: example.look-hud, served as an optional zone pack, has the text look setting capture_text.
+LOOK = "example.look-hud"
+LOOK_ENTRY, LOOK_FILE = _look_hud_entry()
+LOOK_ZONE = {"look.banner": "classic"}
+assert LOOK_ENTRY["settings"] == {"zone": LOOK_ZONE}
+assert any(s["key"] == "capture_text" and s["type"] == "text" for s in LOOK_ENTRY["look"]["settings"])
+LOOK_PACKS_BEFORE = sorted(copy.deepcopy(PACKS_BEFORE) + [copy.deepcopy(LOOK_ENTRY)], key=lambda p: p["pack_id"])
+LOOK_STORES_BEFORE = {a: dict(sorted(dict(s, **{LOOK: dict(LOOK_ZONE)}).items())) for a, s in STORES_BEFORE.items()}
+TEXT = {"look.capture_text": "GOAL!"}
+
+
+def look_input(op, binding, args, duel_kept=None, **kw):
+    inp = base(op, binding, args, owner_look_text="off", **kw)
+    inp["zone_packs"] = copy.deepcopy(inp["zone_packs"])
+    inp["zone_packs"]["optional"] = sorted(inp["zone_packs"]["optional"] + [LOOK + " 1.0.0"])
+    inp["zone_pack_files"] = dict(sorted(dict(inp["zone_pack_files"], **{LOOK + " 1.0.0": LOOK_FILE}).items()))
+    look_settings = {"zone": dict(LOOK_ZONE)}
+    if duel_kept:
+        look_settings["duel"] = dict(duel_kept)
+    inp["zone_pack_settings"] = dict(sorted(dict(inp["zone_pack_settings"], **{LOOK: look_settings}).items()))
+    return inp
+
+
+def look_entry(packs, arena="duel"):
+    p = next(x for x in packs if x["pack_id"] == LOOK)
+    return {"pack_id": p["pack_id"], "version": p["version"], "sha256": p["sha256"], "required": p["required"],
+            "zone": p["settings"].get("zone", {}), "arena": p["settings"].get(arena, {}), "feature": False,
+            "look": p["look"]}
+
+
+def look_after(audit_rows=(), events=(), changed=False):
+    packs, stores = LOOK_PACKS_BEFORE, LOOK_STORES_BEFORE
+    if changed:
+        packs = copy.deepcopy(LOOK_PACKS_BEFORE)
+        p = next(x for x in packs if x["pack_id"] == LOOK)
+        p["settings"] = dict(sorted(dict(p["settings"], duel=dict(TEXT)).items()))
+        stores = copy.deepcopy(LOOK_STORES_BEFORE)
+        stores["duel"][LOOK] = dict(sorted(dict(stores["duel"][LOOK], **TEXT).items()))
+    return {"records": copy.deepcopy(RECORDS), "events": list(events), "blocked": False, "audit": list(audit_rows),
+            "zone_packs": packs, "stores": stores}
+
+
+def look_audit(binding, result):
+    return {"binding": binding, "name": BINDINGS[binding].lower(), "op": "set_arena_zone_pack", "id": LOOK,
+            "from": LOOK_ENTRY["version"], "to": LOOK_ENTRY["version"], "sha256": LOOK_ENTRY["sha256"],
+            "result": result}
+
+
+NOT_OWNER = {"arena": None, "key": "look.capture_text", "problem": "not_owner"}
+
+
 def cases() -> list[dict]:
     S = "set_arena_zone_pack"
     R = "arena_zone_packs"
@@ -147,6 +224,8 @@ def cases() -> list[dict]:
                 {"arena": "duel", "key": "look.notice_secs", "problem": "invalid"}]
     suspended = [dict(r, state="suspended", reason="Pitch broke the zone rules.") if r["name"] == "duel" else r
                  for r in RECORDS]
+    LOOK_EVENT = {"seq": 1, "at": NOW, "arena": "duel", "kind": "changed", "owner": "duel owner", "by": "zone mod",
+                  "reason": None, "change": {"what": "zone_pack", "pack_id": LOOK, "settings": dict(TEXT)}}
     rows = [
         ("zone-packs-owner-read", R, "The owner reads their arena's zone pack looks: the pack with a look, with the "
          "zone's values and the arena's own, those the pack does not read left out; the pack without a look is not "
@@ -214,6 +293,67 @@ def cases() -> list[dict]:
          "OwnerWrites it is forbidden.",
          base(S, "b_owner", dict(set_args, dry_run=True), policy={}), refused(feature_error("forbidden")),
          ["negative"]),
+        ("zone-packs-owner-zone-arena-read", R, "On a zone arena, an arena with no record, staff with "
+         "zonelink_features read its zone pack looks.", base(R, "b_sys", {"name": ZA}),
+         {"ok": {"frames": [{"type": "res", "id": "r1", "ok": {"arena": ZA, "packs": [entry(PACKS_BEFORE, ZA)]}}],
+                 "after": after()}}, None),
+        ("zone-packs-owner-zone-arena-read-arenas-staff", R, "On a zone arena zonelink_arenas is not enough: the "
+         "read is forbidden.", base(R, "b_mod", {"name": ZA}),
+         {"ok": {"frames": res_error({"code": "forbidden", "message": ""}), "after": after()}}, ["negative"]),
+        ("zone-packs-owner-zone-arena-set", S, "Staff with zonelink_features set a zone arena's own values: "
+         "written and audited as for an owned arena, with no record to check and no event.",
+         base(S, "b_sys", {"name": ZA, "pack_id": HUD, "settings": ZA_SETTINGS}),
+         {"ok": {"frames": [{"type": "res", "id": "r1",
+                             "ok": {"arena": ZA, "changes": ZA_CHANGES, "pack": entry(ZA_PACKS_AFTER, ZA)}}],
+                 "after": dict(after(audit=[audit("b_sys", "done")]), zone_packs=ZA_PACKS_AFTER,
+                               stores=ZA_STORES_AFTER)}}, None),
+        ("zone-packs-owner-zone-arena-set-arenas-staff", S, "On a zone arena zonelink_arenas is not enough: the "
+         "write is forbidden.", base(S, "b_mod", {"name": ZA, "pack_id": HUD, "settings": ZA_SETTINGS}),
+         refused(feature_error("forbidden")), ["negative"]),
+        ("zone-packs-owner-zone-arena-set-player", S, "An arena's owner has no rights in a zone arena: forbidden.",
+         base(S, "b_owner", {"name": ZA, "pack_id": HUD, "settings": ZA_SETTINGS}),
+         refused(feature_error("forbidden")), ["negative"]),
+        ("zone-packs-owner-look-text-refused", S, "With OwnerLookText off an owner may not set a text look "
+         "setting: not_owner, bad_settings at checking, in the audit log.",
+         look_input(S, "b_owner", {"name": "duel", "pack_id": LOOK, "settings": TEXT}),
+         {"ok": {"frames": res_error(feature_error("bad_settings", stage="checking", settings=[NOT_OWNER])),
+                 "after": look_after([look_audit("b_owner", "bad_settings")])}}, ["negative"]),
+        ("zone-packs-owner-look-text-order", S, "not_owner comes between unknown and invalid: a co-mod's unknown "
+         "key, text setting and bad choice are listed in that order.",
+         look_input(S, "b_comod", {"name": "duel", "pack_id": LOOK,
+                                   "settings": {"look.nope": "1", "look.capture_text": "GOAL!",
+                                                "look.mode": "sideways"}}),
+         {"ok": {"frames": res_error(feature_error("bad_settings", stage="checking", settings=[
+             {"arena": None, "key": "look.nope", "problem": "unknown"}, NOT_OWNER,
+             {"arena": "duel", "key": "look.mode", "problem": "invalid"}])),
+                 "after": look_after([look_audit("b_comod", "bad_settings")])}}, ["negative"]),
+        ("zone-packs-owner-look-text-dry-run", S, "A dry run lists the text setting as not_owner in refused; its "
+         "changes, like the write's, include removing a kept value the pack does not read.",
+         look_input(S, "b_owner", {"name": "duel", "pack_id": LOOK, "settings": dict(TEXT, **{"look.mode": "digits"}),
+                                   "dry_run": True}, duel_kept={"look.speed": "fast"}),
+         {"ok": {"frames": [{"type": "res", "id": "r1",
+                             "ok": {"arena": "duel", "pack_id": LOOK, "dry_run": True,
+                                    "changes": [{"key": "look.mode", "old": None, "new": "digits"},
+                                                {"key": "look.speed", "old": "fast", "new": None}],
+                                    "refused": [NOT_OWNER]}}],
+                 "after": look_after()}}, None),
+        ("zone-packs-owner-look-text-staff", S, "OwnerLookText binds only players the arena alone allows: "
+         "zonelink_arenas staff set the text setting.",
+         look_input(S, "b_mod", {"name": "duel", "pack_id": LOOK, "settings": TEXT}),
+         {"ok": {"frames": [
+             {"type": "res", "id": "r1",
+              "ok": {"arena": "duel", "changes": [{"key": "look.capture_text", "old": None, "new": "GOAL!"}],
+                     "pack": look_entry(look_after(changed=True)["zone_packs"])}},
+             {"type": "arena_event", "event": LOOK_EVENT, "record": record("duel")}],
+                 "after": look_after([look_audit("b_mod", "done")], [LOOK_EVENT], changed=True)}}, None),
+        ("zone-packs-owner-look-text-staff-dry-run", S, "A zonelink_features sysop's dry run refuses nothing for "
+         "the text setting.",
+         look_input(S, "b_sys", {"name": "duel", "pack_id": LOOK, "settings": TEXT, "dry_run": True}),
+         {"ok": {"frames": [{"type": "res", "id": "r1",
+                             "ok": {"arena": "duel", "pack_id": LOOK, "dry_run": True,
+                                    "changes": [{"key": "look.capture_text", "old": None, "new": "GOAL!"}],
+                                    "refused": []}}],
+                 "after": look_after()}}, None),
     ]
     out = []
     for cid, section, desc, inp, expect, tags in rows:

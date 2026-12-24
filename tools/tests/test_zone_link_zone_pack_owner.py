@@ -54,11 +54,15 @@ class ZonePackOwner(unittest.TestCase):
             self.assertEqual([a["result"] for a in e["after"]["audit"]], ["done"])
 
     def test_refusals_change_nothing(self):
-        before = gen.STORES_BEFORE
         for cid, c in self.cases.items():
             e = c["expect"]["ok"]
+            look = "look-text" in cid
+            before = gen.LOOK_STORES_BEFORE if look else gen.STORES_BEFORE
             if "error" in e["frames"][0] or e["frames"][0]["ok"].get("dry_run") or c["section"] == "arena_zone_packs":
                 self.assertEqual(e["after"]["stores"], before, cid)
+                if "zone_packs" in e["after"] and c["section"] != "configure_zone_pack":
+                    self.assertEqual(e["after"]["zone_packs"], gen.LOOK_PACKS_BEFORE if look else gen.PACKS_BEFORE,
+                                     cid)
                 self.assertEqual(e["after"].get("events", []), [], cid)
 
     def test_codes(self):
@@ -67,13 +71,17 @@ class ZonePackOwner(unittest.TestCase):
                 "zone-packs-owner-dry-run-switch-off": "forbidden", "zone-packs-owner-suspended": "wrong_state",
                 "zone-packs-owner-per-minute": "limit_reached", "zone-packs-owner-blocked": "blocked",
                 "zone-packs-owner-no-such-pack": "no_such_pack", "zone-packs-owner-bad-settings": "bad_settings",
-                "zone-packs-owner-two-spellings": "bad_request", "zone-packs-owner-read-forbidden": "forbidden"}
+                "zone-packs-owner-two-spellings": "bad_request", "zone-packs-owner-read-forbidden": "forbidden",
+                "zone-packs-owner-zone-arena-read-arenas-staff": "forbidden",
+                "zone-packs-owner-zone-arena-set-arenas-staff": "forbidden",
+                "zone-packs-owner-zone-arena-set-player": "forbidden",
+                "zone-packs-owner-look-text-refused": "bad_settings", "zone-packs-owner-look-text-order": "bad_settings"}
         for cid, code in want.items():
             self.assertEqual(self.frame(cid)["error"]["code"], code, cid)
         # Only bad_settings reaches the audit log among the refusals.
         for cid in want:
             audit = self.cases[cid]["expect"]["ok"]["after"]["audit"]
-            self.assertEqual(len(audit), 1 if cid == "zone-packs-owner-bad-settings" else 0, cid)
+            self.assertEqual(len(audit), 1 if want[cid] == "bad_settings" else 0, cid)
 
     def test_dry_run_lists_what_bad_settings_would(self):
         dry = self.frame("zone-packs-owner-dry-run")["ok"]
@@ -87,6 +95,49 @@ class ZonePackOwner(unittest.TestCase):
         self.assertEqual([p["pack_id"] for p in packs], [gen.HUD])
         self.assertFalse(packs[0]["feature"])
         self.assertEqual(self.frame("zone-packs-owner-read-switch-off"), self.frame("zone-packs-owner-read"))
+
+    def test_zone_arena(self):
+        # pub is a zone arena: it exists, with no record. Only zonelink_features staff use the two ops there.
+        names = {r["name"] for r in gen.RECORDS}
+        arenas = {a["name"] for a in self.cases["zone-packs-owner-zone-arena-set"]["input"]["zone"]["arenas"]}
+        self.assertIn(gen.ZA, arenas - names)
+        for cid in ("zone-packs-owner-zone-arena-read", "zone-packs-owner-zone-arena-set"):
+            inp = self.cases[cid]["input"]
+            group = inp["bindings"][inp["request"]["binding"]].lower()
+            self.assertIn("zonelink_features", inp["groups"][group]["global"], cid)
+        e = self.cases["zone-packs-owner-zone-arena-set"]["expect"]["ok"]
+        self.assertEqual(len(e["frames"]), 1)  # no arena_event: a zone arena has no log
+        self.assertEqual(e["after"]["events"], [])
+        self.assertEqual([a["result"] for a in e["after"]["audit"]], ["done"])
+        hud = next(p for p in e["after"]["zone_packs"] if p["pack_id"] == gen.HUD)
+        self.assertEqual(hud["settings"][gen.ZA], gen.ZA_SETTINGS)
+        self.assertEqual(e["frames"][0]["ok"]["pack"]["arena"], gen.ZA_SETTINGS)
+        mod = self.cases["zone-packs-owner-zone-arena-set-arenas-staff"]["input"]
+        self.assertEqual(mod["groups"]["zone mod"]["global"], ["zonelink_arenas"])
+
+    def test_look_text(self):
+        # OwnerLookText off: not_owner between unknown and invalid, for owners and co-mods only.
+        for cid in ("zone-packs-owner-look-text-refused", "zone-packs-owner-look-text-order",
+                    "zone-packs-owner-look-text-dry-run", "zone-packs-owner-look-text-staff",
+                    "zone-packs-owner-look-text-staff-dry-run"):
+            inp = self.cases[cid]["input"]
+            self.assertEqual(inp["owner_look_text"], "off", cid)
+            self.assertEqual(inp["request"]["args"]["pack_id"], gen.LOOK, cid)
+        order = [p["problem"] for p in self.frame("zone-packs-owner-look-text-order")["error"]["settings"]]
+        self.assertEqual(order, ["unknown", "not_owner", "invalid"])
+        self.assertEqual(self.frame("zone-packs-owner-look-text-dry-run")["ok"]["refused"], [gen.NOT_OWNER])
+        self.assertEqual(self.frame("zone-packs-owner-look-text-staff-dry-run")["ok"]["refused"], [])
+        ok = self.cases["zone-packs-owner-look-text-staff"]["expect"]["ok"]
+        self.assertEqual(ok["frames"][0]["ok"]["pack"]["arena"], gen.TEXT)
+        self.assertEqual(ok["after"]["stores"]["duel"][gen.LOOK]["look.capture_text"], "GOAL!")
+
+    def test_dry_run_changes_include_removed_unread_values(self):
+        # The pack does not read look.speed: the write would drop it, so the dry run lists it.
+        inp = self.cases["zone-packs-owner-look-text-dry-run"]["input"]
+        self.assertNotIn("speed", {s["key"] for s in gen.LOOK_ENTRY["look"]["settings"]})
+        self.assertEqual(inp["zone_pack_settings"][gen.LOOK]["duel"], {"look.speed": "fast"})
+        changes = self.frame("zone-packs-owner-look-text-dry-run")["ok"]["changes"]
+        self.assertIn({"key": "look.speed", "old": "fast", "new": None}, changes)
 
 
 class ZoneInfoOps(unittest.TestCase):
