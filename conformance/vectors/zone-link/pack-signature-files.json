@@ -3924,7 +3924,7 @@
           "binding": "b_sys",
           "args": {
             "id": "example.beacon-skin",
-            "version": "1.1.0",
+            "version": "1.0.1",
             "url": "https://subspacefoundation.com/features/psf-skin-1.0.1.feature.zip",
             "sha256": "474228b3dd712a8ab8b9d72ed2844fa3ca58c63a641c2c0d1cbf6e90dec9e333",
             "signature": "feature-bundle-signature 1\nkey b35975e6bf4132db218df12e1f400b0fc4a522f281876a26b0ace680051da6be\nsig e16825fd22c47ec73d2fe15fc77909a5c4aec4accce431fd97ce98562002bd099803b95cf825d2bf375c6226826b39dcb26029ed1f80804e562e204b2d350007\n"
@@ -4187,7 +4187,7 @@
           "binding": "b_sys",
           "args": {
             "id": "example.beacon-skin",
-            "version": "1.1.0",
+            "version": "1.0.1",
             "url": "https://subspacefoundation.com/features/psf-skin-1.0.1-bad.feature.zip",
             "sha256": "c3d3412acce7e752538c421d6e73ceb3f032125502d2ac0758056b48d852746f",
             "signature": "feature-bundle-signature 1\nkey b35975e6bf4132db218df12e1f400b0fc4a522f281876a26b0ace680051da6be\nsig 383b0784660530881af9069f3d6cbde5a872c7d6b7d4804db1b1f91d26cb91fcaf4628049ce1db1545901e580436cb36ad06912a7d18d1ad1b7a92d7442e8d03\n"
@@ -4464,10 +4464,10 @@
           "binding": "b_sys",
           "args": {
             "id": "example.beacon-skin",
-            "version": "1.2.0",
+            "version": "1.3.0",
             "url": "https://subspacefoundation.com/features/psf-skin-1.3.0.feature.zip",
-            "sha256": "9c4284edc4985ba7cbeb4f471e8c686023a3aa1e10d7cf2949351989063ca9f4",
-            "signature": "feature-bundle-signature 1\nkey b35975e6bf4132db218df12e1f400b0fc4a522f281876a26b0ace680051da6be\nsig bffef20a4d406ed38a9be588b80b56836d085af14682d4cbe0ec20f2cda2a809fe2b6bbc926c69218e396f7c978d6b2a5b0e808f223a9045d70c3e1dda5b1509\n"
+            "sha256": "8697a941de3f5981f84c5cfd1c0a6cd79fc3d3d78d1ad7ed3577550a0401ea45",
+            "signature": "feature-bundle-signature 1\nkey b35975e6bf4132db218df12e1f400b0fc4a522f281876a26b0ace680051da6be\nsig ee654b9ee944fb91866146a2c82288228c4303b346008556fb093b3bcc8aecbad997f2fcbb034648796d51084f8578167bbebabd6e5eccb9a1011cd1f2bcdc00\n"
           }
         },
         "installed": [
@@ -4522,7 +4522,7 @@
                 "feature": {
                   "id": "example.beacon-skin",
                   "version": "1.3.0",
-                  "sha256": "9c4284edc4985ba7cbeb4f471e8c686023a3aa1e10d7cf2949351989063ca9f4",
+                  "sha256": "8697a941de3f5981f84c5cfd1c0a6cd79fc3d3d78d1ad7ed3577550a0401ea45",
                   "name": "Beacon skin",
                   "module": "beacon_skin",
                   "pack": null,
@@ -4564,7 +4564,7 @@
               {
                 "id": "example.beacon-skin",
                 "version": "1.3.0",
-                "sha256": "9c4284edc4985ba7cbeb4f471e8c686023a3aa1e10d7cf2949351989063ca9f4",
+                "sha256": "8697a941de3f5981f84c5cfd1c0a6cd79fc3d3d78d1ad7ed3577550a0401ea45",
                 "name": "Beacon skin",
                 "module": "beacon_skin",
                 "pack": null,
@@ -4601,7 +4601,7 @@
                 "id": "example.beacon-skin",
                 "from": "1.0.0",
                 "to": "1.3.0",
-                "sha256": "9c4284edc4985ba7cbeb4f471e8c686023a3aa1e10d7cf2949351989063ca9f4",
+                "sha256": "8697a941de3f5981f84c5cfd1c0a6cd79fc3d3d78d1ad7ed3577550a0401ea45",
                 "result": "done"
               }
             ],

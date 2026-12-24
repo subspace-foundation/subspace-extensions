@@ -198,6 +198,31 @@ class PackSignatureFiles(unittest.TestCase):
         for name in ("voice-a", "voice-b", "skin-a", "skin-1.1.0-a", "run-a", "run-0.3.0-b", "look-a", "glow-a"):
             self.assertIsNotNone(verified(bundle(f"zone-link/psf-{name}.feature.zip")), name)
 
+    def test_requests_name_the_bundle(self):
+        # zone-link checking step 2 (bundle_mismatch) and feature-bundle Checking 11.3 (version_mismatch): a request
+        # that succeeds names the fetched bundle's id and version, and the bundle's module, if any, has that version.
+        checked = 0
+        for case in self.doc["cases"]:
+            inp = case["input"]
+            args = inp["request"]["args"]
+            if inp["request"]["op"] not in ("install_feature", "update_feature") or args.get("url") not in inp.get(
+                    "fetch", {}):
+                continue
+            with zipfile.ZipFile(FIX / inp["fetch"][args["url"]]["archive_file"]) as z:
+                toml = tomllib.loads(z.read("feature.toml").decode())
+                module = tomllib.loads(z.read("server/module.toml").decode()) if "server/module.toml" in z.namelist() \
+                    else None
+            with self.subTest(case=case["id"]):
+                self.assertEqual((args["id"], args["version"]), (toml["id"], toml["version"]))
+                if toml.get("pack") is None:  # client_api is only allowed with a pack (bad_requires)
+                    self.assertNotIn("client_api", toml.get("requires", {}))
+                if module is not None:
+                    self.assertEqual(module["version"], toml["version"])
+                    if toml.get("pack") is None:
+                        self.assertNotIn("pack", module)
+            checked += 1
+        self.assertGreaterEqual(checked, 15)
+
     def test_page(self):
         page = PAGE.read_text(encoding="utf-8")
         self.assertIn("`pack_signature_files`", page)

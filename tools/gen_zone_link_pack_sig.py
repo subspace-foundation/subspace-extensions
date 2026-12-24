@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fixtures and vectors for zone-link 0.42.1: the pack signature files that Applying, Rollback and remove_feature
+"""Fixtures and vectors for zone-link 0.42.2: the pack signature files that Applying, Rollback and remove_feature
 keep beside the zone's pack archives, and which installed features vouch for each.
 
 Writes conformance/fixtures/zone-link/psf-*.feature.zip and conformance/vectors/zone-link/pack-signature-files.json.
@@ -42,9 +42,9 @@ SITE = "https://subspacefoundation.com/features/"
 TEST_KEY = ROOT / "conformance" / "test-keys" / "test-fixtures-look.key"
 TEST_PUB = "b35975e6bf4132db218df12e1f400b0fc4a522f281876a26b0ace680051da6be"
 SIGS: dict[str, str] = {
-    "9c4284edc4985ba7cbeb4f471e8c686023a3aa1e10d7cf2949351989063ca9f4":
-        "bffef20a4d406ed38a9be588b80b56836d085af14682d4cbe0ec20f2cda2a809"
-        "fe2b6bbc926c69218e396f7c978d6b2a5b0e808f223a9045d70c3e1dda5b1509",
+    "8697a941de3f5981f84c5cfd1c0a6cd79fc3d3d78d1ad7ed3577550a0401ea45":
+        "ee654b9ee944fb91866146a2c82288228c4303b346008556fb093b3bcc8aecba"
+        "d997f2fcbb034648796d51084f8578167bbebabd6e5eccb9a1011cd1f2bcdc00",
     "c3d3412acce7e752538c421d6e73ceb3f032125502d2ac0758056b48d852746f":
         "383b0784660530881af9069f3d6cbde5a872c7d6b7d4804db1b1f91d26cb91fc"
         "af4628049ce1db1545901e580436cb36ad06912a7d18d1ad1b7a92d7442e8d03",
@@ -140,7 +140,8 @@ def repacked(name: str, source: str, fid: str, fname: str, pack_source: str) -> 
 
 
 def variant(name: str, source: str, version: str, drop_pack: bool = False) -> str:
-    """source (a zone-link fixture) at another version; drop_pack takes its pack out, archive and manifest line."""
+    """source (a zone-link fixture) at another version, in feature.toml and in server/module.toml when it has one;
+    drop_pack takes its pack out: the archive, and its lines in both manifests."""
     files = read_zip((FIX / "zone-link" / source).read_bytes())
     old = manifest((FIX / "zone-link" / source).read_bytes())
     toml = files["feature.toml"].decode()
@@ -152,8 +153,20 @@ def variant(name: str, source: str, version: str, drop_pack: bool = False) -> st
         line = (f'pack = {{ id = "{pack["id"]}", version = "{pack["version"]}", sha256 = "{pack["sha256"]}" }}\n')
         assert toml.count(line) == 1, line
         toml = toml.replace(line, "")
+        # [requires] client_api is only allowed with a pack (feature-bundle, bad_requires).
+        toml = "".join(x for x in toml.splitlines(keepends=True) if not x.startswith("client_api = "))
         del files[f"pack/{pack['id']}-{pack['version']}.zip"]
     files["feature.toml"] = toml.encode()
+    if "server/module.toml" in files:
+        module = files["server/module.toml"].decode()
+        a = f'version = "{old["version"]}"\n'
+        assert module.count(a) == 1, a
+        module = module.replace(a, f'version = "{version}"\n')
+        if drop_pack:
+            line = f'pack = "{old["pack"]["id"]}"\n'
+            assert module.count(line) == 1, line
+            module = module.replace(line, "")
+        files["server/module.toml"] = module.encode()
     ZIPS[f"psf-{name}.feature.zip"] = build_zip(files)
     return f"psf-{name}.feature.zip"
 
@@ -332,7 +345,8 @@ def fetching(case: dict, fixture: str, old_sha: str):
     sha = sha_of(fixture)
     inp["keys"] = [TEST_PUB]
     inp["fetch"] = {url: {"archive_file": f"zone-link/{fixture}"}}
-    args.update(url=url, sha256=sha, signature=bundle_signature(sha))
+    fetched = manifest(data_of(fixture))
+    args.update(id=fetched["id"], version=fetched["version"], url=url, sha256=sha, signature=bundle_signature(sha))
     case["expect"] = resha(case["expect"], old_sha, sha)
     for member in ("start_errors", "load_errors"):
         if member in inp:
