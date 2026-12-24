@@ -2725,16 +2725,16 @@ server's Lua sandbox, under its budgets.
   new event, `arrive`. New `run_npc` script entries `use_skill` and
   `move_to`, and `run-host.json` cases for each. Every npc vector file
   moves to 0.30.0.
-- **0.29.0**: [Host calls at run time](#host-calls-at-run-time), the first
-  of the calls a server module makes through an NPC handle. They take
-  effect at the start of the next tick the engine runs, in order, are
-  refused as `dead` for an NPC not alive, and are reported, when refused,
-  as a `call_refused` event. This version has `set_state` (a taken
-  transition, `why` `"host"`), `say` (a local `say`) and
-  `set_encounter_open` (late join, until a reset or a defeat). The `encounter` event gains `late_join`, given only when a host
+- **0.29.0**: [Host calls at run time](#host-calls-at-run-time), the first of
+  the calls a server module makes through an NPC handle. They take effect at
+  the start of the next tick the engine runs, in order, are refused as `dead`
+  for an NPC not alive, and are reported, when refused, as a `call_refused`
+  event. This version has `set_state` (a taken transition, `why` `"host"`),
+  `say` (a local `say`) and `set_encounter_open` (late join, until a reset or
+  a defeat). The `encounter` event gains `late_join`, given only when a host
   call sets it, so earlier vectors are unchanged. A host follows each NPC's
-  state and phase from the `spawn`, `state` and `phase` events. New
-  `run_npc` script entries `set_state`, `say` and `set_encounter_open`, and
+  state and phase from the `spawn`, `state` and `phase` events. New `run_npc`
+  script entries `set_state`, `say` and `set_encounter_open`, and
   `run-host.json` cases for each. Every npc vector file moves to 0.29.0.
 - **0.28.0**: [Lasting results](#lasting-results): player flags and quest
   states are kept per pack, as standing is. A bare name or id in a pack's
