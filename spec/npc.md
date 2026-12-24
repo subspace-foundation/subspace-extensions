@@ -1896,17 +1896,17 @@ Otherwise:
   `return` state it is refused as `busy`. `arrive` is an event of this call
   only, not a `when` for `on`.
 
-**With a spawn.** Since 0.32.0, the host calls a module makes on an NPC
-in the same run of its code that asked for the spawn
-([lua-server-api](lua-server-api.md#spawning)) go with the spawn. They
-take effect right after the NPC is made, in the order made, before its
-first update, so its first update already has them; they are checked and
-refused as any host call is. A call then sees the NPC as made and not yet
-updated: at its spawn point, in its `initial` state, at full health and
-phase 0, with no target or threat. So a `use_skill` with no `pid` waits
-until the NPC has a target, one with a `pid` can start in that first
-update, and a `move_to` moves from the spawn point in it. A spawn that is not made (the NPC limit, or
-`Enabled.<id>` false) drops them, unreported. In `run_npc` they are the
+**With a spawn.** Since 0.32.0, the host calls a module makes on an NPC in
+the same run of its code that asked for the spawn
+([lua-server-api](lua-server-api.md#spawning)) go with the spawn. They take
+effect right after the NPC is made, in the order made, before its first
+update, so its first update already has them; they are checked and refused
+as any host call is. A call then sees the NPC as made and not yet updated:
+at its spawn point, in its `initial` state, at full health and phase 0, with
+no target or threat. So a `use_skill` with no `pid` waits until the NPC has
+a target, one with a `pid` can start in that first update, and a `move_to`
+moves from the spawn point in it. A spawn that is not made (the NPC limit,
+or `Enabled.<id>` false) drops them, unreported. In `run_npc` they are the
 spawn's `calls`.
 
 **Module spawners.** Since 0.31.0, two host calls name no NPC:
