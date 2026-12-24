@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.41.0
+version: 0.42.0
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link, chat_token, check_chat_token, owner_script, rights, may, shown_level, trusted_login]
 errors: [malformed, oversize, unknown_type, bad_token, bad_mac, not_bound, expired, too_far, before_start, replayed]
@@ -1464,6 +1464,21 @@ without restarting.
   flag players get is [One pack per id](#one-pack-per-id)'s. When the
   installed version has no pack, the new one is listed as `pack_required`
   was given at install.
+- Since 0.42.0, the [pack's signature](feature-bundle.md#the-packs-signature)
+  a bundle carries, when it verifies, is written beside the archive as
+  `<pack_id>-<version>.pack.sig`, unchanged, and the feature's record says
+  that the feature **vouches** for it. Several installed features can use
+  one pack archive, so the file stays while any of them vouches for it:
+  - an install or update whose bundle's signature verifies writes it,
+    replacing the file there;
+  - one whose bundle has none, or one that fails, vouches for none, and
+    removes the file only when no other installed feature vouches for it;
+  - an update that takes a feature to another pack, or to none, ends its
+    vouching for the old archive's file, which goes when no other installed
+    feature vouches for it;
+  - a file no feature vouches for, such as one the operator placed, is
+    replaced like any other: a verified file overwrites it, and an install
+    that brings none removes it.
 - The module is named for every arena it runs in (in ASSS-style servers, in
   `[Lua] Modules`), and its settings are written to the arena's
   `[<module id>]` section, or for scope `"zone"` to that section in the
@@ -1507,7 +1522,9 @@ arenas' packs are.
 
 Before the transaction, the zone writes a **journal** to stable storage:
 the op, the feature id, the [snapshot](#rollback), and the folders and pack
-archive it is about to add. It writes the journal to a temporary file,
+archive it is about to add. Since 0.42.0 it also names the pack signature
+file it is about to write or remove, and which features vouch for it before
+and after. It writes the journal to a temporary file,
 flushes it to disk (`fsync`), renames it into place, and flushes the
 directory, all before it changes anything. It deletes the journal only when
 the op has succeeded or been rolled back.
@@ -1517,7 +1534,8 @@ journal that cannot be read in full (a crash while writing it, before the
 rename) means nothing was changed: the zone deletes it, and any temporary
 journal file, and goes on. If it finds a whole journal, the op did not
 finish: the zone rolls it back as in
-[Rollback](#rollback), deletes the folders and archive the journal names and
+[Rollback](#rollback), deletes the folders and archive the journal names,
+puts back the pack signature file as the snapshot kept it, and deletes
 any unpacked folder under its features folder that no installed feature
 uses, writes the result to the [audit log](#audit-log) as
 `rolled_back_at_start`, and deletes the journal. An interrupted op is never
@@ -1529,13 +1547,17 @@ this rollback succeeds.
 ### Rollback
 
 Before the transaction the zone takes a **snapshot**: every line it will
-change, as it was, and which folders it will add. When `installing` or
-`starting` fails, the zone:
+change, as it was, and which folders it will add. Since 0.42.0 it also keeps
+the [pack signature file](#applying) beside the pack's archive as it was,
+its bytes or that there was none, and which features vouched for it. When
+`installing` or `starting` fails, the zone:
 
 1. restores every line of the snapshot, in one transaction;
 2. reloads the modules of the target arenas from the restored lines, so an
    update's old version runs again and a new install's module stops;
-3. deletes the folders and the pack archive it added;
+3. deletes the folders and the pack archive it added, and puts back the
+   pack signature file as the snapshot kept it: the file it held before, or
+   none if there was none;
 4. answers the error with `rolled_back: true`.
 
 After a rollback the zone's configuration, files and running modules are
@@ -1702,7 +1724,9 @@ The zone removes, in one config transaction, the module from every arena,
 its settings, the pack from every list it added it to (an entry on the
 zone's [own pack list](#one-pack-per-id) stays), and the feature's record, then
 reloads the modules. The folder is deleted and the pack archive kept until
-restart. With `delete_data`, the module's [saved
+restart. Since 0.42.0 the feature no longer vouches for its pack's
+[signature file](#applying), which is deleted with the archive when no
+other installed feature vouches for it. With `delete_data`, the module's [saved
 data](lua-server-api.md#saved-data) is then deleted too; without it, the
 data stays under the module id, so installing the feature again finds it.
 Ledger balances and items are never touched. Result `{"removed": <id>,
@@ -5288,6 +5312,17 @@ it can check for itself.
   (`Arenas`, `Features`, `ZoneLink`).
 
 ## Changes
+
+- **0.42.0** — [Applying](#applying) carries a feature's [pack
+  signature](feature-bundle.md#the-packs-signature) file,
+  `<pack_id>-<version>.pack.sig`, beside the archive it signs: an install or
+  update whose bundle's signature verifies writes it; the file stays while
+  any installed feature using that archive vouches for it, which the
+  feature's record says; one no feature vouches for, such as an operator's,
+  is replaced like any other. The [journal](#journal) and the
+  [snapshot](#rollback) keep the file as it was, or that there was none, and
+  a rollback, at start included, puts it back. Removing a feature ends its
+  vouching.
 
 - **0.41.0** — Owners set a zone pack's look for their own arenas
   ([Zone packs](#zone-packs)): two new arena ops,

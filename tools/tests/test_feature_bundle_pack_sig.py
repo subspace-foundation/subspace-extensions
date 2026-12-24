@@ -122,7 +122,12 @@ class PackSignature(unittest.TestCase):
         self.assertIn("### The pack's signature", page)
         self.assertIn("| `pack_signature_undeclared` | `{p}` | {p} is in pack/, but it is not the signature of the "
                       "bundle's pack. |", page)
-        self.assertIn(f"version: {gen.SPEC_VERSION}\n", page)
+        # A patch changes wording only, never the vectors: the page's major.minor is the vectors', and the page is
+        # at or above them.
+        page_version = re.search(r"^version: (\d+)\.(\d+)\.(\d+)$", page, re.M).groups()
+        vectors_version = gen.SPEC_VERSION.split(".")
+        self.assertEqual(page_version[:2], tuple(vectors_version[:2]))
+        self.assertGreaterEqual(tuple(map(int, page_version)), tuple(map(int, vectors_version)))
 
 
 if __name__ == "__main__":
