@@ -1,7 +1,7 @@
 ---
 id: lua-server-api
 title: Lua server module API
-version: 0.14.0
+version: 0.15.0
 status: draft
 ops: [run, parse_settings]
 errors: [bad_manifest, unbound]
@@ -1325,17 +1325,28 @@ nothing:
 | `unknown` | No such player in the arena, or no such item of the kind (a bare key two banner packs have included). |
 | `bot` | `give` to a bot. `has` answers `false` for a bot, and `take` takes as for anyone. |
 | `quota` | Over the [action quota](#action-quota). |
+| `failed` | Since 0.15.0: the zone's grant store could not write the change (a database error, say). |
 
 A pid that is not an integer, a `kind` or `item` that is not a string, or a
 `reason` that is not a string of 0–64 bytes is a `runtime` error. A call is
 checked in this order: its arguments, the kind against `ScriptKinds`, the
-quota, then the rest.
+quota, then the rest, and last, for a `give` or `take` that would change
+something, the write.
+
+**A change is stored before the call answers.** `give` and `take` write the
+change to the grant store before they answer, so `true` means it is stored.
+Since 0.15.0, when the store cannot write it, the call answers `nil,
+"failed"` and nothing changes: the player holds what they held, `has`
+answers as before, and nothing that follows a change happens. A
+shop that charges before it gives can refund on `failed`. A `give` or
+`take` that answers `false` changes nothing and writes nothing, so it
+answers `false` whether or not the store can write.
 
 `give` and `take` cost 1 against the [action quota](#action-quota), whatever
-they answer once past it: one refused as `unknown` or `bot`, or answering
-`false`, costs its unit too. One refused as `not_allowed` is stopped before
-the quota and costs nothing, so it answers `not_allowed` even with the quota
-used up. `has` is a read and costs nothing.
+they answer once past it: one refused as `unknown`, `bot` or `failed`, or
+answering `false`, costs its unit too. One refused as `not_allowed` is
+stopped before the quota and costs nothing, so it answers `not_allowed`
+even with the quota used up. `has` is a read and costs nothing.
 
 A grant made with `give` is kept in the zone's grant store under the
 player's name, like every grant there and like the banner choice
@@ -1829,6 +1840,7 @@ the store holds nothing and no kind is listed, so every grants call is
 | `items` | Kind → the ids of the items the zone has of it, in full (`<pack_id>/<key>` for a banner). A bare key is matched against the `banner` ids. | `{}` |
 | `script_kinds` | The kinds `[Grants] ScriptKinds` lists. | `[]` |
 | `held` | pid (as a string) → what the player holds, each `<kind>:<item>`. | `{}` |
+| `write_fails` | Since 0.15.0: `true` makes the store refuse every write, so a `give` or `take` that would change something answers `failed`. | `false` |
 
 The test host keeps what `give` and `take` change, so later calls see it.
 They record effects, with `item` in full and `reason` `null` when left out:
@@ -2046,6 +2058,14 @@ implement, by the rule in [Module manifest](#module-manifest), is
   author chooses, and a zone owner installs modules knowingly.
 
 ## Changes
+
+- **0.15.0**: [Grants](#grants): a `give` or `take` writes its change
+  before it answers, so `true` means stored, and the new code `failed`
+  answers one the zone's grant store could not write: nothing changes, and
+  it costs its quota unit as `unknown` and `bot` do. It is checked last,
+  after every other refusal, and only for a call that would change
+  something, so `false` still means nothing to change. The test host's
+  `grants` gains `write_fails`. Vectors in `grants-failed.json`.
 
 - **0.14.0**: [Map objects](#map-objects): `lvz.show`, `lvz.hide` and
   `lvz.move` show, hide and move the map objects with the numbers that the
