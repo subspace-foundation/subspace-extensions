@@ -4946,7 +4946,7 @@ it can check for itself.
   against in each of those cases, and a feature that runs in no arena. A
   new fixture, `trail-run-1.0.0.feature.zip`, has a module with `path`,
   `stops` and `regions` settings, a pack choice and a pack with look
-  settings.
+  settings; `tools/gen_zone_link_step3.py` builds it and the vectors.
 - **0.35.0** — [Settings](#settings) step 3: an op that writes the zone's
   values of a feature with scope `"zone"` (`install_feature`,
   `update_feature`, `configure_feature` with target `"zone"`) still checks
