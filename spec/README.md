@@ -13,7 +13,7 @@ directory of conformance vectors, `conformance/vectors/<page id>/`.
 | [Lua sandbox](lua-sandbox.md) | 0.4.0 | draft | [lua-sandbox](../conformance/vectors/lua-sandbox/) |
 | [Lua client pack API](lua-client-api.md) | 0.18.0 | draft | [lua-client-api](../conformance/vectors/lua-client-api/) |
 | [Lua server module API](lua-server-api.md) | 0.15.0 | draft | [lua-server-api](../conformance/vectors/lua-server-api/) |
-| [Pack format, zone declaration, download and cache](pack-format.md) | 0.16.0 | draft | [pack-format](../conformance/vectors/pack-format/) |
+| [Pack format, zone declaration, download and cache](pack-format.md) | 0.16.1 | draft | [pack-format](../conformance/vectors/pack-format/) |
 | [Extended positions (POS_EXT)](positions-ext.md) | 0.1.0 | draft | [positions-ext](../conformance/vectors/positions-ext/) |
 | [Position rate](position-rate.md) | 0.2.0 | draft | [position-rate](../conformance/vectors/position-rate/) |
 | [Compression of large reliable packets](compression.md) | 0.1.0 | draft | [compression](../conformance/vectors/compression/) |
@@ -30,7 +30,7 @@ directory of conformance vectors, `conformance/vectors/<page id>/`.
 | [Pack settings](pack-settings.md) | 0.4.0 | draft | [pack-settings](../conformance/vectors/pack-settings/) |
 | [Name effects DATA messages](name-effects.md) | 0.1.0 | draft | [name-effects](../conformance/vectors/name-effects/) |
 | [Game HUD DATA messages](game-hud.md) | 0.4.1 | draft | [game-hud](../conformance/vectors/game-hud/) |
-| [Feature bundles](feature-bundle.md) | 0.12.4 | draft | [feature-bundle](../conformance/vectors/feature-bundle/) |
+| [Feature bundles](feature-bundle.md) | 0.13.0 | draft | [feature-bundle](../conformance/vectors/feature-bundle/) |
 | [A pilot's own graphics](own-graphics.md) | 0.1.0 | draft | [own-graphics](../conformance/vectors/own-graphics/) |
 | [NPC packs](npc.md) | 0.27.1 | draft | [npc](../conformance/vectors/npc/) |
 | [Animated banners](banners.md) | 0.1.0 | draft | [banners](../conformance/vectors/banners/) |

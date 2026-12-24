@@ -1,9 +1,9 @@
 ---
 id: feature-bundle
 title: Feature bundles
-version: 0.12.4
+version: 0.13.0
 status: draft
-ops: [parse_feature, check_feature, resolve, migrate, verify_signature]
+ops: [parse_feature, check_feature, resolve, migrate, verify_signature, pack_signature]
 errors: []
 ---
 
@@ -63,6 +63,7 @@ server/                      the module, when the bundle has one
   places.toml rewards.toml spawners.toml
 pack/                        the pack, when the bundle has one
   <pack_id>-<version>.zip    exactly one file: an unchanged pack archive
+  <pack_id>-<version>.pack.sig  since 0.13.0, optional: the pack's signature
 README.md                    optional: shown by a catalogue
 CHANGELOG.md                 optional: shown by a catalogue
 media/                       optional: pictures shown by a catalogue
@@ -92,7 +93,7 @@ to install (`no_server_half`).
 | Where | Extensions |
 |---|---|
 | `server/` (`module.toml`, `main.lua`) and `server/scripts/` | `toml` (only `server/module.toml`), `lua` |
-| `pack/` | `zip` |
+| `pack/` | `zip`; since 0.13.0 also a name ending `.pack.sig` |
 | Directly in `server/npcs/` (since 0.9.0) | `toml`, each name ending `.npc.toml` |
 | Directly in `server/loot/` (since 0.9.0) | `toml` |
 | Directly in `server/quests/` (since 0.9.0) | `toml`, each name ending `.quest.toml` |
@@ -194,7 +195,10 @@ were met.
 In an archive, `module` is set exactly when `server/` holds files
 (`module_missing`, `module_undeclared`), not counting, since 0.9.0, an NPC
 pack's [NPC files](#npc-packs), and `pack` is set exactly when
-`pack/` holds files (`pack_missing`, `pack_undeclared`).
+`pack/` holds files (`pack_missing`, `pack_undeclared`), not counting, since
+0.13.0, a `.pack.sig` file: [the pack's signature](#the-packs-signature)
+never counts for `pack_missing` or `pack_undeclared`, and
+`pack_undeclared` never names one.
 
 ### The pack
 
@@ -721,12 +725,17 @@ Publishers' tools, catalogues and zones all apply the same checks.
    codes of [Manifest problems](#manifest-problems). A manifest that is not
    UTF-8 is `toml_syntax`.
 10. The layout against the manifest: `module_missing`, `module_undeclared`,
-    `pack_missing`, `pack_undeclared`, `no_server_half`, and since 0.9.0
+    `pack_missing`, `pack_undeclared` (since 0.13.0 neither counts a
+    `.pack.sig` file, and `pack_undeclared` never names one),
+    `no_server_half`, and since 0.9.0
     `npc_files_undeclared` (an NPC file, in zip order, in a bundle that is
     not an NPC pack) and `arena_in_npc_pack` (an `arena/` file, in zip
     order, in an NPC pack), and since 0.12.0 `graphics_missing` (each
     slot's `stock`, in slot order) and `graphics_undeclared` (a
-    `graphics/` file, in zip order), in that order.
+    `graphics/` file, in zip order), and since 0.13.0
+    `pack_signature_undeclared` (a `.pack.sig` file in `pack/`, in zip
+    order, that is not [the pack's signature](#the-packs-signature)), in
+    that order.
 11. With a module:
     1. `server/module.toml` exists (`missing_module_manifest`), and
        `server/main.lua` exists (`missing_main`);
@@ -841,6 +850,7 @@ the same with `graphics/`.
 | `module_undeclared` | `module` | The bundle has a server/ folder, but feature.toml does not set module = "server/". |
 | `pack_missing` | `{p}` | feature.toml names the pack {v}, but the bundle has no {p}. |
 | `pack_undeclared` | `{p}` | {p} is in pack/, but feature.toml does not name it as the bundle's pack. |
+| `pack_signature_undeclared` | `{p}` | {p} is in pack/, but it is not the signature of the bundle's pack. |
 | `no_server_half` | `requires.server` | The bundle has no module and no pack, so [requires] server must name the capability that is its server half. |
 | `missing_module_manifest` | `server/module.toml` | The bundle has no server/module.toml. |
 | `missing_main` | `server/main.lua` | The bundle has no server/main.lua. |
@@ -880,6 +890,7 @@ it has no file, both for `where` and in the message. `{d}` is its message.
 
 For pack errors, `{p}` is the pack's path, `pack/<id>-<version>.zip`: for `pack_missing` the
 path `pack` names, for the other pack codes the path in the archive. For
+`pack_undeclared` it is never a `.pack.sig` file. For
 `pack_missing`, `{v}` is `<id> <version>`. `{d}` is the inner problem: for
 `module_invalid`, the [Lua server module API](lua-server-api.md#errors)'s
 code, `bad_manifest`; for `pack_invalid`, the pack format's own message for
@@ -1080,6 +1091,57 @@ These problems report `where` as `null`. Which keys to trust is the
 checker's choice: a zone pins them in its own configuration (see the
 [zone link](zone-link.md#signatures-and-keys)).
 
+### The pack's signature
+
+Since 0.13.0. A bundle may carry its pack's [pack
+signature](pack-format.md#signatures): the pack's own signature file,
+`<pack_id>-<version>.pack.sig`, unchanged, in `pack/` beside the archive it
+signs, so that the signature travels with the bundle through a catalogue or
+a copy on disk, and a zone that installs the bundle can send it with the
+pack's entry ([Where a signature
+travels](pack-format.md#where-a-signature-travels)). The name is the
+pack's `id` and `version` from [`pack`](#the-pack); any other `.pack.sig`
+in `pack/`, and any at all in a bundle without a pack, is
+`pack_signature_undeclared`.
+
+The two signatures are separate. The bundle signature covers the bundle's
+archive, so it shows that the file arrived as the publisher packed it, but
+it says nothing about who signed the pack: the pack signature is checked on
+its own, against the pack's archive, with the key it names, whoever signed
+the bundle and whether or not anyone did. The pack's signer may be the
+bundle's publisher or someone else.
+
+[Checking a bundle](#checking-a-bundle) does not read the file: a missing,
+malformed or failing pack signature never makes a bundle invalid. A zone
+that installs the bundle checks it by the pack format's
+[Verifying](pack-format.md#verifying), against the pack's archive hash
+(`pack.sha256`), with the key the file names as the one trusted key:
+
+- it verifies: the zone keeps the file, as it is, beside the pack's archive
+  in its pack folder, and MAY send it as the pack format says;
+- there is none: the pack is unsigned, as before 0.13.0;
+- it fails, `bad_signature_file` (a [bundle signature](#signature-file) in
+  its place included) or `bad_signature`: the zone keeps none and sends
+  none, tells its operator, and installs the bundle as if the pack had no
+  signature. This is the pack format's rule that a signature that fails is
+  the same as none: the zone fails closed, treating the pack as unsigned,
+  never as signed, and does not refuse the install for it.
+
+Installing or updating the bundle replaces the pack signature file the zone
+holds beside that pack's archive, in the same transaction as the archive:
+the zone writes the file that verified, or, when the bundle's is absent or
+fails, removes any file it held there, so a signature from an earlier
+install never outlives it. Removing the feature removes the file when it
+removes the archive, and an apply that is rolled back restores the file the
+zone held before, as it restores the archive ([zone link,
+Applying](zone-link.md#applying) and [Rollback](zone-link.md#rollback)).
+
+A zone that verifies a pack signature proves only that it is well formed and
+signed by the key it names. A client still decides whether that key is one
+it trusts, with its own trusted keys, as [Where a signature
+travels](pack-format.md#where-a-signature-travels) says. Nothing in the
+bundle, its signature or the zone makes a pack trusted.
+
 ## Resolving against a zone
 
 **Resolving** decides whether a zone can run a bundle, and if not, every
@@ -1179,6 +1241,13 @@ installed or updated.
   or lower case.
   Result `{ "valid": true, "key" }`, the key that signed it, or `{ "valid":
   false, "code", "where", "message" }` with a [signature](#verifying) code.
+- **`pack_signature`** — since 0.13.0, input `{ "archive_file" }`, a bundle
+  that passes [checking](#checking-a-bundle). Result `{ "signature",
+  "problem" }`: what a zone that installs it keeps, as [The pack's
+  signature](#the-packs-signature) says. `signature` is the text of the
+  pack's signature file when it verifies, else `null`; `problem` is `null`,
+  or the pack format's `bad_signature_file` or `bad_signature` when the
+  bundle has a file that fails.
 - **`migrate`** — input `{ "feature_toml", "from_version", "settings" }`:
   a valid manifest's text, the installed version, and one arena's section,
   key → text. Result `{ "settings", "renamed", "dropped", "conflicts" }`: the
@@ -1242,6 +1311,21 @@ result that says it is invalid. So this page defines no error codes.
   `feature.toml` and the embedded pack included.
 
 ## Changes
+
+- **0.13.0** — [The pack's signature](#the-packs-signature): a bundle may
+  carry its pack's signature file, `pack/<pack_id>-<version>.pack.sig`,
+  beside the pack. Checking a bundle does not read it; any other `.pack.sig`
+  in `pack/` is the new `pack_signature_undeclared`, and a `.sig` file that
+  is not a `.pack.sig` is `file_type`. A zone verifies it as a pack
+  signature on its own, with the key it names, keeps it beside the pack
+  when it verifies, and keeps none when it fails, installing the bundle as
+  if the pack were unsigned. Installing or updating the bundle replaces the
+  file the zone held beside the archive, removing it when the bundle's is
+  absent or fails; removing the feature removes it, and a rollback restores
+  it. A `.pack.sig` never counts for `pack_missing` or `pack_undeclared`.
+  A checker older than 0.13.0 refuses a bundle that carries the file, as
+  `file_type`. New operation `pack_signature`. Vectors in
+  `pack-signature.json`.
 
 - **0.12.4** — [What is signed](#what-is-signed) no longer says the
   signature is checked before anything in the archive is read: it can be
