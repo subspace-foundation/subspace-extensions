@@ -1,7 +1,7 @@
 ---
 id: lua-server-api
 title: Lua server module API
-version: 0.15.0
+version: 0.16.0
 status: draft
 ops: [run, parse_settings]
 errors: [bad_manifest, unbound]
@@ -1107,7 +1107,7 @@ A call that is refused answers `nil` and a code, and changes nothing:
 | Code | Meaning |
 |---|---|
 | `not_allowed` | No access for it, or a pack the module may not use. |
-| `unknown` | No such NPC, group, loot table, quest, state, skill or place. |
+| `unknown` | No such NPC, group, loot table, quest, state, skill or place; since 0.16.0, no such player in the module's arena. |
 | `missing_param` | A spawn leaves out one of the NPC's [spawn parameters](npc.md#spawn-parameters). |
 | `full` | The arena or zone is at its [NPC limit](npc.md#limits). |
 | `dead` | The handle's NPC has died or despawned. |
@@ -1161,6 +1161,14 @@ A handle has reads, which work while its NPC lives and answer `nil` after:
 | `h:pos()` | `x`, `y` in pixels |
 | `h:state()`, `h:phase()` | Its behaviour state's id; its phase, from 1, or 0 with none |
 | `h:group()` | Its group's number, or `nil` |
+
+Since 0.16.0, a zone may make a spawn when the call that asked for it
+returns, and the NPC's player on a later tick. So in the call that spawned
+it, a handle's `h:pid()`, `h:hp()`, `h:hp_max()`, `h:state()` and
+`h:phase()` may answer `nil`, and `h:pos()` answers the point asked for;
+and `h:pid()` may answer `nil` until the NPC's player has joined the arena.
+That call can rely on `h:id()`, `h:alive()` and `h:pending()`, and from the
+zone's next tick on every read answers as the table says.
 
 and actions, which need `spawn` and answer `true`, or `nil, "dead"`:
 `h:set_state(state)`, `h:signal(name)`, `h:use_skill(skill, pid)` (`pid`
@@ -1239,10 +1247,12 @@ function; between calls its last answer stands.
   is the zone's, from its own curve.
 - `rpg.grant(pid, xp, reason)` adds `xp` (1–1000000) to the total and
   returns the new total; `reason` is 1–64 bytes for the zone's log. A bot
-  is `nil, "bot"`. XP is not the ledger's `experience`, which modules earn
+  is `nil, "bot"`, and since 0.16.0 a player not in the module's arena
+  `nil, "unknown"`. XP is not the ledger's `experience`, which modules earn
   and spend; a grant never touches it.
 - `rpg.flag(pid, name)` reads a player flag, `rpg.set_flag(pid, name, on)`
-  sets or clears one of the own pack and returns `true`. Flags are kept
+  sets or clears one of the own pack and returns `true`, or, since 0.16.0,
+  `nil, "unknown"` for a player not in the module's arena. Flags are kept
   per pack; a name may be `<pack_id>/<name>` to read a flag of a pack the
   module may use, but only the own pack's are set.
 - `rpg.on("level_up", fn)` calls `fn(pid, level)` when a player's level
@@ -1770,13 +1780,15 @@ zone has none, and `npc`, `rpg` and `quest` are `nil`.
 | `players` | pid (as a string) → `{ "xp", "level", "flags", "quests", "standing" }`: XP and level (0 and 1), flags as `<pack_id>/<name>`, quest id → state, faction as `<pack_id>/<faction>` → value. | `{}` |
 | `world` | The world flags set. | `[]` |
 | `callback_limit` | Callback calls an arena makes in one second; a vector may lower it to show the limit with few steps. | `400` |
+| `late_spawn` | Since 0.16.0: spawns are made when the call returns, as a zone may make them. In the call that spawned it, a handle's `pid`, `hp`, `hp_max`, `state` and `phase` answer `nil`, its NPC's player is not yet in `server.players()`, and its `npc_spawn` records `pid` `null`; from the next step on they answer as usual. | `false` |
 
 The test host keeps what the calls change (XP, flags, standing, world
 flags, quest states it starts as `active`) so that later reads see it, but
 runs no NPC: a spawned NPC stays at its place, with full health, in its
-first state, until a step says otherwise. Handles are numbered 1, 2, 3 … in
-the order the calls made them; a refused call makes none. An NPC's player
-has the pid 99 plus its handle's number, and while it lives it is in
+first state and phase 0, until a step says otherwise. Handles are numbered
+1, 2, 3 … in the order the calls made them; a refused call makes none. An
+NPC's player has the pid 99 plus its handle's number, and while it lives
+(since 0.16.0, with `late_spawn`, from the step after its spawn) it is in
 `server.players()` and `server.player`, with the NPC's `name`, ship 0,
 frequency 9999, its place, `bot = true` and `npc`. The test host keeps the
 callback limits of [Quotas](#script-callbacks) on `npc_script` steps, by
@@ -2059,6 +2071,14 @@ implement, by the rule in [Module manifest](#module-manifest), is
 
 ## Changes
 
+- **0.16.0**: A zone may make a spawn when the call returns: in the
+  spawning call a [handle](#npcs-rpg-and-quests)'s `pid`, `hp`, `hp_max`,
+  `state` and `phase` may answer `nil`, and `pid` may stay `nil` until the
+  NPC's player joins. `rpg.grant` and `rpg.set_flag` answer `nil,
+  "unknown"` for a player not in the module's arena, and the `unknown` row
+  of the refusals says so. The test host's `npc.late_spawn`, and phase 0
+  for a spawned NPC. A module written for 0.15.0 runs unchanged where a
+  zone spawns at once.
 - **0.15.0**: [Grants](#grants): a `give` or `take` writes its change
   before it answers, so `true` means stored, and the new code `failed`
   answers one the zone's grant store could not write: nothing changes, and
