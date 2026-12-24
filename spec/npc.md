@@ -774,7 +774,8 @@ as progress) decide when the stage ends and which stage comes next.
   host reports a player going into spectator mode with both a
   `freq_change` to the spectator frequency and (since 0.27.0) a
   `ship_change` to 9, the spectator ship, so a spectator is one on either
-  reading; a `ship_change` to 9 alone moves no one out of a party.
+  reading; a `ship_change` to 9 alone does not make a player a spectator
+  for picking.
 - `arena`: every player present.
 - `nearby` (events only): everyone who is inside the event's area, or
   within `join_range` of its centre, when it starts or at any time while it
@@ -2625,7 +2626,7 @@ server's Lua sandbox, under its budgets.
   needs a `ship_change` to 9. Party picking reads the spectator frequency,
   and a host reports spectating with both changes. A stray member a ball
   or flag entry does not read still has its form checked. New vectors in
-  `run-quests` and `run-quest-parts`: a `flag_lost` with a stray `ball`
+  `run-quests`: a `flag_lost` with a stray `ball`
   ends only the flag's carry; a `ball_lost` with a stray `flag` ends only
   the ball's; a `ship_change` trigger with no `ship` fires on a change to
   9; a stray `ball` of -1 on a flag entry is `bad_input`; a starting
