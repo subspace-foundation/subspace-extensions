@@ -233,7 +233,7 @@
     },
     {
       "id": "quests-by-pack",
-      "description": "Quest states are kept per pack (since 0.28.0): another pack's quest q, done, does not stop this pack's q from starting, and this pack's ends done beside it.",
+      "description": "Quest states are kept per pack (since 0.28.0): another pack's quest q, done, is not this pack's q: requires quest:q = none passes, q starts although it never repeats, and ends done beside it.",
       "section": "lasting-results",
       "op": "run_quest",
       "input": {
@@ -247,7 +247,7 @@
           "server/npcs/rift-sentinel.npc.toml": "format = 1\nid = \"rift-sentinel\"\nname = \"Rift Sentinel\"\nattitude = \"hostile\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n",
           "server/npcs/rift-spawn.npc.toml": "format = 1\nid = \"rift-spawn\"\nname = \"Rift Spawn\"\nattitude = \"hostile\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n",
           "server/npcs/rift-turret.npc.toml": "format = 1\nid = \"rift-turret\"\nname = \"Rift Turret\"\nattitude = \"hostile\"\n[stats]\nhp = 1000\nship = 3\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"idle\" } ]\n",
-          "server/quests/q.quest.toml": "format = 1\nid = \"q\"\nname = \"A Test\"\nstart = { talk = \"smuggler\", node = \"job\" }\n[[stage]]\nid = \"one\"\non_enter = [ { do = \"complete\" } ]\n"
+          "server/quests/q.quest.toml": "format = 1\nid = \"q\"\nname = \"A Test\"\nstart = { talk = \"smuggler\", node = \"job\" }\nrequires = \"quest:q = none\"\n[[stage]]\nid = \"one\"\non_enter = [ { do = \"complete\" } ]\n"
         },
         "pack_id": "example.npc-dock",
         "players": [

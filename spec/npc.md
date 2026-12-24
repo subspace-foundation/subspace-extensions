@@ -1132,8 +1132,10 @@ so two packs never share them.
   standing is. A pack names only its own, by a bare name or id: `flag:`,
   `quest:`, `set_flag`, `clear_flag`, `unlock`, `start_quest` and a quest
   file's own id. So two packs that both have a `met_ilse` flag or a
-  `lantern-run` quest keep two of each. A pack never reads or changes
-  another pack's flags or quest states.
+  `lantern-run` quest keep two of each. Nothing in a pack's data files
+  reads or changes another pack's flags or quest states. A server module
+  reaches another pack's only by its full name, as the
+  [module API](lua-server-api.md#npcs-rpg-and-quests) says.
 - **Records** keep each player's best (lowest) time on a named board.
 
 **What lasts.** A player's XP, credits and items (the ledger), standing,
@@ -2373,7 +2375,8 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     `titles`, lists of text; `items` and `standing`, objects of whole numbers;
     `quests`, an object of text (since 0.28.0, `flags` and `quests` hold the
     run's own pack's by bare name or id, and other packs' as
-    `<pack_id>/<name>`, which nothing in the run matches or changes); and
+    `<pack_id>/<name>`, which nothing in the run matches or changes, even
+    when written with the run's own `pack_id`); and
     for `run_quest`, `xp` and `credits`, whole numbers, 0 or more, `looks`
     and `banners`, lists of text, and `wearing`, text.
   - `spawns`: a list of objects, each with an `npc` id as text, `at` a list of
@@ -2635,8 +2638,10 @@ server's Lua sandbox, under its budgets.
 
 - **0.28.0**: [Lasting results](#lasting-results): player flags and quest
   states are kept per pack, as standing is. A bare name or id in a pack's
-  files is its own pack's, and a pack never reads or changes another
-  pack's, so same-named flags or quests of two packs never collide. In
+  files is its own pack's, and nothing in a pack's data files reads or
+  changes another pack's, so same-named flags or quests of two packs never
+  collide; a server module still reaches another pack's by its full name,
+  as the module API says. In
   `run_npc` and `run_quest` a player's `flags` and `quests` may hold other
   packs' entries as `<pack_id>/<name>`. New `run-quest-zone.json` cases
   `flags-by-pack` and `quests-by-pack`. Every npc vector file moves to

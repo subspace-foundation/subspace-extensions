@@ -1947,10 +1947,11 @@ goals = [ {{ id = "dropped", on = "ball_drop", ball = "@b", at = "@spot" }} ]
              lambda o: o["players"][0]["flags"] == ["example.npc-harbour/met_ilse", "example.npc-harbour/trusted",
                                                     "met_ilse"] and evs(o, "complete"))
     quests_q = MINIQ.replace('start = { on = "enter", region = "needle_start" }',
-                             'start = { talk = "smuggler", node = "job" }').replace(
+                             'start = { talk = "smuggler", node = "job" }\nrequires = "quest:q = none"').replace(
         'goals = [ { id = "g", on = "enter", region = "fence" } ]', 'on_enter = [ { do = "complete" } ]')
-    run_case(Z, "quests-by-pack", "Quest states are kept per pack (since 0.28.0): another pack's quest q, done, does "
-             "not stop this pack's q from starting, and this pack's ends done beside it.", "lasting-results",
+    run_case(Z, "quests-by-pack", "Quest states are kept per pack (since 0.28.0): another pack's quest q, done, "
+             "is not this pack's q: requires quest:q = none passes, q starts although it never repeats, and ends "
+             "done beside it.", "lasting-results",
              {"files": quest_only(quests_q), "pack_id": "example.npc-dock",
               "players": [pl(1, 100, 100, quests={"example.npc-harbour/q": "done"})],
               "script": [{"tick": 5, "ev": "talk", "pid": 1, "npc": "smuggler", "node": "job"}], "ticks": 10},
