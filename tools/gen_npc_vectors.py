@@ -22,7 +22,7 @@ import genargs  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
 OUT = REPO / "conformance" / "vectors" / "npc"
-SPEC_VERSION = "0.30.0"
+SPEC_VERSION = "0.31.0"
 
 # ---------------------------------------------------------------- example packs
 
@@ -1818,7 +1818,7 @@ def build_run():
              {"players": [p1 | {m: v}]}) for m, v in (
                 ("name", 5), ("level", 0), ("ship", 9), ("freq", 1.5), ("flags", "won"), ("items", {"gem": "1"}),
                 ("standing", {"example.pack/rift": 1.5}), ("titles", [1]), ("quests", {"first-light": 1}))) + tuple(
-            (f"input-script-{e['do'].replace('_', '-')}-{m}-wrong-form", f"a {e['do']} entry whose {m} is {e[m]!r}", {"script": [e]})
+            (f"input-script-{e['do'].replace('_', '-')}-{m.replace('_', '-')}-wrong-form", f"a {e['do']} entry whose {m} is {e[m]!r}", {"script": [e]})
             for m, e in (
                 ("part", {"tick": 5, "do": "hit", "pid": 1, "npc": 0, "damage": 40, "part": 1}),
                 ("weapon", {"tick": 5, "do": "hit", "pid": 1, "npc": 0, "damage": 40, "weapon": 1}),
@@ -1834,10 +1834,21 @@ def build_run():
                 # since 0.30.0
                 ("skill", {"tick": 5, "do": "use_skill", "npc": 0, "skill": 7}),
                 ("x", {"tick": 5, "do": "move_to", "npc": 0, "x": 1.5, "y": 0}),
-                ("y", {"tick": 5, "do": "move_to", "npc": 0, "x": 0, "y": "0"}))):
+                ("y", {"tick": 5, "do": "move_to", "npc": 0, "x": 0, "y": "0"}),
+                # since 0.31.0
+                ("number", {"tick": 5, "do": "spawner_stop", "number": -1}),
+                ("max_alive", {"tick": 5, "do": "spawner_add", "number": 0, "id": "m", "region": "yard",
+                               "max_alive": 65, "respawn_s": 1}),
+                ("respawn_s", {"tick": 5, "do": "spawner_add", "number": 0, "id": "m", "region": "yard",
+                               "max_alive": 1, "respawn_s": 86401}),
+                ("group_size", {"tick": 5, "do": "spawner_add", "number": 0, "id": "m", "region": "yard",
+                                "max_alive": 1, "respawn_s": 1, "group_size": 0}),
+                ("params", {"tick": 5, "do": "spawner_add", "number": 0, "id": "m", "region": "yard",
+                            "max_alive": 1, "respawn_s": 1, "params": {"route": ""}}))):
         since = "0.29.0" if cid.startswith(("input-script-set-state", "input-script-say",
                                             "input-script-set-encounter-open")) else \
-            "0.30.0" if cid.startswith(("input-script-use-skill", "input-script-move-to")) else "0.10.0"
+            "0.30.0" if cid.startswith(("input-script-use-skill", "input-script-move-to")) else \
+            "0.31.0" if cid.startswith("input-script-spawner") else "0.10.0"
         bad_run_case(N, cid, f"{what} is refused (since {since}).", "errors", base | change)
     # since 0.30.0 (a 0.29.0 boundary): 200 bytes of UTF-8 is the most a say's text may be
     assert "error" not in run_npc(base | {"script": [{"tick": 5, "do": "say", "npc": 0, "text": "\u00e9" * 100}]})
@@ -2468,6 +2479,61 @@ def build_host():
         "script": [{"tick": 10, "do": "move_to", "npc": 0, "x": 2000, "y": 1000}], "ticks": 400},
         lambda o: [(e["tick"], e["to"], e["why"]) for e in evs(o, "state")] == [(86, "home", "leash"), (162, "f", "home_reached")]
         and not evs(o, "arrive") and (o["npcs"][0]["x"], o["npcs"][0]["y"]) == (1000, 1000))
+    # since 0.31.0: module spawners
+    routed = ('[behaviour]\ninitial = "f"\nstates = [ { id = "f", kind = "patrol", path = "$route" } ]\n')
+    mod = {"server/npcs/m.npc.toml": npc("m", idle, hp=100), "server/npcs/r.npc.toml": npc("r", routed, hp=100),
+           "server/places.toml": "[point]\nbeacon = [1500, 1500]\n"}
+    add = {"do": "spawner_add", "id": "m", "region": "yard", "max_alive": 3, "respawn_s": 1}
+    run_case(H, "host-spawner", "A module spawner fills to max_alive in groups of group_size at the spawner step "
+             "of its tick, respawns a group of up to group_size respawn_s after it first has fewer (two lost, two back "
+             "at once), and once stopped spawns no more while its "
+             "NPCs stay (since 0.31.0).", "host-calls-at-run-time", {
+        "files": mod, "regions": YARD, "seed": 3, "players": [pl(1, 3000, 3000)],
+        "script": [add | {"tick": 10, "number": 7, "group_size": 2},
+                   {"tick": 50, "do": "hit", "pid": 1, "npc": 0, "damage": 100},
+                   {"tick": 50, "do": "hit", "pid": 1, "npc": 1, "damage": 100},
+                   {"tick": 200, "do": "spawner_stop", "number": 7},
+                   {"tick": 210, "do": "hit", "pid": 1, "npc": 2, "damage": 100}], "ticks": 400},
+        lambda o: [(e["tick"], e["npc"]) for e in evs(o, "spawn")] == [(10, 0), (10, 1), (10, 2), (150, 3), (150, 4)]
+        and [n["alive"] for n in o["npcs"]] == [False, False, False, True, True])
+    run_case(H, "host-spawner-refusals", "spawner_add is checked in order: an id that is not an NPC of the pack, a "
+             "region that is not a place or is a point, not an area, or a parameter left unfilled is unknown; a number running is busy; with "
+             "32 running, limit. spawner_stop of a number not running is unknown; a stopped number may be added "
+             "again (since 0.31.0).", "host-calls-at-run-time", {
+        "files": mod, "regions": YARD, "zone": {"MaxPerArena": 200},
+        "script": [add | {"tick": 1, "number": 0, "id": "ghost"},
+                   add | {"tick": 1, "number": 0, "region": "nowhere"},
+                   add | {"tick": 1, "number": 0, "region": "beacon"},
+                   add | {"tick": 1, "number": 0, "id": "r"},
+                   add | {"tick": 2, "number": 0, "max_alive": 1},
+                   add | {"tick": 3, "number": 0, "id": "ghost"},
+                   add | {"tick": 3, "number": 0},
+                   {"tick": 4, "do": "spawner_stop", "number": 9},
+                   {"tick": 5, "do": "spawner_stop", "number": 0},
+                   add | {"tick": 6, "number": 0, "max_alive": 1}]
+        + [add | {"tick": 7, "number": k, "max_alive": 1} for k in range(1, 33)], "ticks": 8},
+        lambda o: [(e["tick"], e["do"], e["number"], e["why"]) for e in evs(o, "call_refused")]
+        == [(1, "spawner_add", 0, "unknown")] * 4 + [(3, "spawner_add", 0, "unknown"), (3, "spawner_add", 0, "busy"),
+                                                     (4, "spawner_stop", 9, "unknown"), (7, "spawner_add", 32, "limit")]
+        and [e["tick"] for e in evs(o, "spawn")] == [2, 6] + [7] * 31)
+    pack_sp = {"server/spawners.toml": '[[spawner]]\nnpc = "m"\nregion = "yard"\nmax_alive = 4\n'}
+    alone = run_npc({"files": mod, "regions": YARD, "seed": 5,
+                     "script": [add | {"tick": 0, "number": 0}], "ticks": 1})
+    run_case(H, "host-spawner-stream", "A module spawner draws its points from spawn:m<number>, apart from the "
+             "pack spawners' streams (module spawner 0 beside pack spawner 0): its NPCs stand where they would with no "
+             "pack spawner; module spawners run "
+             "after the pack's (since 0.31.0).", "host-calls-at-run-time", {
+        "files": mod | pack_sp, "regions": YARD, "seed": 5,
+        "script": [add | {"tick": 0, "number": 0}], "ticks": 1},
+        lambda o: [(e["x"], e["y"]) for e in evs(o, "spawn")][4:]
+        == [(e["x"], e["y"]) for e in evs(alone, "spawn")] and len(evs(o, "spawn")) == 7)
+    run_case(H, "host-spawner-limit", "A module spawner at the NPC limit logs spawn_refused once, until one of its "
+             "spawns succeeds, as a pack spawner does (since 0.31.0).", "host-calls-at-run-time", {
+        "files": mod, "regions": YARD, "zone": {"MaxPerArena": 2}, "players": [pl(1, 3000, 3000)],
+        "script": [add | {"tick": 0, "number": 1},
+                   {"tick": 150, "do": "hit", "pid": 1, "npc": 0, "damage": 100}], "ticks": 400},
+        lambda o: [e["tick"] for e in evs(o, "spawn_refused")] == [0, 303]
+        and [e["tick"] for e in evs(o, "spawn")] == [0, 0, 202])
     hooks = {"server/scripts/warden.lua": "-- hooks\n"}
     mover = ('[behaviour]\ninitial = "go"\nstates = [ { id = "go", kind = "script", fn = "edge" } ]\n')
     run_case(H, "waypoint-off-map", "A script behaviour's point off the map is clamped to it, 0 to 16383.",

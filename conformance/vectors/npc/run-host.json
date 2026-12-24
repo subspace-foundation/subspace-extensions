@@ -1,7 +1,7 @@
 {
   "$schema": "../../schema/vectors.schema.json",
   "spec": "npc",
-  "spec_version": "0.30.0",
+  "spec_version": "0.31.0",
   "description": "run_npc: host calls (reset, heal), script failures, spawner refusals and the clamps on hits, positions and script shots.",
   "cases": [
     {
@@ -5046,6 +5046,1804 @@
               "y": 1000,
               "hp": 1000,
               "hp_max": 1000,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "host-spawner",
+      "description": "A module spawner fills to max_alive in groups of group_size at the spawner step of its tick, respawns a group of up to group_size respawn_s after it first has fewer (two lost, two back at once), and once stopped spawns no more while its NPCs stay (since 0.31.0).",
+      "section": "host-calls-at-run-time",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/m.npc.toml": "format = 1\nid = \"m\"\nname = \"M\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 100\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"f\"\nstates = [ { id = \"f\", kind = \"idle\" } ]\n",
+          "server/npcs/r.npc.toml": "format = 1\nid = \"r\"\nname = \"R\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 100\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"f\"\nstates = [ { id = \"f\", kind = \"patrol\", path = \"$route\" } ]\n",
+          "server/places.toml": "[point]\nbeacon = [1500, 1500]\n"
+        },
+        "regions": {
+          "yard": {
+            "x": 1000,
+            "y": 1000,
+            "w": 1000,
+            "h": 1000
+          },
+          "post": {
+            "x": 1400,
+            "y": 1400,
+            "w": 200,
+            "h": 200
+          }
+        },
+        "seed": 3,
+        "players": [
+          {
+            "pid": 1,
+            "name": "Pilot1",
+            "track": [
+              {
+                "tick": 0,
+                "x": 3000,
+                "y": 3000
+              }
+            ]
+          }
+        ],
+        "script": [
+          {
+            "do": "spawner_add",
+            "id": "m",
+            "region": "yard",
+            "max_alive": 3,
+            "respawn_s": 1,
+            "tick": 10,
+            "number": 7,
+            "group_size": 2
+          },
+          {
+            "tick": 50,
+            "do": "hit",
+            "pid": 1,
+            "npc": 0,
+            "damage": 100
+          },
+          {
+            "tick": 50,
+            "do": "hit",
+            "pid": 1,
+            "npc": 1,
+            "damage": 100
+          },
+          {
+            "tick": 200,
+            "do": "spawner_stop",
+            "number": 7
+          },
+          {
+            "tick": 210,
+            "do": "hit",
+            "pid": 1,
+            "npc": 2,
+            "damage": 100
+          }
+        ],
+        "ticks": 400
+      },
+      "expect": {
+        "ok": {
+          "events": [
+            {
+              "tick": 10,
+              "ev": "spawn",
+              "npc": 0,
+              "id": "m",
+              "x": 1136,
+              "y": 1378,
+              "hp": 100
+            },
+            {
+              "tick": 10,
+              "ev": "spawn",
+              "npc": 1,
+              "id": "m",
+              "x": 1831,
+              "y": 1286,
+              "hp": 100
+            },
+            {
+              "tick": 10,
+              "ev": "spawn",
+              "npc": 2,
+              "id": "m",
+              "x": 1664,
+              "y": 1392,
+              "hp": 100
+            },
+            {
+              "tick": 50,
+              "ev": "hit",
+              "npc": 0,
+              "pid": 1,
+              "part": null,
+              "amount": 100,
+              "kind": "kill"
+            },
+            {
+              "tick": 50,
+              "ev": "death",
+              "npc": 0,
+              "killer": 1,
+              "contributors": [
+                1
+              ]
+            },
+            {
+              "tick": 50,
+              "ev": "xp",
+              "pid": 1,
+              "npc": 0,
+              "amount": 10,
+              "reason": "kill"
+            },
+            {
+              "tick": 50,
+              "ev": "hit",
+              "npc": 1,
+              "pid": 1,
+              "part": null,
+              "amount": 100,
+              "kind": "kill"
+            },
+            {
+              "tick": 50,
+              "ev": "death",
+              "npc": 1,
+              "killer": 1,
+              "contributors": [
+                1
+              ]
+            },
+            {
+              "tick": 50,
+              "ev": "xp",
+              "pid": 1,
+              "npc": 1,
+              "amount": 10,
+              "reason": "kill"
+            },
+            {
+              "tick": 150,
+              "ev": "spawn",
+              "npc": 3,
+              "id": "m",
+              "x": 1305,
+              "y": 1367,
+              "hp": 100
+            },
+            {
+              "tick": 150,
+              "ev": "spawn",
+              "npc": 4,
+              "id": "m",
+              "x": 1356,
+              "y": 1009,
+              "hp": 100
+            },
+            {
+              "tick": 210,
+              "ev": "hit",
+              "npc": 2,
+              "pid": 1,
+              "part": null,
+              "amount": 100,
+              "kind": "kill"
+            },
+            {
+              "tick": 210,
+              "ev": "death",
+              "npc": 2,
+              "killer": 1,
+              "contributors": [
+                1
+              ]
+            },
+            {
+              "tick": 210,
+              "ev": "xp",
+              "pid": 1,
+              "npc": 2,
+              "amount": 10,
+              "reason": "kill"
+            }
+          ],
+          "npcs": [
+            {
+              "npc": 0,
+              "id": "m",
+              "alive": false,
+              "x": 1136,
+              "y": 1378,
+              "hp": 0,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 1,
+              "id": "m",
+              "alive": false,
+              "x": 1831,
+              "y": 1286,
+              "hp": 0,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 2,
+              "id": "m",
+              "alive": false,
+              "x": 1664,
+              "y": 1392,
+              "hp": 0,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 3,
+              "id": "m",
+              "alive": true,
+              "x": 1305,
+              "y": 1367,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 4,
+              "id": "m",
+              "alive": true,
+              "x": 1356,
+              "y": 1009,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "host-spawner-refusals",
+      "description": "spawner_add is checked in order: an id that is not an NPC of the pack, a region that is not a place or is a point, not an area, or a parameter left unfilled is unknown; a number running is busy; with 32 running, limit. spawner_stop of a number not running is unknown; a stopped number may be added again (since 0.31.0).",
+      "section": "host-calls-at-run-time",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/m.npc.toml": "format = 1\nid = \"m\"\nname = \"M\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 100\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"f\"\nstates = [ { id = \"f\", kind = \"idle\" } ]\n",
+          "server/npcs/r.npc.toml": "format = 1\nid = \"r\"\nname = \"R\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 100\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"f\"\nstates = [ { id = \"f\", kind = \"patrol\", path = \"$route\" } ]\n",
+          "server/places.toml": "[point]\nbeacon = [1500, 1500]\n"
+        },
+        "regions": {
+          "yard": {
+            "x": 1000,
+            "y": 1000,
+            "w": 1000,
+            "h": 1000
+          },
+          "post": {
+            "x": 1400,
+            "y": 1400,
+            "w": 200,
+            "h": 200
+          }
+        },
+        "zone": {
+          "MaxPerArena": 200
+        },
+        "script": [
+          {
+            "do": "spawner_add",
+            "id": "ghost",
+            "region": "yard",
+            "max_alive": 3,
+            "respawn_s": 1,
+            "tick": 1,
+            "number": 0
+          },
+          {
+            "do": "spawner_add",
+            "id": "m",
+            "region": "nowhere",
+            "max_alive": 3,
+            "respawn_s": 1,
+            "tick": 1,
+            "number": 0
+          },
+          {
+            "do": "spawner_add",
+            "id": "m",
+            "region": "beacon",
+            "max_alive": 3,
+            "respawn_s": 1,
+            "tick": 1,
+            "number": 0
+          },
+          {
+            "do": "spawner_add",
+            "id": "r",
+            "region": "yard",
+            "max_alive": 3,
+            "respawn_s": 1,
+            "tick": 1,
+            "number": 0
+          },
+          {
+            "do": "spawner_add",
+            "id": "m",
+            "region": "yard",
+            "max_alive": 1,
+            "respawn_s": 1,
+            "tick": 2,
+            "number": 0
+          },
+          {
+            "do": "spawner_add",
+            "id": "ghost",
+            "region": "yard",
+            "max_alive": 3,
+            "respawn_s": 1,
+            "tick": 3,
+            "number": 0
+          },
+          {
+            "do": "spawner_add",
+            "id": "m",
+            "region": "yard",
+            "max_alive": 3,
+            "respawn_s": 1,
+            "tick": 3,
+            "number": 0
+          },
+          {
+            "tick": 4,
+            "do": "spawner_stop",
+            "number": 9
+          },
+          {
+            "tick": 5,
+            "do": "spawner_stop",
+            "number": 0
+          },
+          {
+            "do": "spawner_add",
+            "id": "m",
+            "region": "yard",
+            "max_alive": 1,
+            "respawn_s": 1,
+            "tick": 6,
+            "number": 0
+          },
+          {
+            "do": "spawner_add",
+            "id": "m",
+            "region": "yard",
+            "max_alive": 1,
+            "respawn_s": 1,
+            "tick": 7,
+            "number": 1
+          },
+          {
+            "do": "spawner_add",
+            "id": "m",
+            "region": "yard",
+            "max_alive": 1,
+            "respawn_s": 1,
+            "tick": 7,
+            "number": 2
+          },
+          {
+            "do": "spawner_add",
+            "id": "m",
+            "region": "yard",
+            "max_alive": 1,
+            "respawn_s": 1,
+            "tick": 7,
+            "number": 3
+          },
+          {
+            "do": "spawner_add",
+            "id": "m",
+            "region": "yard",
+            "max_alive": 1,
+            "respawn_s": 1,
+            "tick": 7,
+            "number": 4
+          },
+          {
+            "do": "spawner_add",
+            "id": "m",
+            "region": "yard",
+            "max_alive": 1,
+            "respawn_s": 1,
+            "tick": 7,
+            "number": 5
+          },
+          {
+            "do": "spawner_add",
+            "id": "m",
+            "region": "yard",
+            "max_alive": 1,
+            "respawn_s": 1,
+            "tick": 7,
+            "number": 6
+          },
+          {
+            "do": "spawner_add",
+            "id": "m",
+            "region": "yard",
+            "max_alive": 1,
+            "respawn_s": 1,
+            "tick": 7,
+            "number": 7
+          },
+          {
+            "do": "spawner_add",
+            "id": "m",
+            "region": "yard",
+            "max_alive": 1,
+            "respawn_s": 1,
+            "tick": 7,
+            "number": 8
+          },
+          {
+            "do": "spawner_add",
+            "id": "m",
+            "region": "yard",
+            "max_alive": 1,
+            "respawn_s": 1,
+            "tick": 7,
+            "number": 9
+          },
+          {
+            "do": "spawner_add",
+            "id": "m",
+            "region": "yard",
+            "max_alive": 1,
+            "respawn_s": 1,
+            "tick": 7,
+            "number": 10
+          },
+          {
+            "do": "spawner_add",
+            "id": "m",
+            "region": "yard",
+            "max_alive": 1,
+            "respawn_s": 1,
+            "tick": 7,
+            "number": 11
+          },
+          {
+            "do": "spawner_add",
+            "id": "m",
+            "region": "yard",
+            "max_alive": 1,
+            "respawn_s": 1,
+            "tick": 7,
+            "number": 12
+          },
+          {
+            "do": "spawner_add",
+            "id": "m",
+            "region": "yard",
+            "max_alive": 1,
+            "respawn_s": 1,
+            "tick": 7,
+            "number": 13
+          },
+          {
+            "do": "spawner_add",
+            "id": "m",
+            "region": "yard",
+            "max_alive": 1,
+            "respawn_s": 1,
+            "tick": 7,
+            "number": 14
+          },
+          {
+            "do": "spawner_add",
+            "id": "m",
+            "region": "yard",
+            "max_alive": 1,
+            "respawn_s": 1,
+            "tick": 7,
+            "number": 15
+          },
+          {
+            "do": "spawner_add",
+            "id": "m",
+            "region": "yard",
+            "max_alive": 1,
+            "respawn_s": 1,
+            "tick": 7,
+            "number": 16
+          },
+          {
+            "do": "spawner_add",
+            "id": "m",
+            "region": "yard",
+            "max_alive": 1,
+            "respawn_s": 1,
+            "tick": 7,
+            "number": 17
+          },
+          {
+            "do": "spawner_add",
+            "id": "m",
+            "region": "yard",
+            "max_alive": 1,
+            "respawn_s": 1,
+            "tick": 7,
+            "number": 18
+          },
+          {
+            "do": "spawner_add",
+            "id": "m",
+            "region": "yard",
+            "max_alive": 1,
+            "respawn_s": 1,
+            "tick": 7,
+            "number": 19
+          },
+          {
+            "do": "spawner_add",
+            "id": "m",
+            "region": "yard",
+            "max_alive": 1,
+            "respawn_s": 1,
+            "tick": 7,
+            "number": 20
+          },
+          {
+            "do": "spawner_add",
+            "id": "m",
+            "region": "yard",
+            "max_alive": 1,
+            "respawn_s": 1,
+            "tick": 7,
+            "number": 21
+          },
+          {
+            "do": "spawner_add",
+            "id": "m",
+            "region": "yard",
+            "max_alive": 1,
+            "respawn_s": 1,
+            "tick": 7,
+            "number": 22
+          },
+          {
+            "do": "spawner_add",
+            "id": "m",
+            "region": "yard",
+            "max_alive": 1,
+            "respawn_s": 1,
+            "tick": 7,
+            "number": 23
+          },
+          {
+            "do": "spawner_add",
+            "id": "m",
+            "region": "yard",
+            "max_alive": 1,
+            "respawn_s": 1,
+            "tick": 7,
+            "number": 24
+          },
+          {
+            "do": "spawner_add",
+            "id": "m",
+            "region": "yard",
+            "max_alive": 1,
+            "respawn_s": 1,
+            "tick": 7,
+            "number": 25
+          },
+          {
+            "do": "spawner_add",
+            "id": "m",
+            "region": "yard",
+            "max_alive": 1,
+            "respawn_s": 1,
+            "tick": 7,
+            "number": 26
+          },
+          {
+            "do": "spawner_add",
+            "id": "m",
+            "region": "yard",
+            "max_alive": 1,
+            "respawn_s": 1,
+            "tick": 7,
+            "number": 27
+          },
+          {
+            "do": "spawner_add",
+            "id": "m",
+            "region": "yard",
+            "max_alive": 1,
+            "respawn_s": 1,
+            "tick": 7,
+            "number": 28
+          },
+          {
+            "do": "spawner_add",
+            "id": "m",
+            "region": "yard",
+            "max_alive": 1,
+            "respawn_s": 1,
+            "tick": 7,
+            "number": 29
+          },
+          {
+            "do": "spawner_add",
+            "id": "m",
+            "region": "yard",
+            "max_alive": 1,
+            "respawn_s": 1,
+            "tick": 7,
+            "number": 30
+          },
+          {
+            "do": "spawner_add",
+            "id": "m",
+            "region": "yard",
+            "max_alive": 1,
+            "respawn_s": 1,
+            "tick": 7,
+            "number": 31
+          },
+          {
+            "do": "spawner_add",
+            "id": "m",
+            "region": "yard",
+            "max_alive": 1,
+            "respawn_s": 1,
+            "tick": 7,
+            "number": 32
+          }
+        ],
+        "ticks": 8
+      },
+      "expect": {
+        "ok": {
+          "events": [
+            {
+              "tick": 1,
+              "ev": "call_refused",
+              "do": "spawner_add",
+              "number": 0,
+              "why": "unknown"
+            },
+            {
+              "tick": 1,
+              "ev": "call_refused",
+              "do": "spawner_add",
+              "number": 0,
+              "why": "unknown"
+            },
+            {
+              "tick": 1,
+              "ev": "call_refused",
+              "do": "spawner_add",
+              "number": 0,
+              "why": "unknown"
+            },
+            {
+              "tick": 1,
+              "ev": "call_refused",
+              "do": "spawner_add",
+              "number": 0,
+              "why": "unknown"
+            },
+            {
+              "tick": 2,
+              "ev": "spawn",
+              "npc": 0,
+              "id": "m",
+              "x": 1349,
+              "y": 1501,
+              "hp": 100
+            },
+            {
+              "tick": 3,
+              "ev": "call_refused",
+              "do": "spawner_add",
+              "number": 0,
+              "why": "unknown"
+            },
+            {
+              "tick": 3,
+              "ev": "call_refused",
+              "do": "spawner_add",
+              "number": 0,
+              "why": "busy"
+            },
+            {
+              "tick": 4,
+              "ev": "call_refused",
+              "do": "spawner_stop",
+              "number": 9,
+              "why": "unknown"
+            },
+            {
+              "tick": 6,
+              "ev": "spawn",
+              "npc": 1,
+              "id": "m",
+              "x": 1241,
+              "y": 1119,
+              "hp": 100
+            },
+            {
+              "tick": 7,
+              "ev": "call_refused",
+              "do": "spawner_add",
+              "number": 32,
+              "why": "limit"
+            },
+            {
+              "tick": 7,
+              "ev": "spawn",
+              "npc": 2,
+              "id": "m",
+              "x": 1876,
+              "y": 1581,
+              "hp": 100
+            },
+            {
+              "tick": 7,
+              "ev": "spawn",
+              "npc": 3,
+              "id": "m",
+              "x": 1961,
+              "y": 1958,
+              "hp": 100
+            },
+            {
+              "tick": 7,
+              "ev": "spawn",
+              "npc": 4,
+              "id": "m",
+              "x": 1236,
+              "y": 1753,
+              "hp": 100
+            },
+            {
+              "tick": 7,
+              "ev": "spawn",
+              "npc": 5,
+              "id": "m",
+              "x": 1041,
+              "y": 1080,
+              "hp": 100
+            },
+            {
+              "tick": 7,
+              "ev": "spawn",
+              "npc": 6,
+              "id": "m",
+              "x": 1927,
+              "y": 1294,
+              "hp": 100
+            },
+            {
+              "tick": 7,
+              "ev": "spawn",
+              "npc": 7,
+              "id": "m",
+              "x": 1301,
+              "y": 1604,
+              "hp": 100
+            },
+            {
+              "tick": 7,
+              "ev": "spawn",
+              "npc": 8,
+              "id": "m",
+              "x": 1045,
+              "y": 1948,
+              "hp": 100
+            },
+            {
+              "tick": 7,
+              "ev": "spawn",
+              "npc": 9,
+              "id": "m",
+              "x": 1954,
+              "y": 1312,
+              "hp": 100
+            },
+            {
+              "tick": 7,
+              "ev": "spawn",
+              "npc": 10,
+              "id": "m",
+              "x": 1913,
+              "y": 1972,
+              "hp": 100
+            },
+            {
+              "tick": 7,
+              "ev": "spawn",
+              "npc": 11,
+              "id": "m",
+              "x": 1740,
+              "y": 1350,
+              "hp": 100
+            },
+            {
+              "tick": 7,
+              "ev": "spawn",
+              "npc": 12,
+              "id": "m",
+              "x": 1016,
+              "y": 1562,
+              "hp": 100
+            },
+            {
+              "tick": 7,
+              "ev": "spawn",
+              "npc": 13,
+              "id": "m",
+              "x": 1607,
+              "y": 1120,
+              "hp": 100
+            },
+            {
+              "tick": 7,
+              "ev": "spawn",
+              "npc": 14,
+              "id": "m",
+              "x": 1764,
+              "y": 1925,
+              "hp": 100
+            },
+            {
+              "tick": 7,
+              "ev": "spawn",
+              "npc": 15,
+              "id": "m",
+              "x": 1963,
+              "y": 1434,
+              "hp": 100
+            },
+            {
+              "tick": 7,
+              "ev": "spawn",
+              "npc": 16,
+              "id": "m",
+              "x": 1216,
+              "y": 1038,
+              "hp": 100
+            },
+            {
+              "tick": 7,
+              "ev": "spawn",
+              "npc": 17,
+              "id": "m",
+              "x": 1172,
+              "y": 1149,
+              "hp": 100
+            },
+            {
+              "tick": 7,
+              "ev": "spawn",
+              "npc": 18,
+              "id": "m",
+              "x": 1709,
+              "y": 1991,
+              "hp": 100
+            },
+            {
+              "tick": 7,
+              "ev": "spawn",
+              "npc": 19,
+              "id": "m",
+              "x": 1766,
+              "y": 1375,
+              "hp": 100
+            },
+            {
+              "tick": 7,
+              "ev": "spawn",
+              "npc": 20,
+              "id": "m",
+              "x": 1493,
+              "y": 1085,
+              "hp": 100
+            },
+            {
+              "tick": 7,
+              "ev": "spawn",
+              "npc": 21,
+              "id": "m",
+              "x": 1853,
+              "y": 1953,
+              "hp": 100
+            },
+            {
+              "tick": 7,
+              "ev": "spawn",
+              "npc": 22,
+              "id": "m",
+              "x": 1514,
+              "y": 1425,
+              "hp": 100
+            },
+            {
+              "tick": 7,
+              "ev": "spawn",
+              "npc": 23,
+              "id": "m",
+              "x": 1755,
+              "y": 1434,
+              "hp": 100
+            },
+            {
+              "tick": 7,
+              "ev": "spawn",
+              "npc": 24,
+              "id": "m",
+              "x": 1101,
+              "y": 1134,
+              "hp": 100
+            },
+            {
+              "tick": 7,
+              "ev": "spawn",
+              "npc": 25,
+              "id": "m",
+              "x": 1081,
+              "y": 1602,
+              "hp": 100
+            },
+            {
+              "tick": 7,
+              "ev": "spawn",
+              "npc": 26,
+              "id": "m",
+              "x": 1047,
+              "y": 1969,
+              "hp": 100
+            },
+            {
+              "tick": 7,
+              "ev": "spawn",
+              "npc": 27,
+              "id": "m",
+              "x": 1133,
+              "y": 1640,
+              "hp": 100
+            },
+            {
+              "tick": 7,
+              "ev": "spawn",
+              "npc": 28,
+              "id": "m",
+              "x": 1205,
+              "y": 1256,
+              "hp": 100
+            },
+            {
+              "tick": 7,
+              "ev": "spawn",
+              "npc": 29,
+              "id": "m",
+              "x": 1770,
+              "y": 1692,
+              "hp": 100
+            },
+            {
+              "tick": 7,
+              "ev": "spawn",
+              "npc": 30,
+              "id": "m",
+              "x": 1408,
+              "y": 1643,
+              "hp": 100
+            },
+            {
+              "tick": 7,
+              "ev": "spawn",
+              "npc": 31,
+              "id": "m",
+              "x": 1244,
+              "y": 1649,
+              "hp": 100
+            },
+            {
+              "tick": 7,
+              "ev": "spawn",
+              "npc": 32,
+              "id": "m",
+              "x": 1758,
+              "y": 1442,
+              "hp": 100
+            }
+          ],
+          "npcs": [
+            {
+              "npc": 0,
+              "id": "m",
+              "alive": true,
+              "x": 1349,
+              "y": 1501,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 1,
+              "id": "m",
+              "alive": true,
+              "x": 1241,
+              "y": 1119,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 2,
+              "id": "m",
+              "alive": true,
+              "x": 1876,
+              "y": 1581,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 3,
+              "id": "m",
+              "alive": true,
+              "x": 1961,
+              "y": 1958,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 4,
+              "id": "m",
+              "alive": true,
+              "x": 1236,
+              "y": 1753,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 5,
+              "id": "m",
+              "alive": true,
+              "x": 1041,
+              "y": 1080,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 6,
+              "id": "m",
+              "alive": true,
+              "x": 1927,
+              "y": 1294,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 7,
+              "id": "m",
+              "alive": true,
+              "x": 1301,
+              "y": 1604,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 8,
+              "id": "m",
+              "alive": true,
+              "x": 1045,
+              "y": 1948,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 9,
+              "id": "m",
+              "alive": true,
+              "x": 1954,
+              "y": 1312,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 10,
+              "id": "m",
+              "alive": true,
+              "x": 1913,
+              "y": 1972,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 11,
+              "id": "m",
+              "alive": true,
+              "x": 1740,
+              "y": 1350,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 12,
+              "id": "m",
+              "alive": true,
+              "x": 1016,
+              "y": 1562,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 13,
+              "id": "m",
+              "alive": true,
+              "x": 1607,
+              "y": 1120,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 14,
+              "id": "m",
+              "alive": true,
+              "x": 1764,
+              "y": 1925,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 15,
+              "id": "m",
+              "alive": true,
+              "x": 1963,
+              "y": 1434,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 16,
+              "id": "m",
+              "alive": true,
+              "x": 1216,
+              "y": 1038,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 17,
+              "id": "m",
+              "alive": true,
+              "x": 1172,
+              "y": 1149,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 18,
+              "id": "m",
+              "alive": true,
+              "x": 1709,
+              "y": 1991,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 19,
+              "id": "m",
+              "alive": true,
+              "x": 1766,
+              "y": 1375,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 20,
+              "id": "m",
+              "alive": true,
+              "x": 1493,
+              "y": 1085,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 21,
+              "id": "m",
+              "alive": true,
+              "x": 1853,
+              "y": 1953,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 22,
+              "id": "m",
+              "alive": true,
+              "x": 1514,
+              "y": 1425,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 23,
+              "id": "m",
+              "alive": true,
+              "x": 1755,
+              "y": 1434,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 24,
+              "id": "m",
+              "alive": true,
+              "x": 1101,
+              "y": 1134,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 25,
+              "id": "m",
+              "alive": true,
+              "x": 1081,
+              "y": 1602,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 26,
+              "id": "m",
+              "alive": true,
+              "x": 1047,
+              "y": 1969,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 27,
+              "id": "m",
+              "alive": true,
+              "x": 1133,
+              "y": 1640,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 28,
+              "id": "m",
+              "alive": true,
+              "x": 1205,
+              "y": 1256,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 29,
+              "id": "m",
+              "alive": true,
+              "x": 1770,
+              "y": 1692,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 30,
+              "id": "m",
+              "alive": true,
+              "x": 1408,
+              "y": 1643,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 31,
+              "id": "m",
+              "alive": true,
+              "x": 1244,
+              "y": 1649,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 32,
+              "id": "m",
+              "alive": true,
+              "x": 1758,
+              "y": 1442,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "host-spawner-stream",
+      "description": "A module spawner draws its points from spawn:m<number>, apart from the pack spawners' streams (module spawner 0 beside pack spawner 0): its NPCs stand where they would with no pack spawner; module spawners run after the pack's (since 0.31.0).",
+      "section": "host-calls-at-run-time",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/m.npc.toml": "format = 1\nid = \"m\"\nname = \"M\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 100\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"f\"\nstates = [ { id = \"f\", kind = \"idle\" } ]\n",
+          "server/npcs/r.npc.toml": "format = 1\nid = \"r\"\nname = \"R\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 100\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"f\"\nstates = [ { id = \"f\", kind = \"patrol\", path = \"$route\" } ]\n",
+          "server/places.toml": "[point]\nbeacon = [1500, 1500]\n",
+          "server/spawners.toml": "[[spawner]]\nnpc = \"m\"\nregion = \"yard\"\nmax_alive = 4\n"
+        },
+        "regions": {
+          "yard": {
+            "x": 1000,
+            "y": 1000,
+            "w": 1000,
+            "h": 1000
+          },
+          "post": {
+            "x": 1400,
+            "y": 1400,
+            "w": 200,
+            "h": 200
+          }
+        },
+        "seed": 5,
+        "script": [
+          {
+            "do": "spawner_add",
+            "id": "m",
+            "region": "yard",
+            "max_alive": 3,
+            "respawn_s": 1,
+            "tick": 0,
+            "number": 0
+          }
+        ],
+        "ticks": 1
+      },
+      "expect": {
+        "ok": {
+          "events": [
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 0,
+              "id": "m",
+              "x": 1508,
+              "y": 1699,
+              "hp": 100
+            },
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 1,
+              "id": "m",
+              "x": 1609,
+              "y": 1049,
+              "hp": 100
+            },
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 2,
+              "id": "m",
+              "x": 1630,
+              "y": 1703,
+              "hp": 100
+            },
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 3,
+              "id": "m",
+              "x": 1723,
+              "y": 1982,
+              "hp": 100
+            },
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 4,
+              "id": "m",
+              "x": 1243,
+              "y": 1865,
+              "hp": 100
+            },
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 5,
+              "id": "m",
+              "x": 1921,
+              "y": 1556,
+              "hp": 100
+            },
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 6,
+              "id": "m",
+              "x": 1856,
+              "y": 1597,
+              "hp": 100
+            }
+          ],
+          "npcs": [
+            {
+              "npc": 0,
+              "id": "m",
+              "alive": true,
+              "x": 1508,
+              "y": 1699,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 1,
+              "id": "m",
+              "alive": true,
+              "x": 1609,
+              "y": 1049,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 2,
+              "id": "m",
+              "alive": true,
+              "x": 1630,
+              "y": 1703,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 3,
+              "id": "m",
+              "alive": true,
+              "x": 1723,
+              "y": 1982,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 4,
+              "id": "m",
+              "alive": true,
+              "x": 1243,
+              "y": 1865,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 5,
+              "id": "m",
+              "alive": true,
+              "x": 1921,
+              "y": 1556,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 6,
+              "id": "m",
+              "alive": true,
+              "x": 1856,
+              "y": 1597,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "host-spawner-limit",
+      "description": "A module spawner at the NPC limit logs spawn_refused once, until one of its spawns succeeds, as a pack spawner does (since 0.31.0).",
+      "section": "host-calls-at-run-time",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/m.npc.toml": "format = 1\nid = \"m\"\nname = \"M\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 100\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"f\"\nstates = [ { id = \"f\", kind = \"idle\" } ]\n",
+          "server/npcs/r.npc.toml": "format = 1\nid = \"r\"\nname = \"R\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 100\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"f\"\nstates = [ { id = \"f\", kind = \"patrol\", path = \"$route\" } ]\n",
+          "server/places.toml": "[point]\nbeacon = [1500, 1500]\n"
+        },
+        "regions": {
+          "yard": {
+            "x": 1000,
+            "y": 1000,
+            "w": 1000,
+            "h": 1000
+          },
+          "post": {
+            "x": 1400,
+            "y": 1400,
+            "w": 200,
+            "h": 200
+          }
+        },
+        "zone": {
+          "MaxPerArena": 2
+        },
+        "players": [
+          {
+            "pid": 1,
+            "name": "Pilot1",
+            "track": [
+              {
+                "tick": 0,
+                "x": 3000,
+                "y": 3000
+              }
+            ]
+          }
+        ],
+        "script": [
+          {
+            "do": "spawner_add",
+            "id": "m",
+            "region": "yard",
+            "max_alive": 3,
+            "respawn_s": 1,
+            "tick": 0,
+            "number": 1
+          },
+          {
+            "tick": 150,
+            "do": "hit",
+            "pid": 1,
+            "npc": 0,
+            "damage": 100
+          }
+        ],
+        "ticks": 400
+      },
+      "expect": {
+        "ok": {
+          "events": [
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 0,
+              "id": "m",
+              "x": 1876,
+              "y": 1581,
+              "hp": 100
+            },
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 1,
+              "id": "m",
+              "x": 1943,
+              "y": 1167,
+              "hp": 100
+            },
+            {
+              "tick": 0,
+              "ev": "spawn_refused",
+              "id": "m",
+              "why": "limit"
+            },
+            {
+              "tick": 150,
+              "ev": "hit",
+              "npc": 0,
+              "pid": 1,
+              "part": null,
+              "amount": 100,
+              "kind": "kill"
+            },
+            {
+              "tick": 150,
+              "ev": "death",
+              "npc": 0,
+              "killer": 1,
+              "contributors": [
+                1
+              ]
+            },
+            {
+              "tick": 150,
+              "ev": "xp",
+              "pid": 1,
+              "npc": 0,
+              "amount": 10,
+              "reason": "kill"
+            },
+            {
+              "tick": 202,
+              "ev": "spawn",
+              "npc": 2,
+              "id": "m",
+              "x": 1275,
+              "y": 1026,
+              "hp": 100
+            },
+            {
+              "tick": 303,
+              "ev": "spawn_refused",
+              "id": "m",
+              "why": "limit"
+            }
+          ],
+          "npcs": [
+            {
+              "npc": 0,
+              "id": "m",
+              "alive": false,
+              "x": 1876,
+              "y": 1581,
+              "hp": 0,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 1,
+              "id": "m",
+              "alive": true,
+              "x": 1943,
+              "y": 1167,
+              "hp": 100,
+              "hp_max": 100,
+              "state": "f",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 2,
+              "id": "m",
+              "alive": true,
+              "x": 1275,
+              "y": 1026,
+              "hp": 100,
+              "hp_max": 100,
               "state": "f",
               "phase": 0,
               "target": null

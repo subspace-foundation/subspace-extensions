@@ -165,7 +165,9 @@ SCRIPT_NEEDS = {
     # since 0.29.0: the host calls a server module makes through a handle
     "set_state": ("npc", "state"), "say": ("npc", "text"), "set_encounter_open": ("npc", "open"),
     # since 0.30.0; use_skill's pid is optional
-    "use_skill": ("npc", "skill"), "move_to": ("npc", "x", "y")}
+    "use_skill": ("npc", "skill"), "move_to": ("npc", "x", "y"),
+    # since 0.31.0: a module's spawners; group_size and params are optional
+    "spawner_add": ("number", "id", "region", "max_alive", "respawn_s"), "spawner_stop": ("number",)}
 QUEST_SCRIPT_NEEDS = {
     "talk": ("pid", "npc", "node"), "choice": ("pid", "npc", "node", "option"), "start_quest": ("pid", "quest"),
     "prize": ("pid", "kind"), "attach": ("pid",), "hit_taken": ("pid",), "death": ("pid",), "respawn": ("pid",),
@@ -216,7 +218,12 @@ SCRIPT_FORMS = {
     "state": _text, "text": lambda v: _text(v) and 1 <= len(v.encode("utf-8")) <= 200,
     "open": lambda v: isinstance(v, bool),
     # since 0.30.0
-    "skill": _text, "x": _whole, "y": _whole}
+    "skill": _text, "x": _whole, "y": _whole,
+    # since 0.31.0, with a pack spawner's ranges
+    "number": _count, "id": _text, "region": _text,
+    "max_alive": lambda v: _whole(v) and 1 <= v <= 64, "respawn_s": lambda v: _whole(v) and 0 <= v <= 86400,
+    "group_size": lambda v: _whole(v) and 1 <= v <= 16,
+    "params": lambda v: _object_of(_text)(v) and all(1 <= len(s.encode("utf-8")) <= 64 for s in v.values())}
 QUEST_SCRIPT_FORMS = {
     "npc": lambda v: _count(v) or _text(v), "node": _text, "option": _count, "quest": _text, "kind": _text,
     # since 0.27.0: a ship_change may be to 9, the spectator ship
@@ -579,7 +586,10 @@ class World:
         self.sample = inp.get("sample_every", 0)
         self.spawners = []
         for i, sp in enumerate(pack.spawner_data):
-            self.spawners.append({"i": i, "d": sp, "alive": [], "next": 0, "refused": False})
+            self.spawners.append({"i": i, "d": sp, "alive": [], "next": 0, "refused": False,
+                                  "stream": f"spawn:{i}", "group": f"spawner{i}"})
+        # since 0.31.0: a module's spawners by number, in the order added; they run after the pack's
+        self.mspawners = {}
         self.groups = {}
         self.ship_settings = inp.get("ship_settings") or {}
 
@@ -697,14 +707,14 @@ class World:
             return None
         if sum(1 for m in self.npcs if m.alive) >= self.max_npcs:
             # a spawner logs a refusal once, until one of its spawns succeeds
-            sp = self.spawners[spawner] if spawner is not None else None
+            sp = spawner
             if sp is None or not sp["refused"]:
                 self.emit("spawn_refused", id=nid, why="limit")
             if sp is not None:
                 sp["refused"] = True
             return None
         if spawner is not None:
-            self.spawners[spawner]["refused"] = False
+            spawner["refused"] = False
         n = Npc()
         n.index = len(self.npcs)
         n.id = nid
@@ -1129,7 +1139,7 @@ def spawners(w):
     """Each spawner fills up at once when the run starts; after that, respawn_s × RespawnScale after it first
     has fewer than max_alive, it spawns up to group_size more."""
     rs = ppm(w.std("RespawnScale"))
-    for sp in w.spawners:
+    for sp in w.spawners + list(w.mspawners.values()):
         d = sp["d"]
         sp["alive"] = [m for m in sp["alive"] if m.alive]
         cap = d["max_alive"] if d["max_alive"] is not None else d["group_size"]
@@ -1146,12 +1156,12 @@ def spawners(w):
         while len(sp["alive"]) < cap:
             before = len(sp["alive"])
             count = min(d["group_size"], cap - len(sp["alive"]))
-            group = f"spawner{sp['i']}:{w.t}:{len(sp['alive'])}"
+            group = f"{sp['group']}:{w.t}:{len(sp['alive'])}"
             for _ in range(count):
                 if d["region"] not in w.places.geo:
                     break
-                x, y = w.places.random_point(w.rng, f"spawn:{sp['i']}", d["region"])
-                m = w.spawn(d["npc"], (x * 1000, y * 1000), d["params"], group, spawner=sp["i"])
+                x, y = w.places.random_point(w.rng, sp["stream"], d["region"])
+                m = w.spawn(d["npc"], (x * 1000, y * 1000), d["params"], group, spawner=sp)
                 if m:
                     sp["alive"].append(m)
             if sp.get("started") or len(sp["alive"]) == before:
@@ -1239,8 +1249,44 @@ def forced_skill(w, n):
     return True
 
 
+# since 0.31.0: a run's module spawners are limited to this many at once
+MAX_MODULE_SPAWNERS = 32
+
+
+def spawner_call(w, s):
+    """since 0.31.0: a module's spawner_add and spawner_stop. A refusal is a call_refused with the number in place
+    of an npc."""
+    do, num = s["do"], s["number"]
+
+    def refuse(why):
+        w.emit("call_refused", do=do, number=num, why=why)
+
+    if do == "spawner_stop":
+        if num not in w.mspawners:
+            return refuse("unknown")
+        # it spawns no more; its NPCs stay
+        del w.mspawners[num]
+        return
+    nid, region = s["id"], s["region"]
+    params = s.get("params") or {}
+    geo = w.places.geo.get(region)
+    if nid not in w.pack.npc_data or geo is None or geo[0] == "point" \
+            or any(p not in params for p in w.pack.npc_params.get(nid, [])):
+        return refuse("unknown")
+    if num in w.mspawners:
+        return refuse("busy")
+    if len(w.mspawners) >= MAX_MODULE_SPAWNERS:
+        return refuse("limit")
+    gs = s.get("group_size", 1)
+    w.mspawners[num] = {"d": {"npc": nid, "region": region, "group_size": gs, "max_alive": s["max_alive"],
+                              "respawn_s": s["respawn_s"], "params": dict(params)},
+                        "alive": [], "refused": False, "stream": f"spawn:m{num}", "group": f"spawnerm{num}"}
+
+
 def script_entry(w, s):
     do = s["do"]
+    if do in ("spawner_add", "spawner_stop"):
+        return spawner_call(w, s)
     # since 0.10.0: an entry whose do lists npc, naming an index the run has not made yet, does nothing
     if "npc" in SCRIPT_NEEDS.get(do, ()) and s["npc"] >= len(w.npcs):
         return
@@ -1877,6 +1923,7 @@ def skills(w, n):
         p = w.players[n.forced["pid"]]
         if not (p.alive and p.present):
             n.forced = None
+    # since 0.30.0: a host use_skill still waiting is dropped when the NPC enters return or flee or hard enrages
     if n.forced and forced_blocked(w, n):
         n.forced = None
         w.emit("call_refused", do="use_skill", npc=n.index, why="busy")
