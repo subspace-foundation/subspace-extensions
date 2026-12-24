@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.26.0
+version: 0.27.0
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: [bad_input]
@@ -864,7 +864,7 @@ names it; with neither, the quest is complete.
 | `choice` | `npc`, `node`, `option` (0–5), required | a participant picks the option |
 | `hit_taken`, `death` | | a participant is hit, or dies |
 | `kill` | `npc` | a participant kills an NPC, or that one |
-| `ship_change` | `ship` (1–8) | a participant changes ship |
+| `ship_change` | `ship` (1–8) | a participant changes ship (since 0.27.0 also into spectator mode, ship 9, which no `ship` here names) |
 | `timer` | `name` (required) | a timer the quest started fires |
 | `elapsed` | `seconds` (1–86400, required) | that long into the stage |
 | `world` | `flag` (required), `set` (default true) | a world flag is set or cleared |
@@ -1927,6 +1927,20 @@ Triggers with their own state count per attempt and stage:
   with `to` stop counting the flag. Like `flag_pickup` and `flag_drop`, a
   `flag_lost` whose `flag` is the index a `spawn_ball` reported, or an
   index no spawn has reported, does nothing.
+
+  Since 0.27.0 the same holds for balls: a host reports a ball whose carry
+  ends without a drop or one of the four losses, such as a ball game
+  ended, a ball count lowered, or a ball the zone moves, with a
+  `ball_lost` entry (`pid`, and `ball` or `arena_ball`). It ends that
+  ball's carry whoever carries it and fires no trigger: it is never a
+  `ball_drop` or a `ball_goal`, and `carried`, a `sustain` and
+  `ball_carry` with `to` stop counting the ball. Like the other ball
+  entries, a `ball_lost` whose `ball` is the index a `spawn_flag`
+  reported, or an index no spawn has reported, does nothing. A player who
+  goes into spectator mode changes ship to the spectator ship, and a host
+  reports it as a `ship_change` entry with `ship` 9 (since 0.27.0), which
+  ends their carry as any ship change does; the player's `ship` then reads
+  9.
 - `ball_goal` with `at` (since 0.18.0): when the entry's `x` and `y` are
   inside `at`. The host reports the centre of the goal tile it scored in,
   16 × tile + 8 pixels on each axis. An entry missing either one does not
@@ -2356,13 +2370,14 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     For `run_quest`: an `npc`, a whole number, 0 or more, or text; `node`,
     `quest`, `kind`, `at`, `phase`, `state` and `name`, text; `option` and
     `ball`, whole numbers, 0 or more; since 0.19.0 `arena_ball`, a whole
-    number from 0 to 255, and a `ball_carry`, `ball_drop` or `ball_goal`
-    entry that gives both `ball` and `arena_ball`, or neither, is
-    `bad_input`; since 0.25.0 `arena_flag`, a whole number from 0 to 255,
-    and a `flag_pickup`, `flag_drop` or (since 0.26.0) `flag_lost` entry
+    number from 0 to 255, and a `ball_carry`, `ball_drop`, `ball_goal` or
+    (since 0.27.0) `ball_lost` entry that gives both `ball` and
+    `arena_ball`, or neither, is `bad_input`; since 0.25.0 `arena_flag`, a
+    whole number from 0 to 255, and a `flag_pickup`, `flag_drop` or (since 0.26.0) `flag_lost` entry
     that gives both `flag` and `arena_flag`, or neither, is `bad_input`;
     `flag`, text in a `world` entry and a whole number, 0 or more, in any
-    other; `ship`, a whole number from 1 to 8;
+    other; `ship`, a whole number from 1 to 8, and since 0.27.0 9, the
+    spectator ship;
     since 0.17.0 `freq`, a whole number from 0 to 9999; `hp`, a number
     from 0 to 1 (a fraction of the NPC's health, an exponent allowed), read
     to the nearest millionth, halves away from zero; `x` and `y`, whole
@@ -2457,13 +2472,16 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     `choice` (`pid`, `npc`, `node`, `option`), `start_quest` (`pid`,
     `quest`), `prize` (`pid`, `kind`), `attach`, `hit_taken`, `death`,
     `respawn`, `leave_arena`, `enter_arena` (`pid`), `kill` (`pid`, `npc`),
-    `ship_change` (`pid`, `ship`), since 0.17.0 `freq_change` (`pid`,
+    `ship_change` (`pid`, `ship`; since 0.27.0 `ship` 9 for going into
+    spectator mode), since 0.17.0 `freq_change` (`pid`,
     `freq`: the player's frequency from then on, which `party` reads; no
     trigger takes it), `ball_carry` and `ball_drop` (`pid`,
     `ball`; a `ball_drop` only for a deliberate drop or throw),
     `ball_goal` (`ball`; since 0.18.0 `x`? and `y`?, the centre
     of the goal tile it scored in, 16 × tile + 8 pixels; with only one of
-    them it fires no `ball_goal` that has `at`), `flag_pickup` and
+    them it fires no `ball_goal` that has `at`), since 0.27.0 `ball_lost`
+    (`pid`, and `ball` or `arena_ball`: a carry that ends without a drop,
+    as [Running quests](#running-quests) says), `flag_pickup` and
     `flag_drop` (`pid`, and `flag` or, since 0.25.0, `arena_flag`; a
     `flag_drop` for any drop the carrier's client reports, by hand or by
     its drop timer, and none for a death, a ship or team change, or
@@ -2480,7 +2498,8 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     index its spawn reported. Ball and flag indices are one sequence for the
     whole run, counting up from 0, and like NPC indices are never reused in
     a run. Since 0.21.0 a `ball_carry`, `ball_drop` or
-    `ball_goal` entry whose `ball` is the index a `spawn_flag` reported does
+    `ball_goal` entry (and since 0.27.0 a `ball_lost` entry) whose `ball` is
+    the index a `spawn_flag` reported does
     nothing: it fires no trigger and starts or ends no carry, as a ref not
     yet bound names nothing. It is not `bad_input`, so a host's mistake does
     not fail the run; a host reports a flag's pickup and drop as
@@ -2498,9 +2517,16 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     exactly one of the two. An `arena_flag` is always valid: no spawn's
     index is checked against it, and it is never a ball. Since 0.19.0 a
     `ball_carry`, `ball_drop` or
-    `ball_goal` entry may give `arena_ball` (0–255), one of the arena's own
+    `ball_goal` entry, and since 0.27.0 a `ball_lost` entry,
+    may give `arena_ball` (0–255), one of the arena's own
     balls by the host's id, in place of `ball`; it gives exactly one of
-    the two. Since 0.20.0 an `npc_move`, `npc_hp`, `kill` or `npc_death`
+    the two. Since 0.27.0 a ball entry (`ball_carry`, `ball_drop`,
+    `ball_goal`, `ball_lost`) reads only its `ball` or `arena_ball`, and a
+    flag entry (`flag_pickup`, `flag_drop`, `flag_lost`) only its `flag` or
+    `arena_flag`: any other of those members it gives is ignored. Before,
+    a flag entry naming a spawned flag by `flag` that also gave a `ball`
+    started or ended that ball's carry in place of the flag's. Since 0.20.0
+    an `npc_move`, `npc_hp`, `kill` or `npc_death`
     entry, and since 0.24.0 an `npc_gone` entry, whose `npc` is an NPC id
     may give `instance` (0–2147483647), as [Several NPCs of one
     id](#triggers) says; on any other entry, or with an index, it is
@@ -2583,6 +2609,28 @@ server's Lua sandbox, under its budgets.
 
 ## Changes
 
+- **0.27.0**: A new `run_quest` entry, `ball_lost` (`pid`, and `ball` or
+  `arena_ball`), ends a ball's carry without a drop and fires no trigger,
+  as `flag_lost` does for a flag: for a ball game ended, a ball count
+  lowered, or a ball the zone moves ([Running quests](#running-quests)).
+  A `ship_change` entry's `ship` may be 9, the spectator ship: a host
+  reports a player going into spectator mode that way, which ends their
+  carry, and their `ship` reads 9. A ball entry reads only its `ball`
+  or `arena_ball`, and a flag entry only its `flag` or `arena_flag`:
+  before, a flag entry naming a spawned flag by `flag` that also gave a
+  `ball` moved that ball's carry in place of the flag's. Earlier vector
+  that changes: the
+  refusal of a `ship_change` `ship` of the wrong form now gives 10, since
+  9 is accepted. New vectors in `run-quests` and `run-quest-parts`:
+  `ball_lost` meets no `ball_drop` or `ball_goal` goal (arena and spawned
+  ball), even inside `at`; ends a `ball_carry`-with-`to` carry, also when
+  it names another pilot; leaves an arena flag of the same id carried;
+  does nothing on a flag's index or an unreported one; is among the
+  losses for `to`, `sustain` and `carried`; bad input: no `pid`, both or
+  neither of `ball` and `arena_ball`, `arena_ball` 256; a `ship_change`
+  to 9 ends a carry and reads as `ship` 9; a stray `ball` on a
+  `flag_pickup` and on a `flag_drop` of a spawned flag is ignored. Every
+  npc vector file moves to 0.27.0.
 - **0.26.0**: `carried` counts the seconds of an attempt in which the
   player carried at least one ball or flag, however many: before, a run
   counted one per ball or flag each tick, so a player with two counted two
