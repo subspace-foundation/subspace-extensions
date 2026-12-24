@@ -1,7 +1,7 @@
 {
   "$schema": "../../schema/vectors.schema.json",
   "spec": "zone-link",
-  "spec_version": "0.37.0",
+  "spec_version": "0.37.1",
   "description": "Showing staff levels (0.37.0): the level a zone sends in STAFF_LEVELS, from the player's zone-wide group and ShowLevels.",
   "cases": [
     {
@@ -288,6 +288,178 @@
         },
         "staff": {
           "global": "sysop",
+          "arenas": {}
+        },
+        "records": [
+          {
+            "name": "frostbite",
+            "owner": "frost byte",
+            "state": "suspended",
+            "template": "default",
+            "pitch": "Ice map.",
+            "reason": "Pitch broke the rules.",
+            "comods": [
+              "sleet"
+            ]
+          },
+          {
+            "name": "oldyard",
+            "owner": "old hand",
+            "state": "archived",
+            "template": "default",
+            "pitch": "An old favourite.",
+            "reason": null
+          },
+          {
+            "name": "rockpit",
+            "owner": "rock fan",
+            "state": "requested",
+            "template": "default",
+            "pitch": "Tight tunnels.",
+            "reason": null
+          },
+          {
+            "name": "skyhall",
+            "owner": "nova pilot",
+            "state": "active",
+            "template": "default",
+            "pitch": "Open sky, long lanes.",
+            "reason": null,
+            "comods": [
+              "ash vane"
+            ]
+          },
+          {
+            "name": "swamp",
+            "owner": "nova pilot",
+            "state": "declined",
+            "template": "default",
+            "pitch": "Wet and slow.",
+            "reason": "Too like another arena."
+          }
+        ],
+        "player": "kite flyer",
+        "show_levels": "none"
+      },
+      "expect": {
+        "ok": {
+          "level": 0
+        }
+      }
+    },
+    {
+      "id": "shown-none-plain",
+      "description": "ShowLevels none: a player with no staff entry is sent as 0 (since 0.37.1).",
+      "section": "showing-staff-levels",
+      "op": "shown_level",
+      "input": {
+        "group_defs": {
+          "mod": {
+            "level": "mod",
+            "capabilities": [
+              "arena_bots",
+              "arena_controls",
+              "arena_settings",
+              "seeprivfreq"
+            ]
+          },
+          "smod": {
+            "level": "smod",
+            "capabilities": [
+              "arena_bots",
+              "arena_comods",
+              "arena_controls",
+              "arena_features",
+              "arena_privacy",
+              "arena_scripts",
+              "arena_settings",
+              "arena_upload",
+              "seeprivfreq",
+              "managebots"
+            ]
+          },
+          "sysop": {
+            "level": "sysop",
+            "capabilities": [
+              "arena_bots",
+              "arena_comods",
+              "arena_controls",
+              "arena_features",
+              "arena_privacy",
+              "arena_scripts",
+              "arena_settings",
+              "arena_upload",
+              "seeprivfreq",
+              "managebots",
+              "insmod",
+              "zonelink_arena",
+              "zonelink_arenas",
+              "zonelink_features",
+              "zonelink_link",
+              "zonelink_zone"
+            ]
+          },
+          "arenaowner": {
+            "level": "smod",
+            "capabilities": [
+              "arena_bots",
+              "arena_comods",
+              "arena_controls",
+              "arena_features",
+              "arena_privacy",
+              "arena_scripts",
+              "arena_settings",
+              "arena_upload"
+            ]
+          },
+          "arenacomod": {
+            "level": "mod",
+            "capabilities": [
+              "arena_bots",
+              "arena_controls",
+              "arena_settings"
+            ]
+          },
+          "referee": {
+            "level": "mod",
+            "capabilities": [
+              "seeprivfreq"
+            ]
+          },
+          "arenastaff": {
+            "level": "smod",
+            "capabilities": [
+              "zonelink_arenas"
+            ]
+          },
+          "featurestaff": {
+            "level": "smod",
+            "capabilities": [
+              "zonelink_features",
+              "zonelink_zone"
+            ]
+          },
+          "reader": {
+            "level": "default",
+            "capabilities": [
+              "zonelink_arena"
+            ]
+          },
+          "god": {
+            "level": "sysop",
+            "capabilities": [
+              "insmod"
+            ]
+          },
+          "helper": {
+            "level": "default",
+            "capabilities": [
+              "seeprivfreq"
+            ]
+          }
+        },
+        "staff": {
+          "global": null,
           "arenas": {}
         },
         "records": [

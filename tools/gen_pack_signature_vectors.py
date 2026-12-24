@@ -3,7 +3,9 @@
 
     python3 tools/gen_pack_signature_vectors.py [--check]
 
-Writes conformance/vectors/pack-format/signature.json (verify_pack_signature)
+Writes conformance/vectors/pack-format/signature.json (verify_pack_signature),
+conformance/vectors/pack-format/signed-entry.json (check_signed_entry, whose
+archive checks are taken from archive.json's validate_archive cases)
 and conformance/vectors/extension-packet/pack-signatures.json (signed pack
 entries: decode, encode, check_ack, assemble_pack_list), and keeps the two
 cases in conformance/vectors/feature-bundle/signature.json that check a pack
@@ -30,10 +32,12 @@ import genargs  # noqa: E402
 REPO = Path(__file__).resolve().parents[1]
 FIXTURES = REPO / "conformance" / "fixtures"
 PACK_OUT = REPO / "conformance" / "vectors" / "pack-format" / "signature.json"
+SIGNED_ENTRY_OUT = REPO / "conformance" / "vectors" / "pack-format" / "signed-entry.json"
 EXT_OUT = REPO / "conformance" / "vectors" / "extension-packet" / "pack-signatures.json"
 BUNDLE_OUT = REPO / "conformance" / "vectors" / "feature-bundle" / "signature.json"
 BUNDLE_SPEC_VERSION = "0.12.3"
 PACK_SPEC_VERSION = "0.15.0"
+SIGNED_ENTRY_SPEC_VERSION = "0.16.0"
 EXT_SPEC_VERSION = "0.17.0"
 
 # ---------------------------------------------------------------- Ed25519
@@ -280,6 +284,104 @@ def pack_cases() -> list[dict]:
     return cases
 
 
+# ------------------------------------------------ checking a signed entry
+
+ARCHIVE_VECTORS = REPO / "conformance" / "vectors" / "pack-format" / "archive.json"
+ENTRY_MESSAGES = {
+    "entry_hash_mismatch": "The archive is not the one the entry names.",
+    "entry_mismatch": "The archive's manifest names another pack or version than the entry.",
+}
+
+
+def archive_check(name: str) -> dict:
+    """The archive checks' result for a fixture: archive.json's validate_archive case for it, with no options."""
+    doc = json.loads(ARCHIVE_VECTORS.read_text(encoding="utf-8"))
+    for c in doc["cases"]:
+        if c["op"] == "validate_archive" and c["input"] == {"archive_file": name}:
+            return c["expect"]["ok"]
+    raise KeyError(f"no validate_archive case for {name}")
+
+
+def check_signed_entry(entry: dict, archive_file: str, keys: list[str]) -> dict:
+    """The page's check_signed_entry, in the order of Checking a signed entry."""
+
+    def invalid(code: str, where: str | None = None, message: str | None = None) -> dict:
+        text = message or ENTRY_MESSAGES.get(code) or MESSAGES[code]
+        return {"signed": False, "code": code, "where": where, "message": text}
+
+    archive = _archive(archive_file)
+    if hashlib.sha256(archive).digest() != bytes.fromhex(entry["sha256_hex"]):
+        return invalid("entry_hash_mismatch")
+    checked = archive_check(archive_file)
+    if not checked["valid"]:
+        return invalid(checked["code"], checked["where"], checked["message"])
+    manifest = checked["manifest"]
+    if manifest["pack_id"] != entry["id"] or manifest["version"] != entry["version"]:
+        return invalid("entry_mismatch")
+    sig = entry["signature"]
+    text = signature_file(bytes.fromhex(sig["key_hex"]), bytes.fromhex(sig["sig_hex"]))
+    result = verify_pack_signature(archive, text, keys)
+    if not result["valid"]:
+        return invalid(result["code"])
+    return {"signed": True, "key": result["key"]}
+
+
+SYMLINK_PACK = "pack-format/symlink.zip"
+
+
+def signed_entry_cases() -> list[dict]:
+    def entry(archive_file: str, seed: bytes, pack_id: str = "example.voice-menu", version: str = "1.0.0",
+              sha_of: str | None = None, signed_over: str | None = None) -> dict:
+        digest = hashlib.sha256(_archive(sha_of or archive_file)).digest()
+        signed = hashlib.sha256(_archive(signed_over or archive_file)).digest()
+        return {"id": pack_id, "version": version, "sha256_hex": digest.hex(),
+                "signature": {"key_hex": public_key(seed).hex(), "sig_hex": sign(seed, pack_message(signed)).hex()}}
+
+    a, b = KEY_A.hex(), KEY_B.hex()
+    sec, neg, both = "checking-a-signed-entry", ["negative"], ["negative", "security"]
+    rows = [
+        ("entry-signed", "The entry matches its archive and the signature verifies for a trusted key: signed.",
+         entry(PACK, SEED_A), PACK, [a], []),
+        ("entry-signed-upper-key", "A trusted key written in upper case is the same key.",
+         entry(PACK, SEED_A), PACK, [a.upper()], []),
+        ("entry-other-id", "A correctly signed archive listed under another pack's id: not signed.",
+         entry(PACK, SEED_A, pack_id="example.other"), PACK, [a], both),
+        ("entry-other-version", "The same archive listed under another version: not signed.",
+         entry(PACK, SEED_A, version="1.0.1"), PACK, [a], both),
+        ("entry-hash-not-archive", "The entry names another archive's hash than the bytes the client holds.",
+         entry(PACK, SEED_A, sha_of=OTHER_PACK, signed_over=OTHER_PACK), PACK, [a], both),
+        ("entry-archive-fails", "The archive matches the entry's hash and is signed, but fails the archive checks: "
+         "their own problem is reported.", entry(SYMLINK_PACK, SEED_A), SYMLINK_PACK, [a], neg),
+        ("entry-untrusted", "The archive and entry match, but the signing key is not trusted.",
+         entry(PACK, SEED_B), PACK, [a], both),
+        ("entry-no-keys", "A client that trusts no key treats no pack as signed.",
+         entry(PACK, SEED_A), PACK, [], both),
+        ("entry-bad-signature", "The entry's signature is the trusted key's, but over another archive's hash.",
+         entry(PACK, SEED_A, signed_over=OTHER_PACK), PACK, [a], both),
+        ("entry-hash-before-id", "Order: an entry with another archive's hash and another id reports the hash.",
+         entry(PACK, SEED_A, pack_id="example.other", sha_of=OTHER_PACK), PACK, [a], neg),
+        ("entry-archive-before-id", "Order: an archive that fails the archive checks, listed under another id, "
+         "reports the archive check.", entry(SYMLINK_PACK, SEED_A, pack_id="example.other"), SYMLINK_PACK, [a], neg),
+        ("entry-id-before-key", "Order: another id and an untrusted key report the id: the manifest is checked "
+         "before the signature.", entry(PACK, SEED_B, pack_id="example.other"), PACK, [a], neg),
+        ("entry-second-key", "The signing key is one of several trusted.", entry(PACK, SEED_B), PACK, [a, b], []),
+    ]
+    cases = []
+    for cid, desc, ent, archive_file, keys, tags in rows:
+        case = {
+            "id": cid,
+            "description": desc,
+            "section": sec,
+            "op": "check_signed_entry",
+            "input": {"entry": ent, "archive_file": archive_file, "keys": keys},
+            "expect": {"ok": check_signed_entry(ent, archive_file, keys)},
+        }
+        if tags:
+            case["tags"] = tags
+        cases.append(case)
+    return cases
+
+
 # --------------------------------------------------- signed pack entries
 
 
@@ -482,6 +584,13 @@ def documents() -> dict[Path, dict]:
             "spec_version": PACK_SPEC_VERSION,
             "description": "Verifying a pack's detached signature (verify_pack_signature).",
             "cases": pack_cases(),
+        },
+        SIGNED_ENTRY_OUT: {
+            "$schema": "../../schema/vectors.schema.json",
+            "spec": "pack-format",
+            "spec_version": SIGNED_ENTRY_SPEC_VERSION,
+            "description": "Checking a signed pack entry against its archive (check_signed_entry).",
+            "cases": signed_entry_cases(),
         },
         EXT_OUT: {
             "$schema": "../../schema/vectors.schema.json",
