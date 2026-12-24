@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.35.0
+version: 0.35.1
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link, chat_token, check_chat_token, owner_script, rights, may]
 errors: [malformed, oversize, unknown_type, bad_token, bad_mac, not_bound, expired, too_far, before_start, replayed]
@@ -1181,6 +1181,15 @@ them. Problems are listed in this order:
    `point` or `path` pack choice, a layout and a look value are all
    checked, and only whether a region name is one the map has is not. No
    value is `unbound` here.
+
+   A `stops` value is checked against the path it names as
+   [Reading settings](lua-server-api.md#reading-settings) would read that
+   path from the zone's values (said outright in 0.35.1): the path's zone
+   value, as the op leaves it, if that is valid without a map; otherwise
+   the path's `default`. A path with neither leaves no points to check
+   against: the `stops` value is then checked for its text form, its order
+   and how many stops it has, and is not `invalid` for numbering points
+   of no path.
 
    Step 3 never runs for `configure_feature` with an arena target, nor for
    the [owner feature ops](#owner-features), which write no zone value: a
@@ -4927,6 +4936,17 @@ it can check for itself.
 
 ## Changes
 
+- **0.35.1** — [Settings](#settings) step 3, said outright: a `stops`
+  value is checked against its path's zone value as the op leaves it, or,
+  where that is absent or not valid, the path's `default`; with neither,
+  only against its text form, order and count. New vectors in
+  `zone-value-step3.json`: step 3's order (module setting, then pack
+  choice, then look setting, after step 2's problems), a `stops` value or
+  a `regions` value naming one twice, the path a `stops` value is checked
+  against in each of those cases, and a feature that runs in no arena. A
+  new fixture, `trail-run-1.0.0.feature.zip`, has a module with `path`,
+  `stops` and `regions` settings, a pack choice and a pack with look
+  settings; `tools/gen_zone_link_step3.py` builds it and the vectors.
 - **0.35.0** — [Settings](#settings) step 3: an op that writes the zone's
   values of a feature with scope `"zone"` (`install_feature`,
   `update_feature`, `configure_feature` with target `"zone"`) still checks

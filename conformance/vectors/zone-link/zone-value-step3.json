@@ -1,0 +1,2585 @@
+{
+  "$schema": "../../schema/vectors.schema.json",
+  "spec": "zone-link",
+  "spec_version": "0.35.1",
+  "description": "Settings step 3, more cases: its order across module settings, pack choices and look settings; a stops or regions value naming one twice; the path a stops value is checked against; and a feature that runs in no arena.",
+  "cases": [
+    {
+      "id": "step3-order",
+      "description": "A trail-run feature with scope zone: a module, a point pack choice start and a pack with look settings, every arena (0, duel and pub) setting its own values except Laps. configure_feature on target zone writes, in this order, look.panel_scale 9 (above the scale's max of 1.5), start 2000,5 (a tile beyond 1023), RoundSecs 30 (below its min of 60) and Laps 0 (below its min of 1). No arena sets its own Laps, so the zone's value holds in every arena and step 2 reports it for each arena in name order; the other three hold in none, so step 3 reports them after, the module setting, then the pack choice, then the look setting, whatever order the request gives (said outright in 0.35.1).",
+      "section": "settings",
+      "op": "answer",
+      "input": {
+        "zone": {
+          "name": "Example Zone",
+          "software": {
+            "name": "example-server",
+            "version": "1.3.0"
+          },
+          "players": 4,
+          "arenas": [
+            {
+              "name": "0",
+              "live": true,
+              "players": 3,
+              "public": true,
+              "regions": [
+                "goal_a"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "duel",
+              "live": true,
+              "players": 1,
+              "regions": [
+                "goal_a",
+                "goal_b"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "pub",
+              "live": false,
+              "players": 0,
+              "regions": [
+                "goal_a"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            }
+          ]
+        },
+        "scopes": [
+          "read",
+          "features"
+        ],
+        "bindings": {
+          "b_sys": "Zone Sysop",
+          "b_admin": "Zone Admin",
+          "b_owner": "Duel Owner",
+          "b_none": "Some Player"
+        },
+        "groups": {
+          "zone sysop": {
+            "global": [
+              "zonelink_zone",
+              "zonelink_features"
+            ],
+            "arenas": {}
+          },
+          "zone admin": {
+            "global": [
+              "zonelink_zone"
+            ],
+            "arenas": {}
+          },
+          "duel owner": {
+            "global": [],
+            "arenas": {
+              "duel": [
+                "zonelink_arena",
+                "zonelink_features"
+              ]
+            }
+          }
+        },
+        "server": {
+          "server_api": "0.4.2",
+          "capabilities": {
+            "ledger": 1,
+            "voice": 1
+          }
+        },
+        "fetch": {
+          "https://subspacefoundation.com/features/beacon-run-0.2.0.feature.zip": {
+            "archive_file": "zone-link/beacon-run-0.2.0.feature.zip"
+          },
+          "https://subspacefoundation.com/features/beacon-run-0.3.0.feature.zip": {
+            "archive_file": "zone-link/beacon-run-0.3.0.feature.zip"
+          },
+          "https://subspacefoundation.com/features/beacon-run-0.3.0-b.feature.zip": {
+            "archive_file": "zone-link/beacon-run-0.3.0-new-module.feature.zip"
+          },
+          "https://subspacefoundation.com/features/beacon-stats-1.0.0.feature.zip": {
+            "archive_file": "zone-link/beacon-stats-1.0.0.feature.zip"
+          },
+          "https://subspacefoundation.com/features/beacon-voice-1.0.0.feature.zip": {
+            "archive_file": "zone-link/beacon-voice-1.0.0.feature.zip"
+          },
+          "https://subspacefoundation.com/features/broken.feature.zip": {
+            "archive_file": "feature-bundle/pack-hash.feature.zip"
+          }
+        },
+        "keys": [
+          "5e2e0aa6f5fa6cf91192bf0a45635bfbdc18ab607f28456c63e79ca7aa084601"
+        ],
+        "installed": [
+          {
+            "bundle_file": "zone-link/trail-run-1.0.0.feature.zip",
+            "scope": "zone",
+            "arenas": [],
+            "pack_required": false,
+            "settings": {
+              "zone": {},
+              "0": {
+                "RoundSecs": "600",
+                "Route": "1,1;2,2;3,3",
+                "Halts": "0",
+                "Detour": "4,4;5,5",
+                "Rests": "0",
+                "Checkpoints": "goal_a",
+                "start": "5,5",
+                "look.panel_scale": "1.0"
+              },
+              "duel": {
+                "RoundSecs": "600",
+                "Route": "1,1;2,2;3,3",
+                "Halts": "0",
+                "Detour": "4,4;5,5",
+                "Rests": "0",
+                "Checkpoints": "goal_a",
+                "start": "5,5",
+                "look.panel_scale": "1.0"
+              },
+              "pub": {
+                "RoundSecs": "600",
+                "Route": "1,1;2,2;3,3",
+                "Halts": "0",
+                "Detour": "4,4;5,5",
+                "Rests": "0",
+                "Checkpoints": "goal_a",
+                "start": "5,5",
+                "look.panel_scale": "1.0"
+              }
+            },
+            "status_errors": {},
+            "log": []
+          }
+        ],
+        "request": {
+          "type": "req",
+          "id": "r1",
+          "op": "configure_feature",
+          "binding": "b_sys",
+          "args": {
+            "id": "example.trail-run",
+            "target": "zone",
+            "settings": {
+              "look.panel_scale": "9",
+              "start": "2000,5",
+              "RoundSecs": "30",
+              "Laps": "0"
+            }
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "frames": [
+            {
+              "type": "res",
+              "id": "r1",
+              "error": {
+                "code": "bad_settings",
+                "message": "",
+                "stage": "checking",
+                "rolled_back": false,
+                "settings": [
+                  {
+                    "arena": "0",
+                    "key": "Laps",
+                    "problem": "invalid"
+                  },
+                  {
+                    "arena": "duel",
+                    "key": "Laps",
+                    "problem": "invalid"
+                  },
+                  {
+                    "arena": "pub",
+                    "key": "Laps",
+                    "problem": "invalid"
+                  },
+                  {
+                    "arena": null,
+                    "key": "RoundSecs",
+                    "problem": "invalid"
+                  },
+                  {
+                    "arena": null,
+                    "key": "start",
+                    "problem": "invalid"
+                  },
+                  {
+                    "arena": null,
+                    "key": "look.panel_scale",
+                    "problem": "invalid"
+                  }
+                ]
+              }
+            }
+          ],
+          "after": {
+            "features": [
+              {
+                "id": "example.trail-run",
+                "version": "1.0.0",
+                "sha256": "6ada8de4734777eb2aaca0728e14f24702beb37bdaea5b498705d1b6699154a3",
+                "name": "Trail run",
+                "module": "trail_run",
+                "pack": {
+                  "id": "example.look-hud",
+                  "version": "1.0.0",
+                  "sha256": "80e283480f33a570ff10baf4c6ea977ba374cb425ba5f658bd88fd91078bbf1a",
+                  "required": false
+                },
+                "scope": "zone",
+                "arenas": [],
+                "uses": {
+                  "ledger": null,
+                  "store": "module",
+                  "scope": [
+                    "zone",
+                    "arena"
+                  ]
+                },
+                "settings": {
+                  "zone": {},
+                  "0": {
+                    "RoundSecs": "600",
+                    "Route": "1,1;2,2;3,3",
+                    "Halts": "0",
+                    "Detour": "4,4;5,5",
+                    "Rests": "0",
+                    "Checkpoints": "goal_a",
+                    "start": "5,5",
+                    "look.panel_scale": "1.0"
+                  },
+                  "duel": {
+                    "RoundSecs": "600",
+                    "Route": "1,1;2,2;3,3",
+                    "Halts": "0",
+                    "Detour": "4,4;5,5",
+                    "Rests": "0",
+                    "Checkpoints": "goal_a",
+                    "start": "5,5",
+                    "look.panel_scale": "1.0"
+                  },
+                  "pub": {
+                    "RoundSecs": "600",
+                    "Route": "1,1;2,2;3,3",
+                    "Halts": "0",
+                    "Detour": "4,4;5,5",
+                    "Rests": "0",
+                    "Checkpoints": "goal_a",
+                    "start": "5,5",
+                    "look.panel_scale": "1.0"
+                  }
+                },
+                "status": [
+                  {
+                    "arena": "0",
+                    "state": "running",
+                    "error": null
+                  },
+                  {
+                    "arena": "duel",
+                    "state": "running",
+                    "error": null
+                  },
+                  {
+                    "arena": "pub",
+                    "state": "stopped",
+                    "error": null
+                  }
+                ]
+              }
+            ],
+            "blocked": false,
+            "audit": [
+              {
+                "binding": "b_sys",
+                "name": "zone sysop",
+                "op": "configure_feature",
+                "id": "example.trail-run",
+                "from": "1.0.0",
+                "to": "1.0.0",
+                "sha256": "6ada8de4734777eb2aaca0728e14f24702beb37bdaea5b498705d1b6699154a3",
+                "result": "bad_settings"
+              }
+            ]
+          }
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "step3-stops-twice",
+      "description": "The same feature, configure_feature on target zone writing Halts 1,1: point 1 twice, not in increasing order. Every arena sets its own Halts, so step 3 reports it with arena null, with no map (said outright in 0.35.1).",
+      "section": "settings",
+      "op": "answer",
+      "input": {
+        "zone": {
+          "name": "Example Zone",
+          "software": {
+            "name": "example-server",
+            "version": "1.3.0"
+          },
+          "players": 4,
+          "arenas": [
+            {
+              "name": "0",
+              "live": true,
+              "players": 3,
+              "public": true,
+              "regions": [
+                "goal_a"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "duel",
+              "live": true,
+              "players": 1,
+              "regions": [
+                "goal_a",
+                "goal_b"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "pub",
+              "live": false,
+              "players": 0,
+              "regions": [
+                "goal_a"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            }
+          ]
+        },
+        "scopes": [
+          "read",
+          "features"
+        ],
+        "bindings": {
+          "b_sys": "Zone Sysop",
+          "b_admin": "Zone Admin",
+          "b_owner": "Duel Owner",
+          "b_none": "Some Player"
+        },
+        "groups": {
+          "zone sysop": {
+            "global": [
+              "zonelink_zone",
+              "zonelink_features"
+            ],
+            "arenas": {}
+          },
+          "zone admin": {
+            "global": [
+              "zonelink_zone"
+            ],
+            "arenas": {}
+          },
+          "duel owner": {
+            "global": [],
+            "arenas": {
+              "duel": [
+                "zonelink_arena",
+                "zonelink_features"
+              ]
+            }
+          }
+        },
+        "server": {
+          "server_api": "0.4.2",
+          "capabilities": {
+            "ledger": 1,
+            "voice": 1
+          }
+        },
+        "fetch": {
+          "https://subspacefoundation.com/features/beacon-run-0.2.0.feature.zip": {
+            "archive_file": "zone-link/beacon-run-0.2.0.feature.zip"
+          },
+          "https://subspacefoundation.com/features/beacon-run-0.3.0.feature.zip": {
+            "archive_file": "zone-link/beacon-run-0.3.0.feature.zip"
+          },
+          "https://subspacefoundation.com/features/beacon-run-0.3.0-b.feature.zip": {
+            "archive_file": "zone-link/beacon-run-0.3.0-new-module.feature.zip"
+          },
+          "https://subspacefoundation.com/features/beacon-stats-1.0.0.feature.zip": {
+            "archive_file": "zone-link/beacon-stats-1.0.0.feature.zip"
+          },
+          "https://subspacefoundation.com/features/beacon-voice-1.0.0.feature.zip": {
+            "archive_file": "zone-link/beacon-voice-1.0.0.feature.zip"
+          },
+          "https://subspacefoundation.com/features/broken.feature.zip": {
+            "archive_file": "feature-bundle/pack-hash.feature.zip"
+          }
+        },
+        "keys": [
+          "5e2e0aa6f5fa6cf91192bf0a45635bfbdc18ab607f28456c63e79ca7aa084601"
+        ],
+        "installed": [
+          {
+            "bundle_file": "zone-link/trail-run-1.0.0.feature.zip",
+            "scope": "zone",
+            "arenas": [],
+            "pack_required": false,
+            "settings": {
+              "zone": {},
+              "0": {
+                "RoundSecs": "600",
+                "Laps": "3",
+                "Route": "1,1;2,2;3,3",
+                "Halts": "0",
+                "Detour": "4,4;5,5",
+                "Rests": "0",
+                "Checkpoints": "goal_a",
+                "start": "5,5",
+                "look.panel_scale": "1.0"
+              },
+              "duel": {
+                "RoundSecs": "600",
+                "Laps": "3",
+                "Route": "1,1;2,2;3,3",
+                "Halts": "0",
+                "Detour": "4,4;5,5",
+                "Rests": "0",
+                "Checkpoints": "goal_a",
+                "start": "5,5",
+                "look.panel_scale": "1.0"
+              },
+              "pub": {
+                "RoundSecs": "600",
+                "Laps": "3",
+                "Route": "1,1;2,2;3,3",
+                "Halts": "0",
+                "Detour": "4,4;5,5",
+                "Rests": "0",
+                "Checkpoints": "goal_a",
+                "start": "5,5",
+                "look.panel_scale": "1.0"
+              }
+            },
+            "status_errors": {},
+            "log": []
+          }
+        ],
+        "request": {
+          "type": "req",
+          "id": "r1",
+          "op": "configure_feature",
+          "binding": "b_sys",
+          "args": {
+            "id": "example.trail-run",
+            "target": "zone",
+            "settings": {
+              "Halts": "1,1"
+            }
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "frames": [
+            {
+              "type": "res",
+              "id": "r1",
+              "error": {
+                "code": "bad_settings",
+                "message": "",
+                "stage": "checking",
+                "rolled_back": false,
+                "settings": [
+                  {
+                    "arena": null,
+                    "key": "Halts",
+                    "problem": "invalid"
+                  }
+                ]
+              }
+            }
+          ],
+          "after": {
+            "features": [
+              {
+                "id": "example.trail-run",
+                "version": "1.0.0",
+                "sha256": "6ada8de4734777eb2aaca0728e14f24702beb37bdaea5b498705d1b6699154a3",
+                "name": "Trail run",
+                "module": "trail_run",
+                "pack": {
+                  "id": "example.look-hud",
+                  "version": "1.0.0",
+                  "sha256": "80e283480f33a570ff10baf4c6ea977ba374cb425ba5f658bd88fd91078bbf1a",
+                  "required": false
+                },
+                "scope": "zone",
+                "arenas": [],
+                "uses": {
+                  "ledger": null,
+                  "store": "module",
+                  "scope": [
+                    "zone",
+                    "arena"
+                  ]
+                },
+                "settings": {
+                  "zone": {},
+                  "0": {
+                    "RoundSecs": "600",
+                    "Laps": "3",
+                    "Route": "1,1;2,2;3,3",
+                    "Halts": "0",
+                    "Detour": "4,4;5,5",
+                    "Rests": "0",
+                    "Checkpoints": "goal_a",
+                    "start": "5,5",
+                    "look.panel_scale": "1.0"
+                  },
+                  "duel": {
+                    "RoundSecs": "600",
+                    "Laps": "3",
+                    "Route": "1,1;2,2;3,3",
+                    "Halts": "0",
+                    "Detour": "4,4;5,5",
+                    "Rests": "0",
+                    "Checkpoints": "goal_a",
+                    "start": "5,5",
+                    "look.panel_scale": "1.0"
+                  },
+                  "pub": {
+                    "RoundSecs": "600",
+                    "Laps": "3",
+                    "Route": "1,1;2,2;3,3",
+                    "Halts": "0",
+                    "Detour": "4,4;5,5",
+                    "Rests": "0",
+                    "Checkpoints": "goal_a",
+                    "start": "5,5",
+                    "look.panel_scale": "1.0"
+                  }
+                },
+                "status": [
+                  {
+                    "arena": "0",
+                    "state": "running",
+                    "error": null
+                  },
+                  {
+                    "arena": "duel",
+                    "state": "running",
+                    "error": null
+                  },
+                  {
+                    "arena": "pub",
+                    "state": "stopped",
+                    "error": null
+                  }
+                ]
+              }
+            ],
+            "blocked": false,
+            "audit": [
+              {
+                "binding": "b_sys",
+                "name": "zone sysop",
+                "op": "configure_feature",
+                "id": "example.trail-run",
+                "from": "1.0.0",
+                "to": "1.0.0",
+                "sha256": "6ada8de4734777eb2aaca0728e14f24702beb37bdaea5b498705d1b6699154a3",
+                "result": "bad_settings"
+              }
+            ]
+          }
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "step3-region-twice",
+      "description": "The same feature, configure_feature on target zone writing Checkpoints goal_a,goal_a: one region twice. Every arena sets its own Checkpoints, so step 3 reports it with arena null: a region named twice is checked with no map, though whether goal_a is on a map is not (said outright in 0.35.1).",
+      "section": "settings",
+      "op": "answer",
+      "input": {
+        "zone": {
+          "name": "Example Zone",
+          "software": {
+            "name": "example-server",
+            "version": "1.3.0"
+          },
+          "players": 4,
+          "arenas": [
+            {
+              "name": "0",
+              "live": true,
+              "players": 3,
+              "public": true,
+              "regions": [
+                "goal_a"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "duel",
+              "live": true,
+              "players": 1,
+              "regions": [
+                "goal_a",
+                "goal_b"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "pub",
+              "live": false,
+              "players": 0,
+              "regions": [
+                "goal_a"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            }
+          ]
+        },
+        "scopes": [
+          "read",
+          "features"
+        ],
+        "bindings": {
+          "b_sys": "Zone Sysop",
+          "b_admin": "Zone Admin",
+          "b_owner": "Duel Owner",
+          "b_none": "Some Player"
+        },
+        "groups": {
+          "zone sysop": {
+            "global": [
+              "zonelink_zone",
+              "zonelink_features"
+            ],
+            "arenas": {}
+          },
+          "zone admin": {
+            "global": [
+              "zonelink_zone"
+            ],
+            "arenas": {}
+          },
+          "duel owner": {
+            "global": [],
+            "arenas": {
+              "duel": [
+                "zonelink_arena",
+                "zonelink_features"
+              ]
+            }
+          }
+        },
+        "server": {
+          "server_api": "0.4.2",
+          "capabilities": {
+            "ledger": 1,
+            "voice": 1
+          }
+        },
+        "fetch": {
+          "https://subspacefoundation.com/features/beacon-run-0.2.0.feature.zip": {
+            "archive_file": "zone-link/beacon-run-0.2.0.feature.zip"
+          },
+          "https://subspacefoundation.com/features/beacon-run-0.3.0.feature.zip": {
+            "archive_file": "zone-link/beacon-run-0.3.0.feature.zip"
+          },
+          "https://subspacefoundation.com/features/beacon-run-0.3.0-b.feature.zip": {
+            "archive_file": "zone-link/beacon-run-0.3.0-new-module.feature.zip"
+          },
+          "https://subspacefoundation.com/features/beacon-stats-1.0.0.feature.zip": {
+            "archive_file": "zone-link/beacon-stats-1.0.0.feature.zip"
+          },
+          "https://subspacefoundation.com/features/beacon-voice-1.0.0.feature.zip": {
+            "archive_file": "zone-link/beacon-voice-1.0.0.feature.zip"
+          },
+          "https://subspacefoundation.com/features/broken.feature.zip": {
+            "archive_file": "feature-bundle/pack-hash.feature.zip"
+          }
+        },
+        "keys": [
+          "5e2e0aa6f5fa6cf91192bf0a45635bfbdc18ab607f28456c63e79ca7aa084601"
+        ],
+        "installed": [
+          {
+            "bundle_file": "zone-link/trail-run-1.0.0.feature.zip",
+            "scope": "zone",
+            "arenas": [],
+            "pack_required": false,
+            "settings": {
+              "zone": {},
+              "0": {
+                "RoundSecs": "600",
+                "Laps": "3",
+                "Route": "1,1;2,2;3,3",
+                "Halts": "0",
+                "Detour": "4,4;5,5",
+                "Rests": "0",
+                "Checkpoints": "goal_a",
+                "start": "5,5",
+                "look.panel_scale": "1.0"
+              },
+              "duel": {
+                "RoundSecs": "600",
+                "Laps": "3",
+                "Route": "1,1;2,2;3,3",
+                "Halts": "0",
+                "Detour": "4,4;5,5",
+                "Rests": "0",
+                "Checkpoints": "goal_a",
+                "start": "5,5",
+                "look.panel_scale": "1.0"
+              },
+              "pub": {
+                "RoundSecs": "600",
+                "Laps": "3",
+                "Route": "1,1;2,2;3,3",
+                "Halts": "0",
+                "Detour": "4,4;5,5",
+                "Rests": "0",
+                "Checkpoints": "goal_a",
+                "start": "5,5",
+                "look.panel_scale": "1.0"
+              }
+            },
+            "status_errors": {},
+            "log": []
+          }
+        ],
+        "request": {
+          "type": "req",
+          "id": "r1",
+          "op": "configure_feature",
+          "binding": "b_sys",
+          "args": {
+            "id": "example.trail-run",
+            "target": "zone",
+            "settings": {
+              "Checkpoints": "goal_a,goal_a"
+            }
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "frames": [
+            {
+              "type": "res",
+              "id": "r1",
+              "error": {
+                "code": "bad_settings",
+                "message": "",
+                "stage": "checking",
+                "rolled_back": false,
+                "settings": [
+                  {
+                    "arena": null,
+                    "key": "Checkpoints",
+                    "problem": "invalid"
+                  }
+                ]
+              }
+            }
+          ],
+          "after": {
+            "features": [
+              {
+                "id": "example.trail-run",
+                "version": "1.0.0",
+                "sha256": "6ada8de4734777eb2aaca0728e14f24702beb37bdaea5b498705d1b6699154a3",
+                "name": "Trail run",
+                "module": "trail_run",
+                "pack": {
+                  "id": "example.look-hud",
+                  "version": "1.0.0",
+                  "sha256": "80e283480f33a570ff10baf4c6ea977ba374cb425ba5f658bd88fd91078bbf1a",
+                  "required": false
+                },
+                "scope": "zone",
+                "arenas": [],
+                "uses": {
+                  "ledger": null,
+                  "store": "module",
+                  "scope": [
+                    "zone",
+                    "arena"
+                  ]
+                },
+                "settings": {
+                  "zone": {},
+                  "0": {
+                    "RoundSecs": "600",
+                    "Laps": "3",
+                    "Route": "1,1;2,2;3,3",
+                    "Halts": "0",
+                    "Detour": "4,4;5,5",
+                    "Rests": "0",
+                    "Checkpoints": "goal_a",
+                    "start": "5,5",
+                    "look.panel_scale": "1.0"
+                  },
+                  "duel": {
+                    "RoundSecs": "600",
+                    "Laps": "3",
+                    "Route": "1,1;2,2;3,3",
+                    "Halts": "0",
+                    "Detour": "4,4;5,5",
+                    "Rests": "0",
+                    "Checkpoints": "goal_a",
+                    "start": "5,5",
+                    "look.panel_scale": "1.0"
+                  },
+                  "pub": {
+                    "RoundSecs": "600",
+                    "Laps": "3",
+                    "Route": "1,1;2,2;3,3",
+                    "Halts": "0",
+                    "Detour": "4,4;5,5",
+                    "Rests": "0",
+                    "Checkpoints": "goal_a",
+                    "start": "5,5",
+                    "look.panel_scale": "1.0"
+                  }
+                },
+                "status": [
+                  {
+                    "arena": "0",
+                    "state": "running",
+                    "error": null
+                  },
+                  {
+                    "arena": "duel",
+                    "state": "running",
+                    "error": null
+                  },
+                  {
+                    "arena": "pub",
+                    "state": "stopped",
+                    "error": null
+                  }
+                ]
+              }
+            ],
+            "blocked": false,
+            "audit": [
+              {
+                "binding": "b_sys",
+                "name": "zone sysop",
+                "op": "configure_feature",
+                "id": "example.trail-run",
+                "from": "1.0.0",
+                "to": "1.0.0",
+                "sha256": "6ada8de4734777eb2aaca0728e14f24702beb37bdaea5b498705d1b6699154a3",
+                "result": "bad_settings"
+              }
+            ]
+          }
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "step3-stops-zone-path",
+      "description": "The zone sets Route to four tiles; every arena sets its own Route and Halts. configure_feature on target zone writes Halts 0,3 and RoundSecs 30: Halts is checked against the path's zone value, whose points are 0 to 3, so it is valid, and only RoundSecs is reported (said outright in 0.35.1).",
+      "section": "settings",
+      "op": "answer",
+      "input": {
+        "zone": {
+          "name": "Example Zone",
+          "software": {
+            "name": "example-server",
+            "version": "1.3.0"
+          },
+          "players": 4,
+          "arenas": [
+            {
+              "name": "0",
+              "live": true,
+              "players": 3,
+              "public": true,
+              "regions": [
+                "goal_a"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "duel",
+              "live": true,
+              "players": 1,
+              "regions": [
+                "goal_a",
+                "goal_b"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "pub",
+              "live": false,
+              "players": 0,
+              "regions": [
+                "goal_a"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            }
+          ]
+        },
+        "scopes": [
+          "read",
+          "features"
+        ],
+        "bindings": {
+          "b_sys": "Zone Sysop",
+          "b_admin": "Zone Admin",
+          "b_owner": "Duel Owner",
+          "b_none": "Some Player"
+        },
+        "groups": {
+          "zone sysop": {
+            "global": [
+              "zonelink_zone",
+              "zonelink_features"
+            ],
+            "arenas": {}
+          },
+          "zone admin": {
+            "global": [
+              "zonelink_zone"
+            ],
+            "arenas": {}
+          },
+          "duel owner": {
+            "global": [],
+            "arenas": {
+              "duel": [
+                "zonelink_arena",
+                "zonelink_features"
+              ]
+            }
+          }
+        },
+        "server": {
+          "server_api": "0.4.2",
+          "capabilities": {
+            "ledger": 1,
+            "voice": 1
+          }
+        },
+        "fetch": {
+          "https://subspacefoundation.com/features/beacon-run-0.2.0.feature.zip": {
+            "archive_file": "zone-link/beacon-run-0.2.0.feature.zip"
+          },
+          "https://subspacefoundation.com/features/beacon-run-0.3.0.feature.zip": {
+            "archive_file": "zone-link/beacon-run-0.3.0.feature.zip"
+          },
+          "https://subspacefoundation.com/features/beacon-run-0.3.0-b.feature.zip": {
+            "archive_file": "zone-link/beacon-run-0.3.0-new-module.feature.zip"
+          },
+          "https://subspacefoundation.com/features/beacon-stats-1.0.0.feature.zip": {
+            "archive_file": "zone-link/beacon-stats-1.0.0.feature.zip"
+          },
+          "https://subspacefoundation.com/features/beacon-voice-1.0.0.feature.zip": {
+            "archive_file": "zone-link/beacon-voice-1.0.0.feature.zip"
+          },
+          "https://subspacefoundation.com/features/broken.feature.zip": {
+            "archive_file": "feature-bundle/pack-hash.feature.zip"
+          }
+        },
+        "keys": [
+          "5e2e0aa6f5fa6cf91192bf0a45635bfbdc18ab607f28456c63e79ca7aa084601"
+        ],
+        "installed": [
+          {
+            "bundle_file": "zone-link/trail-run-1.0.0.feature.zip",
+            "scope": "zone",
+            "arenas": [],
+            "pack_required": false,
+            "settings": {
+              "zone": {
+                "Route": "1,1;2,2;3,3;4,4"
+              },
+              "0": {
+                "RoundSecs": "600",
+                "Laps": "3",
+                "Route": "1,1;2,2;3,3",
+                "Halts": "0",
+                "Detour": "4,4;5,5",
+                "Rests": "0",
+                "Checkpoints": "goal_a",
+                "start": "5,5",
+                "look.panel_scale": "1.0"
+              },
+              "duel": {
+                "RoundSecs": "600",
+                "Laps": "3",
+                "Route": "1,1;2,2;3,3",
+                "Halts": "0",
+                "Detour": "4,4;5,5",
+                "Rests": "0",
+                "Checkpoints": "goal_a",
+                "start": "5,5",
+                "look.panel_scale": "1.0"
+              },
+              "pub": {
+                "RoundSecs": "600",
+                "Laps": "3",
+                "Route": "1,1;2,2;3,3",
+                "Halts": "0",
+                "Detour": "4,4;5,5",
+                "Rests": "0",
+                "Checkpoints": "goal_a",
+                "start": "5,5",
+                "look.panel_scale": "1.0"
+              }
+            },
+            "status_errors": {},
+            "log": []
+          }
+        ],
+        "request": {
+          "type": "req",
+          "id": "r1",
+          "op": "configure_feature",
+          "binding": "b_sys",
+          "args": {
+            "id": "example.trail-run",
+            "target": "zone",
+            "settings": {
+              "Halts": "0,3",
+              "RoundSecs": "30"
+            }
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "frames": [
+            {
+              "type": "res",
+              "id": "r1",
+              "error": {
+                "code": "bad_settings",
+                "message": "",
+                "stage": "checking",
+                "rolled_back": false,
+                "settings": [
+                  {
+                    "arena": null,
+                    "key": "RoundSecs",
+                    "problem": "invalid"
+                  }
+                ]
+              }
+            }
+          ],
+          "after": {
+            "features": [
+              {
+                "id": "example.trail-run",
+                "version": "1.0.0",
+                "sha256": "6ada8de4734777eb2aaca0728e14f24702beb37bdaea5b498705d1b6699154a3",
+                "name": "Trail run",
+                "module": "trail_run",
+                "pack": {
+                  "id": "example.look-hud",
+                  "version": "1.0.0",
+                  "sha256": "80e283480f33a570ff10baf4c6ea977ba374cb425ba5f658bd88fd91078bbf1a",
+                  "required": false
+                },
+                "scope": "zone",
+                "arenas": [],
+                "uses": {
+                  "ledger": null,
+                  "store": "module",
+                  "scope": [
+                    "zone",
+                    "arena"
+                  ]
+                },
+                "settings": {
+                  "zone": {
+                    "Route": "1,1;2,2;3,3;4,4"
+                  },
+                  "0": {
+                    "RoundSecs": "600",
+                    "Laps": "3",
+                    "Route": "1,1;2,2;3,3",
+                    "Halts": "0",
+                    "Detour": "4,4;5,5",
+                    "Rests": "0",
+                    "Checkpoints": "goal_a",
+                    "start": "5,5",
+                    "look.panel_scale": "1.0"
+                  },
+                  "duel": {
+                    "RoundSecs": "600",
+                    "Laps": "3",
+                    "Route": "1,1;2,2;3,3",
+                    "Halts": "0",
+                    "Detour": "4,4;5,5",
+                    "Rests": "0",
+                    "Checkpoints": "goal_a",
+                    "start": "5,5",
+                    "look.panel_scale": "1.0"
+                  },
+                  "pub": {
+                    "RoundSecs": "600",
+                    "Laps": "3",
+                    "Route": "1,1;2,2;3,3",
+                    "Halts": "0",
+                    "Detour": "4,4;5,5",
+                    "Rests": "0",
+                    "Checkpoints": "goal_a",
+                    "start": "5,5",
+                    "look.panel_scale": "1.0"
+                  }
+                },
+                "status": [
+                  {
+                    "arena": "0",
+                    "state": "running",
+                    "error": null
+                  },
+                  {
+                    "arena": "duel",
+                    "state": "running",
+                    "error": null
+                  },
+                  {
+                    "arena": "pub",
+                    "state": "stopped",
+                    "error": null
+                  }
+                ]
+              }
+            ],
+            "blocked": false,
+            "audit": [
+              {
+                "binding": "b_sys",
+                "name": "zone sysop",
+                "op": "configure_feature",
+                "id": "example.trail-run",
+                "from": "1.0.0",
+                "to": "1.0.0",
+                "sha256": "6ada8de4734777eb2aaca0728e14f24702beb37bdaea5b498705d1b6699154a3",
+                "result": "bad_settings"
+              }
+            ]
+          }
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "step3-stops-path-written",
+      "description": "The zone sets no Route; every arena sets its own Route and Halts. configure_feature on target zone writes Route as four tiles and Halts 0,3, with RoundSecs 30: Halts is checked against the path's zone value as the op leaves it, four tiles, not the three-tile default it had before the op, so it is valid, and only RoundSecs is reported (said outright in 0.35.1).",
+      "section": "settings",
+      "op": "answer",
+      "input": {
+        "zone": {
+          "name": "Example Zone",
+          "software": {
+            "name": "example-server",
+            "version": "1.3.0"
+          },
+          "players": 4,
+          "arenas": [
+            {
+              "name": "0",
+              "live": true,
+              "players": 3,
+              "public": true,
+              "regions": [
+                "goal_a"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "duel",
+              "live": true,
+              "players": 1,
+              "regions": [
+                "goal_a",
+                "goal_b"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "pub",
+              "live": false,
+              "players": 0,
+              "regions": [
+                "goal_a"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            }
+          ]
+        },
+        "scopes": [
+          "read",
+          "features"
+        ],
+        "bindings": {
+          "b_sys": "Zone Sysop",
+          "b_admin": "Zone Admin",
+          "b_owner": "Duel Owner",
+          "b_none": "Some Player"
+        },
+        "groups": {
+          "zone sysop": {
+            "global": [
+              "zonelink_zone",
+              "zonelink_features"
+            ],
+            "arenas": {}
+          },
+          "zone admin": {
+            "global": [
+              "zonelink_zone"
+            ],
+            "arenas": {}
+          },
+          "duel owner": {
+            "global": [],
+            "arenas": {
+              "duel": [
+                "zonelink_arena",
+                "zonelink_features"
+              ]
+            }
+          }
+        },
+        "server": {
+          "server_api": "0.4.2",
+          "capabilities": {
+            "ledger": 1,
+            "voice": 1
+          }
+        },
+        "fetch": {
+          "https://subspacefoundation.com/features/beacon-run-0.2.0.feature.zip": {
+            "archive_file": "zone-link/beacon-run-0.2.0.feature.zip"
+          },
+          "https://subspacefoundation.com/features/beacon-run-0.3.0.feature.zip": {
+            "archive_file": "zone-link/beacon-run-0.3.0.feature.zip"
+          },
+          "https://subspacefoundation.com/features/beacon-run-0.3.0-b.feature.zip": {
+            "archive_file": "zone-link/beacon-run-0.3.0-new-module.feature.zip"
+          },
+          "https://subspacefoundation.com/features/beacon-stats-1.0.0.feature.zip": {
+            "archive_file": "zone-link/beacon-stats-1.0.0.feature.zip"
+          },
+          "https://subspacefoundation.com/features/beacon-voice-1.0.0.feature.zip": {
+            "archive_file": "zone-link/beacon-voice-1.0.0.feature.zip"
+          },
+          "https://subspacefoundation.com/features/broken.feature.zip": {
+            "archive_file": "feature-bundle/pack-hash.feature.zip"
+          }
+        },
+        "keys": [
+          "5e2e0aa6f5fa6cf91192bf0a45635bfbdc18ab607f28456c63e79ca7aa084601"
+        ],
+        "installed": [
+          {
+            "bundle_file": "zone-link/trail-run-1.0.0.feature.zip",
+            "scope": "zone",
+            "arenas": [],
+            "pack_required": false,
+            "settings": {
+              "zone": {},
+              "0": {
+                "RoundSecs": "600",
+                "Laps": "3",
+                "Route": "1,1;2,2;3,3",
+                "Halts": "0",
+                "Detour": "4,4;5,5",
+                "Rests": "0",
+                "Checkpoints": "goal_a",
+                "start": "5,5",
+                "look.panel_scale": "1.0"
+              },
+              "duel": {
+                "RoundSecs": "600",
+                "Laps": "3",
+                "Route": "1,1;2,2;3,3",
+                "Halts": "0",
+                "Detour": "4,4;5,5",
+                "Rests": "0",
+                "Checkpoints": "goal_a",
+                "start": "5,5",
+                "look.panel_scale": "1.0"
+              },
+              "pub": {
+                "RoundSecs": "600",
+                "Laps": "3",
+                "Route": "1,1;2,2;3,3",
+                "Halts": "0",
+                "Detour": "4,4;5,5",
+                "Rests": "0",
+                "Checkpoints": "goal_a",
+                "start": "5,5",
+                "look.panel_scale": "1.0"
+              }
+            },
+            "status_errors": {},
+            "log": []
+          }
+        ],
+        "request": {
+          "type": "req",
+          "id": "r1",
+          "op": "configure_feature",
+          "binding": "b_sys",
+          "args": {
+            "id": "example.trail-run",
+            "target": "zone",
+            "settings": {
+              "Route": "1,1;2,2;3,3;4,4",
+              "Halts": "0,3",
+              "RoundSecs": "30"
+            }
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "frames": [
+            {
+              "type": "res",
+              "id": "r1",
+              "error": {
+                "code": "bad_settings",
+                "message": "",
+                "stage": "checking",
+                "rolled_back": false,
+                "settings": [
+                  {
+                    "arena": null,
+                    "key": "RoundSecs",
+                    "problem": "invalid"
+                  }
+                ]
+              }
+            }
+          ],
+          "after": {
+            "features": [
+              {
+                "id": "example.trail-run",
+                "version": "1.0.0",
+                "sha256": "6ada8de4734777eb2aaca0728e14f24702beb37bdaea5b498705d1b6699154a3",
+                "name": "Trail run",
+                "module": "trail_run",
+                "pack": {
+                  "id": "example.look-hud",
+                  "version": "1.0.0",
+                  "sha256": "80e283480f33a570ff10baf4c6ea977ba374cb425ba5f658bd88fd91078bbf1a",
+                  "required": false
+                },
+                "scope": "zone",
+                "arenas": [],
+                "uses": {
+                  "ledger": null,
+                  "store": "module",
+                  "scope": [
+                    "zone",
+                    "arena"
+                  ]
+                },
+                "settings": {
+                  "zone": {},
+                  "0": {
+                    "RoundSecs": "600",
+                    "Laps": "3",
+                    "Route": "1,1;2,2;3,3",
+                    "Halts": "0",
+                    "Detour": "4,4;5,5",
+                    "Rests": "0",
+                    "Checkpoints": "goal_a",
+                    "start": "5,5",
+                    "look.panel_scale": "1.0"
+                  },
+                  "duel": {
+                    "RoundSecs": "600",
+                    "Laps": "3",
+                    "Route": "1,1;2,2;3,3",
+                    "Halts": "0",
+                    "Detour": "4,4;5,5",
+                    "Rests": "0",
+                    "Checkpoints": "goal_a",
+                    "start": "5,5",
+                    "look.panel_scale": "1.0"
+                  },
+                  "pub": {
+                    "RoundSecs": "600",
+                    "Laps": "3",
+                    "Route": "1,1;2,2;3,3",
+                    "Halts": "0",
+                    "Detour": "4,4;5,5",
+                    "Rests": "0",
+                    "Checkpoints": "goal_a",
+                    "start": "5,5",
+                    "look.panel_scale": "1.0"
+                  }
+                },
+                "status": [
+                  {
+                    "arena": "0",
+                    "state": "running",
+                    "error": null
+                  },
+                  {
+                    "arena": "duel",
+                    "state": "running",
+                    "error": null
+                  },
+                  {
+                    "arena": "pub",
+                    "state": "stopped",
+                    "error": null
+                  }
+                ]
+              }
+            ],
+            "blocked": false,
+            "audit": [
+              {
+                "binding": "b_sys",
+                "name": "zone sysop",
+                "op": "configure_feature",
+                "id": "example.trail-run",
+                "from": "1.0.0",
+                "to": "1.0.0",
+                "sha256": "6ada8de4734777eb2aaca0728e14f24702beb37bdaea5b498705d1b6699154a3",
+                "result": "bad_settings"
+              }
+            ]
+          }
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "step3-stops-path-default",
+      "description": "The zone sets no Route; every arena sets its own. configure_feature on target zone writes Halts 0,3: with no zone value for the path, Halts is checked against the path's default, three tiles, points 0 to 2, so point 3 is none of them and step 3 reports it with arena null (said outright in 0.35.1).",
+      "section": "settings",
+      "op": "answer",
+      "input": {
+        "zone": {
+          "name": "Example Zone",
+          "software": {
+            "name": "example-server",
+            "version": "1.3.0"
+          },
+          "players": 4,
+          "arenas": [
+            {
+              "name": "0",
+              "live": true,
+              "players": 3,
+              "public": true,
+              "regions": [
+                "goal_a"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "duel",
+              "live": true,
+              "players": 1,
+              "regions": [
+                "goal_a",
+                "goal_b"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "pub",
+              "live": false,
+              "players": 0,
+              "regions": [
+                "goal_a"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            }
+          ]
+        },
+        "scopes": [
+          "read",
+          "features"
+        ],
+        "bindings": {
+          "b_sys": "Zone Sysop",
+          "b_admin": "Zone Admin",
+          "b_owner": "Duel Owner",
+          "b_none": "Some Player"
+        },
+        "groups": {
+          "zone sysop": {
+            "global": [
+              "zonelink_zone",
+              "zonelink_features"
+            ],
+            "arenas": {}
+          },
+          "zone admin": {
+            "global": [
+              "zonelink_zone"
+            ],
+            "arenas": {}
+          },
+          "duel owner": {
+            "global": [],
+            "arenas": {
+              "duel": [
+                "zonelink_arena",
+                "zonelink_features"
+              ]
+            }
+          }
+        },
+        "server": {
+          "server_api": "0.4.2",
+          "capabilities": {
+            "ledger": 1,
+            "voice": 1
+          }
+        },
+        "fetch": {
+          "https://subspacefoundation.com/features/beacon-run-0.2.0.feature.zip": {
+            "archive_file": "zone-link/beacon-run-0.2.0.feature.zip"
+          },
+          "https://subspacefoundation.com/features/beacon-run-0.3.0.feature.zip": {
+            "archive_file": "zone-link/beacon-run-0.3.0.feature.zip"
+          },
+          "https://subspacefoundation.com/features/beacon-run-0.3.0-b.feature.zip": {
+            "archive_file": "zone-link/beacon-run-0.3.0-new-module.feature.zip"
+          },
+          "https://subspacefoundation.com/features/beacon-stats-1.0.0.feature.zip": {
+            "archive_file": "zone-link/beacon-stats-1.0.0.feature.zip"
+          },
+          "https://subspacefoundation.com/features/beacon-voice-1.0.0.feature.zip": {
+            "archive_file": "zone-link/beacon-voice-1.0.0.feature.zip"
+          },
+          "https://subspacefoundation.com/features/broken.feature.zip": {
+            "archive_file": "feature-bundle/pack-hash.feature.zip"
+          }
+        },
+        "keys": [
+          "5e2e0aa6f5fa6cf91192bf0a45635bfbdc18ab607f28456c63e79ca7aa084601"
+        ],
+        "installed": [
+          {
+            "bundle_file": "zone-link/trail-run-1.0.0.feature.zip",
+            "scope": "zone",
+            "arenas": [],
+            "pack_required": false,
+            "settings": {
+              "zone": {},
+              "0": {
+                "RoundSecs": "600",
+                "Laps": "3",
+                "Route": "1,1;2,2;3,3",
+                "Halts": "0",
+                "Detour": "4,4;5,5",
+                "Rests": "0",
+                "Checkpoints": "goal_a",
+                "start": "5,5",
+                "look.panel_scale": "1.0"
+              },
+              "duel": {
+                "RoundSecs": "600",
+                "Laps": "3",
+                "Route": "1,1;2,2;3,3",
+                "Halts": "0",
+                "Detour": "4,4;5,5",
+                "Rests": "0",
+                "Checkpoints": "goal_a",
+                "start": "5,5",
+                "look.panel_scale": "1.0"
+              },
+              "pub": {
+                "RoundSecs": "600",
+                "Laps": "3",
+                "Route": "1,1;2,2;3,3",
+                "Halts": "0",
+                "Detour": "4,4;5,5",
+                "Rests": "0",
+                "Checkpoints": "goal_a",
+                "start": "5,5",
+                "look.panel_scale": "1.0"
+              }
+            },
+            "status_errors": {},
+            "log": []
+          }
+        ],
+        "request": {
+          "type": "req",
+          "id": "r1",
+          "op": "configure_feature",
+          "binding": "b_sys",
+          "args": {
+            "id": "example.trail-run",
+            "target": "zone",
+            "settings": {
+              "Halts": "0,3"
+            }
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "frames": [
+            {
+              "type": "res",
+              "id": "r1",
+              "error": {
+                "code": "bad_settings",
+                "message": "",
+                "stage": "checking",
+                "rolled_back": false,
+                "settings": [
+                  {
+                    "arena": null,
+                    "key": "Halts",
+                    "problem": "invalid"
+                  }
+                ]
+              }
+            }
+          ],
+          "after": {
+            "features": [
+              {
+                "id": "example.trail-run",
+                "version": "1.0.0",
+                "sha256": "6ada8de4734777eb2aaca0728e14f24702beb37bdaea5b498705d1b6699154a3",
+                "name": "Trail run",
+                "module": "trail_run",
+                "pack": {
+                  "id": "example.look-hud",
+                  "version": "1.0.0",
+                  "sha256": "80e283480f33a570ff10baf4c6ea977ba374cb425ba5f658bd88fd91078bbf1a",
+                  "required": false
+                },
+                "scope": "zone",
+                "arenas": [],
+                "uses": {
+                  "ledger": null,
+                  "store": "module",
+                  "scope": [
+                    "zone",
+                    "arena"
+                  ]
+                },
+                "settings": {
+                  "zone": {},
+                  "0": {
+                    "RoundSecs": "600",
+                    "Laps": "3",
+                    "Route": "1,1;2,2;3,3",
+                    "Halts": "0",
+                    "Detour": "4,4;5,5",
+                    "Rests": "0",
+                    "Checkpoints": "goal_a",
+                    "start": "5,5",
+                    "look.panel_scale": "1.0"
+                  },
+                  "duel": {
+                    "RoundSecs": "600",
+                    "Laps": "3",
+                    "Route": "1,1;2,2;3,3",
+                    "Halts": "0",
+                    "Detour": "4,4;5,5",
+                    "Rests": "0",
+                    "Checkpoints": "goal_a",
+                    "start": "5,5",
+                    "look.panel_scale": "1.0"
+                  },
+                  "pub": {
+                    "RoundSecs": "600",
+                    "Laps": "3",
+                    "Route": "1,1;2,2;3,3",
+                    "Halts": "0",
+                    "Detour": "4,4;5,5",
+                    "Rests": "0",
+                    "Checkpoints": "goal_a",
+                    "start": "5,5",
+                    "look.panel_scale": "1.0"
+                  }
+                },
+                "status": [
+                  {
+                    "arena": "0",
+                    "state": "running",
+                    "error": null
+                  },
+                  {
+                    "arena": "duel",
+                    "state": "running",
+                    "error": null
+                  },
+                  {
+                    "arena": "pub",
+                    "state": "stopped",
+                    "error": null
+                  }
+                ]
+              }
+            ],
+            "blocked": false,
+            "audit": [
+              {
+                "binding": "b_sys",
+                "name": "zone sysop",
+                "op": "configure_feature",
+                "id": "example.trail-run",
+                "from": "1.0.0",
+                "to": "1.0.0",
+                "sha256": "6ada8de4734777eb2aaca0728e14f24702beb37bdaea5b498705d1b6699154a3",
+                "result": "bad_settings"
+              }
+            ]
+          }
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "step3-stops-path-invalid",
+      "description": "configure_feature on target zone writes Route banana, not a path's text form, and Halts 0,3. Every arena sets its own of both, so step 3 checks both: Route is invalid, and with no valid zone value for the path Halts is checked against its default, three tiles, so it is invalid too, after Route in manifest order (said outright in 0.35.1).",
+      "section": "settings",
+      "op": "answer",
+      "input": {
+        "zone": {
+          "name": "Example Zone",
+          "software": {
+            "name": "example-server",
+            "version": "1.3.0"
+          },
+          "players": 4,
+          "arenas": [
+            {
+              "name": "0",
+              "live": true,
+              "players": 3,
+              "public": true,
+              "regions": [
+                "goal_a"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "duel",
+              "live": true,
+              "players": 1,
+              "regions": [
+                "goal_a",
+                "goal_b"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "pub",
+              "live": false,
+              "players": 0,
+              "regions": [
+                "goal_a"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            }
+          ]
+        },
+        "scopes": [
+          "read",
+          "features"
+        ],
+        "bindings": {
+          "b_sys": "Zone Sysop",
+          "b_admin": "Zone Admin",
+          "b_owner": "Duel Owner",
+          "b_none": "Some Player"
+        },
+        "groups": {
+          "zone sysop": {
+            "global": [
+              "zonelink_zone",
+              "zonelink_features"
+            ],
+            "arenas": {}
+          },
+          "zone admin": {
+            "global": [
+              "zonelink_zone"
+            ],
+            "arenas": {}
+          },
+          "duel owner": {
+            "global": [],
+            "arenas": {
+              "duel": [
+                "zonelink_arena",
+                "zonelink_features"
+              ]
+            }
+          }
+        },
+        "server": {
+          "server_api": "0.4.2",
+          "capabilities": {
+            "ledger": 1,
+            "voice": 1
+          }
+        },
+        "fetch": {
+          "https://subspacefoundation.com/features/beacon-run-0.2.0.feature.zip": {
+            "archive_file": "zone-link/beacon-run-0.2.0.feature.zip"
+          },
+          "https://subspacefoundation.com/features/beacon-run-0.3.0.feature.zip": {
+            "archive_file": "zone-link/beacon-run-0.3.0.feature.zip"
+          },
+          "https://subspacefoundation.com/features/beacon-run-0.3.0-b.feature.zip": {
+            "archive_file": "zone-link/beacon-run-0.3.0-new-module.feature.zip"
+          },
+          "https://subspacefoundation.com/features/beacon-stats-1.0.0.feature.zip": {
+            "archive_file": "zone-link/beacon-stats-1.0.0.feature.zip"
+          },
+          "https://subspacefoundation.com/features/beacon-voice-1.0.0.feature.zip": {
+            "archive_file": "zone-link/beacon-voice-1.0.0.feature.zip"
+          },
+          "https://subspacefoundation.com/features/broken.feature.zip": {
+            "archive_file": "feature-bundle/pack-hash.feature.zip"
+          }
+        },
+        "keys": [
+          "5e2e0aa6f5fa6cf91192bf0a45635bfbdc18ab607f28456c63e79ca7aa084601"
+        ],
+        "installed": [
+          {
+            "bundle_file": "zone-link/trail-run-1.0.0.feature.zip",
+            "scope": "zone",
+            "arenas": [],
+            "pack_required": false,
+            "settings": {
+              "zone": {},
+              "0": {
+                "RoundSecs": "600",
+                "Laps": "3",
+                "Route": "1,1;2,2;3,3",
+                "Halts": "0",
+                "Detour": "4,4;5,5",
+                "Rests": "0",
+                "Checkpoints": "goal_a",
+                "start": "5,5",
+                "look.panel_scale": "1.0"
+              },
+              "duel": {
+                "RoundSecs": "600",
+                "Laps": "3",
+                "Route": "1,1;2,2;3,3",
+                "Halts": "0",
+                "Detour": "4,4;5,5",
+                "Rests": "0",
+                "Checkpoints": "goal_a",
+                "start": "5,5",
+                "look.panel_scale": "1.0"
+              },
+              "pub": {
+                "RoundSecs": "600",
+                "Laps": "3",
+                "Route": "1,1;2,2;3,3",
+                "Halts": "0",
+                "Detour": "4,4;5,5",
+                "Rests": "0",
+                "Checkpoints": "goal_a",
+                "start": "5,5",
+                "look.panel_scale": "1.0"
+              }
+            },
+            "status_errors": {},
+            "log": []
+          }
+        ],
+        "request": {
+          "type": "req",
+          "id": "r1",
+          "op": "configure_feature",
+          "binding": "b_sys",
+          "args": {
+            "id": "example.trail-run",
+            "target": "zone",
+            "settings": {
+              "Route": "banana",
+              "Halts": "0,3"
+            }
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "frames": [
+            {
+              "type": "res",
+              "id": "r1",
+              "error": {
+                "code": "bad_settings",
+                "message": "",
+                "stage": "checking",
+                "rolled_back": false,
+                "settings": [
+                  {
+                    "arena": null,
+                    "key": "Route",
+                    "problem": "invalid"
+                  },
+                  {
+                    "arena": null,
+                    "key": "Halts",
+                    "problem": "invalid"
+                  }
+                ]
+              }
+            }
+          ],
+          "after": {
+            "features": [
+              {
+                "id": "example.trail-run",
+                "version": "1.0.0",
+                "sha256": "6ada8de4734777eb2aaca0728e14f24702beb37bdaea5b498705d1b6699154a3",
+                "name": "Trail run",
+                "module": "trail_run",
+                "pack": {
+                  "id": "example.look-hud",
+                  "version": "1.0.0",
+                  "sha256": "80e283480f33a570ff10baf4c6ea977ba374cb425ba5f658bd88fd91078bbf1a",
+                  "required": false
+                },
+                "scope": "zone",
+                "arenas": [],
+                "uses": {
+                  "ledger": null,
+                  "store": "module",
+                  "scope": [
+                    "zone",
+                    "arena"
+                  ]
+                },
+                "settings": {
+                  "zone": {},
+                  "0": {
+                    "RoundSecs": "600",
+                    "Laps": "3",
+                    "Route": "1,1;2,2;3,3",
+                    "Halts": "0",
+                    "Detour": "4,4;5,5",
+                    "Rests": "0",
+                    "Checkpoints": "goal_a",
+                    "start": "5,5",
+                    "look.panel_scale": "1.0"
+                  },
+                  "duel": {
+                    "RoundSecs": "600",
+                    "Laps": "3",
+                    "Route": "1,1;2,2;3,3",
+                    "Halts": "0",
+                    "Detour": "4,4;5,5",
+                    "Rests": "0",
+                    "Checkpoints": "goal_a",
+                    "start": "5,5",
+                    "look.panel_scale": "1.0"
+                  },
+                  "pub": {
+                    "RoundSecs": "600",
+                    "Laps": "3",
+                    "Route": "1,1;2,2;3,3",
+                    "Halts": "0",
+                    "Detour": "4,4;5,5",
+                    "Rests": "0",
+                    "Checkpoints": "goal_a",
+                    "start": "5,5",
+                    "look.panel_scale": "1.0"
+                  }
+                },
+                "status": [
+                  {
+                    "arena": "0",
+                    "state": "running",
+                    "error": null
+                  },
+                  {
+                    "arena": "duel",
+                    "state": "running",
+                    "error": null
+                  },
+                  {
+                    "arena": "pub",
+                    "state": "stopped",
+                    "error": null
+                  }
+                ]
+              }
+            ],
+            "blocked": false,
+            "audit": [
+              {
+                "binding": "b_sys",
+                "name": "zone sysop",
+                "op": "configure_feature",
+                "id": "example.trail-run",
+                "from": "1.0.0",
+                "to": "1.0.0",
+                "sha256": "6ada8de4734777eb2aaca0728e14f24702beb37bdaea5b498705d1b6699154a3",
+                "result": "bad_settings"
+              }
+            ]
+          }
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "step3-stops-no-path",
+      "description": "Detour is a path with no default, which every arena sets but the zone does not. configure_feature on target zone writes Rests 0,7 and RoundSecs 30: with no valid zone value and no default for its path, Rests is checked for its text form, order and count only, not against any path's points, so it is not invalid and only RoundSecs is reported (said outright in 0.35.1).",
+      "section": "settings",
+      "op": "answer",
+      "input": {
+        "zone": {
+          "name": "Example Zone",
+          "software": {
+            "name": "example-server",
+            "version": "1.3.0"
+          },
+          "players": 4,
+          "arenas": [
+            {
+              "name": "0",
+              "live": true,
+              "players": 3,
+              "public": true,
+              "regions": [
+                "goal_a"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "duel",
+              "live": true,
+              "players": 1,
+              "regions": [
+                "goal_a",
+                "goal_b"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            },
+            {
+              "name": "pub",
+              "live": false,
+              "players": 0,
+              "regions": [
+                "goal_a"
+              ],
+              "settings": [],
+              "map": null,
+              "level_files": []
+            }
+          ]
+        },
+        "scopes": [
+          "read",
+          "features"
+        ],
+        "bindings": {
+          "b_sys": "Zone Sysop",
+          "b_admin": "Zone Admin",
+          "b_owner": "Duel Owner",
+          "b_none": "Some Player"
+        },
+        "groups": {
+          "zone sysop": {
+            "global": [
+              "zonelink_zone",
+              "zonelink_features"
+            ],
+            "arenas": {}
+          },
+          "zone admin": {
+            "global": [
+              "zonelink_zone"
+            ],
+            "arenas": {}
+          },
+          "duel owner": {
+            "global": [],
+            "arenas": {
+              "duel": [
+                "zonelink_arena",
+                "zonelink_features"
+              ]
+            }
+          }
+        },
+        "server": {
+          "server_api": "0.4.2",
+          "capabilities": {
+            "ledger": 1,
+            "voice": 1
+          }
+        },
+        "fetch": {
+          "https://subspacefoundation.com/features/beacon-run-0.2.0.feature.zip": {
+            "archive_file": "zone-link/beacon-run-0.2.0.feature.zip"
+          },
+          "https://subspacefoundation.com/features/beacon-run-0.3.0.feature.zip": {
+            "archive_file": "zone-link/beacon-run-0.3.0.feature.zip"
+          },
+          "https://subspacefoundation.com/features/beacon-run-0.3.0-b.feature.zip": {
+            "archive_file": "zone-link/beacon-run-0.3.0-new-module.feature.zip"
+          },
+          "https://subspacefoundation.com/features/beacon-stats-1.0.0.feature.zip": {
+            "archive_file": "zone-link/beacon-stats-1.0.0.feature.zip"
+          },
+          "https://subspacefoundation.com/features/beacon-voice-1.0.0.feature.zip": {
+            "archive_file": "zone-link/beacon-voice-1.0.0.feature.zip"
+          },
+          "https://subspacefoundation.com/features/broken.feature.zip": {
+            "archive_file": "feature-bundle/pack-hash.feature.zip"
+          }
+        },
+        "keys": [
+          "5e2e0aa6f5fa6cf91192bf0a45635bfbdc18ab607f28456c63e79ca7aa084601"
+        ],
+        "installed": [
+          {
+            "bundle_file": "zone-link/trail-run-1.0.0.feature.zip",
+            "scope": "zone",
+            "arenas": [],
+            "pack_required": false,
+            "settings": {
+              "zone": {},
+              "0": {
+                "RoundSecs": "600",
+                "Laps": "3",
+                "Route": "1,1;2,2;3,3",
+                "Halts": "0",
+                "Detour": "4,4;5,5",
+                "Rests": "0",
+                "Checkpoints": "goal_a",
+                "start": "5,5",
+                "look.panel_scale": "1.0"
+              },
+              "duel": {
+                "RoundSecs": "600",
+                "Laps": "3",
+                "Route": "1,1;2,2;3,3",
+                "Halts": "0",
+                "Detour": "4,4;5,5",
+                "Rests": "0",
+                "Checkpoints": "goal_a",
+                "start": "5,5",
+                "look.panel_scale": "1.0"
+              },
+              "pub": {
+                "RoundSecs": "600",
+                "Laps": "3",
+                "Route": "1,1;2,2;3,3",
+                "Halts": "0",
+                "Detour": "4,4;5,5",
+                "Rests": "0",
+                "Checkpoints": "goal_a",
+                "start": "5,5",
+                "look.panel_scale": "1.0"
+              }
+            },
+            "status_errors": {},
+            "log": []
+          }
+        ],
+        "request": {
+          "type": "req",
+          "id": "r1",
+          "op": "configure_feature",
+          "binding": "b_sys",
+          "args": {
+            "id": "example.trail-run",
+            "target": "zone",
+            "settings": {
+              "Rests": "0,7",
+              "RoundSecs": "30"
+            }
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "frames": [
+            {
+              "type": "res",
+              "id": "r1",
+              "error": {
+                "code": "bad_settings",
+                "message": "",
+                "stage": "checking",
+                "rolled_back": false,
+                "settings": [
+                  {
+                    "arena": null,
+                    "key": "RoundSecs",
+                    "problem": "invalid"
+                  }
+                ]
+              }
+            }
+          ],
+          "after": {
+            "features": [
+              {
+                "id": "example.trail-run",
+                "version": "1.0.0",
+                "sha256": "6ada8de4734777eb2aaca0728e14f24702beb37bdaea5b498705d1b6699154a3",
+                "name": "Trail run",
+                "module": "trail_run",
+                "pack": {
+                  "id": "example.look-hud",
+                  "version": "1.0.0",
+                  "sha256": "80e283480f33a570ff10baf4c6ea977ba374cb425ba5f658bd88fd91078bbf1a",
+                  "required": false
+                },
+                "scope": "zone",
+                "arenas": [],
+                "uses": {
+                  "ledger": null,
+                  "store": "module",
+                  "scope": [
+                    "zone",
+                    "arena"
+                  ]
+                },
+                "settings": {
+                  "zone": {},
+                  "0": {
+                    "RoundSecs": "600",
+                    "Laps": "3",
+                    "Route": "1,1;2,2;3,3",
+                    "Halts": "0",
+                    "Detour": "4,4;5,5",
+                    "Rests": "0",
+                    "Checkpoints": "goal_a",
+                    "start": "5,5",
+                    "look.panel_scale": "1.0"
+                  },
+                  "duel": {
+                    "RoundSecs": "600",
+                    "Laps": "3",
+                    "Route": "1,1;2,2;3,3",
+                    "Halts": "0",
+                    "Detour": "4,4;5,5",
+                    "Rests": "0",
+                    "Checkpoints": "goal_a",
+                    "start": "5,5",
+                    "look.panel_scale": "1.0"
+                  },
+                  "pub": {
+                    "RoundSecs": "600",
+                    "Laps": "3",
+                    "Route": "1,1;2,2;3,3",
+                    "Halts": "0",
+                    "Detour": "4,4;5,5",
+                    "Rests": "0",
+                    "Checkpoints": "goal_a",
+                    "start": "5,5",
+                    "look.panel_scale": "1.0"
+                  }
+                },
+                "status": [
+                  {
+                    "arena": "0",
+                    "state": "running",
+                    "error": null
+                  },
+                  {
+                    "arena": "duel",
+                    "state": "running",
+                    "error": null
+                  },
+                  {
+                    "arena": "pub",
+                    "state": "stopped",
+                    "error": null
+                  }
+                ]
+              }
+            ],
+            "blocked": false,
+            "audit": [
+              {
+                "binding": "b_sys",
+                "name": "zone sysop",
+                "op": "configure_feature",
+                "id": "example.trail-run",
+                "from": "1.0.0",
+                "to": "1.0.0",
+                "sha256": "6ada8de4734777eb2aaca0728e14f24702beb37bdaea5b498705d1b6699154a3",
+                "result": "bad_settings"
+              }
+            ]
+          }
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "step3-runs-in-none",
+      "description": "The beacon-run feature with scope zone, in a zone that has no arenas, so it runs in none. configure_feature on target zone writes RoundSecs 30, below its min of 60: no arena reads it, so step 2 checks nothing, and step 3 reports it with arena null (said outright in 0.35.1).",
+      "section": "settings",
+      "op": "answer",
+      "input": {
+        "zone": {
+          "name": "Example Zone",
+          "software": {
+            "name": "example-server",
+            "version": "1.3.0"
+          },
+          "players": 0,
+          "arenas": []
+        },
+        "scopes": [
+          "read",
+          "features"
+        ],
+        "bindings": {
+          "b_sys": "Zone Sysop",
+          "b_admin": "Zone Admin",
+          "b_owner": "Duel Owner",
+          "b_none": "Some Player"
+        },
+        "groups": {
+          "zone sysop": {
+            "global": [
+              "zonelink_zone",
+              "zonelink_features"
+            ],
+            "arenas": {}
+          },
+          "zone admin": {
+            "global": [
+              "zonelink_zone"
+            ],
+            "arenas": {}
+          },
+          "duel owner": {
+            "global": [],
+            "arenas": {}
+          }
+        },
+        "server": {
+          "server_api": "0.4.2",
+          "capabilities": {
+            "ledger": 1,
+            "voice": 1
+          }
+        },
+        "fetch": {
+          "https://subspacefoundation.com/features/beacon-run-0.2.0.feature.zip": {
+            "archive_file": "zone-link/beacon-run-0.2.0.feature.zip"
+          },
+          "https://subspacefoundation.com/features/beacon-run-0.3.0.feature.zip": {
+            "archive_file": "zone-link/beacon-run-0.3.0.feature.zip"
+          },
+          "https://subspacefoundation.com/features/beacon-run-0.3.0-b.feature.zip": {
+            "archive_file": "zone-link/beacon-run-0.3.0-new-module.feature.zip"
+          },
+          "https://subspacefoundation.com/features/beacon-stats-1.0.0.feature.zip": {
+            "archive_file": "zone-link/beacon-stats-1.0.0.feature.zip"
+          },
+          "https://subspacefoundation.com/features/beacon-voice-1.0.0.feature.zip": {
+            "archive_file": "zone-link/beacon-voice-1.0.0.feature.zip"
+          },
+          "https://subspacefoundation.com/features/broken.feature.zip": {
+            "archive_file": "feature-bundle/pack-hash.feature.zip"
+          }
+        },
+        "keys": [
+          "5e2e0aa6f5fa6cf91192bf0a45635bfbdc18ab607f28456c63e79ca7aa084601"
+        ],
+        "installed": [
+          {
+            "bundle_file": "zone-link/beacon-run-0.2.0.feature.zip",
+            "scope": "zone",
+            "arenas": [],
+            "pack_required": false,
+            "settings": {
+              "zone": {
+                "Goal": "goal_a"
+              }
+            },
+            "status_errors": {},
+            "log": []
+          }
+        ],
+        "request": {
+          "type": "req",
+          "id": "r1",
+          "op": "configure_feature",
+          "binding": "b_sys",
+          "args": {
+            "id": "example.beacon-run",
+            "target": "zone",
+            "settings": {
+              "RoundSecs": "30"
+            }
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "frames": [
+            {
+              "type": "res",
+              "id": "r1",
+              "error": {
+                "code": "bad_settings",
+                "message": "",
+                "stage": "checking",
+                "rolled_back": false,
+                "settings": [
+                  {
+                    "arena": null,
+                    "key": "RoundSecs",
+                    "problem": "invalid"
+                  }
+                ]
+              }
+            }
+          ],
+          "after": {
+            "features": [
+              {
+                "id": "example.beacon-run",
+                "version": "0.2.0",
+                "sha256": "4aa3282598d58928ec879caa9dd6bdc72b127de58de2946e7fcc0b1862cea510",
+                "name": "Beacon run",
+                "module": "beacon_run",
+                "pack": {
+                  "id": "example.beacon-hud",
+                  "version": "0.2.0",
+                  "sha256": "2841708d0324d4aff945900d0dc3345295624818fe4d7be06eae6a1f4b12fe35",
+                  "required": false
+                },
+                "scope": "zone",
+                "arenas": [],
+                "uses": {
+                  "ledger": {
+                    "earn_per_player_hour": 500,
+                    "spend_per_player_hour": 0,
+                    "items": [],
+                    "items_per_player_hour": 0
+                  },
+                  "store": "module",
+                  "scope": [
+                    "zone",
+                    "arena"
+                  ]
+                },
+                "settings": {
+                  "zone": {
+                    "Goal": "goal_a"
+                  }
+                },
+                "status": []
+              }
+            ],
+            "blocked": false,
+            "audit": [
+              {
+                "binding": "b_sys",
+                "name": "zone sysop",
+                "op": "configure_feature",
+                "id": "example.beacon-run",
+                "from": "0.2.0",
+                "to": "0.2.0",
+                "sha256": "4aa3282598d58928ec879caa9dd6bdc72b127de58de2946e7fcc0b1862cea510",
+                "result": "bad_settings"
+              }
+            ]
+          }
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    }
+  ]
+}
