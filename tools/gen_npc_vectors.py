@@ -1831,7 +1831,12 @@ def build_run():
                 ("state", {"tick": 5, "do": "set_state", "npc": 0, "state": 3}),
                 ("text", {"tick": 5, "do": "say", "npc": 0, "text": ""}),
                 ("open", {"tick": 5, "do": "set_encounter_open", "npc": 0, "open": "yes"}))):
-        bad_run_case(N, cid, f"{what} is refused (since 0.10.0).", "errors", base | change)
+        since = "0.29.0" if cid.startswith(("input-script-set-state", "input-script-say",
+                                            "input-script-set-encounter-open")) else "0.10.0"
+        bad_run_case(N, cid, f"{what} is refused (since {since}).", "errors", base | change)
+    bad_run_case(N, "input-script-say-text-201-bytes", "A say entry whose text is 201 bytes of UTF-8, 100 "
+                 "two-byte letters and one more, is refused (since 0.29.0).", "errors",
+                 base | {"script": [{"tick": 5, "do": "say", "npc": 0, "text": "\u00e9" * 100 + "a"}]})
     # the members above, each of the right form, run
     assert "error" not in run_npc(base | {"players": [p1 | {
         "name": "Ace", "level": 3, "ship": 8, "freq": -1, "flags": ["won"], "items": {"gem": 1},
@@ -2197,6 +2202,34 @@ def build_host():
         and [(e["tick"], e.get("late_join")) for e in evs(o, "encounter") if "late_join" in e]
         == [(20, "open"), (30, "locked"), (40, "open")]
         and [(e["tick"], e["why"]) for e in evs(o, "call_refused")] == [(4, "unknown")])
+    run_case(H, "host-encounter-open-idle", "set_encounter_open on an idle encounter is kept, reported with state "
+             "idle, and holds once it engages: a player not engaged then hits it (since 0.29.0).",
+             "host-calls-at-run-time", {
+        "files": {"server/npcs/k.npc.toml": npc("k", locked, hp=100000)},
+        "players": [pl(1, 1500, 1500), pl(2, 1600, 1500)], "spawns": [{"npc": "k", "at": [1500, 1500]}],
+        "script": [{"tick": 2, "do": "set_encounter_open", "npc": 0, "open": True},
+                   {"tick": 4, "do": "death", "pid": 2}, {"tick": 5, "do": "engage", "npc": 0},
+                   {"tick": 6, "do": "respawn", "pid": 2},
+                   {"tick": 10, "do": "hit", "pid": 2, "npc": 0, "damage": 10}], "ticks": 11},
+        lambda o: [(e["tick"], e["state"], e.get("late_join")) for e in evs(o, "encounter")]
+        == [(2, "idle", "open"), (5, "engaged", None)]
+        and [(e["tick"], e["kind"]) for e in evs(o, "hit")] == [(10, "hit")])
+    back = locked.replace("reset_after = 30\n", "reset_after = 30\nrespawn = 1\n")
+    run_case(H, "host-encounter-open-defeat", "A defeat ends set_encounter_open's setting: after the NPC respawns "
+             "and engages again, a player not engaged is blocked (since 0.29.0).", "host-calls-at-run-time", {
+        "files": {"server/npcs/k.npc.toml": npc("k", back, hp=100)},
+        "players": [pl(1, 1500, 1500), pl(2, 1600, 1500)], "spawns": [{"npc": "k", "at": [1500, 1500]}],
+        "script": [{"tick": 4, "do": "death", "pid": 2}, {"tick": 5, "do": "engage", "npc": 0},
+                   {"tick": 6, "do": "respawn", "pid": 2},
+                   {"tick": 8, "do": "set_encounter_open", "npc": 0, "open": True},
+                   {"tick": 10, "do": "hit", "pid": 2, "npc": 0, "damage": 10},
+                   {"tick": 20, "do": "hit", "pid": 1, "npc": 0, "damage": 1000},
+                   {"tick": 150, "do": "death", "pid": 2}, {"tick": 151, "do": "engage", "npc": 0},
+                   {"tick": 152, "do": "respawn", "pid": 2},
+                   {"tick": 160, "do": "hit", "pid": 2, "npc": 0, "damage": 10}], "ticks": 161},
+        lambda o: [(e["tick"], e["kind"]) for e in evs(o, "hit") if e["pid"] == 2] == [(10, "hit"), (160, "blocked")]
+        and [e["state"] for e in evs(o, "encounter")] == ["engaged", "engaged", "defeated", "engaged"]
+        and any(e.get("respawn") for e in evs(o, "spawn")))
     hooks = {"server/scripts/warden.lua": "-- hooks\n"}
     mover = ('[behaviour]\ninitial = "go"\nstates = [ { id = "go", kind = "script", fn = "edge" } ]\n')
     run_case(H, "waypoint-off-map", "A script behaviour's point off the map is clamped to it, 0 to 16383.",

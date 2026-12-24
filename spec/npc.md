@@ -1816,12 +1816,15 @@ spawns succeeds.
 Since 0.29.0. A server module acts on an NPC through its handle
 ([lua-server-api](lua-server-api.md#npcs-rpg-and-quests)); each such action
 is a **host call** to the engine. A host call takes effect at the start of
-the tick it is made in, before the NPCs update, after the calls made before
-it in that tick. In `run_npc` it is a script entry, like `heal` and `reset`.
+the next tick the engine runs (in `run_npc`, the entry's tick), before the
+NPCs update, after the calls made before it. In `run_npc` it is a script
+entry, like `heal` and `reset`.
 
-A call names an NPC. One that is not alive is refused as `dead`. A refused
-call changes nothing and is reported as a `call_refused` event (`do`,
-`npc`, `why`). Otherwise:
+`set_state`, `say` and `set_encounter_open` name an NPC; one that is not
+alive is refused as `dead`. (`heal` and `reset` keep their own rule: on a
+dead NPC they do nothing, and report nothing.) A refused call changes
+nothing and is reported as a `call_refused` event (`do`, `npc`, `why`).
+Otherwise:
 
 - `set_state` (`state`) enters that state of the NPC's `[behaviour]`
   exactly as a taken [transition](#transitions) does: its timer and
@@ -1838,8 +1841,13 @@ call changes nothing and is reported as a `call_refused` event (`do`,
   [encounter](#encounters-at-run-time) under way: true as `late_join =
   "open"`, false as `"locked"`, in place of its `late_join` until the
   encounter resets or is defeated. It is reported as an `encounter` event
-  with the encounter's `state` and `late_join` (`open` or `locked`). An
-  NPC with no `[encounter]` is refused as `unknown`. Starting a
+  with the encounter's `state` and `late_join` (`open` or `locked`). On an
+  encounter not under way (`idle`) the setting is kept, reported with
+  state `idle`, and holds once the encounter engages, until it resets or is
+  defeated. Such an event reports the setting only: it is not an engage, a
+  reset or a defeat, and nothing that follows those (an engage's hooks, its
+  phase 1, its `announce`) happens on it. An NPC with no `[encounter]` is
+  refused as `unknown`. Starting a
   `trigger = "command"` encounter stays the host's `engage`.
 
 **Phase and state.** A host follows each NPC's state and phase from the
@@ -2428,7 +2436,9 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     has its form in any entry, whether or not the entry's `do` or `ev` lists
     it, when given and not `null`. For `run_npc`: `part`, `weapon` and `name`,
     text; `damage` and `amount`, whole numbers (a negative one does what the
-    host call does with it); `node` and `option`, whole numbers, 0 or more.
+    host call does with it); `node` and `option`, whole numbers, 0 or more;
+    since 0.29.0, `state`, text; `text`, text of 1–200 bytes of UTF-8;
+    `open`, true or false.
     For `run_quest`: an `npc`, a whole number, 0 or more, or text; `node`,
     `quest`, `kind`, `at`, `phase`, `state` and `name`, text; `option` and
     `ball`, whole numbers, 0 or more; since 0.19.0 `arena_ball`, a whole
