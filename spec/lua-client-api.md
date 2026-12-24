@@ -2046,9 +2046,10 @@ their results.
 - Reserved keys keep a pack from firing, steering or chatting for the player.
   An [action](#actions) never gets a key the client refuses packs: its
   suggestion is never bound to one, and the player cannot bind one to it.
-  An action never takes a key from the game or from another holder, and it
-  fires only on the player's own press, never while the player types in the
-  chat line or a field.
+  An action never takes a key from the game or from another holder on its
+  own: only the player moves a key from one action to another. It fires
+  only on the player's own press, never while the player types in the chat
+  line or a field.
   A capture takes only letters, digits, Backspace and Esc, ends on Esc, four
   idle seconds or any other key that types, and is started only by the
   player's own key or click, so a pack cannot make the player stop flying.
@@ -2145,11 +2146,12 @@ their results.
 
 ## Changes
 
-- **0.19.1**: Wording. The client refuses for an action every key it
-  refuses `oss.bind_key` other than one only an action holds. The cap of 64
-  saved action bindings: declaring an action counts as using its binding,
-  a declared action's binding is never dropped, and the one dropped is the
-  undeclared action's declared longest ago; vector `action-binding-cap`.
+- **0.19.1**: Wording, and the cap made exact. The client refuses for an
+  action every key it refuses `oss.bind_key` other than one only an action
+  holds. The cap of 64 saved action bindings: declaring an action counts as
+  using its binding, a declared action's binding is never dropped, and the
+  one dropped is the undeclared action's declared longest ago; vector
+  `action-binding-cap`.
   [Focus](#focus) and the security considerations mention actions.
 - **0.19.0**: [Actions](#actions): `oss.action`, `oss.remove_action` and
   `oss.action_key`, so a pack offers named actions the player binds in the

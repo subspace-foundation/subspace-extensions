@@ -273,9 +273,11 @@ CAP_SOURCE = (
     "  oss.action('renewed', {label = 'A'}); oss.remove_action('renewed')\n"
     "  add('a62', 'F2'); add('a63', 'F2')\n"
     "  for _, id in ipairs({'a2', 'renewed', 'old', 'a1'}) do\n"
-    "    oss.action(id, {label = 'A', key = id == 'renewed' and 'F6' or 'F7'})\n"
+    "    local key = ({renewed = 'F6', a1 = 'F8'})[id] or 'F7'\n"
+    "    oss.action(id, {label = 'A', key = key})\n"
     "    print(id .. ' ' .. tostring(oss.action_key(id)))\n"
     "  end\n"
+    "  oss.remove_action('keep'); oss.action('keep', {label = 'K', key = 'F9'})\n"
     "  print('keep ' .. tostring(oss.action_key('keep')))\n"
     "end"
 )
@@ -292,11 +294,13 @@ def _cap_load():
     effects += added("renewed", "F4")  # declared again: its saved F4, and now the newest
     effects += added("a62", "F2")  # the 65th binding: 'old' is dropped ('keep' is declared, so never)
     effects += added("a63", "F2")  # and again: 'a1' is dropped
-    # a2 kept F2; renewed kept F4 (F6 suggested); old lost F3 and takes its suggestion F7; a1 lost F2, and F7 is
-    # now old's, so it is unbound; keep still F1.
-    for id, key in (("a2", "F2"), ("renewed", "F4"), ("old", "F7"), ("a1", None)):
-        effects += [act(id, label="A", group=None, key=key), pr(f"{id} {key or 'nil'}")]
-    effects.append(pr("keep F1"))
+    # a2 kept F2; renewed kept F4 (F6 suggested); old lost F3 and takes its suggestion F7; a1 lost F2 and takes
+    # its suggestion F8. Then 'keep', removed and declared again suggesting F9, comes back on F1: its binding was
+    # never dropped while it was declared. A client that ignored that would have dropped keep and old, kept a1
+    # (on F2, now a2's, so unbound) and given keep F9.
+    for id, key in (("a2", "F2"), ("renewed", "F4"), ("old", "F7"), ("a1", "F8")):
+        effects += [act(id, label="A", group=None, key=key), pr(f"{id} {key}")]
+    effects += [{"remove_action": {"id": "keep"}}, act("keep", label="K", group=None, key="F1"), pr("keep F1")]
     return out(*effects)
 
 

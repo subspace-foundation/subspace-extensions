@@ -177,10 +177,12 @@ class Actions(unittest.TestCase):
                 declared.discard(e["remove_action"]["id"])
         self.assertLessEqual(len(saved), 64)
         prints = [e["print"] for e in effects if "print" in e]
-        self.assertEqual(prints, ["a2 F2", "renewed F4", "old F7", "a1 nil", "keep F1"])
-        # 'old' and 'a1' were dropped, so they did not come back on F3 and F2; 'keep', declared, survived.
-        self.assertNotIn("old F3", prints)
-        self.assertIn("keep", saved)
+        self.assertEqual(prints, ["a2 F2", "renewed F4", "old F7", "a1 F8", "keep F1"])
+        # 'old' and 'a1' were dropped, so they take their new suggestions, not F3 and F2; 'keep', declared while
+        # the cap was passed, kept its binding, so declared again suggesting F9 it comes back on F1.
+        source = self.cases["action-binding-cap"]["input"]["source"]
+        self.assertIn("oss.remove_action('keep'); oss.action('keep', {label = 'K', key = 'F9'})", source)
+        self.assertIn("a1 = 'F8'", source)
 
     def test_page(self):
         page = (REPO / "spec" / "lua-client-api.md").read_text(encoding="utf-8")
