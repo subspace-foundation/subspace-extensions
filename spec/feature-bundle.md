@@ -1,7 +1,7 @@
 ---
 id: feature-bundle
 title: Feature bundles
-version: 0.13.0
+version: 0.13.1
 status: draft
 ops: [parse_feature, check_feature, resolve, migrate, verify_signature, pack_signature]
 errors: []
@@ -890,7 +890,8 @@ it has no file, both for `where` and in the message. `{d}` is its message.
 
 For pack errors, `{p}` is the pack's path, `pack/<id>-<version>.zip`: for `pack_missing` the
 path `pack` names, for the other pack codes the path in the archive. For
-`pack_undeclared` it is never a `.pack.sig` file. For
+`pack_undeclared` it is never a `.pack.sig` file, and for
+`pack_signature_undeclared` it is the `.pack.sig` file's path. For
 `pack_missing`, `{v}` is `<id> <version>`. `{d}` is the inner problem: for
 `module_invalid`, the [Lua server module API](lua-server-api.md#errors)'s
 code, `bad_manifest`; for `pack_invalid`, the pack format's own message for
@@ -1130,11 +1131,15 @@ that installs the bundle checks it by the pack format's
 Installing or updating the bundle replaces the pack signature file the zone
 holds beside that pack's archive, in the same transaction as the archive:
 the zone writes the file that verified, or, when the bundle's is absent or
-fails, removes any file it held there, so a signature from an earlier
-install never outlives it. Removing the feature removes the file when it
-removes the archive, and an apply that is rolled back restores the file the
-zone held before, as it restores the archive ([zone link,
-Applying](zone-link.md#applying) and [Rollback](zone-link.md#rollback)).
+fails, removes the file it held there, so a signature from an earlier
+install never outlives it. Since 0.13.1, the one exception is a file
+another installed feature using the same archive still vouches for, which
+stays, as the [zone link's Applying](zone-link.md#applying) says. Removing
+the feature ends its vouching, and the file is deleted with the archive
+when no installed feature vouches for it. An apply that is rolled back,
+including one the zone rolls back at start from its
+[journal](zone-link.md#journal), puts back the file the zone held before,
+or its absence ([Rollback](zone-link.md#rollback)).
 
 A zone that verifies a pack signature proves only that it is well formed and
 signed by the key it names. A client still decides whether that key is one
@@ -1311,6 +1316,12 @@ result that says it is invalid. So this page defines no error codes.
   `feature.toml` and the embedded pack included.
 
 ## Changes
+
+- **0.13.1** — Wording: [The pack's signature](#the-packs-signature) says
+  that a signature file another installed feature still vouches for stays,
+  and that a rollback, at start included, puts back the file held before or
+  its absence, as the zone link says. `{p}` for
+  `pack_signature_undeclared` is the `.pack.sig` file's path.
 
 - **0.13.0** — [The pack's signature](#the-packs-signature): a bundle may
   carry its pack's signature file, `pack/<pack_id>-<version>.pack.sig`,
