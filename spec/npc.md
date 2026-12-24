@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.29.0
+version: 0.30.0
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: [bad_input]
@@ -1820,10 +1820,11 @@ the next tick the engine runs (in `run_npc`, the entry's tick), before the
 NPCs update, after the calls made before it. In `run_npc` it is a script
 entry, like `heal` and `reset`.
 
-`set_state`, `say` and `set_encounter_open` name an NPC; one that is not
-alive is refused as `dead`. (`heal` and `reset` keep their own rule: on a
-dead NPC they do nothing, and report nothing.) A refused call changes
-nothing and is reported as a `call_refused` event (`do`, `npc`, `why`).
+`set_state`, `say`, `set_encounter_open`, `use_skill` and `move_to` name
+an NPC; one that is not alive is refused as `dead`. (`heal` and `reset`
+keep their own rule: on a dead NPC they do nothing, and report nothing.)
+A refused call changes nothing and is reported as a `call_refused` event
+(`do`, `npc`, `why`).
 Otherwise:
 
 - `set_state` (`state`) enters that state of the NPC's `[behaviour]`
@@ -1849,6 +1850,30 @@ Otherwise:
   phase 1, its `announce`) happens on it. An NPC with no `[encounter]` is
   refused as `unknown`. Starting a
   `trigger = "command"` encounter stays the host's `engage`.
+- `use_skill` (`skill`, and `pid` when given) puts one of the NPC's skills
+  first for the [main slot](#skill-choice). It starts on the first
+  tick the slot is free (no skill or sequence running), its cooldown is
+  over, and it has a target: `pid`, or else the NPC's own. It ignores the
+  skill's `when` and range, the gap and the phase's list. Its cooldown
+  starts then, as for any skill, and it is reported as a `skill` event.
+  While it runs, `pid` is its target: each of its steps' selectors gives
+  that player alone, and `target` means their position. A skill the NPC
+  does not have, or a `pid` that is not a living player in the arena, is
+  refused as `unknown`. It is refused as `busy` in a `return` or `flee`
+  state or after a hard enrage, and one still waiting is dropped, as
+  `busy`, when the NPC enters one of those. A second `use_skill` before
+  the first starts replaces it; the first is not reported. A reset or a
+  death drops one waiting, unreported.
+- `move_to` (`x`, `y`, pixels, each clamped to 0–16383) replaces the
+  NPC's movement as a `move` step does, toward that point at the NPC's
+  speed. On arriving it holds there (a ship brakes), reported once as an
+  `arrive` event (`npc`, `x`, `y`). The move and the hold last until a
+  transition is taken, a host `set_state` included, or another `move_to`.
+  Threat, skills and transitions go on, and a skill's `move` step goes
+  first. Home does not move, so the [leash](#aggro-threat-and-leash)
+  still applies: past it the NPC raises `leash`, and a transition on it
+  ends the move. In a `return` state it is refused as `busy`. `arrive` is
+  an event of this call only, not a `when` for `on`.
 
 **Phase and state.** A host follows each NPC's state and phase from the
 events it already gets: the `spawn` event (the NPC's `initial` state, phase
@@ -2395,7 +2420,9 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     `node`); since 0.6.0, `heal` (`npc`, `amount`) and `reset` (`npc`), the
     host's calls in [Damage](#damage); since 0.29.0, `set_state` (`npc`,
     `state`), `say` (`npc`, `text`) and `set_encounter_open` (`npc`,
-    `open`), the [host calls](#host-calls-at-run-time).
+    `open`), the [host calls](#host-calls-at-run-time); since 0.30.0,
+    `use_skill` (`npc`, `skill`, `pid` when given) and `move_to` (`npc`,
+    `x`, `y`).
   - `ticks`: the run covers ticks 0 to `ticks`.
   - `sample_every`: when above 0, a `pos` event for each living NPC every
     that many ticks, after the NPCs' updates.
@@ -2438,7 +2465,8 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     text; `damage` and `amount`, whole numbers (a negative one does what the
     host call does with it); `node` and `option`, whole numbers, 0 or more;
     since 0.29.0, `state`, text; `text`, text of 1–200 bytes of UTF-8;
-    `open`, true or false.
+    `open`, true or false; since 0.30.0, `skill`, text; `x` and `y`,
+    whole numbers.
     For `run_quest`: an `npc`, a whole number, 0 or more, or text; `node`,
     `quest`, `kind`, `at`, `phase`, `state` and `name`, text; `option` and
     `ball`, whole numbers, 0 or more; since 0.19.0 `arena_ball`, a whole
@@ -2513,7 +2541,8 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
   | `dialog_close` | `npc`, `pid` |
   | `action` | `npc`, `pid`, `do`, `arg`, `amount`, `count` |
   | `encounter` | `npc`, `state` (`engaged`, `resetting`, `idle`, `defeated`), and `players`, `lock`, `announce` or `hp`; since 0.29.0, `late_join` (`open`, `locked`) when a host call sets it |
-  | `call_refused` | since 0.29.0: `do`, `npc`, `why` (`dead`, `unknown`): a [host call](#host-calls-at-run-time) that changed nothing |
+  | `call_refused` | since 0.29.0: `do`, `npc`, `why` (`dead`, `unknown`; since 0.30.0 `busy`): a [host call](#host-calls-at-run-time) that changed nothing |
+  | `arrive` | since 0.30.0: `npc`, `x`, `y`: a host `move_to` arrived |
   | `pos` | `npc`, `x`, `y`, `hp`, `state`; since 0.16.0 `rot` (the facing), `vx` and `vy` (the velocity, milli-pixels a tick) |
 
   `npcs` gives each NPC's end state: `{ "npc", "id", "alive", "x", "y",
@@ -2685,12 +2714,23 @@ server's Lua sandbox, under its budgets.
 
 ## Changes
 
+- **0.30.0**: two more [host calls](#host-calls-at-run-time). `use_skill`
+  puts a skill first for the main slot: it starts once the slot is free,
+  its cooldown is over and it has a target, ignoring `when`, range, the
+  gap and the phase's list, with an optional `pid` as its run's target.
+  `move_to` replaces the movement with a move to a point clamped to the
+  map, and holds there until a transition or another `move_to`; home does
+  not move, so the leash applies. A new refusal, `busy` (`use_skill` in
+  `return` or `flee` or after a hard enrage, `move_to` in `return`), and a
+  new event, `arrive`. New `run_npc` script entries `use_skill` and
+  `move_to`, and `run-host.json` cases for each. Every npc vector file
+  moves to 0.30.0.
 - **0.29.0**: [Host calls at run time](#host-calls-at-run-time), the first
   of the calls a server module makes through an NPC handle. They take
-  effect at the start of their tick in order, are refused as `dead` for an
-  NPC not alive, and are reported, when refused, as a `call_refused` event.
-  This version has `set_state` (a taken transition, `why` `"host"`), `say`
-  (a local `say`) and `set_encounter_open` (late join, until a reset or a
+  effect at the start of the next tick the engine runs, in order, are
+  refused as `dead` for an NPC not alive, and are reported, when refused,
+  as a `call_refused` event. This version has `set_state` (a taken
+  transition, `why` `"host"`), `say` (a local `say`) and `set_encounter_open` (late join, until a reset or a
   defeat). The `encounter` event gains `late_join`, given only when a host
   call sets it, so earlier vectors are unchanged. A host follows each NPC's
   state and phase from the `spawn`, `state` and `phase` events. New

@@ -22,7 +22,7 @@ import genargs  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
 OUT = REPO / "conformance" / "vectors" / "npc"
-SPEC_VERSION = "0.29.0"
+SPEC_VERSION = "0.30.0"
 
 # ---------------------------------------------------------------- example packs
 
@@ -1830,10 +1830,21 @@ def build_run():
                 # since 0.29.0: the host calls' members
                 ("state", {"tick": 5, "do": "set_state", "npc": 0, "state": 3}),
                 ("text", {"tick": 5, "do": "say", "npc": 0, "text": ""}),
-                ("open", {"tick": 5, "do": "set_encounter_open", "npc": 0, "open": "yes"}))):
+                ("open", {"tick": 5, "do": "set_encounter_open", "npc": 0, "open": "yes"}),
+                # since 0.30.0
+                ("skill", {"tick": 5, "do": "use_skill", "npc": 0, "skill": 7}),
+                ("x", {"tick": 5, "do": "move_to", "npc": 0, "x": 1.5, "y": 0}),
+                ("y", {"tick": 5, "do": "move_to", "npc": 0, "x": 0, "y": "0"}))):
         since = "0.29.0" if cid.startswith(("input-script-set-state", "input-script-say",
-                                            "input-script-set-encounter-open")) else "0.10.0"
+                                            "input-script-set-encounter-open")) else \
+            "0.30.0" if cid.startswith(("input-script-use-skill", "input-script-move-to")) else "0.10.0"
         bad_run_case(N, cid, f"{what} is refused (since {since}).", "errors", base | change)
+    # since 0.30.0 (a 0.29.0 boundary): 200 bytes of UTF-8 is the most a say's text may be
+    assert "error" not in run_npc(base | {"script": [{"tick": 5, "do": "say", "npc": 0, "text": "\u00e9" * 100}]})
+    run_case(N, "input-script-say-text-200-bytes", "A say entry whose text is 200 bytes of UTF-8, 100 two-byte "
+             "letters, is accepted and said as given (since 0.29.0).", "operations",
+             rbase | {"script": [{"tick": 5, "do": "say", "npc": 0, "text": "\u00e9" * 100}]},
+             lambda o: [e["text"] for e in evs(o, "say")] == ["\u00e9" * 100])
     bad_run_case(N, "input-script-say-text-201-bytes", "A say entry whose text is 201 bytes of UTF-8, 100 "
                  "two-byte letters and one more, is refused (since 0.29.0).", "errors",
                  base | {"script": [{"tick": 5, "do": "say", "npc": 0, "text": "\u00e9" * 100 + "a"}]})
@@ -2230,6 +2241,95 @@ def build_host():
         lambda o: [(e["tick"], e["kind"]) for e in evs(o, "hit") if e["pid"] == 2] == [(10, "hit"), (160, "blocked")]
         and [e["state"] for e in evs(o, "encounter")] == ["engaged", "engaged", "defeated", "engaged"]
         and any(e.get("respawn") for e in evs(o, "spawn")))
+    # since 0.30.0: use_skill and move_to
+    caster = ('[behaviour]\ninitial = "f"\naggro_radius = 3000\nstates = [ { id = "f", kind = "idle" }, '
+              '{ id = "home", kind = "return" }, { id = "run", kind = "flee", from = "nearest", to = [50, 50] } ]\n'
+              '[[skill]]\nid = "nope"\ncooldown_ms = 60000\nrange = [0, 1]\nwhen = "hp < 0.01"\nunfair_ok = true\n'
+              'steps = [ { do = "emit", pattern = "aimed", target = "top_threat", weapon = "bullet" } ]\n'
+              '[[skill]]\nid = "long"\ncooldown_ms = 100\nrange = [0, 1]\nwhen = "hp < 0.01"\nunfair_ok = true\n'
+              'steps = [ { at_ms = 0, do = "telegraph", shape = "circle", target = "top_threat", size = 50, ms = 500 } ]\n'
+              '[[skill]]\nid = "alt"\ncooldown_ms = 100\nrange = [0, 1]\nwhen = "hp < 0.01"\nunfair_ok = true\n'
+              'steps = [ { do = "say", text = "Alt.", to = "local" } ]\n')
+    run_case(H, "host-use-skill", "use_skill starts a skill its when and range never allow, on the first tick the "
+             "main slot is free and its cooldown is over; one waiting is replaced by a later one with no refusal; "
+             "a skill the NPC has not got is unknown; a reset drops one waiting, unreported (since 0.30.0).",
+             "host-calls-at-run-time", {
+        "files": {"server/npcs/c.npc.toml": npc("c", caster, hp=1000)},
+        "players": [pl(1, 1500, 1000)], "spawns": [{"npc": "c", "at": [1000, 1000]}],
+        "script": [{"tick": 20, "do": "use_skill", "npc": 0, "skill": "nope"},
+                   {"tick": 21, "do": "use_skill", "npc": 0, "skill": "nope"},
+                   {"tick": 22, "do": "use_skill", "npc": 0, "skill": "long"},
+                   {"tick": 30, "do": "use_skill", "npc": 0, "skill": "alt"},
+                   {"tick": 31, "do": "use_skill", "npc": 0, "skill": "fly"},
+                   {"tick": 80, "do": "use_skill", "npc": 0, "skill": "long"},
+                   {"tick": 81, "do": "use_skill", "npc": 0, "skill": "alt"},
+                   {"tick": 85, "do": "reset", "npc": 0}], "ticks": 140},
+        lambda o: [(e["tick"], e["skill"]) for e in evs(o, "skill")]
+        == [(20, "nope"), (22, "long"), (73, "alt"), (80, "long")]
+        and [(e["tick"], e["do"], e["why"]) for e in evs(o, "call_refused")] == [(31, "use_skill", "unknown")])
+    run_case(H, "host-use-skill-pid", "use_skill's pid is its run's target in place of the selector's choice: the "
+             "top_threat shot aims at the pid; a pid not alive is unknown (since 0.30.0).",
+             "host-calls-at-run-time", {
+        "files": {"server/npcs/c.npc.toml": npc("c", caster, hp=1000)},
+        "players": [pl(1, 1500, 1000), pl(2, 1000, 1500)], "spawns": [{"npc": "c", "at": [1000, 1000]}],
+        "script": [{"tick": 10, "do": "use_skill", "npc": 0, "skill": "nope", "pid": 2},
+                   {"tick": 11, "do": "death", "pid": 2},
+                   {"tick": 12, "do": "use_skill", "npc": 0, "skill": "alt", "pid": 2}], "ticks": 13},
+        lambda o: [(e["tick"], e["rot"]) for e in evs(o, "emit")] == [(10, [20])]
+        and [(e["tick"], e["why"]) for e in evs(o, "call_refused")] == [(12, "unknown")]
+        and o["npcs"][0]["target"] == 1)
+    run_case(H, "host-use-skill-busy", "use_skill is busy in return or flee; one waiting is dropped as busy when "
+             "the NPC enters one, not when the running skill ends; move_to is busy in return (since 0.30.0).",
+             "host-calls-at-run-time", {
+        "files": {"server/npcs/c.npc.toml": npc("c", caster, hp=1000)},
+        "players": [pl(1, 1500, 1000)], "spawns": [{"npc": "c", "at": [1000, 1000]}],
+        "script": [{"tick": 5, "do": "use_skill", "npc": 0, "skill": "long"},
+                   {"tick": 6, "do": "use_skill", "npc": 0, "skill": "nope"},
+                   {"tick": 7, "do": "set_state", "npc": 0, "state": "run"},
+                   {"tick": 8, "do": "use_skill", "npc": 0, "skill": "nope"},
+                   {"tick": 100, "do": "set_state", "npc": 0, "state": "home"},
+                   {"tick": 101, "do": "use_skill", "npc": 0, "skill": "nope"},
+                   {"tick": 102, "do": "move_to", "npc": 0, "x": 500, "y": 500}], "ticks": 103},
+        lambda o: [(e["tick"], e["skill"]) for e in evs(o, "skill")] == [(5, "long")]
+        and [(e["tick"], e["do"], e["why"]) for e in evs(o, "call_refused")]
+        == [(7, "use_skill", "busy"), (8, "use_skill", "busy"), (101, "use_skill", "busy"), (102, "move_to", "busy")])
+    gapped = caster + '[[phase]]\nid = "one"\nskills = ["nope"]\ngap_ms = 2000\n'
+    run_case(H, "host-use-skill-gap-cooldown", "use_skill ignores the phase's skill list and its gap (a skill "
+             "starts 5 ticks after one whose 2000 ms gap has not run), but waits for its own skill's cooldown: a "
+             "second use of a skill with a 60 s cooldown never starts (since 0.30.0).", "host-calls-at-run-time", {
+        "files": {"server/npcs/c.npc.toml": npc("c", gapped, hp=1000)},
+        "players": [pl(1, 1500, 1000)], "spawns": [{"npc": "c", "at": [1000, 1000]}],
+        "script": [{"tick": 10, "do": "use_skill", "npc": 0, "skill": "alt"},
+                   {"tick": 15, "do": "use_skill", "npc": 0, "skill": "long"},
+                   {"tick": 70, "do": "use_skill", "npc": 0, "skill": "nope"},
+                   {"tick": 72, "do": "use_skill", "npc": 0, "skill": "nope"}], "ticks": 120},
+        lambda o: [(e["tick"], e["skill"]) for e in evs(o, "skill")] == [(10, "alt"), (15, "long"), (70, "nope")]
+        and [e["phase"] for e in evs(o, "phase")] == [1] and not evs(o, "call_refused"))
+    walk = ('[behaviour]\ninitial = "f"\nstates = [ { id = "f", kind = "idle" }, { id = "g", kind = "patrol", '
+            'path = [[2000, 2000], [2400, 2000]] } ]\non = [ { from = "f", when = "timer 3000", to = "g" } ]\n')
+    run_case(H, "host-move-to", "move_to flies to the point at the NPC's speed, reports arrive once, and holds "
+             "there until a transition; a later move_to replaces one; a point off the map is clamped to it "
+             "(since 0.30.0).", "host-calls-at-run-time", {
+        "files": {"server/npcs/w.npc.toml": npc("w", walk, hp=1000, speed=400)},
+        "spawns": [{"npc": "w", "at": [1000, 1000]}, {"npc": "w", "at": [16200, 200]}],
+        "script": [{"tick": 10, "do": "move_to", "npc": 0, "x": 1500, "y": 1000},
+                   {"tick": 10, "do": "move_to", "npc": 1, "x": 9000, "y": 200},
+                   {"tick": 20, "do": "move_to", "npc": 1, "x": 20000, "y": -100}], "ticks": 400,
+        "sample_every": 50},
+        lambda o: [(e["tick"], e["npc"], e["x"], e["y"]) for e in evs(o, "arrive")]
+        == [(94, 1, 16383, 0), (134, 0, 1500, 1000)]
+        and [(e["x"], e["y"]) for e in evs(o, "pos") if e["npc"] == 0 and 150 <= e["tick"] <= 250] == [(1500, 1000)] * 3
+        and [e["tick"] for e in evs(o, "state")] == [300, 300] and (o["npcs"][0]["x"], o["npcs"][0]["y"]) != (1500, 1000))
+    leashed = ('[behaviour]\ninitial = "f"\nleash = { radius = 300 }\nstates = [ { id = "f", kind = "idle" }, '
+               '{ id = "home", kind = "return" } ]\non = [ { from = "f", when = "leash", to = "home" }, '
+               '{ from = "home", when = "home_reached", to = "f" } ]\n')
+    run_case(H, "host-move-to-leash", "move_to does not move home: past the leash the NPC raises leash, the "
+             "transition to return ends the move, and it flies home (since 0.30.0).", "host-calls-at-run-time", {
+        "files": {"server/npcs/w.npc.toml": npc("w", leashed, hp=1000, speed=400)},
+        "spawns": [{"npc": "w", "at": [1000, 1000]}],
+        "script": [{"tick": 10, "do": "move_to", "npc": 0, "x": 2000, "y": 1000}], "ticks": 400},
+        lambda o: [(e["tick"], e["to"], e["why"]) for e in evs(o, "state")] == [(86, "home", "leash"), (162, "f", "home_reached")]
+        and not evs(o, "arrive") and (o["npcs"][0]["x"], o["npcs"][0]["y"]) == (1000, 1000))
     hooks = {"server/scripts/warden.lua": "-- hooks\n"}
     mover = ('[behaviour]\ninitial = "go"\nstates = [ { id = "go", kind = "script", fn = "edge" } ]\n')
     run_case(H, "waypoint-off-map", "A script behaviour's point off the map is clamped to it, 0 to 16383.",

@@ -1,7 +1,7 @@
 {
   "$schema": "../../schema/vectors.schema.json",
   "spec": "npc",
-  "spec_version": "0.29.0",
+  "spec_version": "0.30.0",
   "description": "run_npc: exact rounding, the seed's range and inclusive bounds, and input the run refuses.",
   "cases": [
     {
@@ -16532,6 +16532,226 @@
       "tags": [
         "negative"
       ]
+    },
+    {
+      "id": "input-script-use-skill-skill-wrong-form",
+      "description": "a use_skill entry whose skill is 7 is refused (since 0.30.0).",
+      "section": "errors",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/drift.npc.toml": "format = 1\nid = \"drift\"\nname = \"Drift\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"wander\", region = \"yard\", speed = 300, pause_ms = 500 } ]\n"
+        },
+        "players": [
+          {
+            "pid": 1,
+            "track": [
+              {
+                "tick": 0,
+                "x": 1200,
+                "y": 1200
+              }
+            ]
+          }
+        ],
+        "spawns": [
+          {
+            "npc": "drift",
+            "at": [
+              1500,
+              1500
+            ]
+          }
+        ],
+        "script": [
+          {
+            "tick": 5,
+            "do": "use_skill",
+            "npc": 0,
+            "skill": 7
+          }
+        ],
+        "ticks": 20
+      },
+      "expect": {
+        "error": "bad_input"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "input-script-move-to-x-wrong-form",
+      "description": "a move_to entry whose x is 1.5 is refused (since 0.30.0).",
+      "section": "errors",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/drift.npc.toml": "format = 1\nid = \"drift\"\nname = \"Drift\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"wander\", region = \"yard\", speed = 300, pause_ms = 500 } ]\n"
+        },
+        "players": [
+          {
+            "pid": 1,
+            "track": [
+              {
+                "tick": 0,
+                "x": 1200,
+                "y": 1200
+              }
+            ]
+          }
+        ],
+        "spawns": [
+          {
+            "npc": "drift",
+            "at": [
+              1500,
+              1500
+            ]
+          }
+        ],
+        "script": [
+          {
+            "tick": 5,
+            "do": "move_to",
+            "npc": 0,
+            "x": 1.5,
+            "y": 0
+          }
+        ],
+        "ticks": 20
+      },
+      "expect": {
+        "error": "bad_input"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "input-script-move-to-y-wrong-form",
+      "description": "a move_to entry whose y is '0' is refused (since 0.30.0).",
+      "section": "errors",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/drift.npc.toml": "format = 1\nid = \"drift\"\nname = \"Drift\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"w\"\nstates = [ { id = \"w\", kind = \"wander\", region = \"yard\", speed = 300, pause_ms = 500 } ]\n"
+        },
+        "players": [
+          {
+            "pid": 1,
+            "track": [
+              {
+                "tick": 0,
+                "x": 1200,
+                "y": 1200
+              }
+            ]
+          }
+        ],
+        "spawns": [
+          {
+            "npc": "drift",
+            "at": [
+              1500,
+              1500
+            ]
+          }
+        ],
+        "script": [
+          {
+            "tick": 5,
+            "do": "move_to",
+            "npc": 0,
+            "x": 0,
+            "y": "0"
+          }
+        ],
+        "ticks": 20
+      },
+      "expect": {
+        "error": "bad_input"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "input-script-say-text-200-bytes",
+      "description": "A say entry whose text is 200 bytes of UTF-8, 100 two-byte letters, is accepted and said as given (since 0.29.0).",
+      "section": "operations",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/react.npc.toml": "format = 1\nid = \"react\"\nname = \"React\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\narmor = { bullet = 0.5, bomb = 1.0 }\n[behaviour]\ninitial = \"a\"\nstates = [ { id = \"a\", kind = \"idle\" }, { id = \"b\", kind = \"idle\" } ]\non = [ { from = \"a\", when = \"signal go\", to = \"b\" } ]\n"
+        },
+        "players": [
+          {
+            "pid": 1,
+            "track": [
+              {
+                "tick": 0,
+                "x": 1200,
+                "y": 1200
+              }
+            ]
+          }
+        ],
+        "spawns": [
+          {
+            "npc": "react",
+            "at": [
+              1500,
+              1500
+            ]
+          }
+        ],
+        "script": [
+          {
+            "tick": 5,
+            "do": "say",
+            "npc": 0,
+            "text": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+          }
+        ],
+        "ticks": 20
+      },
+      "expect": {
+        "ok": {
+          "events": [
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 0,
+              "id": "react",
+              "x": 1500,
+              "y": 1500,
+              "hp": 1000
+            },
+            {
+              "tick": 5,
+              "ev": "say",
+              "npc": 0,
+              "text": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+              "to": "local"
+            }
+          ],
+          "npcs": [
+            {
+              "npc": 0,
+              "id": "react",
+              "alive": true,
+              "x": 1500,
+              "y": 1500,
+              "hp": 1000,
+              "hp_max": 1000,
+              "state": "a",
+              "phase": 0,
+              "target": null
+            }
+          ]
+        }
+      }
     },
     {
       "id": "input-script-say-text-201-bytes",

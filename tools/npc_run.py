@@ -163,7 +163,9 @@ SCRIPT_NEEDS = {
     "pick": ("pid", "npc", "node", "option"), "close": ("pid", "npc", "node"), "heal": ("npc", "amount"),
     "reset": ("npc",),
     # since 0.29.0: the host calls a server module makes through a handle
-    "set_state": ("npc", "state"), "say": ("npc", "text"), "set_encounter_open": ("npc", "open")}
+    "set_state": ("npc", "state"), "say": ("npc", "text"), "set_encounter_open": ("npc", "open"),
+    # since 0.30.0; use_skill's pid is optional
+    "use_skill": ("npc", "skill"), "move_to": ("npc", "x", "y")}
 QUEST_SCRIPT_NEEDS = {
     "talk": ("pid", "npc", "node"), "choice": ("pid", "npc", "node", "option"), "start_quest": ("pid", "quest"),
     "prize": ("pid", "kind"), "attach": ("pid",), "hit_taken": ("pid",), "death": ("pid",), "respawn": ("pid",),
@@ -212,7 +214,9 @@ SCRIPT_FORMS = {
     "option": _count,
     # since 0.29.0
     "state": _text, "text": lambda v: _text(v) and 1 <= len(v.encode("utf-8")) <= 200,
-    "open": lambda v: isinstance(v, bool)}
+    "open": lambda v: isinstance(v, bool),
+    # since 0.30.0
+    "skill": _text, "x": _whole, "y": _whole}
 QUEST_SCRIPT_FORMS = {
     "npc": lambda v: _count(v) or _text(v), "node": _text, "option": _count, "quest": _text, "kind": _text,
     # since 0.27.0: a ship_change may be to 9, the spectator ship
@@ -753,6 +757,10 @@ class World:
         n.shield_until = None
         # since 0.29.0: a host's set_encounter_open, until the encounter resets or is defeated
         n.late_open = None
+        # since 0.30.0: a host's use_skill waiting for the main slot, and its move_to
+        n.forced = None
+        n.host_move = None
+        n.run_pid = None
         n.parts = {p["id"]: {"hp": p["hp"], "active": p["active"], "destroyed": False} for p in d["part"]}
         n.enrage = None
         n.engaged = False
@@ -831,6 +839,10 @@ class World:
         return (ax - bx) ** 2 + (ay - by) ** 2
 
     def target_pos(self, n):
+        # since 0.30.0: a host use_skill's pid is its run's target
+        if n.run_pid is not None:
+            p = self.players[n.run_pid]
+            return self.ppos(p) if p.alive and p.present else None
         if n.target is None or n.target not in self.players:
             return None
         return self.ppos(self.players[n.target])
@@ -856,6 +868,10 @@ class World:
             return [None]
         if sel == "charge":
             return ["charge"]
+        # since 0.30.0: a host use_skill's pid is its run's target, in place of the selector's choice
+        if n.run_pid is not None:
+            p = self.players[n.run_pid]
+            return [n.run_pid] if p.alive and p.present else []
         cands = self.candidates(n)
         if not cands:
             return []
@@ -1156,7 +1172,7 @@ def respawns(w):
 # since 0.29.0: the host calls a server module makes through a handle, each answered by its event or by
 # call_refused (do, npc, why): dead for an NPC not alive, unknown for a state it does not have or an encounter
 # it has not got
-HOST_CALLS = ("set_state", "say", "set_encounter_open")
+HOST_CALLS = ("set_state", "say", "set_encounter_open", "use_skill", "move_to")
 
 
 def host_call(w, n, s):
@@ -1180,6 +1196,43 @@ def host_call(w, n, s):
             return refuse("unknown")
         n.late_open = s["open"]
         w.emit("encounter", npc=n.index, state=n.encounter, late_join="open" if s["open"] else "locked")
+    elif do == "use_skill":
+        if s["skill"] not in {x["id"] for x in n.d["skill"]}:
+            return refuse("unknown")
+        pid = s.get("pid")
+        if pid is not None and not (w.players[pid].alive and w.players[pid].present):
+            return refuse("unknown")
+        if forced_blocked(w, n):
+            return refuse("busy")
+        # a second use_skill before the first starts replaces it, with no refusal for the first
+        n.forced = {"skill": s["skill"], "pid": pid}
+    elif do == "move_to":
+        if (w.state_def(n) or {}).get("kind") == "return":
+            return refuse("busy")
+        n.host_move = {"to": (on_map(s["x"]) * 1000, on_map(s["y"]) * 1000), "arrived": False}
+
+
+def forced_blocked(w, n):
+    """since 0.30.0: a host use_skill is refused, or dropped while it waits, in return or flee or after a hard
+    enrage."""
+    return (w.state_def(n) or {}).get("kind") in ("return", "flee") or n.enrage == "hard"
+
+
+def forced_skill(w, n):
+    """since 0.30.0: a host use_skill takes the main slot on the first tick it is free and its skill's cooldown
+    is over, with a target (its pid, or the NPC's), ignoring when, range, the gap and the phase's list."""
+    f = n.forced
+    if w.t < n.cooldown.get(f["skill"], 0):
+        return False
+    if f["pid"] is not None:
+        p = w.players[f["pid"]]
+        if not (p.alive and p.present):
+            return False
+    elif n.target is None:
+        return False
+    n.forced = None
+    start_skill(w, n, skill_def(n, f["skill"]), pid=f["pid"])
+    return True
 
 
 def script_entry(w, s):
@@ -1574,6 +1627,8 @@ def enter_state(w, n, to, why):
     n.state_move = None
     n.react = None
     n.hit_from = None
+    # since 0.30.0: a taken transition ends a host move_to's move or hold
+    n.host_move = None
     script_behaviour(w, n)
     if (w.state_def(n) or {}).get("kind") == "return":
         n.threat = {}
@@ -1716,9 +1771,9 @@ def start_sequence(w, n, steps, kind):
     n.seq = {"start": w.t, "items": items, "next": 0, "end": w.t + total // 10, "skill": None, "kind": kind}
 
 
-def start_skill(w, n, sk, background=False):
+def start_skill(w, n, sk, background=False, pid=None):
     items, total = schedule(sk["steps"], sk["repeat"], sk["repeat_gap_ms"])
-    run = {"start": w.t, "items": items, "next": 0, "end": w.t + total // 10, "skill": sk["id"]}
+    run = {"start": w.t, "items": items, "next": 0, "end": w.t + total // 10, "skill": sk["id"], "pid": pid}
     rate = w.rate(n)
     n.cooldown[sk["id"]] = w.t + sk["cooldown_ms"] * PPM // rate // 10
     w.emit("skill", npc=n.index, skill=sk["id"])
@@ -1743,6 +1798,15 @@ def finish_main(w, n):
 
 
 def advance(w, n, run):
+    # since 0.30.0: a host use_skill's pid is the target while its run's steps run
+    n.run_pid = run.get("pid")
+    try:
+        advance_run(w, n, run)
+    finally:
+        n.run_pid = None
+
+
+def advance_run(w, n, run):
     while run["next"] < len(run["items"]):
         ms, _, step, volley = run["items"][run["next"]]
         if run["start"] + ms // 10 > w.t:
@@ -1799,6 +1863,10 @@ def npc_ctx(w, n):
 def skills(w, n):
     t = w.t
     n.aim_goal = None
+    # since 0.30.0: a host use_skill still waiting is dropped when the NPC enters return or flee or hard enrages
+    if n.forced and forced_blocked(w, n):
+        n.forced = None
+        w.emit("call_refused", do="use_skill", npc=n.index, why="busy")
     # a running sequence (phase change, part destroyed) goes first
     if n.seq:
         advance(w, n, n.seq)
@@ -1814,6 +1882,8 @@ def skills(w, n):
     if n.run:
         advance(w, n, n.run)
         finish_main(w, n)
+        return
+    if n.forced and forced_skill(w, n):
         return
     if n.target is None or (w.state_def(n) or {}).get("kind") in ("return", "flee"):
         return
@@ -2092,6 +2162,14 @@ def plan(w, n, events):
     if n.move:
         if move_step(w, n, n.move):
             n.move = None
+        return
+    # since 0.30.0: a host move_to replaces the movement, as a move step does, and holds at its point
+    if n.host_move:
+        hm = n.host_move
+        there = w.step_toward(n, *hm["to"], w.speed(n, None))
+        if there and not hm["arrived"]:
+            hm["arrived"] = True
+            w.emit("arrive", npc=n.index, x=hm["to"][0] // 1000, y=hm["to"][1] // 1000)
         return
     r = n.react
     if r and r["kind"] in ("flinch", "evade"):
