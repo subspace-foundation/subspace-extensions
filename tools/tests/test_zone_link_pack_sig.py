@@ -147,6 +147,24 @@ class PackSignatureFiles(unittest.TestCase):
         self.assertEqual(list(no_pack), ["example.look-hud-1.0.0.pack.sig"])
         self.assertEqual(no_pack["example.look-hud-1.0.0.pack.sig"]["vouchers"], [])
         self.assertIsNone(c["psf-update-no-pack"]["expect"]["ok"]["after"]["features"][0]["pack"])
+        # The same archive, by its only voucher, with none or a file that fails: the file goes.
+        for cid in ("psf-update-same-archive-none", "psf-update-same-archive-bad"):
+            inp = c[cid]["input"]
+            old = bundle(inp["installed"][0]["bundle_file"])
+            new = bundle(inp["fetch"][inp["request"]["args"]["url"]]["archive_file"])
+            self.assertEqual(old["sig_name"], new["sig_name"], cid)
+            self.assertIsNone(verified(new), cid)
+            self.assertEqual(files(cid, "before")[old["sig_name"]]["vouchers"], [inp["request"]["args"]["id"]], cid)
+            self.assertEqual(files(cid, "after"), {}, cid)
+        self.assertIsNotNone(bundle(c["psf-update-same-archive-bad"]["input"]["fetch"].copy().popitem()[1]
+                                    ["archive_file"])["sig"])
+        # No pack, and the old archive held by no one else: the file still stays, with no voucher.
+        alone = c["psf-update-no-pack-alone"]
+        self.assertEqual(len(alone["input"]["installed"]), 1)
+        self.assertNotIn("zone_packs", alone["input"])
+        self.assertIsNone(alone["expect"]["ok"]["after"]["features"][0]["pack"])
+        self.assertEqual(files("psf-update-no-pack-alone", "after"),
+                         {gen.HUD_10: dict(files("psf-update-no-pack-alone", "before")[gen.HUD_10], vouchers=[])})
         for cid in ("psf-rollback-absent", "psf-rollback-restores", "psf-rollback-update-vouched"):
             self.assertEqual(files(cid, "after"), files(cid, "before"), cid)
             self.assertEqual(c[cid]["expect"]["ok"]["frames"][-1]["error"]["rolled_back"], True)

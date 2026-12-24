@@ -32,7 +32,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FIX = ROOT / "conformance" / "fixtures"
 VEC = ROOT / "conformance" / "vectors" / "zone-link"
 OUT = VEC / "pack-signature-files.json"
-SPEC_VERSION = "0.42.1"
+SPEC_VERSION = "0.42.2"
 SITE = "https://subspacefoundation.com/features/"
 
 # --------------------------------------------------------------------------------------------- bundle signatures
@@ -42,6 +42,15 @@ SITE = "https://subspacefoundation.com/features/"
 TEST_KEY = ROOT / "conformance" / "test-keys" / "test-fixtures-look.key"
 TEST_PUB = "b35975e6bf4132db218df12e1f400b0fc4a522f281876a26b0ace680051da6be"
 SIGS: dict[str, str] = {
+    "9c4284edc4985ba7cbeb4f471e8c686023a3aa1e10d7cf2949351989063ca9f4":
+        "bffef20a4d406ed38a9be588b80b56836d085af14682d4cbe0ec20f2cda2a809"
+        "fe2b6bbc926c69218e396f7c978d6b2a5b0e808f223a9045d70c3e1dda5b1509",
+    "c3d3412acce7e752538c421d6e73ceb3f032125502d2ac0758056b48d852746f":
+        "383b0784660530881af9069f3d6cbde5a872c7d6b7d4804db1b1f91d26cb91fc"
+        "af4628049ce1db1545901e580436cb36ad06912a7d18d1ad1b7a92d7442e8d03",
+    "474228b3dd712a8ab8b9d72ed2844fa3ca58c63a641c2c0d1cbf6e90dec9e333":
+        "e16825fd22c47ec73d2fe15fc77909a5c4aec4accce431fd97ce98562002bd09"
+        "9803b95cf825d2bf375c6226826b39dcb26029ed1f80804e562e204b2d350007",
     "b95e6bdbc97271825b56f9b656669d3b540d8886b162cd8a6a35bdf6b26b7de6":
         "57da798bbd78bf1d895247cade2618d7ff94943ba9060a28425d3b6b11776e4e"
         "fb756d5db7a18250f24c4668bb6fa526fa7d7448d02a03c2400ee1240a902b00",
@@ -130,6 +139,25 @@ def repacked(name: str, source: str, fid: str, fname: str, pack_source: str) -> 
     return f"psf-{name}.feature.zip"
 
 
+def variant(name: str, source: str, version: str, drop_pack: bool = False) -> str:
+    """source (a zone-link fixture) at another version; drop_pack takes its pack out, archive and manifest line."""
+    files = read_zip((FIX / "zone-link" / source).read_bytes())
+    old = manifest((FIX / "zone-link" / source).read_bytes())
+    toml = files["feature.toml"].decode()
+    a = f'version = "{old["version"]}"\n'
+    assert toml.count(a) == 1, a
+    toml = toml.replace(a, f'version = "{version}"\n')
+    if drop_pack:
+        pack = old["pack"]
+        line = (f'pack = {{ id = "{pack["id"]}", version = "{pack["version"]}", sha256 = "{pack["sha256"]}" }}\n')
+        assert toml.count(line) == 1, line
+        toml = toml.replace(line, "")
+        del files[f"pack/{pack['id']}-{pack['version']}.zip"]
+    files["feature.toml"] = toml.encode()
+    ZIPS[f"psf-{name}.feature.zip"] = build_zip(files)
+    return f"psf-{name}.feature.zip"
+
+
 def signed(name: str, source: str, seed: bytes, key: bytes, tamper: bool = False) -> str:
     """source (a zone-link fixture, or one made here) with its pack's signature added in pack/; tamper flips a bit
     of the signature, so it fails as bad_signature."""
@@ -185,6 +213,12 @@ LOOK_A = signed("look-a", LOOK, SEED_A, KEY_A)
 # example.beacon-glow: beacon-voice under another id and name, with skin 1.1.0's pack, example.beacon-hud 1.1.0.
 GLOW_A = signed("glow-a", repacked("glow", VOICE, "example.beacon-glow", "Beacon glow", SKIN_11), SEED_A, KEY_A)
 del ZIPS["psf-glow.feature.zip"]  # only the signed one is a fixture
+# example.beacon-skin 1.0.1: 1.0.0 at a new version, the same pack archive; and with a signature that fails.
+SKIN_101 = variant("skin-1.0.1", SKIN, "1.0.1")
+SKIN_101_BAD = signed("skin-1.0.1-bad", SKIN_101, SEED_A, KEY_A, tamper=True)
+SKIN_12 = "beacon-skin-1.2.0.feature.zip"  # example.beacon-skin 1.2.0, a module, pack example.beacon-hud 1.1.0
+# example.beacon-skin 1.3.0: 1.2.0 without its pack, a module only.
+SKIN_13 = variant("skin-1.3.0", SKIN_12, "1.3.0", drop_pack=True)
 
 HUD_10, HUD_11, HUD_02 = "example.beacon-hud-1.0.0.pack.sig", "example.beacon-hud-1.1.0.pack.sig", \
     "example.beacon-hud-0.2.0.pack.sig"
@@ -324,6 +358,19 @@ SKIN_PACK = {"id": "example.beacon-hud", "version": "1.0.0",
              "sha256": hashlib.sha256(pack_of(data_of(SKIN))[1]).hexdigest(), "required": True}
 
 
+def same_version(expect: dict, version: str, pack: dict | None):
+    """The template update's answer for the bundle at another version and pack: the res frame's feature, the
+    listed entry and the audit's `to`."""
+    ok = expect["ok"]
+    entries = [ok["frames"][-1]["ok"]["feature"]] + [f for f in ok["after"]["features"]
+                                                     if f["id"] == "example.beacon-skin"]
+    for entry in entries:
+        entry["version"] = version
+        entry["pack"] = pack
+    for a in ok["after"]["audit"]:
+        a["to"] = version
+
+
 def glow_listed() -> dict:
     """example.beacon-glow as list_features shows it, installed in arena 0 with its pack Required."""
     entry = voice_listed(GLOW_A)
@@ -426,6 +473,30 @@ def build():
         case["expect"]["ok"]["after"]["features"].append(glow_listed())
         add(cid, description, case, "update_feature", "example.beacon-skin", [SKIN, GLOW_A], fixture, glow_held,
             tags=tags)
+
+    # An update that keeps the same pack archive, by the file's only voucher, bringing none or a file that fails:
+    # its vouching ends and nobody else vouches, so the file is removed.
+    for cid, fixture, description, tags in (
+            ("psf-update-same-archive-none", SKIN_101, "An update that keeps the same pack archive and brings no pack "
+             "signature, by the file's only voucher: the vouching ends, nobody else vouches, and the file is "
+             "removed.", None),
+            ("psf-update-same-archive-bad", SKIN_101_BAD, "An update that keeps the same pack archive and brings a "
+             "pack signature that fails, by the file's only voucher: the file is removed, and the update goes on as "
+             "unsigned.", ["negative"])):
+        case = fetching(template("features.json", "update-pack-only"), fixture, SKIN_11_SHA)
+        case["input"]["installed"] = [installed_entry(SKIN_A)]
+        same_version(case["expect"], "1.0.1", SKIN_PACK)
+        add(cid, description, case, "update_feature", "example.beacon-skin", [SKIN_A], fixture, held, tags=tags)
+
+    # An update to a version with no pack, whose old archive no one else holds: no other installed feature uses it
+    # and it is not on the zone's own pack list. The file still stays, with no voucher, until the archive goes.
+    case = fetching(template("owner-scripts.json", "osc-update-adds-module-clears"), SKIN_13, sha_of(SKIN_12))
+    case["input"]["installed"] = [installed_entry(SKIN_A)]
+    assert "zone_packs" not in case["input"]
+    same_version(case["expect"], "1.3.0", None)
+    add("psf-update-no-pack-alone", "An update to a version with no pack, whose old archive no other installed "
+        "feature uses and the zone's own pack list does not hold: the vouching ends, and the file stays, with no "
+        "voucher.", case, "update_feature", "example.beacon-skin", [SKIN_A], SKIN_13, held)
 
     # An update to a version with no pack.
     case = fetching(template("zone-packs.json", "zone-packs-feature-update-drops-pack"), LOOK_12, sha_of(LOOK_12))
