@@ -195,7 +195,10 @@ were met.
 In an archive, `module` is set exactly when `server/` holds files
 (`module_missing`, `module_undeclared`), not counting, since 0.9.0, an NPC
 pack's [NPC files](#npc-packs), and `pack` is set exactly when
-`pack/` holds files (`pack_missing`, `pack_undeclared`).
+`pack/` holds files (`pack_missing`, `pack_undeclared`), not counting, since
+0.13.0, a `.pack.sig` file: [the pack's signature](#the-packs-signature)
+never counts for `pack_missing` or `pack_undeclared`, and
+`pack_undeclared` never names one.
 
 ### The pack
 
@@ -722,7 +725,9 @@ Publishers' tools, catalogues and zones all apply the same checks.
    codes of [Manifest problems](#manifest-problems). A manifest that is not
    UTF-8 is `toml_syntax`.
 10. The layout against the manifest: `module_missing`, `module_undeclared`,
-    `pack_missing`, `pack_undeclared`, `no_server_half`, and since 0.9.0
+    `pack_missing`, `pack_undeclared` (since 0.13.0 neither counts a
+    `.pack.sig` file, and `pack_undeclared` never names one),
+    `no_server_half`, and since 0.9.0
     `npc_files_undeclared` (an NPC file, in zip order, in a bundle that is
     not an NPC pack) and `arena_in_npc_pack` (an `arena/` file, in zip
     order, in an NPC pack), and since 0.12.0 `graphics_missing` (each
@@ -885,6 +890,7 @@ it has no file, both for `where` and in the message. `{d}` is its message.
 
 For pack errors, `{p}` is the pack's path, `pack/<id>-<version>.zip`: for `pack_missing` the
 path `pack` names, for the other pack codes the path in the archive. For
+`pack_undeclared` it is never a `.pack.sig` file. For
 `pack_missing`, `{v}` is `<id> <version>`. `{d}` is the inner problem: for
 `module_invalid`, the [Lua server module API](lua-server-api.md#errors)'s
 code, `bad_manifest`; for `pack_invalid`, the pack format's own message for
@@ -1121,6 +1127,15 @@ that installs the bundle checks it by the pack format's
   the same as none: the zone fails closed, treating the pack as unsigned,
   never as signed, and does not refuse the install for it.
 
+Installing or updating the bundle replaces the pack signature file the zone
+holds beside that pack's archive, in the same transaction as the archive:
+the zone writes the file that verified, or, when the bundle's is absent or
+fails, removes any file it held there, so a signature from an earlier
+install never outlives it. Removing the feature removes the file when it
+removes the archive, and an apply that is rolled back restores the file the
+zone held before, as it restores the archive ([zone link,
+Applying](zone-link.md#applying) and [Rollback](zone-link.md#rollback)).
+
 A zone that verifies a pack signature proves only that it is well formed and
 signed by the key it names. A client still decides whether that key is one
 it trusts, with its own trusted keys, as [Where a signature
@@ -1304,7 +1319,12 @@ result that says it is invalid. So this page defines no error codes.
   is not a `.pack.sig` is `file_type`. A zone verifies it as a pack
   signature on its own, with the key it names, keeps it beside the pack
   when it verifies, and keeps none when it fails, installing the bundle as
-  if the pack were unsigned. New operation `pack_signature`. Vectors in
+  if the pack were unsigned. Installing or updating the bundle replaces the
+  file the zone held beside the archive, removing it when the bundle's is
+  absent or fails; removing the feature removes it, and a rollback restores
+  it. A `.pack.sig` never counts for `pack_missing` or `pack_undeclared`.
+  A checker older than 0.13.0 refuses a bundle that carries the file, as
+  `file_type`. New operation `pack_signature`. Vectors in
   `pack-signature.json`.
 
 - **0.12.4** — [What is signed](#what-is-signed) no longer says the

@@ -3,8 +3,8 @@
 
 Writes conformance/fixtures/feature-bundle/ps-*.feature.zip and conformance/vectors/feature-bundle/pack-signature.json.
 Each bundle is archive.json's pack-native bundle (a pack, no module) with a signature file added in pack/, or with
-its pack/ changed. The check_feature answers are pack-native's, with the new archive's hash, or the page's layout
-problem. The pack_signature answers come from pack-format's verify_pack_signature, as written out in
+its pack/ changed. A check_feature answer is pack-native's, with the new archive's hash, unless the model below of
+the page's Checking steps 4 and 10, in the page's order, finds a problem: then it is the first. The pack_signature answers come from pack-format's verify_pack_signature, as written out in
 gen_pack_signature_vectors.py, with the key the file names as the one trusted key. The keys are that tool's
 invented ones, made for these vectors only. Every name and number is invented.
 
@@ -17,6 +17,7 @@ import copy
 import hashlib
 import json
 import sys
+import tomllib
 import zipfile
 from pathlib import Path
 
@@ -79,21 +80,77 @@ def valid(data):
     return dict(copy.deepcopy(BASE_OK), archive_sha256_hex=hashlib.sha256(data).hexdigest())
 
 
-def undeclared(path):
-    return {"valid": False, "code": "pack_signature_undeclared", "where": path,
-            "message": f"{path} is in pack/, but it is not the signature of the bundle's pack."}
+# Checking step 10's codes, in the page's order. tools/tests/test_feature_bundle_pack_sig.py reads the same list
+# out of the page, so the two cannot drift apart.
+LAYOUT_ORDER = ["module_missing", "module_undeclared", "pack_missing", "pack_undeclared", "no_server_half",
+                "npc_files_undeclared", "arena_in_npc_pack", "graphics_missing", "graphics_undeclared",
+                "pack_signature_undeclared"]
+MESSAGES = {
+    "pack_undeclared": "{p} is in pack/, but feature.toml does not name it as the bundle's pack.",
+    "graphics_undeclared": "{p} is in graphics/, but no graphics slot names it.",
+    "pack_signature_undeclared": "{p} is in pack/, but it is not the signature of the bundle's pack.",
+}
 
 
-def kept(text):
+def problem(code, path):
+    if code == "file_type":
+        return {"valid": False, "code": code, "where": path,
+                "message": f"{path} has a file type bundles may not contain there."}
+    return {"valid": False, "code": code, "where": path, "message": MESSAGES[code].format(p=path)}
+
+
+def check(data):
+    """check_feature for these bundles: step 4's file types in pack/, then step 10 in LAYOUT_ORDER. Only the parts
+    these bundles can reach are modelled; one they reach that is not is an error here, never a guess."""
+    with zipfile.ZipFile(__import__("io").BytesIO(data)) as z:
+        names = z.namelist()
+        manifest = tomllib.loads(z.read("feature.toml").decode("utf-8"))
+    for n in names:
+        if n.startswith("pack/") and not (n.endswith(".zip") or n.endswith(".pack.sig")):
+            return problem("file_type", n)
+    assert not manifest.get("graphics_slot") and not any(n.startswith(("arena/", "server/npcs/")) for n in names)
+    module, pack = manifest.get("module"), manifest.get("pack")
+    has_server = any(n.startswith("server/") for n in names)
+    assert bool(module) == has_server, "module_missing and module_undeclared are not modelled"
+    assert module or pack, "no_server_half is not modelled"
+    pack_path = f"pack/{pack['id']}-{pack['version']}.zip" if pack else None
+    sig_path = f"pack/{pack['id']}-{pack['version']}.pack.sig" if pack else None
+    archives = [n for n in names if n.startswith("pack/") and not n.endswith(".pack.sig")]
+    found = {
+        "pack_missing": [pack_path] if pack and pack_path not in names else [],
+        # A .pack.sig never counts for pack_missing or pack_undeclared (0.13.0).
+        "pack_undeclared": [n for n in archives if n != pack_path],
+        "graphics_undeclared": [n for n in names if n.startswith("graphics/")],
+        "pack_signature_undeclared": [n for n in names if n.endswith(".pack.sig") and n.startswith("pack/")
+                                      and n != sig_path],
+    }
+    assert not found["pack_missing"], "pack_missing is not modelled"
+    for code in LAYOUT_ORDER:
+        if found.get(code):
+            return problem(code, found[code][0])
+    return None
+
+
+def kept(raw):
     """What the zone keeps: pack-format's verify_pack_signature, with the file's own key as the one trusted key."""
-    if text is None:
+    if raw is None:
         return {"signature": None, "problem": None}
-    key = text.split("\n")[1][4:] if text.count("\n") >= 2 and text.split("\n")[1].startswith("key ") else ""
+    try:
+        text = raw.decode("utf-8") if isinstance(raw, bytes) else raw
+    except UnicodeDecodeError:
+        return {"signature": None, "problem": "bad_signature_file"}
+    lines = text.split("\n")
+    key = lines[1][4:] if len(lines) > 2 and lines[1].startswith("key ") else ""
     r = verify_pack_signature(PACK, text, [key] if key else [])
     if r["valid"]:
         return {"signature": text, "problem": None}
-    code = "bad_signature_file" if r["code"] == "untrusted_key" else r["code"]
-    return {"signature": None, "problem": code}
+    # The trusted key is the file's own, so a file that parses always names a trusted key.
+    assert r["code"] != "untrusted_key"
+    return {"signature": None, "problem": r["code"]}
+
+
+def answer(data):
+    return check(data) or valid(data)
 
 
 def case(cid, op, description, archive_file, expect, tags=None):
@@ -119,41 +176,53 @@ def build():
          "bad_signature_file.", BUNDLE_SIG, ["negative", "security"]),
         ("malformed", "A file without its last line feed is not a signature file: bad_signature_file.", NO_NEWLINE,
          ["negative"]),
+        ("oversize", "A file over 512 bytes is not a signature file: bad_signature_file.", GOOD + "#" * 400,
+         ["negative", "security"]),
+        ("not-utf8", "A file that is not UTF-8 is not a signature file: bad_signature_file.",
+         GOOD.encode() + b"\xff\xfe", ["negative"]),
     ]
     file, data = bundle("absent", dict(BASE_FILES))
     case("absent-check", "check_feature", "A bundle whose pack has no signature file is valid, as before 0.13.0.",
-         file, valid(data))
+         file, answer(data))
     case("absent", "pack_signature", "Without a signature file the pack is unsigned: no signature, no problem.",
          file, kept(None))
     for cid, desc, text, tags in rows:
         file, data = bundle(cid, with_sig(text))
         case(f"{cid}-check", "check_feature", f"{desc} check_feature does not read the signature file: the bundle "
-             "is valid.", file, valid(data), tags)
+             "is valid.", file, answer(data), tags)
         case(cid, "pack_signature", desc, file, kept(text), tags)
     wrong = f"pack/{PACK_ID}-9.9.9.pack.sig"
-    file, _ = bundle("wrong-version", with_sig(GOOD, wrong))
-    case("wrong-version", "check_feature", "A signature file named for another version of the pack: "
-         "pack_signature_undeclared.", file, undeclared(wrong), ["negative"])
-    other_id = "pack/example.other-0.2.0.pack.sig"
-    file, _ = bundle("wrong-id", with_sig(GOOD, other_id))
-    case("wrong-id", "check_feature", "A signature file named for another pack: pack_signature_undeclared.", file,
-         undeclared(other_id), ["negative"])
-    both = with_sig(GOOD)
-    both[f"pack/{PACK_ID}-9.9.9.pack.sig"] = GOOD
-    file, _ = bundle("second", both)
-    case("second", "check_feature", "Beside its own, a second signature file is pack_signature_undeclared.", file,
-         undeclared(f"pack/{PACK_ID}-9.9.9.pack.sig"), ["negative"])
-    notes = "pack/notes.sig"
-    file, _ = bundle("file-type", with_sig(GOOD, notes))
-    case("file-type", "check_feature", "In pack/ a .sig file is allowed only as a .pack.sig: anything else is "
-         "file_type.", file, {"valid": False, "code": "file_type", "where": notes,
-                              "message": f"{notes} has a file type bundles may not contain there."}, ["negative"])
     with zipfile.ZipFile(FIX / "module-only.feature.zip") as z:
         no_pack = {n: z.read(n) for n in z.namelist()}
     no_pack[SIG_PATH] = GOOD
-    file, _ = bundle("no-pack", no_pack)
-    case("no-pack", "check_feature", "A bundle with no pack has no pack signature: a signature file in pack/ is "
-         "pack_signature_undeclared.", file, undeclared(SIG_PATH), ["negative"])
+    with zipfile.ZipFile(FIX / "gs-archive-undeclared.feature.zip") as z:
+        spare = z.read("graphics/spare.png")
+    second = with_sig(GOOD)
+    second[wrong] = GOOD
+    after_graphics = with_sig(GOOD, wrong)
+    after_graphics["graphics/spare.png"] = spare
+    after_pack = with_sig(GOOD, wrong)
+    after_pack["pack/example.other-0.2.0.zip"] = PACK
+    layout_rows = [
+        ("wrong-version", "A signature file named for another version of the pack: pack_signature_undeclared, not "
+         "pack_undeclared, since a .pack.sig never counts as a pack.", with_sig(GOOD, wrong)),
+        ("wrong-id", "A signature file named for another pack: pack_signature_undeclared.",
+         with_sig(GOOD, "pack/example.other-0.2.0.pack.sig")),
+        ("second", "Beside its own, a second signature file is pack_signature_undeclared.", second),
+        ("file-type", "In pack/ a .sig file is allowed only as a .pack.sig: anything else is file_type, at step 4.",
+         with_sig(GOOD, "pack/notes.sig")),
+        ("no-pack", "A bundle with no pack has no pack signature: a signature file in pack/ is "
+         "pack_signature_undeclared, not pack_undeclared, since a .pack.sig never counts as a pack.", no_pack),
+        ("order-graphics", "pack_signature_undeclared comes after graphics_undeclared in step 10: a bundle with both "
+         "is graphics_undeclared.", after_graphics),
+        ("order-pack", "pack_undeclared comes before pack_signature_undeclared, and names the archive, never the "
+         ".pack.sig.", after_pack),
+    ]
+    for cid, desc, files in layout_rows:
+        file, data = bundle(cid, files)
+        ans = answer(data)
+        assert not ans["valid"], cid
+        case(cid, "check_feature", desc, file, ans, ["negative"])
     return CASES, ZIPS
 
 

@@ -45,12 +45,17 @@ class PackSignature(unittest.TestCase):
                 continue
             files = zip_files(c)
             pack = files[gen.PACK_PATH]
-            text = files.get(gen.SIG_PATH, b"").decode("utf-8") if gen.SIG_PATH in files else None
+            raw = files.get(gen.SIG_PATH)
             ok = c["expect"]["ok"]
-            if text is None:
+            if raw is None:
                 self.assertEqual(ok, {"signature": None, "problem": None}, c["id"])
                 continue
-            m = SIG_RE.fullmatch(text)
+            try:
+                text = raw.decode("utf-8")
+            except UnicodeDecodeError:
+                self.assertEqual(ok, {"signature": None, "problem": "bad_signature_file"}, c["id"])
+                continue
+            m = SIG_RE.fullmatch(text) if len(raw) <= 512 else None
             if m is None:
                 self.assertEqual(ok, {"signature": None, "problem": "bad_signature_file"}, c["id"])
                 continue
@@ -66,7 +71,8 @@ class PackSignature(unittest.TestCase):
 
     def test_bad_signature_never_makes_a_bundle_invalid(self):
         base = gen.BASE_OK
-        for cid in ("absent", "valid", "other-key", "tampered", "other-archive", "bundle-signature", "malformed"):
+        for cid in ("absent", "valid", "other-key", "tampered", "other-archive", "bundle-signature", "malformed",
+                    "oversize", "not-utf8"):
             c = self.cases[f"{cid}-check"]
             ok = c["expect"]["ok"]
             self.assertTrue(ok["valid"], cid)
@@ -75,6 +81,27 @@ class PackSignature(unittest.TestCase):
             self.assertEqual({k: v for k, v in ok.items() if k != "archive_sha256_hex"},
                              {k: v for k, v in base.items() if k != "archive_sha256_hex"}, cid)
             self.assertEqual(c["input"], self.cases[cid]["input"], cid)
+
+    def test_step_order_is_the_pages(self):
+        # The generator's step 10 order is read out of the page, so the answers it derives cannot drift from it.
+        page = (REPO / "spec" / "feature-bundle.md").read_text(encoding="utf-8")
+        step = re.search(r"\n10\. The layout against the manifest:(.*?)\n11\. ", page, re.S).group(1)
+        while re.search(r"\([^()]*\)", step):  # parenthesised notes name codes too, but are not the order
+            step = re.sub(r"\([^()]*\)", "", step)
+        codes = [c for c in re.findall(r"`([a-z_]+)`", step)]
+        self.assertEqual(codes, gen.LAYOUT_ORDER)
+
+    def test_sig_never_counts_as_a_pack(self):
+        # A .pack.sig is never pack_undeclared's file, and never makes a pack missing or undeclared.
+        for c in self.cases.values():
+            ok = c["expect"]["ok"]
+            if c["op"] == "check_feature" and not ok["valid"]:
+                if ok["code"] in ("pack_undeclared", "pack_missing"):
+                    self.assertFalse(ok["where"].endswith(".pack.sig"), c["id"])
+        self.assertEqual(self.cases["order-pack"]["expect"]["ok"]["code"], "pack_undeclared")
+        self.assertEqual(self.cases["order-pack"]["expect"]["ok"]["where"], "pack/example.other-0.2.0.zip")
+        self.assertEqual(self.cases["order-graphics"]["expect"]["ok"]["code"], "graphics_undeclared")
+        self.assertEqual(self.cases["no-pack"]["expect"]["ok"]["code"], "pack_signature_undeclared")
 
     def test_undeclared(self):
         for cid in ("wrong-version", "wrong-id", "second", "no-pack"):

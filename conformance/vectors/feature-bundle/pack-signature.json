@@ -539,8 +539,166 @@
       ]
     },
     {
+      "id": "oversize-check",
+      "description": "A file over 512 bytes is not a signature file: bad_signature_file. check_feature does not read the signature file: the bundle is valid.",
+      "section": "the-packs-signature",
+      "op": "check_feature",
+      "input": {
+        "archive_file": "feature-bundle/ps-oversize.feature.zip"
+      },
+      "expect": {
+        "ok": {
+          "valid": true,
+          "archive_sha256_hex": "09529b38c564141a9213d7676539470effc24e6a2450b1315bf731d365699449",
+          "feature": {
+            "id": "example.beacon-run",
+            "version": "0.2.0",
+            "name": "Beacon run",
+            "summary": "Carry the beacon through every gate before time runs out.",
+            "license": "MIT",
+            "authors": [
+              "Zone Team"
+            ],
+            "homepage": null,
+            "module": null,
+            "pack": {
+              "id": "example.beacon-hud",
+              "version": "0.2.0",
+              "sha256": "801c3ea94fffd384baf3e109f7fb5d4c1dff2deb78f2558a84fe05bd5105c2d3",
+              "cosmetic": false
+            },
+            "requires": {
+              "server_api": null,
+              "client_api": null,
+              "server": [
+                "voice>=1"
+              ],
+              "features": []
+            },
+            "uses": {
+              "ledger": null,
+              "store": "none",
+              "scope": [
+                "zone",
+                "arena"
+              ]
+            },
+            "migrate": {},
+            "owner": null
+          },
+          "module": null,
+          "pack": {
+            "path": "pack/example.beacon-hud-0.2.0.zip",
+            "archive_sha256_hex": "801c3ea94fffd384baf3e109f7fb5d4c1dff2deb78f2558a84fe05bd5105c2d3",
+            "content_hash_hex": "654ec08703e59ea02dcbcebbe4c0f917f38a60fba27b47cb6b99f8982f826eee"
+          }
+        }
+      },
+      "tags": [
+        "negative",
+        "security"
+      ]
+    },
+    {
+      "id": "oversize",
+      "description": "A file over 512 bytes is not a signature file: bad_signature_file.",
+      "section": "the-packs-signature",
+      "op": "pack_signature",
+      "input": {
+        "archive_file": "feature-bundle/ps-oversize.feature.zip"
+      },
+      "expect": {
+        "ok": {
+          "signature": null,
+          "problem": "bad_signature_file"
+        }
+      },
+      "tags": [
+        "negative",
+        "security"
+      ]
+    },
+    {
+      "id": "not-utf8-check",
+      "description": "A file that is not UTF-8 is not a signature file: bad_signature_file. check_feature does not read the signature file: the bundle is valid.",
+      "section": "the-packs-signature",
+      "op": "check_feature",
+      "input": {
+        "archive_file": "feature-bundle/ps-not-utf8.feature.zip"
+      },
+      "expect": {
+        "ok": {
+          "valid": true,
+          "archive_sha256_hex": "a182b19ef6b85d1c83fcf46241187454fe66ec7a5e4d475ccbddc52ed3bb1332",
+          "feature": {
+            "id": "example.beacon-run",
+            "version": "0.2.0",
+            "name": "Beacon run",
+            "summary": "Carry the beacon through every gate before time runs out.",
+            "license": "MIT",
+            "authors": [
+              "Zone Team"
+            ],
+            "homepage": null,
+            "module": null,
+            "pack": {
+              "id": "example.beacon-hud",
+              "version": "0.2.0",
+              "sha256": "801c3ea94fffd384baf3e109f7fb5d4c1dff2deb78f2558a84fe05bd5105c2d3",
+              "cosmetic": false
+            },
+            "requires": {
+              "server_api": null,
+              "client_api": null,
+              "server": [
+                "voice>=1"
+              ],
+              "features": []
+            },
+            "uses": {
+              "ledger": null,
+              "store": "none",
+              "scope": [
+                "zone",
+                "arena"
+              ]
+            },
+            "migrate": {},
+            "owner": null
+          },
+          "module": null,
+          "pack": {
+            "path": "pack/example.beacon-hud-0.2.0.zip",
+            "archive_sha256_hex": "801c3ea94fffd384baf3e109f7fb5d4c1dff2deb78f2558a84fe05bd5105c2d3",
+            "content_hash_hex": "654ec08703e59ea02dcbcebbe4c0f917f38a60fba27b47cb6b99f8982f826eee"
+          }
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "not-utf8",
+      "description": "A file that is not UTF-8 is not a signature file: bad_signature_file.",
+      "section": "the-packs-signature",
+      "op": "pack_signature",
+      "input": {
+        "archive_file": "feature-bundle/ps-not-utf8.feature.zip"
+      },
+      "expect": {
+        "ok": {
+          "signature": null,
+          "problem": "bad_signature_file"
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
       "id": "wrong-version",
-      "description": "A signature file named for another version of the pack: pack_signature_undeclared.",
+      "description": "A signature file named for another version of the pack: pack_signature_undeclared, not pack_undeclared, since a .pack.sig never counts as a pack.",
       "section": "the-packs-signature",
       "op": "check_feature",
       "input": {
@@ -600,7 +758,7 @@
     },
     {
       "id": "file-type",
-      "description": "In pack/ a .sig file is allowed only as a .pack.sig: anything else is file_type.",
+      "description": "In pack/ a .sig file is allowed only as a .pack.sig: anything else is file_type, at step 4.",
       "section": "the-packs-signature",
       "op": "check_feature",
       "input": {
@@ -620,7 +778,7 @@
     },
     {
       "id": "no-pack",
-      "description": "A bundle with no pack has no pack signature: a signature file in pack/ is pack_signature_undeclared.",
+      "description": "A bundle with no pack has no pack signature: a signature file in pack/ is pack_signature_undeclared, not pack_undeclared, since a .pack.sig never counts as a pack.",
       "section": "the-packs-signature",
       "op": "check_feature",
       "input": {
@@ -632,6 +790,46 @@
           "code": "pack_signature_undeclared",
           "where": "pack/example.beacon-hud-0.2.0.pack.sig",
           "message": "pack/example.beacon-hud-0.2.0.pack.sig is in pack/, but it is not the signature of the bundle's pack."
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "order-graphics",
+      "description": "pack_signature_undeclared comes after graphics_undeclared in step 10: a bundle with both is graphics_undeclared.",
+      "section": "the-packs-signature",
+      "op": "check_feature",
+      "input": {
+        "archive_file": "feature-bundle/ps-order-graphics.feature.zip"
+      },
+      "expect": {
+        "ok": {
+          "valid": false,
+          "code": "graphics_undeclared",
+          "where": "graphics/spare.png",
+          "message": "graphics/spare.png is in graphics/, but no graphics slot names it."
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "order-pack",
+      "description": "pack_undeclared comes before pack_signature_undeclared, and names the archive, never the .pack.sig.",
+      "section": "the-packs-signature",
+      "op": "check_feature",
+      "input": {
+        "archive_file": "feature-bundle/ps-order-pack.feature.zip"
+      },
+      "expect": {
+        "ok": {
+          "valid": false,
+          "code": "pack_undeclared",
+          "where": "pack/example.other-0.2.0.zip",
+          "message": "pack/example.other-0.2.0.zip is in pack/, but feature.toml does not name it as the bundle's pack."
         }
       },
       "tags": [
