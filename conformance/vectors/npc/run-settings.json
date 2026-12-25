@@ -1,8 +1,8 @@
 {
   "$schema": "../../schema/vectors.schema.json",
   "spec": "npc",
-  "spec_version": "0.32.1",
-  "description": "run_npc: place fields that refer to region, point and path settings, with the values a host passes for them (since 0.32.1).",
+  "spec_version": "0.32.2",
+  "description": "run_npc: place fields that refer to region, point and path settings, with the values a host passes for them (since 0.32.1), and values the engine does not use (since 0.32.2).",
   "cases": [
     {
       "id": "path-setting-patrol",
@@ -536,6 +536,522 @@
           ]
         }
       }
+    },
+    {
+      "id": "point-setting-off-map",
+      "description": "A point setting's value is not used when x is 16384, one past the map's last pixel: the warp's point is not given, and the NPC stays where it spawned.",
+      "section": "setting-references",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/blinker.npc.toml": "format = 1\nid = \"blinker\"\nname = \"Blinker\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"s\"\nstates = [ { id = \"s\", kind = \"warp\", to = { setting = \"Post\" } } ]\n"
+        },
+        "settings": [
+          {
+            "key": "Post",
+            "type": "point"
+          }
+        ],
+        "values": {
+          "Post": [
+            16384,
+            0
+          ]
+        },
+        "spawns": [
+          {
+            "npc": "blinker",
+            "at": [
+              1000,
+              1000
+            ]
+          }
+        ],
+        "ticks": 20,
+        "sample_every": 10
+      },
+      "expect": {
+        "ok": {
+          "events": [
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 0,
+              "id": "blinker",
+              "x": 1000,
+              "y": 1000,
+              "hp": 1000
+            },
+            {
+              "tick": 0,
+              "ev": "pos",
+              "npc": 0,
+              "x": 1000,
+              "y": 1000,
+              "hp": 1000,
+              "state": "s",
+              "rot": 20,
+              "vx": 0,
+              "vy": 0
+            },
+            {
+              "tick": 10,
+              "ev": "pos",
+              "npc": 0,
+              "x": 1000,
+              "y": 1000,
+              "hp": 1000,
+              "state": "s",
+              "rot": 20,
+              "vx": 0,
+              "vy": 0
+            },
+            {
+              "tick": 20,
+              "ev": "pos",
+              "npc": 0,
+              "x": 1000,
+              "y": 1000,
+              "hp": 1000,
+              "state": "s",
+              "rot": 20,
+              "vx": 0,
+              "vy": 0
+            }
+          ],
+          "npcs": [
+            {
+              "npc": 0,
+              "id": "blinker",
+              "alive": true,
+              "x": 1000,
+              "y": 1000,
+              "hp": 1000,
+              "hp_max": 1000,
+              "state": "s",
+              "phase": 0,
+              "target": null
+            }
+          ]
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "point-setting-negative",
+      "description": "A point setting's value is not used when x is -1: the warp's point is not given, and the NPC stays where it spawned.",
+      "section": "setting-references",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/blinker.npc.toml": "format = 1\nid = \"blinker\"\nname = \"Blinker\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"s\"\nstates = [ { id = \"s\", kind = \"warp\", to = { setting = \"Post\" } } ]\n"
+        },
+        "settings": [
+          {
+            "key": "Post",
+            "type": "point"
+          }
+        ],
+        "values": {
+          "Post": [
+            -1,
+            0
+          ]
+        },
+        "spawns": [
+          {
+            "npc": "blinker",
+            "at": [
+              1000,
+              1000
+            ]
+          }
+        ],
+        "ticks": 20,
+        "sample_every": 10
+      },
+      "expect": {
+        "ok": {
+          "events": [
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 0,
+              "id": "blinker",
+              "x": 1000,
+              "y": 1000,
+              "hp": 1000
+            },
+            {
+              "tick": 0,
+              "ev": "pos",
+              "npc": 0,
+              "x": 1000,
+              "y": 1000,
+              "hp": 1000,
+              "state": "s",
+              "rot": 20,
+              "vx": 0,
+              "vy": 0
+            },
+            {
+              "tick": 10,
+              "ev": "pos",
+              "npc": 0,
+              "x": 1000,
+              "y": 1000,
+              "hp": 1000,
+              "state": "s",
+              "rot": 20,
+              "vx": 0,
+              "vy": 0
+            },
+            {
+              "tick": 20,
+              "ev": "pos",
+              "npc": 0,
+              "x": 1000,
+              "y": 1000,
+              "hp": 1000,
+              "state": "s",
+              "rot": 20,
+              "vx": 0,
+              "vy": 0
+            }
+          ],
+          "npcs": [
+            {
+              "npc": 0,
+              "id": "blinker",
+              "alive": true,
+              "x": 1000,
+              "y": 1000,
+              "hp": 1000,
+              "hp_max": 1000,
+              "state": "s",
+              "phase": 0,
+              "target": null
+            }
+          ]
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "point-setting-not-whole",
+      "description": "A point setting's value is not used when x is not a whole number: the warp's point is not given, and the NPC stays where it spawned.",
+      "section": "setting-references",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/blinker.npc.toml": "format = 1\nid = \"blinker\"\nname = \"Blinker\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"s\"\nstates = [ { id = \"s\", kind = \"warp\", to = { setting = \"Post\" } } ]\n"
+        },
+        "settings": [
+          {
+            "key": "Post",
+            "type": "point"
+          }
+        ],
+        "values": {
+          "Post": [
+            648.5,
+            488
+          ]
+        },
+        "spawns": [
+          {
+            "npc": "blinker",
+            "at": [
+              1000,
+              1000
+            ]
+          }
+        ],
+        "ticks": 20,
+        "sample_every": 10
+      },
+      "expect": {
+        "ok": {
+          "events": [
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 0,
+              "id": "blinker",
+              "x": 1000,
+              "y": 1000,
+              "hp": 1000
+            },
+            {
+              "tick": 0,
+              "ev": "pos",
+              "npc": 0,
+              "x": 1000,
+              "y": 1000,
+              "hp": 1000,
+              "state": "s",
+              "rot": 20,
+              "vx": 0,
+              "vy": 0
+            },
+            {
+              "tick": 10,
+              "ev": "pos",
+              "npc": 0,
+              "x": 1000,
+              "y": 1000,
+              "hp": 1000,
+              "state": "s",
+              "rot": 20,
+              "vx": 0,
+              "vy": 0
+            },
+            {
+              "tick": 20,
+              "ev": "pos",
+              "npc": 0,
+              "x": 1000,
+              "y": 1000,
+              "hp": 1000,
+              "state": "s",
+              "rot": 20,
+              "vx": 0,
+              "vy": 0
+            }
+          ],
+          "npcs": [
+            {
+              "npc": 0,
+              "id": "blinker",
+              "alive": true,
+              "x": 1000,
+              "y": 1000,
+              "hp": 1000,
+              "hp_max": 1000,
+              "state": "s",
+              "phase": 0,
+              "target": null
+            }
+          ]
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "path-setting-off-map",
+      "description": "A path setting's value is not used when one of its points is off the map: the patrol has no path, and the NPC stays where it spawned.",
+      "section": "setting-references",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/walker.npc.toml": "format = 1\nid = \"walker\"\nname = \"Walker\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"s\"\nstates = [ { id = \"s\", kind = \"patrol\", path = { setting = \"Route\" }, speed = 100, wait_ms = 500 } ]\n"
+        },
+        "settings": [
+          {
+            "key": "Route",
+            "type": "path"
+          }
+        ],
+        "values": {
+          "Route": [
+            [
+              1000,
+              1000
+            ],
+            [
+              16384,
+              1000
+            ]
+          ]
+        },
+        "spawns": [
+          {
+            "npc": "walker",
+            "at": [
+              1000,
+              1000
+            ]
+          }
+        ],
+        "ticks": 200,
+        "sample_every": 100
+      },
+      "expect": {
+        "ok": {
+          "events": [
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 0,
+              "id": "walker",
+              "x": 1000,
+              "y": 1000,
+              "hp": 1000
+            },
+            {
+              "tick": 0,
+              "ev": "pos",
+              "npc": 0,
+              "x": 1000,
+              "y": 1000,
+              "hp": 1000,
+              "state": "s",
+              "rot": 20,
+              "vx": 0,
+              "vy": 0
+            },
+            {
+              "tick": 100,
+              "ev": "pos",
+              "npc": 0,
+              "x": 1000,
+              "y": 1000,
+              "hp": 1000,
+              "state": "s",
+              "rot": 20,
+              "vx": 0,
+              "vy": 0
+            },
+            {
+              "tick": 200,
+              "ev": "pos",
+              "npc": 0,
+              "x": 1000,
+              "y": 1000,
+              "hp": 1000,
+              "state": "s",
+              "rot": 20,
+              "vx": 0,
+              "vy": 0
+            }
+          ],
+          "npcs": [
+            {
+              "npc": 0,
+              "id": "walker",
+              "alive": true,
+              "x": 1000,
+              "y": 1000,
+              "hp": 1000,
+              "hp_max": 1000,
+              "state": "s",
+              "phase": 0,
+              "target": null
+            }
+          ]
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "path-setting-not-points",
+      "description": "A path setting's value is not used when its items are numbers, not points: the patrol has no path, and the NPC stays where it spawned.",
+      "section": "setting-references",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/walker.npc.toml": "format = 1\nid = \"walker\"\nname = \"Walker\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"s\"\nstates = [ { id = \"s\", kind = \"patrol\", path = { setting = \"Route\" }, speed = 100, wait_ms = 500 } ]\n"
+        },
+        "settings": [
+          {
+            "key": "Route",
+            "type": "path"
+          }
+        ],
+        "values": {
+          "Route": [
+            5,
+            6
+          ]
+        },
+        "spawns": [
+          {
+            "npc": "walker",
+            "at": [
+              1000,
+              1000
+            ]
+          }
+        ],
+        "ticks": 200,
+        "sample_every": 100
+      },
+      "expect": {
+        "ok": {
+          "events": [
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 0,
+              "id": "walker",
+              "x": 1000,
+              "y": 1000,
+              "hp": 1000
+            },
+            {
+              "tick": 0,
+              "ev": "pos",
+              "npc": 0,
+              "x": 1000,
+              "y": 1000,
+              "hp": 1000,
+              "state": "s",
+              "rot": 20,
+              "vx": 0,
+              "vy": 0
+            },
+            {
+              "tick": 100,
+              "ev": "pos",
+              "npc": 0,
+              "x": 1000,
+              "y": 1000,
+              "hp": 1000,
+              "state": "s",
+              "rot": 20,
+              "vx": 0,
+              "vy": 0
+            },
+            {
+              "tick": 200,
+              "ev": "pos",
+              "npc": 0,
+              "x": 1000,
+              "y": 1000,
+              "hp": 1000,
+              "state": "s",
+              "rot": 20,
+              "vx": 0,
+              "vy": 0
+            }
+          ],
+          "npcs": [
+            {
+              "npc": 0,
+              "id": "walker",
+              "alive": true,
+              "x": 1000,
+              "y": 1000,
+              "hp": 1000,
+              "hp_max": 1000,
+              "state": "s",
+              "phase": 0,
+              "target": null
+            }
+          ]
+        }
+      },
+      "tags": [
+        "negative"
+      ]
     }
   ]
 }

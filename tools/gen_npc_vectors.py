@@ -22,7 +22,7 @@ import genargs  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
 OUT = REPO / "conformance" / "vectors" / "npc"
-SPEC_VERSION = "0.32.1"
+SPEC_VERSION = "0.32.2"
 
 # ---------------------------------------------------------------- example packs
 
@@ -1238,12 +1238,15 @@ def in_hole(x, y):
     return 1216 <= x < 1472 and 1216 <= y < 1472
 
 
-def run_case(file, cid, description, section, inp, check=None):
+def run_case(file, cid, description, section, inp, check=None, tags=None):
     out = run_npc(inp)
     if check:
         assert check(out), f"{cid}: check failed: {json.dumps(out)[:3000]}"
-    FILES.setdefault(file, []).append({"id": cid, "description": description, "section": section,
-                                       "op": "run_npc", "input": inp, "expect": {"ok": out}})
+    entry = {"id": cid, "description": description, "section": section, "op": "run_npc", "input": inp,
+             "expect": {"ok": out}}
+    if tags:
+        entry["tags"] = tags
+    FILES.setdefault(file, []).append(entry)
 
 
 def bad_run_case(file, cid, description, section, inp):
@@ -2745,6 +2748,33 @@ def build_settings():
         lambda o: len({(e["x"], e["y"]) for e in evs(o, "pos")}) > 3
         and all(640 <= e["x"] <= 703 and 640 <= e["y"] <= 703 for e in evs(o, "pos")))
 
+    # since 0.32.2: a value off the map, or not whole numbers, is not used
+    stays = lambda o: (o["npcs"][0]["x"], o["npcs"][0]["y"]) == (1000, 1000)  # noqa: E731
+    for cid, post, what in [
+        ("point-setting-off-map", [16384, 0], "x is 16384, one past the map's last pixel"),
+        ("point-setting-negative", [-1, 0], "x is -1"),
+        ("point-setting-not-whole", [648.5, 488], "x is not a whole number"),
+    ]:
+        run_case(S, cid, f"A point setting's value is not used when {what}: the warp's point is not given, and "
+                 "the NPC stays where it spawned.", "setting-references", {
+            "files": {"server/npcs/blinker.npc.toml": blinker},
+            "settings": [{"key": "Post", "type": "point"}],
+            "values": {"Post": post},
+            "spawns": [{"npc": "blinker", "at": [1000, 1000]}], "ticks": 20, "sample_every": 10},
+            stays, tags=["negative"])
+    walker = npc("walker", states('kind = "patrol", path = { setting = "Route" }, speed = 100, wait_ms = 500'))
+    for cid, route, what in [
+        ("path-setting-off-map", [[1000, 1000], [16384, 1000]], "one of its points is off the map"),
+        ("path-setting-not-points", [5, 6], "its items are numbers, not points"),
+    ]:
+        run_case(S, cid, f"A path setting's value is not used when {what}: the patrol has no path, and the NPC "
+                 "stays where it spawned.", "setting-references", {
+            "files": {"server/npcs/walker.npc.toml": walker},
+            "settings": [{"key": "Route", "type": "path"}],
+            "values": {"Route": route},
+            "spawns": [{"npc": "walker", "at": [1000, 1000]}], "ticks": 200, "sample_every": 100},
+            stays, tags=["negative"])
+
 
 DESCRIPTIONS = {
     "examples": "check_npc_pack on whole example packs.",
@@ -2768,7 +2798,7 @@ DESCRIPTIONS = {
     "run-encounters": "run_npc: encounters (engage, wipe, reset, defeat, respawn, late join), spawners and the "
                       "example boss.",
     "run-settings": "run_npc: place fields that refer to region, point and path settings, with the values a host "
-                    "passes for them (since 0.32.1).",
+                    "passes for them (since 0.32.1), and values the engine does not use (since 0.32.2).",
 }
 
 
