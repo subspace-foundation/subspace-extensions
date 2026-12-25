@@ -87,6 +87,15 @@ def fnv1a64(text: str) -> int:
     return h
 
 
+def map_point(v):
+    """A point value [x, y], two whole numbers in the map's pixels (0 to 16383), in milli-pixels; anything else is
+    no point (npc 0.32.2)."""
+    if (isinstance(v, list) and len(v) == 2
+            and all(isinstance(c, int) and not isinstance(c, bool) and 0 <= c <= 16383 for c in v)):
+        return v[0] * 1000, v[1] * 1000
+    return None
+
+
 class Rng:
     """SplitMix64 streams, one per name."""
 
@@ -668,11 +677,11 @@ class World:
         if v is None:
             return None
         if isinstance(v, list):
-            return v[0] * 1000, v[1] * 1000
+            return map_point(v)
         if isinstance(v, dict):
             val = self.values.get(v["setting"].lower())
-            if isinstance(val, list) and len(val) == 2:
-                return val[0] * 1000, val[1] * 1000
+            if isinstance(val, list):
+                return map_point(val)
             if isinstance(val, str) and val in self.places.geo:
                 x, y = self.places.point(val)
                 return x * 1000, y * 1000
@@ -711,11 +720,9 @@ class World:
         if isinstance(v, str) and v.startswith("$"):
             v = n.params.get(v[1:])
         if isinstance(v, list):
-            # a value not a list of [x, y] whole numbers gives no path, never a crash
-            if not all(isinstance(p, list) and len(p) == 2
-                       and all(isinstance(c, int) and not isinstance(c, bool) for c in p) for p in v):
-                return None
-            return [(p[0] * 1000, p[1] * 1000) for p in v]
+            # a path with any item that isn't a map point is no path
+            pts = [map_point(p) for p in v]
+            return None if None in pts else pts
         if isinstance(v, str) and v in self.places.geo and self.places.geo[v][0] == "path":
             return [(x * 1000, y * 1000) for x, y in self.places.path(v)]
         return None

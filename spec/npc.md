@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.32.1
+version: 0.32.2
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: [bad_input]
@@ -125,7 +125,9 @@ map-bound settings are, and reach the engine in map pixels:
 
 The host converts the tiles. The engine never sees tile numbers. With no
 valid value and no default in the setting itself, a reference has no
-default of its own, so the field is as if not given.
+default of its own, so the field is as if not given. The engine uses no
+other value: a `point` value that is not two whole numbers from 0 to
+16383, or a `path` value with any point that is not, is as if not given.
 
 A reference to a setting the pack does not declare is a warning
 (`unknown_setting`): the default is used. A reference to a setting of the
@@ -2451,7 +2453,8 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     [Setting references](#setting-references) gives: a region's name (one
     of `regions`), `[x, y]` in map pixels, or a list of 2–64 such points. A
     host passes only values that the module API's reading found valid for
-    the arena's map.
+    the arena's map. A `point` value that is not two whole numbers from 0
+    to 16383, or a `path` value with such a point, is not used.
   - `regions`: the map's regions, name → one of two forms:
     - since 0.7.0, the **tile form** `{ "tiles": [[tx, ty, tw, th], ...] }`:
       the region is every tile of the union of 1–1024 rectangles of tiles,
@@ -2803,6 +2806,11 @@ server's Lua sandbox, under its budgets.
 
 ## Changes
 
+- **0.32.2**: a `point` setting value that is not two whole numbers from
+  0 to 16383 (the map's pixels), or a `path` value with any point that is
+  not, is not used: the field is as if not given (see
+  [setting references](#setting-references)). New negative vectors in
+  `run-settings.json`; every npc vector file moves to 0.32.2.
 - **0.32.1**: [setting references](#setting-references) say how a place
   field's `region`, `point` and `path` setting values reach the engine: a
   region's name, and the centres of the arena's tiles in map pixels
