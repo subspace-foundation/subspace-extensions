@@ -634,6 +634,15 @@ def build_quests(case, run_case, dock_files, bad_run_case):
                                             (4540, 4870, 5000)] + [
                  (4600 + 300 * i, 5100 + 200 * i, 5000) for i in range(8)])], ticks=7000),
              lambda o: len(evs(o, "xp")) == 2)
+    # since 0.34.0: record names its quest; a slower run keeps its time but not the best
+    run_case(R, "the-needle-slower-second-run", "A second run, slower than the first, records its own time; the "
+             "board's best stays the first run's. Each record names the-needle (since 0.34.0).", "running-quests",
+             dict(needle, players=[track(1, gate_path + [(2600, 6700, 4000), (4400, 4700, 4000), (4500, 4700, 5000),
+                                                         (4540, 4870, 5000)] + [
+                 (4600 + 330 * i, 5100 + 200 * i, 5000) for i in range(8)])], ticks=7200),
+             lambda o: [(e["quest"], e["board"]) for e in evs(o, "record")] == [("the-needle", "needle")] * 2
+             and evs(o, "record")[1]["ms"] > evs(o, "record")[0]["ms"]
+             and [e["best"] for e in evs(o, "record")] == [evs(o, "record")[0]["ms"]] * 2)
     # npc 0.7.0: an L-shaped map region in the tile form. The pilot comes in
     # along the bar, flies down into the missing quarter of its box (a leave,
     # though still inside the box) and on into the leg (an enter again).

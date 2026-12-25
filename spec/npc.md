@@ -2753,7 +2753,7 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
   | `standing` | `pid`, `faction`, `amount`, `value` |
   | `flag` | `pid`, `flag`, `set` |
   | `grant` | `pid`, `kind` (`title`, `skin`, `banner`), `item`; `worn` when a banner is worn at once |
-  | `record` | `pid`, `quest` (since 0.34.0: the quest whose action kept the time), `board`, `ms`, `best` |
+  | `record` | `pid`, `quest` (since 0.34.0: that quest's id, the quest whose action kept the time), `board`, `ms`, `best` |
 
   `players` gives each player's end state: `{ "pid", "level", "xp", "credits",
   "flags", "items", "standing", "titles", "looks", "banners", "wearing",
@@ -2810,13 +2810,14 @@ server's Lua sandbox, under its budgets.
 
 ## Changes
 
-- **0.34.0**: `run_quest`'s `record` event names the quest whose action
-  kept the time (`quest`), as `xp`, `credits` and `loot` do, so a host can
-  keep a best time under that quest's pack when two packs in an arena have
-  a board of the same name. [Spawning](#spawning) now says outright that
-  the `x,y` point rule holds for every parameter value, whoever gives it (a
-  spawn, a spawner, a `summon`, the script API or the host); the rule is
-  unchanged. Every npc vector file moves to 0.34.0.
+- **0.34.0**: `run_quest`'s `record` event names the quest whose action kept
+  the time (`quest`), as `xp`, `credits` and `loot` do. Boards stay shared,
+  as [Lasting results](#lasting-results) says: one best time per player on
+  each named board, whichever quest or pack keeps it; `quest` only says
+  which quest's action kept this time. [Spawning](#spawning) now says
+  outright that the `x,y` point rule holds for every parameter value,
+  whoever gives it (a spawn, a spawner, a `summon`, the script API or the
+  host); the rule is unchanged. Every npc vector file moves to 0.34.0.
 - **0.33.0**: every point from `run_npc`'s input is on the map: a spawn
   parameter's point `x,y` off the map (a number below 0 or above 16383)
   names no point, as a malformed one does (see [Spawning](#spawning)), and
