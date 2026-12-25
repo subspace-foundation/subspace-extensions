@@ -2,7 +2,7 @@
   "$schema": "../../schema/vectors.schema.json",
   "spec": "npc",
   "spec_version": "0.32.1",
-  "description": "run_npc: place fields that refer to region, point and path settings, with the values a host passes for them.",
+  "description": "run_npc: place fields that refer to region, point and path settings, with the values a host passes for them (since 0.32.1).",
   "cases": [
     {
       "id": "path-setting-patrol",
@@ -11,7 +11,7 @@
       "op": "run_npc",
       "input": {
         "files": {
-          "server/npcs/walker.npc.toml": "format = 1\nid = \"walker\"\nname = \"Walker\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"walk\"\nstates = [ { id = \"walk\", kind = \"patrol\", path = { setting = \"Route\" }, speed = 100, wait_ms = 500 } ]\n"
+          "server/npcs/walker.npc.toml": "format = 1\nid = \"walker\"\nname = \"Walker\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"s\"\nstates = [ { id = \"s\", kind = \"patrol\", path = { setting = \"Route\" }, speed = 100, wait_ms = 500 } ]\n"
         },
         "settings": [
           {
@@ -47,135 +47,135 @@
         "ok": {
           "events": [
             {
+              "tick": 0,
               "ev": "spawn",
-              "hp": 1000,
+              "npc": 0,
               "id": "walker",
-              "npc": 0,
-              "tick": 0,
               "x": 1000,
-              "y": 1000
+              "y": 1000,
+              "hp": 1000
             },
             {
+              "tick": 0,
               "ev": "pos",
-              "hp": 1000,
               "npc": 0,
+              "x": 1000,
+              "y": 1000,
+              "hp": 1000,
+              "state": "s",
               "rot": 20,
-              "state": "walk",
-              "tick": 0,
               "vx": 0,
-              "vy": 0,
-              "x": 1000,
-              "y": 1000
+              "vy": 0
             },
             {
-              "ev": "pos",
-              "hp": 1000,
-              "npc": 0,
-              "rot": 10,
-              "state": "walk",
               "tick": 50,
-              "vx": 0,
-              "vy": 0,
+              "ev": "pos",
+              "npc": 0,
               "x": 1001,
-              "y": 1000
+              "y": 1000,
+              "hp": 1000,
+              "state": "s",
+              "rot": 10,
+              "vx": 0,
+              "vy": 0
             },
             {
-              "ev": "pos",
-              "hp": 1000,
-              "npc": 0,
-              "rot": 10,
-              "state": "walk",
               "tick": 100,
-              "vx": 0,
-              "vy": 0,
+              "ev": "pos",
+              "npc": 0,
               "x": 1051,
-              "y": 1000
+              "y": 1000,
+              "hp": 1000,
+              "state": "s",
+              "rot": 10,
+              "vx": 0,
+              "vy": 0
             },
             {
-              "ev": "pos",
-              "hp": 1000,
-              "npc": 0,
-              "rot": 10,
-              "state": "walk",
               "tick": 150,
-              "vx": 0,
-              "vy": 0,
+              "ev": "pos",
+              "npc": 0,
               "x": 1096,
-              "y": 1000
+              "y": 1000,
+              "hp": 1000,
+              "state": "s",
+              "rot": 10,
+              "vx": 0,
+              "vy": 0
             },
             {
-              "ev": "pos",
-              "hp": 1000,
-              "npc": 0,
-              "rot": 30,
-              "state": "walk",
               "tick": 200,
-              "vx": 0,
-              "vy": 0,
+              "ev": "pos",
+              "npc": 0,
               "x": 1090,
-              "y": 1000
+              "y": 1000,
+              "hp": 1000,
+              "state": "s",
+              "rot": 30,
+              "vx": 0,
+              "vy": 0
             },
             {
-              "ev": "pos",
-              "hp": 1000,
-              "npc": 0,
-              "rot": 30,
-              "state": "walk",
               "tick": 250,
-              "vx": 0,
-              "vy": 0,
+              "ev": "pos",
+              "npc": 0,
               "x": 1040,
-              "y": 1000
-            },
-            {
-              "ev": "pos",
+              "y": 1000,
               "hp": 1000,
-              "npc": 0,
+              "state": "s",
               "rot": 30,
-              "state": "walk",
+              "vx": 0,
+              "vy": 0
+            },
+            {
               "tick": 300,
-              "vx": 0,
-              "vy": 0,
+              "ev": "pos",
+              "npc": 0,
               "x": 1000,
-              "y": 1000
+              "y": 1000,
+              "hp": 1000,
+              "state": "s",
+              "rot": 30,
+              "vx": 0,
+              "vy": 0
             },
             {
-              "ev": "pos",
-              "hp": 1000,
-              "npc": 0,
-              "rot": 10,
-              "state": "walk",
               "tick": 350,
-              "vx": 0,
-              "vy": 0,
+              "ev": "pos",
+              "npc": 0,
               "x": 1011,
-              "y": 1000
+              "y": 1000,
+              "hp": 1000,
+              "state": "s",
+              "rot": 10,
+              "vx": 0,
+              "vy": 0
             },
             {
-              "ev": "pos",
-              "hp": 1000,
-              "npc": 0,
-              "rot": 10,
-              "state": "walk",
               "tick": 400,
-              "vx": 0,
-              "vy": 0,
+              "ev": "pos",
+              "npc": 0,
               "x": 1061,
-              "y": 1000
+              "y": 1000,
+              "hp": 1000,
+              "state": "s",
+              "rot": 10,
+              "vx": 0,
+              "vy": 0
             }
           ],
           "npcs": [
             {
+              "npc": 0,
+              "id": "walker",
               "alive": true,
+              "x": 1061,
+              "y": 1000,
               "hp": 1000,
               "hp_max": 1000,
-              "id": "walker",
-              "npc": 0,
+              "state": "s",
               "phase": 0,
-              "state": "walk",
-              "target": null,
-              "x": 1061,
-              "y": 1000
+              "target": null
             }
           ]
         }
@@ -188,7 +188,7 @@
       "op": "run_npc",
       "input": {
         "files": {
-          "server/npcs/blinker.npc.toml": "format = 1\nid = \"blinker\"\nname = \"Blinker\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"go\"\nstates = [ { id = \"go\", kind = \"warp\", to = { setting = \"Post\" } } ]\n"
+          "server/npcs/blinker.npc.toml": "format = 1\nid = \"blinker\"\nname = \"Blinker\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"s\"\nstates = [ { id = \"s\", kind = \"warp\", to = { setting = \"Post\" } } ]\n"
         },
         "settings": [
           {
@@ -218,70 +218,70 @@
         "ok": {
           "events": [
             {
-              "ev": "spawn",
-              "hp": 1000,
-              "id": "blinker",
-              "npc": 0,
               "tick": 0,
+              "ev": "spawn",
+              "npc": 0,
+              "id": "blinker",
               "x": 1000,
-              "y": 1000
+              "y": 1000,
+              "hp": 1000
             },
             {
+              "tick": 0,
               "ev": "warp",
               "npc": 0,
-              "tick": 0,
               "x": 648,
               "y": 488
             },
             {
-              "ev": "pos",
-              "hp": 1000,
-              "npc": 0,
-              "rot": 20,
-              "state": "go",
               "tick": 0,
+              "ev": "pos",
+              "npc": 0,
+              "x": 648,
+              "y": 488,
+              "hp": 1000,
+              "state": "s",
+              "rot": 20,
               "vx": 0,
-              "vy": 0,
-              "x": 648,
-              "y": 488
+              "vy": 0
             },
             {
-              "ev": "pos",
-              "hp": 1000,
-              "npc": 0,
-              "rot": 20,
-              "state": "go",
               "tick": 10,
-              "vx": 0,
-              "vy": 0,
+              "ev": "pos",
+              "npc": 0,
               "x": 648,
-              "y": 488
+              "y": 488,
+              "hp": 1000,
+              "state": "s",
+              "rot": 20,
+              "vx": 0,
+              "vy": 0
             },
             {
-              "ev": "pos",
-              "hp": 1000,
-              "npc": 0,
-              "rot": 20,
-              "state": "go",
               "tick": 20,
-              "vx": 0,
-              "vy": 0,
+              "ev": "pos",
+              "npc": 0,
               "x": 648,
-              "y": 488
+              "y": 488,
+              "hp": 1000,
+              "state": "s",
+              "rot": 20,
+              "vx": 0,
+              "vy": 0
             }
           ],
           "npcs": [
             {
+              "npc": 0,
+              "id": "blinker",
               "alive": true,
+              "x": 648,
+              "y": 488,
               "hp": 1000,
               "hp_max": 1000,
-              "id": "blinker",
-              "npc": 0,
+              "state": "s",
               "phase": 0,
-              "state": "go",
-              "target": null,
-              "x": 648,
-              "y": 488
+              "target": null
             }
           ]
         }
@@ -294,7 +294,7 @@
       "op": "run_npc",
       "input": {
         "files": {
-          "server/npcs/blinker.npc.toml": "format = 1\nid = \"blinker\"\nname = \"Blinker\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"go\"\nstates = [ { id = \"go\", kind = \"warp\", to = { setting = \"Post\" } } ]\n"
+          "server/npcs/blinker.npc.toml": "format = 1\nid = \"blinker\"\nname = \"Blinker\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"s\"\nstates = [ { id = \"s\", kind = \"warp\", to = { setting = \"Post\" } } ]\n"
         },
         "settings": [
           {
@@ -318,63 +318,63 @@
         "ok": {
           "events": [
             {
+              "tick": 0,
               "ev": "spawn",
-              "hp": 1000,
+              "npc": 0,
               "id": "blinker",
-              "npc": 0,
-              "tick": 0,
               "x": 1000,
-              "y": 1000
+              "y": 1000,
+              "hp": 1000
             },
             {
-              "ev": "pos",
-              "hp": 1000,
-              "npc": 0,
-              "rot": 20,
-              "state": "go",
               "tick": 0,
+              "ev": "pos",
+              "npc": 0,
+              "x": 1000,
+              "y": 1000,
+              "hp": 1000,
+              "state": "s",
+              "rot": 20,
               "vx": 0,
-              "vy": 0,
-              "x": 1000,
-              "y": 1000
+              "vy": 0
             },
             {
-              "ev": "pos",
-              "hp": 1000,
-              "npc": 0,
-              "rot": 20,
-              "state": "go",
               "tick": 10,
-              "vx": 0,
-              "vy": 0,
+              "ev": "pos",
+              "npc": 0,
               "x": 1000,
-              "y": 1000
+              "y": 1000,
+              "hp": 1000,
+              "state": "s",
+              "rot": 20,
+              "vx": 0,
+              "vy": 0
             },
             {
-              "ev": "pos",
-              "hp": 1000,
-              "npc": 0,
-              "rot": 20,
-              "state": "go",
               "tick": 20,
-              "vx": 0,
-              "vy": 0,
+              "ev": "pos",
+              "npc": 0,
               "x": 1000,
-              "y": 1000
+              "y": 1000,
+              "hp": 1000,
+              "state": "s",
+              "rot": 20,
+              "vx": 0,
+              "vy": 0
             }
           ],
           "npcs": [
             {
+              "npc": 0,
+              "id": "blinker",
               "alive": true,
+              "x": 1000,
+              "y": 1000,
               "hp": 1000,
               "hp_max": 1000,
-              "id": "blinker",
-              "npc": 0,
+              "state": "s",
               "phase": 0,
-              "state": "go",
-              "target": null,
-              "x": 1000,
-              "y": 1000
+              "target": null
             }
           ]
         }
@@ -382,12 +382,12 @@
     },
     {
       "id": "region-setting-wander",
-      "description": "A wander's area refers to a region setting. Its value is the name of one of the map's regions, here the 4 × 4 tiles from (40, 40), and the NPC wanders inside that region's pixels, 640 to 703 on each axis.",
+      "description": "A wander's area refers to a region setting. Its value is the name of one of the map's regions, here the 4 x 4 tiles from (40, 40), and the NPC wanders inside that region's pixels, 640 to 703 on each axis.",
       "section": "setting-references",
       "op": "run_npc",
       "input": {
         "files": {
-          "server/npcs/roamer.npc.toml": "format = 1\nid = \"roamer\"\nname = \"Roamer\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"roam\"\nstates = [ { id = \"roam\", kind = \"wander\", region = { setting = \"Yard\" }, speed = 300 } ]\n"
+          "server/npcs/roamer.npc.toml": "format = 1\nid = \"roamer\"\nname = \"Roamer\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"s\"\nstates = [ { id = \"s\", kind = \"wander\", region = { setting = \"Yard\" }, speed = 300 } ]\n"
         },
         "settings": [
           {
@@ -427,111 +427,111 @@
         "ok": {
           "events": [
             {
+              "tick": 0,
               "ev": "spawn",
-              "hp": 1000,
+              "npc": 0,
               "id": "roamer",
-              "npc": 0,
-              "tick": 0,
               "x": 664,
-              "y": 664
+              "y": 664,
+              "hp": 1000
             },
             {
-              "ev": "pos",
-              "hp": 1000,
-              "npc": 0,
-              "rot": 17,
-              "state": "roam",
               "tick": 0,
-              "vx": 0,
-              "vy": 0,
+              "ev": "pos",
+              "npc": 0,
               "x": 665,
-              "y": 666
+              "y": 666,
+              "hp": 1000,
+              "state": "s",
+              "rot": 17,
+              "vx": 0,
+              "vy": 0
             },
             {
-              "ev": "pos",
-              "hp": 1000,
-              "npc": 0,
-              "rot": 32,
-              "state": "roam",
               "tick": 100,
-              "vx": 0,
-              "vy": 0,
+              "ev": "pos",
+              "npc": 0,
               "x": 664,
-              "y": 679
+              "y": 679,
+              "hp": 1000,
+              "state": "s",
+              "rot": 32,
+              "vx": 0,
+              "vy": 0
             },
             {
-              "ev": "pos",
-              "hp": 1000,
-              "npc": 0,
-              "rot": 3,
-              "state": "roam",
               "tick": 200,
-              "vx": 0,
-              "vy": 0,
+              "ev": "pos",
+              "npc": 0,
               "x": 680,
-              "y": 681
+              "y": 681,
+              "hp": 1000,
+              "state": "s",
+              "rot": 3,
+              "vx": 0,
+              "vy": 0
             },
             {
-              "ev": "pos",
-              "hp": 1000,
-              "npc": 0,
-              "rot": 9,
-              "state": "roam",
               "tick": 300,
-              "vx": 0,
-              "vy": 0,
+              "ev": "pos",
+              "npc": 0,
               "x": 669,
-              "y": 674
+              "y": 674,
+              "hp": 1000,
+              "state": "s",
+              "rot": 9,
+              "vx": 0,
+              "vy": 0
             },
             {
-              "ev": "pos",
-              "hp": 1000,
-              "npc": 0,
-              "rot": 29,
-              "state": "roam",
               "tick": 400,
-              "vx": 0,
-              "vy": 0,
+              "ev": "pos",
+              "npc": 0,
               "x": 646,
-              "y": 649
+              "y": 649,
+              "hp": 1000,
+              "state": "s",
+              "rot": 29,
+              "vx": 0,
+              "vy": 0
             },
             {
-              "ev": "pos",
-              "hp": 1000,
-              "npc": 0,
-              "rot": 35,
-              "state": "roam",
               "tick": 500,
-              "vx": 0,
-              "vy": 0,
+              "ev": "pos",
+              "npc": 0,
               "x": 651,
-              "y": 649
+              "y": 649,
+              "hp": 1000,
+              "state": "s",
+              "rot": 35,
+              "vx": 0,
+              "vy": 0
             },
             {
-              "ev": "pos",
-              "hp": 1000,
-              "npc": 0,
-              "rot": 26,
-              "state": "roam",
               "tick": 600,
-              "vx": 0,
-              "vy": 0,
+              "ev": "pos",
+              "npc": 0,
               "x": 678,
-              "y": 671
+              "y": 671,
+              "hp": 1000,
+              "state": "s",
+              "rot": 26,
+              "vx": 0,
+              "vy": 0
             }
           ],
           "npcs": [
             {
+              "npc": 0,
+              "id": "roamer",
               "alive": true,
+              "x": 678,
+              "y": 671,
               "hp": 1000,
               "hp_max": 1000,
-              "id": "roamer",
-              "npc": 0,
+              "state": "s",
               "phase": 0,
-              "state": "roam",
-              "target": null,
-              "x": 678,
-              "y": 671
+              "target": null
             }
           ]
         }

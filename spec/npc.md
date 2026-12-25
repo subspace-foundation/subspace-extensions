@@ -124,7 +124,8 @@ map-bound settings are, and reach the engine in map pixels:
 - a `path` value is a list of such points, one for each tile, in order.
 
 The host converts the tiles. The engine never sees tile numbers. With no
-value, a reference has no default, so the field is as if not given.
+valid value and no default in the setting itself, a reference has no
+default of its own, so the field is as if not given.
 
 A reference to a setting the pack does not declare is a warning
 (`unknown_setting`): the default is used. A reference to a setting of the
@@ -2806,7 +2807,8 @@ server's Lua sandbox, under its budgets.
   field's `region`, `point` and `path` setting values reach the engine: a
   region's name, and the centres of the arena's tiles in map pixels
   (`16 × t + 8`), as the module API gives them; `run_npc`'s `values` takes
-  them in that form. New vectors in `run-settings.json`.
+  them in that form. New vectors in `run-settings.json`; every npc vector
+  file moves to 0.32.1.
 - **0.32.0**: [host calls](#host-calls-at-run-time) made with a spawn, for
   lua-server-api's handle actions in the run that spawned the NPC: they
   take effect right after the NPC is made, before its first update, and a

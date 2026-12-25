@@ -22,7 +22,7 @@ import genargs  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
 OUT = REPO / "conformance" / "vectors" / "npc"
-SPEC_VERSION = "0.32.0"
+SPEC_VERSION = "0.32.1"
 
 # ---------------------------------------------------------------- example packs
 
@@ -2699,6 +2699,53 @@ RIFT_MAP = {"rift": {"x": 2000, "y": 2000, "w": 2000, "h": 2000},
             "drone_field": {"x": 5000, "y": 2000, "w": 800, "h": 800}}
 
 
+def build_settings():
+    """run-settings (since 0.32.1): place fields that refer to region, point and path settings, with the values a
+    host passes for them: a region's name, and the centres of the arena's tiles in map pixels."""
+    S = "run-settings"
+
+    def c(t):
+        return 16 * t + 8
+
+    def states(s):
+        return '[behaviour]\ninitial = "s"\nstates = [ { id = "s", ' + s + ' } ]\n'
+
+    run_case(S, "path-setting-patrol", "A patrol's path refers to a path setting. The arena names the tiles "
+             "(62, 62) and (68, 62); the host passes their centres in map pixels, [1000, 1000] and [1096, 1000], "
+             "and the NPC patrols between them.", "setting-references", {
+        "files": {"server/npcs/walker.npc.toml": npc("walker", states(
+            'kind = "patrol", path = { setting = "Route" }, speed = 100, wait_ms = 500'))},
+        "settings": [{"key": "Route", "type": "path"}],
+        "values": {"Route": [[c(62), c(62)], [c(68), c(62)]]},
+        "spawns": [{"npc": "walker", "at": [c(62), c(62)]}], "ticks": 400, "sample_every": 50},
+        lambda o: any((e["x"], e["y"]) == (c(68), c(62)) for e in evs(o, "pos")) and all(c(62) <= e["x"] <= c(68) for e in evs(o, "pos")))
+    blinker = npc("blinker", states('kind = "warp", to = { setting = "Post" }'))
+    run_case(S, "point-setting-warp", "A warp's point refers to a point setting. The arena names the tile (40, 30); "
+             "the host passes its centre, [648, 488], and the NPC warps there.", "setting-references", {
+        "files": {"server/npcs/blinker.npc.toml": blinker},
+        "settings": [{"key": "Post", "type": "point"}],
+        "values": {"Post": [c(40), c(30)]},
+        "spawns": [{"npc": "blinker", "at": [1000, 1000]}], "ticks": 20, "sample_every": 10},
+        lambda o: (o["npcs"][0]["x"], o["npcs"][0]["y"]) == (648, 488))
+    run_case(S, "point-setting-unset", "With no value for the point setting a warp refers to, the reference has no "
+             "default, so the point is not given and the NPC stays where it spawned.", "setting-references", {
+        "files": {"server/npcs/blinker.npc.toml": blinker},
+        "settings": [{"key": "Post", "type": "point"}],
+        "spawns": [{"npc": "blinker", "at": [1000, 1000]}], "ticks": 20, "sample_every": 10},
+        lambda o: (o["npcs"][0]["x"], o["npcs"][0]["y"]) == (1000, 1000))
+    run_case(S, "region-setting-wander", "A wander's area refers to a region setting. Its value is the name of one of "
+             "the map's regions, here the 4 x 4 tiles from (40, 40), and the NPC wanders inside that region's "
+             "pixels, 640 to 703 on each axis.", "setting-references", {
+        "files": {"server/npcs/roamer.npc.toml": npc("roamer", states(
+            'kind = "wander", region = { setting = "Yard" }, speed = 300'))},
+        "settings": [{"key": "Yard", "type": "region"}],
+        "values": {"Yard": "pen"},
+        "regions": {"pen": {"tiles": [[40, 40, 4, 4]]}},
+        "spawns": [{"npc": "roamer", "at": [c(41), c(41)]}], "seed": 7, "ticks": 600, "sample_every": 100},
+        lambda o: len({(e["x"], e["y"]) for e in evs(o, "pos")}) > 3
+        and all(640 <= e["x"] <= 703 and 640 <= e["y"] <= 703 for e in evs(o, "pos")))
+
+
 DESCRIPTIONS = {
     "examples": "check_npc_pack on whole example packs.",
     "errors": "check_npc_pack: one case for each error, and the order rules.",
@@ -2720,6 +2767,8 @@ DESCRIPTIONS = {
                   "reactions and strafing (since 0.16.0).",
     "run-encounters": "run_npc: encounters (engage, wipe, reset, defeat, respawn, late join), spawners and the "
                       "example boss.",
+    "run-settings": "run_npc: place fields that refer to region, point and path settings, with the values a host "
+                    "passes for them (since 0.32.1).",
 }
 
 
@@ -2728,6 +2777,7 @@ def render():
     build()
     build_run()
     build_flight()
+    build_settings()
     build_quests(case, quest_run_case, DOCK_FILES, bad_quest_run_case)
     out = {}
     for name, cases in FILES.items():

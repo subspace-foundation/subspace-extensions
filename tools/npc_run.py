@@ -711,6 +711,10 @@ class World:
         if isinstance(v, str) and v.startswith("$"):
             v = n.params.get(v[1:])
         if isinstance(v, list):
+            # a value not a list of [x, y] whole numbers gives no path, never a crash
+            if not all(isinstance(p, list) and len(p) == 2
+                       and all(isinstance(c, int) and not isinstance(c, bool) for c in p) for p in v):
+                return None
             return [(p[0] * 1000, p[1] * 1000) for p in v]
         if isinstance(v, str) and v in self.places.geo and self.places.geo[v][0] == "path":
             return [(x * 1000, y * 1000) for x, y in self.places.path(v)]
