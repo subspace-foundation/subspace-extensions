@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.45.0
+version: 0.46.0
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link, chat_token, check_chat_token, owner_script, rights, may, shown_level, trusted_login, live_swaps]
 errors: [malformed, oversize, unknown_type, bad_token, bad_mac, not_bound, expired, too_far, before_start, replayed]
@@ -3813,15 +3813,20 @@ arena, the arena's **graphics file**, and owns it:
   `checking`, after its other checks, among them
   [`install_feature`](#install_feature), [`update_feature`](#update_feature)
   (with the picks it keeps) and
-  [`install_arena_feature`](#install_arena_feature). So a file a committed
+  [`install_arena_feature`](#install_arena_feature). Since 0.46.0 an op that
+  takes a feature out of an arena is never refused for this, though ending a
+  [clash](#feature-graphics) can bring a slot back into another feature's
+  file there: the feature goes, and that other file, if its pictures would
+  then add up to more, is treated as below. So a file a committed
   transaction wrote always passes. A file the zone would build outside any
   op (a feature starting in an arena made later, or a zone's first run of
-  0.29.0) whose pictures add up to more is not built: the arena has no
-  graphics file for that feature until its pictures change, and the zone
-  tells its operator. The zone builds, serves at entry and sends in a [live
-  swap](#live-swap) only a file that passes this check. `FileMaxBytes`
-  limits only owner files, and keeps its meaning: with it `0`, an owner adds
-  no level file, and graphics files are built all the same.
+  0.29.0), or since 0.46.0 after a removal, whose pictures add up to more is
+  not built: the arena has no graphics file for that feature until its
+  pictures change, and the zone tells its operator. The zone builds, serves
+  at entry and sends in a [live swap](#live-swap) only a file that passes
+  this check. `FileMaxBytes` limits only owner files, and keeps its meaning:
+  with it `0`, an owner adds no level file, and graphics files are built all
+  the same.
 
 **Pictures.** A pick names a picture as an owner write names a file:
 `{"url", "sha256", "size", "type"}`, `type` `"png"` or `"bmp"`. The zone
@@ -3841,7 +3846,7 @@ The fetches and checks come before the op's turn, as for every [owner
 feature op](#carrying-out-an-owner-feature-op), so no feature change ever
 waits on them: at most 16 fetches of 30 seconds each, made one after
 another, before the zone takes its turn. At `installing` the zone checks the
-op's steps 1 to 5, and each fetched picture as `checking` does, again
+op's steps 1 to 6, and each fetched picture as `checking` does, again
 against the bundle installed then, so a feature updated meanwhile, whose
 slot was narrowed or changed kind, never takes a picture that no longer
 fits it.
@@ -3891,22 +3896,29 @@ another form of the picks.
   that the client holds: the file, or none, as it got it at entry or as it
   was last sent to it.
 - **At most one send a second.** In each arena, the zone starts a send at
-  least 1 second (1000 milliseconds) after the last send it started there. A
-  commit within that second waits until the second is over. Then, and at a
-  commit that need not wait, the zone sends each granted client in the
-  arena, for each graphics file whose settled state differs from the state
-  that client holds, the settled file, or its removal; a client whose files
-  are all as settled is sent nothing. So pictures changed many times in
-  quick succession, by an owner trying one after another, reach the arena as
-  at most one swap a second for each file, each the latest, and a client
-  that holds a file that was later replaced, whenever it got it, is always
-  sent the settled one. A moment at which no client is to be sent anything
-  is no send, and starts no second.
+  least 1 second (1000 milliseconds) after the last send it started there.
+  The one exception, since 0.46.0, is the catch-up send that completes a
+  client's entry (see **To whom**), which neither waits for the second nor
+  starts one. A commit within that second waits until the second is over.
+  Then, and at a commit that need not wait, the zone sends each granted
+  client in the arena, for each graphics file whose settled state differs
+  from the state that client holds, the settled file, or its removal; a
+  client whose files are all as settled is sent nothing. So pictures changed
+  many times in quick succession, by an owner trying one after another,
+  reach the arena as at most one swap a second for each file, each the
+  latest, and a client that holds a file that was later replaced, whenever
+  it got it, is always sent the settled one. A moment at which no client is
+  to be sent anything is no send, and starts no second.
 - **To whom.** A client is in the arena at the moment of a send when the
   zone completed its arena entry before that moment and it has not left. A
   swap queued for a client that has not begun to go out when a newer send of
   the same file is made for that client is dropped, and only the newer one
-  goes.
+  goes. Since 0.46.0, a change that settles while a client's entry is under
+  way, after the zone took the files it serves that client, is sent to that
+  client when its entry completes, in a **catch-up send**: the zone then
+  sends it alone each file whose settled state differs from the one it got,
+  at once, neither waiting for the arena's second nor starting one. A
+  catch-up send counts in `seq` as any send does.
 - **Entry.** A client entering the arena gets its graphics files as settled
   at that moment, the same state that sends use: never a file that a settled
   transaction has replaced or removed, and never one from a transaction that
@@ -4935,16 +4947,22 @@ The vectors drive fifteen pure functions, so a harness needs no network.
   arena's graphics file `name` with that SHA-256, or removing it (`sha256`
   `null`); and `clients`, each `{"pid", "granted", "arena", "entered",
   "left"}`: a client, whether it was granted `level_file_swap`, the arena it
-  was in, and when it entered and left it (`left` `null` while it stays).
-  Every file is taken to pass the checks. A client is in the arena at `at`
-  when `entered` < `at` and `left` is `null` or greater than `at`; at entry
-  it holds the arena's files as settled by every commit at or before
-  `entered`, and afterwards what it was last sent. Result `{"sends":
+  was in, and when it entered and left it (`left` `null` while it stays),
+  and since 0.46.0 optionally `"taken"`, when the zone took the files it
+  serves that client at entry, at most `entered` (default `entered`). Every
+  file is taken to pass the checks. A client is in the arena at `at` when
+  `entered` < `at` and `left` is `null` or greater than `at`; at entry it
+  holds the arena's files as settled by every commit at or before `taken`,
+  and afterwards what it was last sent. Where those differ from the files
+  settled by every commit at or before `entered`, the zone makes a catch-up
+  send at `entered` of each file that differs, to that client alone, which
+  neither waits for the arena's second nor starts one. Result `{"sends":
   [...]}`, in time order, then by arena and name in byte order, each `{"at",
   "arena", "name", "seq", "action", "sha256", "to"}`: `action` `"swap"` or
   `"remove"`, `sha256` `null` for a removal, and `to` the pids it goes to,
-  ascending, never empty. Commits at the same `at` all count before that
-  moment's send. It is never an error.
+  ascending, never empty; sends at the same `at`, arena and name in `seq`
+  order. Commits at the same `at` all count before that moment's send. It is
+  never an error.
 - **`answer`**: a zone's answer to one `req`. Input:
   - `zone`: `{"name", "software", "players", "arenas": [...]}`; each arena
     `{"name", "live", "players", "settings": [{"section", "key", "value"}],
@@ -5498,6 +5516,21 @@ it can check for itself.
 
 ## Changes
 
+- **0.46.0** — From review of 0.45.0. The [graphics file
+  check](#feature-graphics): an op that takes a feature out of an arena is
+  never refused with `file_too_large`, though ending a clash can bring a
+  slot back into another feature's file; that file, if it would then hold
+  more than 7 MiB of pictures, is not built and the operator is told, as for
+  a build outside any op. [Live swap](#live-swap): a change that settles
+  while a client's entry is under way is sent to it when the entry
+  completes, in a catch-up send. Feature graphics says
+  `set_arena_feature_graphics`'s steps 1 to 6 are checked again at
+  `installing`, since 0.45.0 added a step. The catch-up send is named as the
+  one exception to one send a second. The `live_swaps` op takes an optional
+  `taken` for each client, with catch-up vectors in `live-swaps.json`.
+  Vectors in `graphics.json` for `file_too_large` from `install_feature` and
+  `update_feature`, and `gfx-remove-over-limit` for a removal that is not
+  refused.
 - **0.45.0** — [Live swap](#live-swap): a zone sends a rebuilt or removed
   graphics file to the clients in the arena granted `level_file_swap`
   (extension-packet 0.19.0), in `LEVEL_FILE`, only once the transaction can

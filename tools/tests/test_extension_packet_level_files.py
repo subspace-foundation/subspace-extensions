@@ -1,4 +1,4 @@
-"""LEVEL_FILE and Live swap: extension-packet 0.19.0 and zone-link 0.45.0.
+"""LEVEL_FILE and Live swap: extension-packet 0.19.0 and zone-link 0.45.0 (0.46.0: the catch-up at entry).
 
 The generators are the vectors' source; these tests check them against the pages from the other side: the
 page's worked example, the header rules, the level file check, and the one-second rule over every case.
@@ -97,18 +97,24 @@ class LevelFiles(unittest.TestCase):
 
 class LiveSwaps(unittest.TestCase):
     def test_one_send_a_second(self):
-        """In every case, sends in one arena start at least 1000 ms apart, and seqs count up from 1 per file."""
+        """In every case, sends in one arena start at least 1000 ms apart, and seqs count up from 1 per file. A
+        catch-up send (since 0.46.0: at a granted client's entry, to it alone, its entry files taken earlier) is
+        the one exception: it counts in seq but neither waits for the second nor starts one."""
         doc = json.loads(ls.OUT.read_text(encoding="utf-8"))
         for c in doc["cases"]:
             with self.subTest(c["id"]):
+                late = {(cl["entered"], cl["pid"]) for cl in c["input"]["clients"]
+                        if cl["granted"] and cl.get("taken", cl["entered"]) < cl["entered"]}
                 starts, seqs = {}, {}
                 for s in c["expect"]["ok"]["sends"]:
-                    starts.setdefault(s["arena"], [])
-                    if not starts[s["arena"]] or starts[s["arena"]][-1] != s["at"]:
-                        starts[s["arena"]].append(s["at"])
                     key = (s["arena"], s["name"])
                     self.assertEqual(s["seq"], seqs.get(key, 0) + 1)
                     seqs[key] = s["seq"]
+                    if len(s["to"]) == 1 and (s["at"], s["to"][0]) in late:
+                        continue
+                    starts.setdefault(s["arena"], [])
+                    if not starts[s["arena"]] or starts[s["arena"]][-1] != s["at"]:
+                        starts[s["arena"]].append(s["at"])
                     self.assertEqual(s["action"] == "remove", s["sha256"] is None)
                 for at in starts.values():
                     self.assertTrue(all(b - a >= ls.GAP for a, b in zip(at, at[1:])), at)
@@ -136,7 +142,7 @@ class LiveSwaps(unittest.TestCase):
                     if not cl["granted"]:
                         self.assertFalse(any(cl["pid"] in s["to"] for s in sends))
                         continue
-                    held = settled(cl["arena"], cl["entered"])
+                    held = settled(cl["arena"], cl.get("taken", cl["entered"]))
                     for s in sends:
                         if cl["pid"] not in s["to"]:
                             continue
@@ -148,6 +154,25 @@ class LiveSwaps(unittest.TestCase):
                             held[s["name"]] = s["sha256"]
                     if cl["left"] is None and cl["entered"] < end:
                         self.assertEqual(held, settled(cl["arena"], end), f"pid {cl['pid']} is stranded")
+
+    def test_catch_up(self):
+        """Since 0.46.0, a granted client whose entry files were taken before a change settled holds the settled
+        files as soon as its entry completes, whatever the arena's second is doing; one taken with nothing
+        between is sent nothing at entry."""
+        doc = json.loads(ls.OUT.read_text(encoding="utf-8"))
+        found = 0
+        for c in doc["cases"]:
+            for cl in c["input"]["clients"]:
+                if "taken" not in cl or not cl["granted"]:
+                    continue
+                found += 1
+                with self.subTest(c["id"]):
+                    at_entry = [s for s in c["expect"]["ok"]["sends"]
+                                if s["at"] == cl["entered"] and cl["pid"] in s["to"]]
+                    between = [m for m in c["input"]["commits"] if cl["taken"] < m["at"] <= cl["entered"]]
+                    self.assertEqual(bool(at_entry), bool(between))
+                    self.assertTrue(all(s["to"] == [cl["pid"]] for s in at_entry))
+        self.assertEqual(found, 4)
 
     def test_latest_wins(self):
         """Within a held second only the last commit's file goes out."""
@@ -163,7 +188,7 @@ class LiveSwaps(unittest.TestCase):
         self.assertIn("| `0x12` | `level_file_swap` | none |", ep)
         self.assertIn("#### Live swap", zl)
         self.assertEqual(json.loads(lf.OUT.read_text(encoding="utf-8"))["spec_version"], "0.19.0")
-        self.assertEqual(json.loads(ls.OUT.read_text(encoding="utf-8"))["spec_version"], "0.45.0")
+        self.assertEqual(json.loads(ls.OUT.read_text(encoding="utf-8"))["spec_version"], "0.46.0")
 
 
 if __name__ == "__main__":

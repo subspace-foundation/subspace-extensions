@@ -13,7 +13,9 @@ for a new archive. Every name and number is invented.
 import copy
 import hashlib
 import json
+import struct
 import sys
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,11 +26,13 @@ import genargs  # noqa: E402
 VEC = ROOT / "conformance" / "vectors"
 FIX = ROOT / "conformance" / "fixtures" / "zone-link"
 OUT = VEC / "zone-link" / "graphics.json"
-SPEC_VERSION = "0.45.0"
+SPEC_VERSION = "0.46.0"
 
 TEST_KEY = ROOT / "conformance" / "test-keys" / "test-fixtures-look.key"
 TEST_PUB = "b35975e6bf4132db218df12e1f400b0fc4a522f281876a26b0ace680051da6be"
 SIGS = {
+    "4d0c084b45db81460d6bb4dec4c2f87f7b770f3730a8faf1a0f27c0b9dc1d3fb":
+        "69065b40a8f77e4491594a3349bd9387d07a2d4897b1146fe6a52ac3338ace94ee0da8bf053464983fe3d18cdae1f0ff1bfb810a1ecdb2f95ca955838074290d",
     "765ac06e78a86eb22dd46b48ecee4a30225b67b33d7dfb838842e92d8ccc2241":
         "4d2a89c8338211c8a556e4d573d763da70457816f59560f16b2ba0ba295f47981ac46f945cb891727579a8f445e1065997865b354e09a3a696994c98ce40ee0d",
     "b5ac22e83f5334d1e89e2246af2ec1b989418ca35c9e67d25813e202e3956175":
@@ -38,7 +42,7 @@ SIGS = {
 }
 
 HUNT, RELAY, SIGNAL = "example.beacon-hunt", "example.relay-race", "example.signal-fire"
-LAMPS = "example.lamp-row"
+LAMPS, POST = "example.lamp-row", "example.lamp-post"
 SITE = "https://subspacefoundation.com"
 
 
@@ -84,12 +88,107 @@ def lamps_zip():
     return fb.build_zip({"feature.toml": toml, "server/module.toml": module, "server/main.lua": "-- lamps\n"})
 
 
-ZIPS = {"gfx-lamps-1.0.0.feature.zip": lamps_zip(), "gfx-hunt-1.0.0.feature.zip": hunt_zip(), "gfx-relay-1.0.0.feature.zip": relay_zip(),
-        "gfx-signal-1.0.0.feature.zip": signal_zip(), "gfx-hunt-1.1.0.feature.zip": hunt_zip("1.1.0", 64)}
+def _prefixed_zero_deflate(prefix, n):
+    """A raw deflate stream of `prefix` then n zero bytes, in one fixed-code block: each byte of the prefix and
+    one zero as literals, then copies of 258 at distance 1, then literal zeros. Written here, as
+    gen_feature_bundle_graphics.py writes its zero streams, so that the fixture is the same with every zlib."""
+    bits = []
+
+    def code(value, length):
+        bits.extend((value >> (length - 1 - i)) & 1 for i in range(length))
+
+    def literal(v):
+        if v < 144:
+            code(0x30 + v, 8)
+        else:
+            code(0x190 + v - 144, 9)
+
+    bits.extend([1, 1, 0])
+    for v in prefix:
+        literal(v)
+    literal(0)
+    left = n - 1
+    while left >= 258:
+        code(0b11000101, 8)
+        code(0, 5)
+        left -= 258
+    for _ in range(left):
+        literal(0)
+    code(0, 7)
+    while len(bits) % 8:
+        bits.append(0)
+    out = bytes(sum(bits[i + k] << k for k in range(8)) for i in range(0, len(bits), 8))
+    assert zlib.decompress(out, -15) == prefix + b"\x00" * n
+    return out
+
+
+def black_bmp(w, h):
+    """A 24-bit BMP of w by h whose pixels are all 0: its header, as fb.bmp writes it, and zeros."""
+    head = fb.bmp(w, h)[:54]
+    return head, len(fb.bmp(w, h)) - 54
+
+
+def deflated_zip(files):
+    """fb.build_zip's layout, with an entry given as (prefix, zeros) deflated by _prefixed_zero_deflate."""
+    local, central = bytearray(), bytearray()
+    for name, data in files.items():
+        if isinstance(data, str):
+            data = data.encode()
+        if isinstance(data, tuple):
+            prefix, zeros = data
+            raw = prefix + b"\x00" * zeros
+            body, method = _prefixed_zero_deflate(prefix, zeros), 8
+        else:
+            raw, body, method = data, data, 0
+        crc, nb, at = zlib.crc32(raw), name.encode(), len(local)
+        local += struct.pack("<IHHHHHIIIHH", 0x04034B50, 20, 0, method, 0, 0x21, crc, len(body), len(raw),
+                             len(nb), 0) + nb + body
+        central += struct.pack("<IHHHHHHIIIHHHHHII", 0x02014B50, 0x0314, 20, 0, method, 0, 0x21, crc, len(body),
+                               len(raw), len(nb), 0, 0, 0, 0, 0o100644 << 16, at) + nb
+    end = struct.pack("<IHHHHIIH", 0x06054B50, 0, 0, len(files), len(files), len(central), len(local), 0)
+    return bytes(local + central + end)
+
+
+def big_lamps_zip():
+    """Lamp row 1.1.0: the same eight slots, now up to 600x600, each with a stock picture: seven black BMPs of
+    590x590 (1 045 534 bytes) and one of 85x85 (21 814), 7 340 552 bytes together, just over 7 MiB. Their pixels
+    are zeros, deflated, so the archive is small."""
+    sizes = [(590, 590)] * 7 + [(85, 85)]
+    slots = "".join(f'\n[[graphics_slot]]\nid = "lamp{i}"\nlabel = "Lamp {i}"\nobject = {7100 + i}\n'
+                    f'max_width = 600\nmax_height = 600\nstock = "graphics/lamp{i}.bmp"\n' for i in range(1, 9))
+    toml = ('id = "example.lamp-row"\nversion = "1.1.0"\nname = "Lamp row"\n'
+            'summary = "Light the lamps in order."\nlicense = "MIT"\nmodule = "server/"\n\n'
+            '[requires]\nserver_api = ">=0.4"\n\n[uses]\nscope = ["arena"]\n\n[owner]\nsettings = {}\n' + slots)
+    module = 'id = "lamp_row"\nname = "Lamp row"\nversion = "1.1.0"\napi = "0.4.0"\n'
+    files = {"feature.toml": toml, "server/module.toml": module, "server/main.lua": "-- lamps\n"}
+    for i, (w, h) in enumerate(sizes, 1):
+        files[f"graphics/lamp{i}.bmp"] = black_bmp(w, h)
+    return deflated_zip(files)
+
+
+BIG_LAMPS_STOCK = sum(54 + n for _, n in [black_bmp(590, 590)] * 7 + [black_bmp(85, 85)])
+assert BIG_LAMPS_STOCK == 7340552
+
+
+def post_zip():
+    """An owner feature with one object slot, no stock picture, whose object number is the lamp row's first."""
+    toml = ('id = "example.lamp-post"\nversion = "1.0.0"\nname = "Lamp post"\n'
+            'summary = "A post to hang a lamp on."\nlicense = "MIT"\nmodule = "server/"\n\n'
+            '[requires]\nserver_api = ">=0.4"\n\n[uses]\nscope = ["arena"]\n\n[owner]\nsettings = {}\n'
+            '\n[[graphics_slot]]\nid = "post"\nlabel = "Post"\nobject = 7101\nmax_width = 64\nmax_height = 64\n')
+    module = 'id = "lamp_post"\nname = "Lamp post"\nversion = "1.0.0"\napi = "0.4.0"\n'
+    return fb.build_zip({"feature.toml": toml, "server/module.toml": module, "server/main.lua": "-- post\n"})
+
+
+ZIPS = {"gfx-lamps-1.0.0.feature.zip": lamps_zip(), "gfx-lamps-1.1.0.feature.zip": big_lamps_zip(),
+        "gfx-hunt-1.0.0.feature.zip": hunt_zip(), "gfx-relay-1.0.0.feature.zip": relay_zip(),
+        "gfx-signal-1.0.0.feature.zip": signal_zip(), "gfx-hunt-1.1.0.feature.zip": hunt_zip("1.1.0", 64),
+        "gfx-post-1.0.0.feature.zip": post_zip()}
 SHA = {n: hashlib.sha256(d).hexdigest() for n, d in ZIPS.items()}
 HUNT_SHA, RELAY_SHA = SHA["gfx-hunt-1.0.0.feature.zip"], SHA["gfx-relay-1.0.0.feature.zip"]
 SIGNAL_SHA, HUNT11_SHA = SHA["gfx-signal-1.0.0.feature.zip"], SHA["gfx-hunt-1.1.0.feature.zip"]
-LAMPS_SHA = SHA["gfx-lamps-1.0.0.feature.zip"]
+LAMPS_SHA, LAMPS11_SHA = SHA["gfx-lamps-1.0.0.feature.zip"], SHA["gfx-lamps-1.1.0.feature.zip"]
+POST_SHA = SHA["gfx-post-1.0.0.feature.zip"]
 
 
 def gfx_name(fid):
@@ -455,7 +554,7 @@ def build():
     after = unchanged(inp, [HUNT_LISTED, RELAY_LISTED], [hunt_entry(built=False)])
     after["content"]["files"] = [{"name": gfx_name(HUNT), "size": len(old), "sha256": hashlib.sha256(old).hexdigest()}]
     case("gfx-clash-before-name", "A pick that both clashes and meets an older owner file with the graphics file's "
-         "name: step 4, slot_clash, comes before step 5, name_taken.", inp,
+         "name: step 5, slot_clash, comes before step 6, name_taken.", inp,
          err("slot_clash", slot="beacon", object=7000, **{"with": RELAY}), after, ["negative"])
 
     inp = base()
@@ -508,6 +607,32 @@ def build():
           "content": content([]), "level_files": {"duel": ["duel.lvz"]}},
          section="feature-graphics")
 
+    # --- since 0.46.0: a removal is never refused with file_too_large ---
+    inp = base()
+    inp["owner_list"] = inp["owner_list"] + [POST]
+    inp["installed"] += [{"bundle_file": "zone-link/gfx-post-1.0.0.feature.zip", "scope": "arena",
+                          "arenas": ["duel"], "settings": {"duel": {}}, "pack_required": False,
+                          "owner_arenas": ["duel"]},
+                         dict(RELAY_STAFF, bundle_file="zone-link/gfx-lamps-1.1.0.feature.zip")]
+    req(inp, "b_owner", {"name": "duel", "id": POST}, op="remove_arena_feature")
+    event = {"seq": 12, "at": inp["now"], "arena": "duel", "kind": "changed", "owner": "duel owner",
+             "by": "duel owner", "reason": None, "change": {"what": "feature_removed", "id": POST}}
+    case("gfx-remove-over-limit", "Since 0.46.0. A sysop installed lamp row 1.1.0 in duel, whose first lamp "
+         "has the object number of the lamp post's slot, an owner feature there: the clash left both out, and "
+         "the lamp row's file holds the other seven stock pictures, 6 294 018 bytes. Removing the lamp post ends "
+         "the clash and brings the first lamp back, 7 340 552 bytes, more than 7 MiB. The removal is not "
+         "refused: the lamp post goes, and the lamp row's file is not built, its operator told, as for a build "
+         "outside any op.", inp,
+         [{"type": "res", "id": "r1", "ok": {"arena": "duel", "removed": POST}},
+          {"type": "arena_event", "event": event, "record": duel_record(inp)}],
+         {"records": sorted_records(inp), "events": [event],
+          "features": [HUNT_LISTED, listed(LAMPS, LAMPS11_SHA, "Lamp row", "lamp_row", "1.1.0")],
+          "blocked": False,
+          "audit": audit("b_owner", "duel owner", "done", op="remove_arena_feature", to=None, fid=POST,
+                         sha=POST_SHA),
+          "content": content([hunt_entry()]), "level_files": {"duel": ["duel.lvz", gfx_name(HUNT)]}},
+         section="feature-graphics")
+
     # --- an update keeps the picks that still fit ---
     inp = base()
     flag = fb.png(160, 32)
@@ -528,6 +653,41 @@ def build():
           "content": content([hunt_entry({"flag": pick_of(flag, "png")}, "1.1.0", HUNT11_SHA)]),
           "level_files": {"duel": ["duel.lvz", gfx_name(HUNT)]}},
          section="feature-graphics")
+
+    # --- since 0.45.0: install_feature and update_feature refuse a file over 7 MiB of pictures ---
+    url = f"{SITE}/features/lamp-row-1.1.0.feature.zip"
+    inp = base()
+    inp["fetch"][url] = {"archive_file": "zone-link/gfx-lamps-1.1.0.feature.zip"}
+    inp["content_arena"] = "duel"
+    req(inp, "b_sys", {"id": LAMPS, "version": "1.1.0", "url": url, "sha256": LAMPS11_SHA,
+                       "signature": signature(LAMPS11_SHA), "scope": "arena", "arenas": ["duel"]},
+        op="install_feature")
+    case("gfx-install-file-too-large", "Since 0.45.0. A sysop installs a feature into duel whose eight stock "
+         "pictures add up to 7 340 552 bytes, more than 7 MiB: install_feature is refused at checking, after its "
+         "other checks, with file_too_large and the arena.", inp,
+         [{"type": "progress", "id": "r1", "stage": "fetching"}, {"type": "progress", "id": "r1", "stage": "checking"},
+          err("file_too_large", "checking", arena="duel")[0]],
+         unchanged(inp, [HUNT_LISTED], [hunt_entry()],
+                   audit("b_sys", "zone sysop", "file_too_large", op="install_feature", frm=None, sha=LAMPS11_SHA,
+                         fid=LAMPS, to="1.1.0")),
+         ["negative"], section="feature-graphics")
+
+    inp = base()
+    inp["installed"].append(LAMPS_OWNER)
+    inp["fetch"][url] = {"archive_file": "zone-link/gfx-lamps-1.1.0.feature.zip"}
+    inp["content_arena"] = "duel"
+    req(inp, "b_sys", {"id": LAMPS, "version": "1.1.0", "url": url, "sha256": LAMPS11_SHA,
+                       "signature": signature(LAMPS11_SHA)}, op="update_feature")
+    case("gfx-update-file-too-large", "Since 0.45.0. An update whose new version gives each of the eight slots "
+         "a stock picture, 7 340 552 bytes together with no pick kept, would make duel's graphics file hold more "
+         "than 7 MiB: update_feature is refused at checking, with file_too_large and the arena, and nothing "
+         "changes.", inp,
+         [{"type": "progress", "id": "r1", "stage": "fetching"}, {"type": "progress", "id": "r1", "stage": "checking"},
+          err("file_too_large", "checking", arena="duel")[0]],
+         unchanged(inp, [HUNT_LISTED, LAMPS_LISTED], [hunt_entry(), lamps_entry()],
+                   audit("b_sys", "zone sysop", "file_too_large", op="update_feature", sha=LAMPS11_SHA, fid=LAMPS,
+                         to="1.1.0")),
+         ["negative"], section="feature-graphics")
 
     # --- the check again at installing ---
     inp = base()
