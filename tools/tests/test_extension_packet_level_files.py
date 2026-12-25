@@ -1,0 +1,134 @@
+"""LEVEL_FILE and Live swap: extension-packet 0.19.0 and zone-link 0.45.0.
+
+The generators are the vectors' source; these tests check them against the pages from the other side: the
+page's worked example, the header rules, the level file check, and the one-second rule over every case.
+"""
+
+import hashlib
+import json
+import struct
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import gen_extension_packet_level_files as lf  # noqa: E402
+import gen_zone_link_live_swaps as ls  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[2]
+EP = ROOT / "spec" / "extension-packet.md"
+ZL = ROOT / "spec" / "zone-link.md"
+DECODE = ROOT / "conformance" / "vectors" / "extension-packet" / "decode.json"
+ENCODE = ROOT / "conformance" / "vectors" / "extension-packet" / "encode.json"
+
+
+class LevelFiles(unittest.TestCase):
+    def test_up_to_date(self):
+        for gen in (lf, ls):
+            with self.subTest(gen.__name__):
+                for path, text in gen.outputs().items():
+                    self.assertTrue(path.exists(), f"run python3 tools/{gen.__name__}.py")
+                    self.assertEqual(path.read_text(encoding="utf-8"), text,
+                                     f"{path.name} is out of date: run python3 tools/{gen.__name__}.py")
+
+    def test_worked_example(self):
+        """The page's example, byte for byte, decodes as a removal in stay 2 with seq 3."""
+        page = EP.read_text(encoding="utf-8")
+        start = page.index("40 01 20 00 ff ff 25 00")
+        block = page[start:page.index("```", start)]
+        hexs ="".join(w for line in block.splitlines() for w in line.split("  ")[0].split())
+        data = bytes.fromhex(hexs)
+        body = lf.decode_level_file(data, "datagram")
+        self.assertEqual(body, {"version": 0, "stay": 2, "seq": 3, "action": "remove",
+                                "name": "zlgfx-0123456789abcdef.lvz"})
+        self.assertEqual(len(data) - 8, struct.unpack_from("<H", data, 6)[0])
+
+    def test_names_are_graphics_file_names(self):
+        """The names used are zone-link's: zlgfx-, 16 hex digits of the feature id's SHA-256, .lvz."""
+        self.assertEqual(lf.FLAG, "zlgfx-" + hashlib.sha256(b"example.flag-duel").hexdigest()[:16] + ".lvz")
+        self.assertEqual(len(lf.FLAG), 26)
+        self.assertEqual(ls.FLAG, lf.FLAG)
+
+    def test_level_file_check(self):
+        self.assertTrue(lf.lvz_passes(lf.A))
+        self.assertTrue(lf.lvz_passes(lf.C))
+        self.assertFalse(lf.lvz_passes(lf.NOT_LVZ))
+        self.assertFalse(lf.lvz_passes(lf.A + b"\0"), "nothing may follow the last section")
+        self.assertFalse(lf.lvz_passes(lf.A[:-1]))
+        bad = bytearray(lf.A)
+        struct.pack_into("<I", bad, 12, struct.unpack_from("<I", bad, 12)[0] + 1)
+        self.assertFalse(lf.lvz_passes(bytes(bad)), "a section must unpack to exactly its unpacked length")
+
+    def test_decode_vectors(self):
+        """Every LEVEL_FILE decode case agrees with the reference decoder, and every one is in decode.json."""
+        cases = [c for c in json.loads(DECODE.read_text(encoding="utf-8"))["cases"]
+                 if c["section"] == lf.SECTION]
+        self.assertGreaterEqual(len(cases), 15)
+        for c in cases:
+            with self.subTest(c["id"]):
+                try:
+                    got = {"ok": {"msg": "level_file", "pack_idx": 65535,
+                                  "long": bytes.fromhex(c["input"]["bytes_hex"])[3] & 1 == 1,
+                                  "body": lf.decode_level_file(bytes.fromhex(c["input"]["bytes_hex"]),
+                                                               c["input"]["via"])}}
+                except lf.Bad as e:
+                    got = {"error": str(e)}
+                self.assertEqual(got, c["expect"])
+        self.assertNotIn("decode-unknown-msg-0x20", {c["id"] for c in json.loads(DECODE.read_text(encoding="utf-8"))["cases"]})
+
+    def test_encode_vectors(self):
+        """Each LEVEL_FILE encode case that succeeds gives the bytes that decode back to its frame."""
+        for c in json.loads(ENCODE.read_text(encoding="utf-8"))["cases"]:
+            if c["section"] != lf.SECTION or "ok" not in c["expect"]:
+                continue
+            with self.subTest(c["id"]):
+                data = bytes.fromhex(c["expect"]["ok"]["bytes_hex"])
+                self.assertEqual(lf.decode_level_file(data, c["input"]["via"]), c["input"]["frame"]["body"])
+
+    def test_client_drops(self):
+        """Without the grant nothing changes; with it, a stale stay or seq is dropped."""
+        doc = json.loads(lf.OUT.read_text(encoding="utf-8"))
+        by = {c["id"]: c for c in doc["cases"]}
+        entry = by["level-files-not-granted"]["input"]["steps"][0]["enter"]
+        self.assertEqual(by["level-files-not-granted"]["expect"]["ok"], {"files": entry, "log": 0})
+        self.assertEqual(by["level-files-overtaken"]["expect"]["ok"]["files"], {})
+        self.assertEqual(sum(c["expect"]["ok"]["log"] for c in doc["cases"]), 3)
+
+
+class LiveSwaps(unittest.TestCase):
+    def test_one_send_a_second(self):
+        """In every case, sends in one arena start at least 1000 ms apart, and seqs count up from 1 per file."""
+        doc = json.loads(ls.OUT.read_text(encoding="utf-8"))
+        for c in doc["cases"]:
+            with self.subTest(c["id"]):
+                starts, seqs = {}, {}
+                for s in c["expect"]["ok"]["sends"]:
+                    starts.setdefault(s["arena"], [])
+                    if not starts[s["arena"]] or starts[s["arena"]][-1] != s["at"]:
+                        starts[s["arena"]].append(s["at"])
+                    key = (s["arena"], s["name"])
+                    self.assertEqual(s["seq"], seqs.get(key, 0) + 1)
+                    seqs[key] = s["seq"]
+                    self.assertEqual(s["action"] == "remove", s["sha256"] is None)
+                for at in starts.values():
+                    self.assertTrue(all(b - a >= ls.GAP for a, b in zip(at, at[1:])), at)
+
+    def test_latest_wins(self):
+        """Within a held second only the last commit's file goes out."""
+        doc = json.loads(ls.OUT.read_text(encoding="utf-8"))
+        c = next(c for c in doc["cases"] if c["id"] == "live-swaps-coalesce")
+        self.assertEqual([s["sha256"] for s in c["expect"]["ok"]["sends"]], [ls.A, ls.C])
+
+    def test_pages(self):
+        ep = EP.read_text(encoding="utf-8")
+        zl = ZL.read_text(encoding="utf-8")
+        self.assertIn("level_files]", ep.split("\n", 6)[5])
+        self.assertIn("live_swaps]", zl.split("\n", 6)[5])
+        self.assertIn("| `0x12` | `level_file_swap` | none |", ep)
+        self.assertIn("#### Live swap", zl)
+        self.assertEqual(json.loads(lf.OUT.read_text(encoding="utf-8"))["spec_version"], "0.19.0")
+        self.assertEqual(json.loads(ls.OUT.read_text(encoding="utf-8"))["spec_version"], "0.45.0")
+
+
+if __name__ == "__main__":
+    unittest.main()

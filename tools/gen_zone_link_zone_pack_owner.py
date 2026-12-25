@@ -152,8 +152,8 @@ ZA_STORES_AFTER[ZA][HUD] = dict(sorted(dict(ZA_STORES_AFTER[ZA][HUD], **{k.lower
                                                                          ZA_SETTINGS.items()}).items()))
 ZA_CHANGES = [{"key": k, "old": None, "new": v} for k, v in sorted(ZA_SETTINGS.items())]
 
-# A zone arena whose name ends in a digit (since 0.44.0 no owner feature op reaches it): duel2, which loads duel's
-# configuration. Only its own case has it, so every other case's input stays as it was.
+# A zone arena whose name ends in a digit (since 0.44.0 no install or zone pack look reaches it): duel2, which
+# loads duel's configuration. Only its own case has it, so every other case's input stays as it was.
 NUMBERED = {"name": "duel2", "live": False, "players": 0, "regions": [], "settings": [], "map": None,
             "level_files": []}
 NUMBERED_STORES = dict(sorted(dict(STORES_BEFORE, **{NUMBERED["name"]: copy.deepcopy(STORES_BEFORE[ZA])}).items()))

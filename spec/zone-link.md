@@ -1,9 +1,9 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.44.0
+version: 0.45.0
 status: draft
-ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link, chat_token, check_chat_token, owner_script, rights, may, shown_level, trusted_login]
+ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link, chat_token, check_chat_token, owner_script, rights, may, shown_level, trusted_login, live_swaps]
 errors: [malformed, oversize, unknown_type, bad_token, bad_mac, not_bound, expired, too_far, before_start, replayed]
 ---
 
@@ -3588,6 +3588,9 @@ name](#names), which never ends in a digit. So the refusal matters for
 already (`not_installed`), so they are not refused: a feature installed in
 such an arena before 0.44.0 can still be set and removed, and an operator
 can take it out.
+A zone pack look already kept for such an arena can be removed only by
+staff, with [`configure_zone_pack`](#configure_zone_pack) and the arena as
+`target`.
 
 #### Who may use the owner feature ops
 
@@ -3781,8 +3784,10 @@ arena, the arena's **graphics file**, and owns it:
   files when it first runs a version that implements 0.29.0.
 - **It is listed** after the arena's other level files, by the order the
   features were first installed there. Players who enter the arena
-  afterwards get it as they get any level file; a zone MAY also send it to
-  those in the arena.
+  afterwards get it as they get any level file. Before 0.45.0 a zone MAY
+  also have sent it to those in the arena; since 0.45.0 it sends a rebuilt
+  or removed graphics file to those in the arena only as [Live
+  swap](#live-swap) says.
 - **It is outside** the owner's `FilesMax`, and outside what `list_files`
   and `arena_content`'s `files` show; an [owner feature
   entry](#owner-feature-entries) names it.
@@ -3830,6 +3835,63 @@ picks numbers that its mode's own files do not use; an operator whose own
 level files draw a sheet that a feature on `OwnerList` declares lets
 owners' pictures cover that art in their arenas, or leaves the feature off
 the list.
+
+#### Live swap
+
+Since 0.45.0. A client granted
+[`level_file_swap`](extension-packet.md#capabilities) wears a change to its
+arena's graphics files at once, without entering the arena again: the zone
+sends it the rebuilt file, or the file's removal, in a
+[`LEVEL_FILE`](extension-packet.md#level_file-s2c-0x20). Every other
+client, a Continuum client included, keeps the graphics files it got on
+entry until it next enters, and is sent nothing mid-stay. The graphics file
+stays the one thing every client wears: a live swap sends that file, not
+another form of the picks.
+
+- **When.** Only after the config transaction that rebuilt or removed the
+  file has committed, never for one that is [rolled back](#rollback), and
+  only once the change can no longer be rolled back. A swap carries
+  exactly the file the transaction wrote. A removal is sent for a file a
+  transaction took away: the feature taken out of the arena, or no slot of
+  it left with a picture.
+- **At most one send a second.** In each arena, the zone starts a send at
+  least 1 second (1000 milliseconds) after the last send it started there.
+  A commit within that second waits until the second is over. Then, and at
+  a commit that need not wait, the zone sends, for each graphics file of
+  the arena that has changed since its last send for that file, the file as
+  it is then, or its removal, and nothing for a file that is back as it was
+  last sent. So pictures changed many times in quick succession, by an
+  owner trying one after another, reach the arena as at most one swap a
+  second for each file, each the latest. A moment at which nothing is to be
+  sent is no send, and starts no second.
+- **To whom.** Each client granted `level_file_swap` that is in the arena
+  at the moment of the send: one whose arena entry the zone completed
+  before that moment, and who has not left. A zone MAY leave out a client
+  it knows already holds that exact file.
+- **Entry.** A client entering the arena gets its level files as of the
+  last transaction that has committed, the graphics files among them: never
+  a file that a committed transaction has replaced or removed, and never
+  one from a transaction that has not committed. So a client that enters
+  while a send waits, or is on its way, gets the current file at entry, and
+  a send that reaches it afterwards with the same file changes nothing, as
+  `LEVEL_FILE` says.
+- **Fields.** `stay` is the zone's count of the client's arena entries in
+  the session, the current one included. `seq` counts the zone's
+  `LEVEL_FILE` sends for that file name in that arena, from 1, and only
+  grows while the zone runs: a removal and a later rebuild of the same name
+  go on with the count. A swap carries the file's SHA-256, its size and its
+  bytes.
+- **Checks.** The zone sends only a file it would serve at entry: one it
+  built under the arena's graphics file name, that passes the [level file
+  check](#files) and is at most `FileMaxBytes` long. A rebuilt file that
+  fails this is not sent; clients in the arena get it at their next entry,
+  as everyone else does.
+
+A client that refuses a swapped file keeps what it had and says so in its
+log; a removal takes the arena back to its stock sheets and its map's own
+object images, as an entry with no such file would
+([`LEVEL_FILE`](extension-packet.md#level_file-s2c-0x20)). Neither changes
+anything for other clients, nor for the zone.
 
 #### `install_arena_feature`
 
@@ -4818,6 +4880,24 @@ The vectors drive fourteen pure functions, so a harness needs no network.
   ff` when the 16-bit timezone at offset 78 is negative, `00 00`
   otherwise). A login shorter than 86 bytes, or whose type byte is not
   `0x04`, is the error `malformed`.
+- **`live_swaps`**: since 0.45.0, the
+  [`LEVEL_FILE`](extension-packet.md#level_file-s2c-0x20) frames a zone
+  sends, by [Live swap](#live-swap). Input: `files`, `{arena: {file name:
+  sha256 hex}}`, the graphics files each arena had when its clients were
+  last sent anything, as every client in it holds them (default `{}`);
+  `commits`, in time order, each `{"at", "arena", "name", "sha256"}`: at
+  `at` milliseconds, a transaction that committed left the arena's graphics
+  file `name` with that SHA-256, or removed it (`sha256` `null`); and
+  `clients`, each `{"pid", "granted", "arena", "entered", "left"}`: a
+  client, whether it was granted `level_file_swap`, the arena it was in,
+  and when it entered and left it (`left` `null` while it stays). Every
+  commit is taken to need a send and to pass the checks. Result `{"sends":
+  [...]}`, in time order, then by arena and name in byte order, each
+  `{"at", "arena", "name", "seq", "action", "sha256", "to"}`: `action`
+  `"swap"` or `"remove"`, `sha256` `null` for a removal, and `to` the pids
+  it is for, ascending, `[]` for none. A client is in the arena at `at` when
+  `entered` < `at` and `left` is `null` or greater than `at`. Commits at
+  the same `at` all count before that moment's send. It is never an error.
 - **`answer`**: a zone's answer to one `req`. Input:
   - `zone`: `{"name", "software", "players", "arenas": [...]}`; each arena
     `{"name", "live", "players", "settings": [{"section", "key", "value"}],
@@ -5370,6 +5450,17 @@ it can check for itself.
   (`Arenas`, `Features`, `ZoneLink`).
 
 ## Changes
+
+- **0.45.0** — [Live swap](#live-swap): a zone sends a rebuilt or removed
+  graphics file to the clients in the arena granted `level_file_swap`
+  (extension-packet 0.19.0), in `LEVEL_FILE`, only after the transaction
+  commits; at most one send a second in each arena, each the latest file; an
+  entering client always gets the committed file. Other clients keep what
+  they got on entry, and the earlier MAY that let a zone send the file to
+  those in the arena now goes through this. The `live_swaps` operation, with
+  vectors `live-swaps.json`. [Numbered arenas](#numbered-arenas) also says
+  that a zone pack look already kept for such an arena is removed with
+  `configure_zone_pack`.
 
 - **0.44.0** — [Numbered arenas](#numbered-arenas):
   `install_arena_feature` and `set_arena_zone_pack` in an arena whose name
