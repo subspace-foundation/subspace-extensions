@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.47.0
+version: 0.47.1
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link, chat_token, check_chat_token, owner_script, rights, may, shown_level, trusted_login, live_swaps]
 errors: [malformed, oversize, unknown_type, bad_token, bad_mac, not_bound, expired, too_far, before_start, replayed]
@@ -3781,7 +3781,11 @@ arena, the arena's **graphics file**, and owns it:
   `set_arena_feature_graphics` (its step 6) for a feature in an arena are
   `name_taken` while another feature running there that declares graphics
   slots has a graphics file name with the same entry name as this
-  feature's. A sysop's [feature ops](#feature-operations) do not check this:
+  feature's; since 0.47.1, `set_arena_feature_graphics` only when some pick
+  is not `null`. One whose picks are all `null` adds no new picture and
+  passes step 6, though the feature may keep a file (a `null` pick is the
+  slot's stock, and a slot it does not name keeps its pick); the clash
+  stands all the same. A sysop's [feature ops](#feature-operations) do not check this:
   when two features in an arena have the same entry name all the same, the
   zone builds there only the graphics file of the one listed first (see
   below), leaves the other's out until one of them goes, and tells its
@@ -3799,7 +3803,9 @@ arena, the arena's **graphics file**, and owns it:
   that takes the feature out of the arena. In the transaction of any op that
   adds a feature to the arena or takes one out of it, the zone also
   rebuilds the graphics file of every other feature there that the change
-  makes or ends a [clash](#feature-graphics) with. It builds a feature's
+  makes or ends a [clash](#feature-graphics) with, an entry-name clash
+  included: when one of two features with the same entry name goes, the
+  other's file is built. It builds a feature's
   file in an arena when the feature starts running there, a zone-scope
   feature in an arena made later included, and builds every feature's
   files when it first runs a version that implements 0.29.0.
@@ -4091,7 +4097,8 @@ feature op](#carrying-out-an-owner-feature-op):
    or `sheet` the sheet's name, for a `sheet` slot; and `with` the first
    such feature's id in byte order);
 6. no owner file in the arena has the name of the feature's graphics file
-   there, and, since 0.47.0, no other feature running in the arena that
+   there, and, since 0.47.0, when some pick is not `null` (since 0.47.1;
+   before, for any picks), no other feature running in the arena that
    declares graphics slots has a graphics file of the same entry name
    (`name_taken`; see [Feature graphics](#feature-graphics)).
 
@@ -4813,7 +4820,7 @@ Errors in `res` and the handshake, carried in [error objects](#error-objects):
 | `rollback_failed` | A rollback failed; the zone is now blocked. |
 | `blocked` | The zone is blocked after a failed rollback until its operator clears it. |
 | `name_refused` | The name is not a requestable name, or it is reserved. Since 0.3.0. Since 0.44.0 also `install_arena_feature` and `set_arena_zone_pack` in an arena whose name ends in a digit, other than `0` ([Numbered arenas](#numbered-arenas)). |
-| `name_taken` | The name clashes with an arena or a record, or with a level file (`add_arena_file`), or since 0.29.0 an owner file has a feature's graphics file name ([Feature graphics](#feature-graphics)). |
+| `name_taken` | The name clashes with an arena or a record, or with a level file (`add_arena_file`), or since 0.29.0 an owner file has a feature's graphics file name, or since 0.47.0 another feature's graphics file has the same entry name ([Feature graphics](#feature-graphics)). |
 | `limit_reached` | A limit of the policy is reached; `limit` says which, `"per_player"` or `"per_day"`, since 0.4.0 `"per_minute"` or `"files"`, since 0.5.0 `"features"` or `"arenas"`, since 0.6.0 one of the [bots' limits](#set_bots), `"bots"`, `"bots_per_player"` or `"matches"`, since 0.10.0 `"comods"`, or since 0.16.0 one of the [control limits](#arena-controls), `"invites"`, `"messages"`, `"message_secs"` or `"restarts"`, or since 0.27.0 `"scripts"`, or since 0.32.0 `"timers"`. |
 | `wrong_state` | The record is not in a state the op acts on, a transfer names the owner, or since 0.10.0 `add_arena_comod` names the owner or a co-mod. |
 | `unknown_player` | The zone knows no player of that name. |
@@ -5548,6 +5555,16 @@ it can check for itself.
 
 ## Changes
 
+- **0.47.1** — [Feature graphics](#feature-graphics): after an entry-name
+  clash that a sysop's op made, `set_arena_feature_graphics` whose picks
+  are all `null` adds no new picture and passes step 6; one with a picture
+  is still `name_taken`. The clash lasts until one of the features goes,
+  and the zone builds only the first-listed one's file meanwhile. The rebuild when a feature goes
+  covers entry-name clashes, and the errors table's `name_taken` row names
+  them. New vectors `gfx-entry-name-first-listed`,
+  `gfx-entry-name-gone-rebuilds`, `gfx-entry-name-take-back`,
+  `gfx-entry-name-take-back-first` and `gfx-entry-name-keep` in
+  `graphics.json`.
 - **0.47.0** — [Feature graphics](#feature-graphics): a graphics file's
   **entry name**, the first 16 bytes of its name (15 where the zone's entry
   listing keeps a NUL), as the arena's entry listing gives it, is unique in

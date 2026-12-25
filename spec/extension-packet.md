@@ -1,7 +1,7 @@
 ---
 id: extension-packet
 title: Extension packet and capability handshake
-version: 0.19.1
+version: 0.19.2
 status: draft
 ops: [decode, encode, check_ack, transport_limits, assemble_pack_list, hud_policy, staff_levels, level_files]
 errors: [truncated, wrong_type, unknown_proto, unknown_msg, length_mismatch, oversize, bad_pack_idx, malformed, not_offered]
@@ -639,9 +639,9 @@ files on entry knows each by the name the entry listing (core `0x29`) gave
 it, at most 16 bytes, while `name` is 26: zone-link gives a graphics file an
 [entry name](zone-link.md#feature-graphics) of its first 16 bytes (15 where
 the zone keeps a NUL in that field), unique in the arena. So the arena's
-level file of `name` is the one of that full name, or else the one whose
-entry-listing name begins `zlgfx-`, is 15 or 16 bytes long, and is the
-start of `name`. That is the file a swap replaces, in its place among the
+level file of `name` is the one of that full name, if it holds one, and
+only else the one whose entry-listing name begins `zlgfx-`, is 15 or 16
+bytes long, and is the start of `name`. That is the file a swap replaces, in its place among the
 arena's level files, and a removal takes away; once swapped it goes by
 `name`. Where more than one level file of the arena matches `name` so (a
 zone that broke that rule), the client replaces and removes none of them,
@@ -665,11 +665,13 @@ in its log.
   `seq`: the arena goes back to its stock sheets and its map's own object
   images, as it would have been on entering with no such file, and its
   other level files stay worn. A removal of a file it does not hold changes
-  nothing but `seq`.
+  nothing but `seq`, and what is said below of a download still running.
 
-A swap the client has applied wins over the arena's level file of the same
-name, as above, that it was still downloading at entry: when that download
-ends afterwards, the client keeps the swapped file. A client never writes a
+A swap or a removal the client has applied wins over the arena's level
+file of the same name, as above, that it was still downloading at entry:
+when that download ends afterwards, the client keeps the swapped file, or
+after a removal wears no file of that name (since 0.19.2; before, only a
+swap was said to win). A client never writes a
 swapped file anywhere the arena's next entry would read it from: on its next
 entry it takes the arena's level files from the zone again, as always.
 
@@ -988,8 +990,9 @@ Vectors use these operations. Bytes are hex, as in
   and got these graphics files there, by their entry-listing names, in this
   order; `{}` for none), since 0.19.1 `{ "entry_done": { name: sha256 hex
   } }` (the downloads of these level files of the arena, started at the
-  last entry, ended now: each is added after the others, unless a swap of
-  that file has already been applied in this stay), or `{ "frame",
+  last entry, ended now: each is added after the others, unless a swap or,
+  since 0.19.2, a removal of that file has already been applied in this
+  stay), or `{ "frame",
   "via" }` (a frame received, `via` `"datagram"` or `"sized"` as for
   `decode`). The result is `{ "files", "log" }`: the graphics files the
   client wears after the last step, name → SHA-256 hex (a file got on entry
@@ -1035,6 +1038,11 @@ Vectors use these operations. Bytes are hex, as in
 
 ## Changes
 
+- **0.19.2** — A removal applied while the client is still downloading
+  that file from entry wins over that download, as a swap does: the copy is
+  not worn when it ends. A level file held under the full `name` is the
+  file `name` means even where entry-listing names also match it. New
+  vectors in `level-files.json`.
 - **0.19.1** — [`LEVEL_FILE`](#level_file-s2c-0x20) says which level file
   a `name` means: a client knows a file it got on entry by the entry
   listing's name of at most 16 bytes, so a `zlgfx-` name of 15 or 16 bytes

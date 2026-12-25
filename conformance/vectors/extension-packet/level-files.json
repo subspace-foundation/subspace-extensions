@@ -1,8 +1,8 @@
 {
   "$schema": "../../schema/vectors.schema.json",
   "spec": "extension-packet",
-  "spec_version": "0.19.1",
-  "description": "LEVEL_FILE (0.19.0, entry-listing names 0.19.1): the graphics files a client wears after arena entries and live swaps, with and without level_file_swap.",
+  "spec_version": "0.19.2",
+  "description": "LEVEL_FILE (0.19.0, entry-listing names 0.19.1 and 0.19.2): the graphics files a client wears after arena entries and live swaps, with and without level_file_swap.",
   "cases": [
     {
       "id": "level-files-swap",
@@ -790,6 +790,72 @@
       "tags": [
         "negative"
       ]
+    },
+    {
+      "id": "level-files-entry-name-two-full",
+      "description": "Two files got on entry match the name: the swap is added after them, under the full name, and logged; a removal of that name then takes away the file of the full name, which it means before any entry-listing name, and is not logged.",
+      "section": "level_file-s2c-0x20",
+      "op": "level_files",
+      "input": {
+        "granted": true,
+        "steps": [
+          {
+            "enter": {
+              "zlgfx-7e0b85a43e": "b6f31e5f2c1d95d55582acefef9f34720d47c35a3074837ea1c86cb350b44738",
+              "zlgfx-7e0b85a43": "5241ca0f42089492bf71a1160bd325e0bea797d35577f93f2f89ac19c22e4dee"
+            }
+          },
+          {
+            "frame": "40012000ffff9100000100000001000000011a7a6c6766782d376530623835613433653634356365622e6c767ad28ced471569c0ccf06a836510442169eb4e86c6b00f443aa32d582869cf3ac448000000434f4e5401000000434f4e54220000000000000027000000666c61672e706e670078dacbcc2b4bcd2b494d5148cb494c5728c84c2e292d4ad551284e4dcecf4b01f1b301e2d50cc3",
+            "via": "sized"
+          },
+          {
+            "frame": "40012000ffff2500000100000002000000021a7a6c6766782d376530623835613433653634356365622e6c767a",
+            "via": "datagram"
+          }
+        ]
+      },
+      "expect": {
+        "ok": {
+          "files": {
+            "zlgfx-7e0b85a43": "5241ca0f42089492bf71a1160bd325e0bea797d35577f93f2f89ac19c22e4dee",
+            "zlgfx-7e0b85a43e": "b6f31e5f2c1d95d55582acefef9f34720d47c35a3074837ea1c86cb350b44738"
+          },
+          "log": 1
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "level-files-entry-late-removed",
+      "description": "Since 0.19.2. A removal applied while the entry copy was still downloading wins, as a swap does: the entry copy that ends afterwards is not worn.",
+      "section": "level_file-s2c-0x20",
+      "op": "level_files",
+      "input": {
+        "granted": true,
+        "steps": [
+          {
+            "enter": {}
+          },
+          {
+            "frame": "40012000ffff2500000100000001000000021a7a6c6766782d376530623835613433653634356365622e6c767a",
+            "via": "datagram"
+          },
+          {
+            "entry_done": {
+              "zlgfx-7e0b85a43e": "b6f31e5f2c1d95d55582acefef9f34720d47c35a3074837ea1c86cb350b44738"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "ok": {
+          "files": {},
+          "log": 0
+        }
+      }
     },
     {
       "id": "level-files-entry-name-two-remove",

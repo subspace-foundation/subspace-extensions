@@ -1,5 +1,5 @@
 """LEVEL_FILE and Live swap: extension-packet 0.19.0 and zone-link 0.45.0 (0.46.0: the catch-up at entry;
-extension-packet 0.19.1: entry-listing names).
+extension-packet 0.19.1 and 0.19.2: entry-listing names).
 
 The generators are the vectors' source; these tests check them against the pages from the other side: the
 page's worked example, the header rules, the level file check, and the one-second rule over every case.
@@ -93,8 +93,8 @@ class LevelFiles(unittest.TestCase):
         entry = by["level-files-not-granted"]["input"]["steps"][0]["enter"]
         self.assertEqual(by["level-files-not-granted"]["expect"]["ok"], {"files": entry, "log": 0})
         self.assertEqual(by["level-files-overtaken"]["expect"]["ok"]["files"], {})
-        # three refused swaps, and since 0.19.1 a swap and a removal that matched two files
-        self.assertEqual(sum(c["expect"]["ok"]["log"] for c in doc["cases"]), 5)
+        # three refused swaps, and since 0.19.1 swaps and a removal that matched two files
+        self.assertEqual(sum(c["expect"]["ok"]["log"] for c in doc["cases"]), 6)
 
 
 class EntryNames(unittest.TestCase):
@@ -117,7 +117,7 @@ class EntryNames(unittest.TestCase):
         doc = json.loads(lf.OUT.read_text(encoding="utf-8"))
         by = {c["id"]: c for c in doc["cases"]}
         new = [c for c in doc["cases"] if "entry" in c["id"]]
-        self.assertEqual(len(new), 12)
+        self.assertEqual(len(new), 14)
         for c in new:
             for step in c["input"]["steps"]:
                 for k in {**step.get("enter", {}), **step.get("entry_done", {})}:
@@ -128,11 +128,16 @@ class EntryNames(unittest.TestCase):
         self.assertEqual(by["level-files-entry-name-remove"]["expect"]["ok"], {"files": {}, "log": 0})
         two = by["level-files-entry-name-two"]["expect"]["ok"]
         self.assertEqual((len(two["files"]), two["log"]), (3, 1), "neither replaced, the swap added, logged")
+        full = by["level-files-entry-name-two-full"]["expect"]["ok"]
+        self.assertEqual((sorted(full["files"]), full["log"]), (sorted([lf.FLAG[:16], lf.FLAG[:15]]), 1),
+                         "the removal takes the full name's file, unlogged")
+        self.assertEqual(by["level-files-entry-late-removed"]["expect"]["ok"], {"files": {}, "log": 0})
 
     def test_page_states_the_rule(self):
         ep = EP.read_text(encoding="utf-8")
         zl = ZL.read_text(encoding="utf-8")
-        self.assertIn("is 15 or 16 bytes long, and is the\nstart of `name`", ep)
+        self.assertIn("is 15 or 16\nbytes long, and is the start of `name`", ep)
+        self.assertIn("the one of that full name, if it holds one, and\nonly else", ep)
         self.assertIn("`entry_done`", ep)
         self.assertIn("- **Its entry name.** Since 0.47.0.", zl)
 
@@ -229,7 +234,7 @@ class LiveSwaps(unittest.TestCase):
         self.assertIn("live_swaps]", zl.split("\n", 6)[5])
         self.assertIn("| `0x12` | `level_file_swap` | none |", ep)
         self.assertIn("#### Live swap", zl)
-        self.assertEqual(json.loads(lf.OUT.read_text(encoding="utf-8"))["spec_version"], "0.19.1")
+        self.assertEqual(json.loads(lf.OUT.read_text(encoding="utf-8"))["spec_version"], "0.19.2")
         self.assertEqual(json.loads(ls.OUT.read_text(encoding="utf-8"))["spec_version"], "0.46.0")
 
 

@@ -26,7 +26,7 @@ import genargs  # noqa: E402
 VEC = ROOT / "conformance" / "vectors"
 FIX = ROOT / "conformance" / "fixtures" / "zone-link"
 OUT = VEC / "zone-link" / "graphics.json"
-SPEC_VERSION = "0.47.0"
+SPEC_VERSION = "0.47.1"
 
 TEST_KEY = ROOT / "conformance" / "test-keys" / "test-fixtures-look.key"
 TEST_PUB = "b35975e6bf4132db218df12e1f400b0fc4a522f281876a26b0ace680051da6be"
@@ -296,11 +296,26 @@ def twin_listed(fid, sha):
     return listed(fid, sha, "Twin " + ("knot" if fid == TWIN_A else "loop"), fid.split(".")[1].replace("-", "_"))
 
 
-def twin_entry(fid, sha):
+def twin_entry(fid, sha, pick=None, built=False):
     slot = "knot" if fid == TWIN_A else "loop"
     return {"id": fid, "version": "1.0.0", "sha256": sha, "name": "Twin " + slot,
             "module": fid.split(".")[1].replace("-", "_"), "pack": None, "settings": {}, "state": "running",
-            "error": None, "graphics": {slot: None}, "graphics_name": None}
+            "error": None, "graphics": {slot: pick}, "graphics_name": gfx_name(fid) if built else None}
+
+
+def twins_clashing():
+    """0.47.1: both twins in duel for its owner, each with a picture, as a sysop's op could leave them: only the
+    first-listed twin's graphics file is built."""
+    inp = base()
+    a, b = twin_owner("a"), twin_owner("b")
+    a["graphics"] = {"duel": {"knot": {"data_hex": KNOT.hex(), "type": "png"}}}
+    b["graphics"] = {"duel": {"loop": {"data_hex": LOOP.hex(), "type": "png"}}}
+    inp["installed"] += [a, b]
+    inp["owner_list"] = inp["owner_list"] + [TWIN_A, TWIN_B]
+    return inp
+
+
+KNOT, LOOP = fb.png(16, 16), fb.png(24, 24)
 
 
 def lamps_entry():
@@ -637,6 +652,78 @@ def build():
          "a picture yet.", inp,
          [{"type": "progress", "id": "r1", "stage": "fetching"}, {"type": "progress", "id": "r1", "stage": "checking"},
           err("name_taken", "checking")[0]], after, ["negative"], section="install_arena_feature")
+
+    # --- 0.47.1: after a clash a sysop's op made ---
+    A_BUILT = twin_entry(TWIN_A, TWIN_A_SHA, pick_of(KNOT, "png"), built=True)
+    B_LEFT_OUT = twin_entry(TWIN_B, TWIN_B_SHA, pick_of(LOOP, "png"))
+
+    def removed(fid, sha, rest, entries, level_files):
+        event = {"seq": 12, "at": inp["now"], "arena": "duel", "kind": "changed", "owner": "duel owner",
+                 "by": "duel owner", "reason": None, "change": {"what": "feature_removed", "id": fid}}
+        return ([{"type": "res", "id": "r1", "ok": {"arena": "duel", "removed": fid}},
+                 {"type": "arena_event", "event": event, "record": duel_record(inp)}],
+                {"records": sorted_records(inp), "events": [event], "features": rest, "blocked": False,
+                 "audit": audit("b_owner", "duel owner", "done", op="remove_arena_feature", to=None, fid=fid, sha=sha),
+                 "content": content(entries), "level_files": {"duel": level_files}})
+
+    inp = twins_clashing()
+    req(inp, "b_owner", {"name": "duel", "id": HUNT}, op="remove_arena_feature")
+    frames, after = removed(HUNT, HUNT_SHA, [twin_listed(TWIN_A, TWIN_A_SHA), twin_listed(TWIN_B, TWIN_B_SHA)],
+                            [A_BUILT, B_LEFT_OUT], ["duel.lvz", gfx_name(TWIN_A)])
+    case("gfx-entry-name-first-listed", "Since 0.47.1. A sysop's op left two features in duel whose graphics files "
+         "have the same entry name, each with a picture: the zone builds only the file of the one listed first "
+         "(twin knot), and the other's graphics_name is null. Removing a third feature changes neither.",
+         inp, frames, after, section="feature-graphics")
+
+    inp = twins_clashing()
+    req(inp, "b_owner", {"name": "duel", "id": TWIN_A}, op="remove_arena_feature")
+    frames, after = removed(TWIN_A, TWIN_A_SHA, [HUNT_LISTED, twin_listed(TWIN_B, TWIN_B_SHA)],
+                            [hunt_entry(), twin_entry(TWIN_B, TWIN_B_SHA, pick_of(LOOP, "png"), built=True)],
+                            ["duel.lvz", gfx_name(HUNT), gfx_name(TWIN_B)])
+    case("gfx-entry-name-gone-rebuilds", "Since 0.47.1. When the first-listed of two features with the same entry "
+         "name goes, the transaction that removes it builds the other's graphics file.", inp, frames, after,
+         section="feature-graphics")
+
+    inp = twins_clashing()
+    req(inp, "b_owner", {"name": "duel", "id": TWIN_B, "picks": {"loop": None}})
+    entry = twin_entry(TWIN_B, TWIN_B_SHA)
+    event = {"seq": 12, "at": inp["now"], "arena": "duel", "kind": "changed", "owner": "duel owner",
+             "by": "duel owner", "reason": None,
+             "change": {"what": "feature_graphics", "id": TWIN_B, "picks": {"loop": None}}}
+    case("gfx-entry-name-take-back", "Since 0.47.1. While two features with the same entry name are in duel, a "
+         "request whose picks are all null adds no new picture: it passes step 6, and the twin left out has no "
+         "picture and no file. The other features' files stay as they were.", inp,
+         [{"type": "res", "id": "r1", "ok": {"arena": "duel", "feature": entry}},
+          {"type": "arena_event", "event": event, "record": duel_record(inp)}],
+         {"records": sorted_records(inp), "events": [event],
+          "features": [HUNT_LISTED, twin_listed(TWIN_A, TWIN_A_SHA), twin_listed(TWIN_B, TWIN_B_SHA)],
+          "blocked": False, "audit": audit("b_owner", "duel owner", "done", fid=TWIN_B, sha=TWIN_B_SHA),
+          "content": content([hunt_entry(), A_BUILT, entry]),
+          "level_files": {"duel": ["duel.lvz", gfx_name(HUNT), gfx_name(TWIN_A)]}})
+
+    inp = twins_clashing()
+    req(inp, "b_owner", {"name": "duel", "id": TWIN_A, "picks": {"knot": None}})
+    entry = twin_entry(TWIN_A, TWIN_A_SHA)
+    event = {"seq": 12, "at": inp["now"], "arena": "duel", "kind": "changed", "owner": "duel owner",
+             "by": "duel owner", "reason": None,
+             "change": {"what": "feature_graphics", "id": TWIN_A, "picks": {"knot": None}}}
+    case("gfx-entry-name-take-back-first", "Since 0.47.1. The first-listed twin takes its picture back: it passes "
+         "step 6 and has no file now, but the clash stands while both are in duel, so the other twin's file is "
+         "still not built.", inp,
+         [{"type": "res", "id": "r1", "ok": {"arena": "duel", "feature": entry}},
+          {"type": "arena_event", "event": event, "record": duel_record(inp)}],
+         {"records": sorted_records(inp), "events": [event],
+          "features": [HUNT_LISTED, twin_listed(TWIN_A, TWIN_A_SHA), twin_listed(TWIN_B, TWIN_B_SHA)],
+          "blocked": False, "audit": audit("b_owner", "duel owner", "done", fid=TWIN_A, sha=TWIN_A_SHA),
+          "content": content([hunt_entry(), entry, B_LEFT_OUT]),
+          "level_files": {"duel": ["duel.lvz", gfx_name(HUNT)]}})
+
+    inp = twins_clashing()
+    req(inp, "b_owner", {"name": "duel", "id": TWIN_A, "picks": {"knot": picture(inp, "k.png", fb.png(8, 8))}})
+    case("gfx-entry-name-keep", "Since 0.47.1. A new picture for the first-listed twin, while the other is in "
+         "duel, would keep the clash: step 6, name_taken, and nothing changes.", inp, err("name_taken"),
+         unchanged(inp, [HUNT_LISTED, twin_listed(TWIN_A, TWIN_A_SHA), twin_listed(TWIN_B, TWIN_B_SHA)],
+                   [hunt_entry(), A_BUILT, B_LEFT_OUT]), ["negative"])
 
     # --- the last picture goes: no file ---
     inp = base()
