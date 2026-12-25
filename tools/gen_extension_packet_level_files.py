@@ -23,7 +23,7 @@ import genargs  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "conformance" / "vectors" / "extension-packet" / "level-files.json"
-SPEC_VERSION = "0.19.1"
+SPEC_VERSION = "0.19.2"
 SECTION = "level_file-s2c-0x20"
 MSG = 0x20
 MAX_FILE = 8388608
@@ -201,7 +201,8 @@ def level_files(inp: dict) -> dict:
         if f is None or f["stay"] != stay or f["seq"] <= seqs.get(f["name"], 0):
             continue
         name = f["name"]
-        held = [k for k in files if entry_match(k, name)]
+        # the file of the full name, if held, before any entry-listing name that matches it
+        held = [name] if name in files else [k for k in files if entry_match(k, name)]
         if len(held) > 1:
             # a zone that broke zone-link's rule: none is replaced, as a file the client does not hold
             log += 1
@@ -211,6 +212,7 @@ def level_files(inp: dict) -> dict:
             if key is not None:
                 files.pop(key)
             seqs[name] = f["seq"]
+            swapped.add(name)  # 0.19.2: a removal wins over a download from entry, as a swap does
             continue
         if key is not None and files[key] == f["sha256_hex"]:
             seqs[name] = f["seq"]
@@ -325,6 +327,14 @@ def cases() -> list[dict]:
         ("level-files-entry-name-two", "Two files got on entry both match the name (a zone that broke zone-link's "
          "rule): neither is replaced, the swap is added after them, and the client logs it.", True,
          [enter({FLAG[:16]: SHA["A"], FLAG[:15]: SHA["C"]}), sized(1, 1, FLAG, B)], ["negative"]),
+        ("level-files-entry-name-two-full", "Two files got on entry match the name: the swap is added after "
+         "them, under the full name, and logged; a removal of that name then takes away the file of the full "
+         "name, which it means before any entry-listing name, and is not logged.", True,
+         [enter({FLAG[:16]: SHA["A"], FLAG[:15]: SHA["C"]}), sized(1, 1, FLAG, B), datagram(1, 2, FLAG)],
+         ["negative"]),
+        ("level-files-entry-late-removed", "Since 0.19.2. A removal applied while the entry copy was still "
+         "downloading wins, as a swap does: the entry copy that ends afterwards is not worn.", True,
+         [enter(), datagram(1, 1, FLAG), entry_done({FLAG[:16]: SHA["A"]})], None),
         ("level-files-entry-name-two-remove", "A removal whose name matches two files got on entry takes neither "
          "away, and is logged.", True, [enter({FLAG[:16]: SHA["A"], FLAG[:15]: SHA["C"]}), datagram(1, 1, FLAG)],
          ["negative"]),
@@ -345,7 +355,7 @@ def document() -> dict:
         "$schema": "../../schema/vectors.schema.json",
         "spec": "extension-packet",
         "spec_version": SPEC_VERSION,
-        "description": "LEVEL_FILE (0.19.0, entry-listing names 0.19.1): the graphics files a client wears "
+        "description": "LEVEL_FILE (0.19.0, entry-listing names 0.19.1 and 0.19.2): the graphics files a client wears "
                        "after arena entries and live swaps, with and without level_file_swap.",
         "cases": cases(),
     }

@@ -145,8 +145,8 @@ def answer_against(inp, installed):
     if any(f["name"] == graphics_name(args["id"]) for f in duel.get("owner_files", [])):
         return ("name_taken", None, {})
     # since 0.47.0, step 6 also: another feature in the arena with graphics slots whose graphics file has the
-    # same entry name, the first 16 bytes of its name
-    if any(fid != args["id"] and "duel" in f["arenas"] and m.get("graphics_slot")
+    # same entry name, the first 16 bytes of its name; since 0.47.1 only when some pick is not null
+    if any(args["picks"][k] for k in keys) and any(fid != args["id"] and "duel" in f["arenas"] and m.get("graphics_slot")
            and graphics_name(fid)[:16] == graphics_name(args["id"])[:16] for fid, (m, f) in mans.items()):
         return ("name_taken", None, {})
     data = {}
@@ -239,7 +239,7 @@ class ZoneLinkGraphicsVectors(unittest.TestCase):
                     self.assertEqual((err["check"]["code"], err["check"]["where"]), (members["code"], members["where"]))
                 audit = c["expect"]["ok"]["after"]["audit"]
                 self.assertEqual([a["result"] for a in audit], [code] if stage else [])
-        self.assertEqual(checked, 36)
+        self.assertEqual(checked, 38)
 
     def test_remove_and_update(self):
         """Removal takes the file away; an update keeps only picks that still fit the new version's slot."""
