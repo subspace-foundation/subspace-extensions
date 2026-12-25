@@ -691,14 +691,32 @@ def build():
              "by": "duel owner", "reason": None,
              "change": {"what": "feature_graphics", "id": TWIN_B, "picks": {"loop": None}}}
     case("gfx-entry-name-take-back", "Since 0.47.1. While two features with the same entry name are in duel, a "
-         "request whose picks are all null only takes pictures back: it passes step 6, and the twin left out "
-         "has no picture and no file.", inp,
+         "request whose picks are all null adds no new picture: it passes step 6, and the twin left out has no "
+         "picture and no file. The other features' files stay as they were.", inp,
          [{"type": "res", "id": "r1", "ok": {"arena": "duel", "feature": entry}},
           {"type": "arena_event", "event": event, "record": duel_record(inp)}],
          {"records": sorted_records(inp), "events": [event],
           "features": [HUNT_LISTED, twin_listed(TWIN_A, TWIN_A_SHA), twin_listed(TWIN_B, TWIN_B_SHA)],
           "blocked": False, "audit": audit("b_owner", "duel owner", "done", fid=TWIN_B, sha=TWIN_B_SHA),
-          "content": content([hunt_entry(), A_BUILT, entry]), "level_files": {"duel": ["duel.lvz"]}})
+          "content": content([hunt_entry(), A_BUILT, entry]),
+          "level_files": {"duel": ["duel.lvz", gfx_name(HUNT), gfx_name(TWIN_A)]}})
+
+    inp = twins_clashing()
+    req(inp, "b_owner", {"name": "duel", "id": TWIN_A, "picks": {"knot": None}})
+    entry = twin_entry(TWIN_A, TWIN_A_SHA)
+    event = {"seq": 12, "at": inp["now"], "arena": "duel", "kind": "changed", "owner": "duel owner",
+             "by": "duel owner", "reason": None,
+             "change": {"what": "feature_graphics", "id": TWIN_A, "picks": {"knot": None}}}
+    case("gfx-entry-name-take-back-first", "Since 0.47.1. The first-listed twin takes its picture back: it passes "
+         "step 6 and has no file now, but the clash stands while both are in duel, so the other twin's file is "
+         "still not built.", inp,
+         [{"type": "res", "id": "r1", "ok": {"arena": "duel", "feature": entry}},
+          {"type": "arena_event", "event": event, "record": duel_record(inp)}],
+         {"records": sorted_records(inp), "events": [event],
+          "features": [HUNT_LISTED, twin_listed(TWIN_A, TWIN_A_SHA), twin_listed(TWIN_B, TWIN_B_SHA)],
+          "blocked": False, "audit": audit("b_owner", "duel owner", "done", fid=TWIN_A, sha=TWIN_A_SHA),
+          "content": content([hunt_entry(), entry, B_LEFT_OUT]),
+          "level_files": {"duel": ["duel.lvz", gfx_name(HUNT)]}})
 
     inp = twins_clashing()
     req(inp, "b_owner", {"name": "duel", "id": TWIN_A, "picks": {"knot": picture(inp, "k.png", fb.png(8, 8))}})

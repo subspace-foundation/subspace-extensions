@@ -178,6 +178,38 @@ def answer_against(inp, installed):
     return ("ok", {k: (hashlib.sha256(data[k]).hexdigest() if k in data else None) for k in args["picks"]})
 
 
+def built_files(inp, fid, picks):
+    """The arena's level files after a set_arena_feature_graphics for `fid` with `picks` (key -> sha or None):
+    its own level files, then each running feature's graphics file, in install order, where the feature has a
+    picture in a slot that no other running feature's slot clashes with, no owner file has the file's name, and
+    (since 0.47.0) no feature listed before it has a graphics file of the same entry name."""
+    names = [f["name"] for f in arena(inp)["level_files"]]
+    running = [(manifest(f["bundle_file"]), f) for f in inp["installed"] if "duel" in f["arenas"]]
+    owner = {f["name"] for f in arena(inp).get("owner_files", [])}
+    seen = []
+    for m, f in running:
+        slots = m.get("graphics_slot", [])
+        if not slots:
+            continue
+        entry = graphics_name(m["id"])[:16]
+        first = entry not in seen
+        seen.append(entry)
+        kept = f.get("graphics", {}).get("duel", {})
+        has = False
+        for sl in slots:
+            kind = "object" if "object" in sl else "sheet"
+            clash = any(o["id"] != m["id"] and any(x.get(kind) == sl[kind] for x in o.get("graphics_slot", []))
+                        for o, _ in running)
+            if m["id"] == fid and sl["id"] in picks:
+                pic = bool(picks[sl["id"]]) or bool(sl.get("stock"))
+            else:
+                pic = sl["id"] in kept or bool(sl.get("stock"))
+            has = has or (pic and not clash)
+        if has and first and graphics_name(m["id"]) not in owner:
+            names.append(graphics_name(m["id"]))
+    return names
+
+
 class ZoneLinkGraphicsVectors(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -228,7 +260,7 @@ class ZoneLinkGraphicsVectors(unittest.TestCase):
                     want = graphics_name(inp["request"]["args"]["id"]) if pictures else None
                     self.assertEqual(res["ok"]["feature"]["graphics_name"], want)
                     self.assertEqual(c["expect"]["ok"]["after"]["level_files"]["duel"],
-                                     [f["name"] for f in arena(inp)["level_files"]] + ([want] if want else []))
+                                     built_files(inp, inp["request"]["args"]["id"], ref[1]))
                     continue
                 code, stage, members = ref
                 err = res["error"]
@@ -239,7 +271,7 @@ class ZoneLinkGraphicsVectors(unittest.TestCase):
                     self.assertEqual((err["check"]["code"], err["check"]["where"]), (members["code"], members["where"]))
                 audit = c["expect"]["ok"]["after"]["audit"]
                 self.assertEqual([a["result"] for a in audit], [code] if stage else [])
-        self.assertEqual(checked, 38)
+        self.assertEqual(checked, 39)
 
     def test_remove_and_update(self):
         """Removal takes the file away; an update keeps only picks that still fit the new version's slot."""

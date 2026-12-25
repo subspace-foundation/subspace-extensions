@@ -3781,10 +3781,11 @@ arena, the arena's **graphics file**, and owns it:
   `set_arena_feature_graphics` (its step 6) for a feature in an arena are
   `name_taken` while another feature running there that declares graphics
   slots has a graphics file name with the same entry name as this
-  feature's; since 0.47.1, `set_arena_feature_graphics` only when it gives
-  a slot a picture: one whose picks are all `null` only takes pictures
-  back, lessens such a clash rather than making or keeping one, and passes
-  step 6. A sysop's [feature ops](#feature-operations) do not check this:
+  feature's; since 0.47.1, `set_arena_feature_graphics` only when some pick
+  is not `null`. One whose picks are all `null` adds no new picture and
+  passes step 6, though the feature may keep a file (a `null` pick is the
+  slot's stock, and a slot it does not name keeps its pick); the clash
+  stands all the same. A sysop's [feature ops](#feature-operations) do not check this:
   when two features in an arena have the same entry name all the same, the
   zone builds there only the graphics file of the one listed first (see
   below), leaves the other's out until one of them goes, and tells its
@@ -5556,12 +5557,14 @@ it can check for itself.
 
 - **0.47.1** — [Feature graphics](#feature-graphics): after an entry-name
   clash that a sysop's op made, `set_arena_feature_graphics` whose picks
-  are all `null` passes step 6, since it only takes pictures back; one that
-  gives a picture is still `name_taken`. The rebuild when a feature goes
+  are all `null` adds no new picture and passes step 6; one with a picture
+  is still `name_taken`. The clash lasts until one of the features goes,
+  and the zone builds only the first-listed one's file meanwhile. The rebuild when a feature goes
   covers entry-name clashes, and the errors table's `name_taken` row names
   them. New vectors `gfx-entry-name-first-listed`,
-  `gfx-entry-name-gone-rebuilds`, `gfx-entry-name-take-back` and
-  `gfx-entry-name-keep` in `graphics.json`.
+  `gfx-entry-name-gone-rebuilds`, `gfx-entry-name-take-back`,
+  `gfx-entry-name-take-back-first` and `gfx-entry-name-keep` in
+  `graphics.json`.
 - **0.47.0** — [Feature graphics](#feature-graphics): a graphics file's
   **entry name**, the first 16 bytes of its name (15 where the zone's entry
   listing keeps a NUL), as the arena's entry listing gives it, is unique in
