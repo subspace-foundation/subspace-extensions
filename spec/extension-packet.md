@@ -1,7 +1,7 @@
 ---
 id: extension-packet
 title: Extension packet and capability handshake
-version: 0.19.0
+version: 0.19.1
 status: draft
 ops: [decode, encode, check_ack, transport_limits, assemble_pack_list, hud_policy, staff_levels, level_files]
 errors: [truncated, wrong_type, unknown_proto, unknown_msg, length_mismatch, oversize, bad_pack_idx, malformed, not_offered]
@@ -634,6 +634,20 @@ entry. It drops a `LEVEL_FILE` whose `stay` is not its current stay
 `seq` is not greater than the file's kept `seq` (an older swap overtaken
 by a newer one, as a sized transfer and a datagram may be). Otherwise:
 
+**Which file a name means.** A client that downloaded the arena's level
+files on entry knows each by the name the entry listing (core `0x29`) gave
+it, at most 16 bytes, while `name` is 26: zone-link gives a graphics file an
+[entry name](zone-link.md#feature-graphics) of its first 16 bytes (15 where
+the zone keeps a NUL in that field), unique in the arena. So the arena's
+level file of `name` is the one of that full name, or else the one whose
+entry-listing name begins `zlgfx-`, is 15 or 16 bytes long, and is the
+start of `name`. That is the file a swap replaces, in its place among the
+arena's level files, and a removal takes away; once swapped it goes by
+`name`. Where more than one level file of the arena matches `name` so (a
+zone that broke that rule), the client replaces and removes none of them,
+treats the swap or removal as one of a file it does not hold, and says so
+in its log.
+
 - **A swap** whose `sha256` is that of the file it holds under `name`
   changes nothing, and keeps `seq`. Else it checks the file: its SHA-256 is
   `sha256`, and it passes zone-link's [level file check](zone-link.md#files).
@@ -654,8 +668,8 @@ by a newer one, as a sized transfer and a datagram may be). Otherwise:
   nothing but `seq`.
 
 A swap the client has applied wins over the arena's level file of the same
-name that it was still downloading at entry: when that download ends
-afterwards, the client keeps the swapped file. A client never writes a
+name, as above, that it was still downloading at entry: when that download
+ends afterwards, the client keeps the swapped file. A client never writes a
 swapped file anywhere the arena's next entry would read it from: on its next
 entry it takes the arena's level files from the zone again, as always.
 
@@ -971,11 +985,18 @@ Vectors use these operations. Bytes are hex, as in
 - **`level_files`** — since 0.19.0, input `{ "granted", "steps" }`: whether
   `level_file_swap` was granted, and what happened to a client, in order,
   each step `{ "enter": { name: sha256 hex } }` (the client entered an arena
-  and got these graphics files there; `{}` for none) or `{ "frame",
+  and got these graphics files there, by their entry-listing names, in this
+  order; `{}` for none), since 0.19.1 `{ "entry_done": { name: sha256 hex
+  } }` (the downloads of these level files of the arena, started at the
+  last entry, ended now: each is added after the others, unless a swap of
+  that file has already been applied in this stay), or `{ "frame",
   "via" }` (a frame received, `via` `"datagram"` or `"sized"` as for
   `decode`). The result is `{ "files", "log" }`: the graphics files the
-  client wears after the last step, name → SHA-256 hex, and the number of
-  swaps it refused and logged, by [`LEVEL_FILE`](#level_file-s2c-0x20).
+  client wears after the last step, name → SHA-256 hex (a file got on entry
+  and not swapped since is keyed by its entry-listing name), and the number of
+  swaps it refused and logged, and since 0.19.1 of swaps and removals whose
+  `name` matched more than one file and were logged, by
+  [`LEVEL_FILE`](#level_file-s2c-0x20).
   Without the grant every frame is ignored. A frame that does not decode,
   or is not a `LEVEL_FILE`, changes nothing, and nor does a frame before the
   first entry. The level file check is zone-link's.
@@ -1014,6 +1035,15 @@ Vectors use these operations. Bytes are hex, as in
 
 ## Changes
 
+- **0.19.1** — [`LEVEL_FILE`](#level_file-s2c-0x20) says which level file
+  a `name` means: a client knows a file it got on entry by the entry
+  listing's name of at most 16 bytes, so a `zlgfx-` name of 15 or 16 bytes
+  that starts `name` is that file (zone-link 0.47.0 keeps such entry names
+  unique in an arena); a swap replaces it in its place, and where more than
+  one matches, none is replaced and the client logs it. The `level_files`
+  operation takes a step `entry_done` for a download from entry that ends
+  late, and its `log` counts a swap or removal that matched more than one
+  file. New vectors in `level-files.json`.
 - **0.19.0** — Assigns capability `0x12` to `level_file_swap`, which takes
   no value, and msg `0x20` to [`LEVEL_FILE`](#level_file-s2c-0x20) (S2C):
   the live swap of an arena's graphics file, rebuilt or removed, which a

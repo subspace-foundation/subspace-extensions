@@ -144,6 +144,11 @@ def answer_against(inp, installed):
     duel = next(a for a in inp["zone"]["arenas"] if a["name"] == "duel")
     if any(f["name"] == graphics_name(args["id"]) for f in duel.get("owner_files", [])):
         return ("name_taken", None, {})
+    # since 0.47.0, step 6 also: another feature in the arena with graphics slots whose graphics file has the
+    # same entry name, the first 16 bytes of its name
+    if any(fid != args["id"] and "duel" in f["arenas"] and m.get("graphics_slot")
+           and graphics_name(fid)[:16] == graphics_name(args["id"])[:16] for fid, (m, f) in mans.items()):
+        return ("name_taken", None, {})
     data = {}
     for k in keys:
         p = args["picks"][k]
@@ -234,7 +239,7 @@ class ZoneLinkGraphicsVectors(unittest.TestCase):
                     self.assertEqual((err["check"]["code"], err["check"]["where"]), (members["code"], members["where"]))
                 audit = c["expect"]["ok"]["after"]["audit"]
                 self.assertEqual([a["result"] for a in audit], [code] if stage else [])
-        self.assertEqual(checked, 35)
+        self.assertEqual(checked, 36)
 
     def test_remove_and_update(self):
         """Removal takes the file away; an update keeps only picks that still fit the new version's slot."""
@@ -281,6 +286,30 @@ class ZoneLinkGraphicsVectors(unittest.TestCase):
         owner = [f["name"] for a in c["input"]["zone"]["arenas"] if a["name"] == "duel" for f in a["owner_files"]]
         self.assertEqual(owner, [graphics_name(relay["id"])])
         self.assertEqual(c["input"]["installed"], [])
+        err = c["expect"]["ok"]["frames"][-1]["error"]
+        self.assertEqual((err["code"], err["stage"]), ("name_taken", "checking"))
+        self.assertEqual(c["expect"]["ok"]["after"]["audit"][0]["result"], "name_taken")
+
+    def test_entry_names(self):
+        """Since 0.47.0: the twin fixtures' ids give graphics files of the same entry name (16 bytes) and different
+        full names, both cases refuse with name_taken, and the twins' slots clash with nothing, so the refusal
+        is the entry name's alone."""
+        a = manifest("zone-link/gfx-twin-a-1.0.0.feature.zip")
+        b = manifest("zone-link/gfx-twin-b-1.0.0.feature.zip")
+        self.assertEqual(graphics_name(a["id"])[:16], graphics_name(b["id"])[:16])
+        self.assertNotEqual(graphics_name(a["id"]), graphics_name(b["id"]))
+        self.assertNotEqual(graphics_name(a["id"])[:17], graphics_name(b["id"])[:17], "only the entry name")
+        hunt = manifest("zone-link/gfx-hunt-1.0.0.feature.zip")
+        objects = [s.get("object") for m in (a, b, hunt) for s in m["graphics_slot"] if "object" in s]
+        self.assertEqual(len(objects), len(set(objects)), "no object clash")
+        c = next(c for c in self.cases if c["id"] == "gfx-entry-name-taken")
+        self.assertEqual(answer(c["input"]), ("name_taken", None, {}))
+        self.assertEqual(c["expect"]["ok"]["frames"][0]["error"]["code"], "name_taken")
+        c = next(c for c in self.cases if c["id"] == "gfx-install-entry-name-taken")
+        self.assertEqual([manifest(f["bundle_file"])["id"] for f in c["input"]["installed"]], [hunt["id"], a["id"]])
+        self.assertEqual(c["input"]["request"]["args"]["id"], b["id"])
+        self.assertEqual(hashlib.sha256((FIX / "zone-link/gfx-twin-b-1.0.0.feature.zip").read_bytes()).hexdigest(),
+                         c["input"]["request"]["args"]["sha256"])
         err = c["expect"]["ok"]["frames"][-1]["error"]
         self.assertEqual((err["code"], err["stage"]), ("name_taken", "checking"))
         self.assertEqual(c["expect"]["ok"]["after"]["audit"][0]["result"], "name_taken")
