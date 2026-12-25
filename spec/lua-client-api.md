@@ -3,7 +3,7 @@ id: lua-client-api
 title: Lua client pack API
 version: 0.20.0
 status: draft
-ops: [run, hud_slots]
+ops: [run, hud_slots, item_rows]
 errors: []
 ---
 
@@ -575,7 +575,9 @@ every frame, and runs it again:
   `oss.players()`, `oss.flags()`, `oss.balls()`, `oss.scores()`,
   `oss.selected()`, `oss.arena_name()`, or, in the HUD context,
   `ui.from_world`;
-- on every tick while the hook's last run failed.
+- on every tick while the hook's last run failed;
+- since 0.20.0, when an [item row](#item-rows)'s rect, or its being `nil`,
+  would differ from what `ui.item_row` returned in the hook's last run.
 
 So a pack that draws at ships with `follow`, and keys what moves, pays for
 its drawing only when it has something new to draw. A client MAY run draw
@@ -1236,19 +1238,21 @@ continue the column the player already reads, in the client's art rather
 than a look-alike.
 
 - **`ui.item_row(icon, opts?)`**, on the HUD context, asks the client to
-  draw one row this frame, and returns the row's rect, `x, y, w, h` in [HUD
+  draw one row, and returns the row's rect, `x, y, w, h` in [HUD
   units](#units), or `nil` when no row is drawn. `icon` is the path of one
   of the pack's images. `opts`, all optional:
 
   | Option | Values |
   |---|---|
   | `count` | A whole number from 0 to 9999, shown in the frame's count tab as the client shows its own items' counts. Absent, the tab shows no count. |
-  | `cooldown` | A number of seconds greater than 0: the row is drawn dimmed, as the client draws an item it cannot use yet, and the count tab shows the seconds left rounded up to a whole number, in place of `count`. |
+  | `cooldown` | A number of seconds greater than 0, counted down from the hook run that asked, as `spin` counts from the run that drew: while time is left the row is drawn dimmed, as the client draws an item it cannot use yet, and the count tab shows the seconds left rounded up to a whole number, in place of `count`. At 0 the row is drawn undimmed, with its `count`, or with no count if it was given none, without the hook running again. |
   | `id` | A string of 1 to 64 bytes: a click on the row sends `on_ui_event({ kind = "click", id = id })`, as a click on a button does, and selects no ship. Absent, the row takes no clicks. |
 
-  An `icon` that is not a string, or not one of the pack's images, and an
-  option of the wrong type or outside its values, are runtime errors,
-  whether or not a row would be drawn.
+  An `icon` that is not a string, or not one of the pack's images, an `opts`
+  that is not a table, and an option of the wrong type or outside its
+  values, are runtime errors, whether or not a row would be drawn. Each
+  call, one that returns `nil` included, counts toward the [1000 drawing
+  calls](#colours) of a hook call.
 - **Part of the item column.** The rows are part of the `items`
   [slot](#the-slots), not a part of their own, and follow it wherever it is:
   when the player moves or resizes the column in the layout editor, or a
@@ -1259,9 +1263,16 @@ than a look-alike.
   a column, or to its right and aligned with its bottom edge when it is
   turned. Each next row is one row further on, touching the one before. A
   row is the size of the client's item frame, as its own rows are.
-- **Order.** Rows are asked for afresh in every frame, in the order the
-  packs' `on_draw_hud` run, which is the order the packs load, and within a
-  pack in the order of its calls.
+- **Kept and placed.** As for all drawing in API 2, the client keeps the
+  rows of a pack's last hook run ([When draw hooks
+  run](#when-draw-hooks-run)), and places them again in every frame by the
+  rules here: against the column's rect as it is in that frame, or `nil`
+  while there is no column, kept on screen and clear of the chat lines, in
+  the order the packs load and then the order of each pack's calls. When a
+  row's rect, or its being `nil`, would differ from what `ui.item_row`
+  returned in that run, the client runs the hook again, so the pack's
+  returned values stay true. The [`item_rows`](#the-item_rows-operation)
+  operation is the definition.
 - **When there are none.** `ui.item_row` returns `nil`, and draws nothing,
   while the client draws no item column of its own: the player is dead or
   spectating, the `items` slot is not shown, or its owner draws it `own` or
@@ -1273,6 +1284,10 @@ than a look-alike.
   draws its own counted items with, so a zone's or the player's replacement
   graphics change the pack's rows too. The `icon` is drawn in the frame's
   icon area, scaled to fit it with its aspect ratio kept, and centred.
+- **Other slots.** The rows lie outside the `items` slot's rect, so they
+  take no room where [slots go](#where-slots-go): a slot or panel placed
+  under the column, at `specials_bottom` for example, may overlap them, as
+  it is drawn.
 - **Styles.** A [HUD style](#hud-styles) can draw rows. It has no
   `on_ui_event`, so its `id` is ignored.
 - On the world context, and in an API 1 pack, `item_row` is `nil`.
@@ -2087,6 +2102,27 @@ The result is `{ results }`, one per state:
 Vectors `hud-slots.json`. The reference resolver, `tools/hud_slots.py`, writes
 their results.
 
+### The `item_rows` operation
+
+Since 0.20.0. `item_rows` places, in one frame, the [item rows](#item-rows)
+a pack's last `on_draw_hud` run kept, and counts their cooldowns down. Its
+input:
+
+| Member | Meaning |
+|---|---|
+| `ui` | The frame's HUD: `width` and `height`, and `items`, `item_frame`, `rows_before`, `chat` and `refs` as the test host's HUD context gives them for item rows, with the same defaults. |
+| `rows` | The rows of the last run, in the order of its calls: `{ icon, count, cooldown, id, returned }`, the options as given or `null`, and `returned` the `[x, y, w, h]` that call returned, or `null` for `nil`. |
+| `elapsed` | Seconds since that run, 0 or more. |
+
+The result is `{ rows, rerun }`. `rows` has, for each row in order, `null`
+when it is not drawn in this frame, or `{ x, y, w, h, dim, tab }`: its rect,
+placed as [Item rows](#item-rows) says; `dim`, whether time is left of its
+`cooldown` (`cooldown` less `elapsed` above 0); and `tab`, what its count
+tab shows: that time left rounded up to a whole number while `dim`, else
+`count`, or `null` for none. `rerun` is whether any row's rect, or `null`,
+differs from its `returned`, so that the client runs the hook again. It is
+never an error.
+
 ## Security considerations
 
 - The pack index is the host's, never the script's.
@@ -2217,10 +2253,14 @@ their results.
   count tab with one of the pack's images, a count, a cooldown and a click
   `id`. The rows are part of the `items` slot and follow it wherever the
   player moves it, stack in pack order and then call order, and are `nil`
-  while the client draws no column, off screen, and over the chat lines. API
-  2, HUD context only, allowed in HUD styles. The test host's HUD context
-  gains `items`, `item_frame`, `rows_before` and `chat`, and the `item_row`
-  effect; vectors in `item-rows.json`.
+  while the client draws no column, off screen, and over the chat lines. As
+  for all API 2 drawing, the client keeps the rows of the last hook run and
+  places them every frame, running the hook again when a row's rect or `nil`
+  would change, and counts a cooldown down from the run that asked; the
+  `item_rows` operation defines both. API 2, HUD context only, allowed in
+  HUD styles. The test host's HUD context gains `items`, `item_frame`,
+  `rows_before` and `chat`, and the `item_row` effect; vectors for both
+  operations in `item-rows.json`.
 - **0.19.1**: Wording, and the cap made exact. The client refuses for an
   action every key it refuses `oss.bind_key` other than one only an action
   holds. The cap of 64 saved action bindings: declaring an action counts as

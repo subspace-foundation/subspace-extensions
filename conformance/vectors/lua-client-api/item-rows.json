@@ -1407,6 +1407,66 @@
       ]
     },
     {
+      "id": "item-row-count-string",
+      "description": "A count that is not a number is a runtime error.",
+      "section": "item-rows",
+      "op": "run",
+      "input": {
+        "profile": "client",
+        "source": "function on_draw_hud(ui)\n  local out = {}\n  local x, y, w, h = ui.item_row('img/dash.png', { count = '3' })\n  out[#out + 1] = x and (x .. ',' .. y .. ',' .. w .. ',' .. h) or 'nil'\n  return table.concat(out, ' ')\nend",
+        "steps": [
+          {
+            "call": "on_draw_hud",
+            "args": [
+              {
+                "ui": {
+                  "width": 1280,
+                  "height": 800,
+                  "scale": 1,
+                  "items": {
+                    "x": 0,
+                    "y": 300,
+                    "w": 36,
+                    "h": 100,
+                    "row": false
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "host": {
+          "api_version": 2,
+          "images": {
+            "img/dash.png": [
+              32,
+              32
+            ],
+            "img/shield.png": [
+              48,
+              24
+            ]
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [],
+            "effects": []
+          },
+          "steps": [
+            {
+              "error": "runtime"
+            }
+          ]
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
       "id": "item-row-count-negative",
       "description": "A count below 0 is a runtime error.",
       "section": "item-rows",
@@ -1827,6 +1887,174 @@
       ]
     },
     {
+      "id": "item-row-opts-not-table",
+      "description": "An opts that is not a table is a runtime error.",
+      "section": "item-rows",
+      "op": "run",
+      "input": {
+        "profile": "client",
+        "source": "function on_draw_hud(ui) ui.item_row('img/dash.png', 3) end",
+        "steps": [
+          {
+            "call": "on_draw_hud",
+            "args": [
+              {
+                "ui": {
+                  "width": 1280,
+                  "height": 800,
+                  "scale": 1,
+                  "items": {
+                    "x": 0,
+                    "y": 300,
+                    "w": 36,
+                    "h": 100,
+                    "row": false
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "host": {
+          "api_version": 2,
+          "images": {
+            "img/dash.png": [
+              32,
+              32
+            ],
+            "img/shield.png": [
+              48,
+              24
+            ]
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [],
+            "effects": []
+          },
+          "steps": [
+            {
+              "error": "runtime"
+            }
+          ]
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "item-row-drawing-calls",
+      "description": "item_row calls count toward the 1000 drawing calls of one hook call, nil ones included: with no column, 1000 calls are allowed and the 1001st is a limit error.",
+      "section": "item-rows",
+      "op": "run",
+      "input": {
+        "profile": "client",
+        "source": "function on_draw_hud(ui)\n  for i = 1, 1001 do ui.item_row('img/dash.png') end\nend",
+        "steps": [
+          {
+            "call": "on_draw_hud",
+            "args": [
+              {
+                "ui": {
+                  "width": 1280,
+                  "height": 800,
+                  "scale": 1,
+                  "items": null
+                }
+              }
+            ]
+          }
+        ],
+        "host": {
+          "api_version": 2,
+          "images": {
+            "img/dash.png": [
+              32,
+              32
+            ],
+            "img/shield.png": [
+              48,
+              24
+            ]
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [],
+            "effects": []
+          },
+          "steps": [
+            {
+              "error": "limit"
+            }
+          ]
+        }
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "item-row-drawing-calls-at-limit",
+      "description": "1000 item_row calls in one hook call are allowed.",
+      "section": "item-rows",
+      "op": "run",
+      "input": {
+        "profile": "client",
+        "source": "function on_draw_hud(ui)\n  local n = 0\n  for i = 1, 1000 do\n    if ui.item_row('img/dash.png') == nil then n = n + 1 end\n  end\n  return n\nend",
+        "steps": [
+          {
+            "call": "on_draw_hud",
+            "args": [
+              {
+                "ui": {
+                  "width": 1280,
+                  "height": 800,
+                  "scale": 1,
+                  "items": null
+                }
+              }
+            ]
+          }
+        ],
+        "host": {
+          "api_version": 2,
+          "images": {
+            "img/dash.png": [
+              32,
+              32
+            ],
+            "img/shield.png": [
+              48,
+              24
+            ]
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [],
+            "effects": []
+          },
+          "steps": [
+            {
+              "values": [
+                1000
+              ],
+              "effects": []
+            }
+          ]
+        }
+      }
+    },
+    {
       "id": "item-row-error-without-column",
       "description": "A bad icon is a runtime error even while the client draws no column, when no row would be drawn.",
       "section": "item-rows",
@@ -1879,6 +2107,706 @@
       "tags": [
         "negative"
       ]
+    },
+    {
+      "id": "item-rows-kept",
+      "description": "Nothing changed since the run: the rows are placed where the calls returned, and the hook does not run again.",
+      "section": "item-rows",
+      "op": "item_rows",
+      "input": {
+        "ui": {
+          "width": 1280,
+          "height": 800,
+          "items": {
+            "x": 0,
+            "y": 300,
+            "w": 36,
+            "h": 100,
+            "row": false
+          }
+        },
+        "rows": [
+          {
+            "icon": "img/dash.png",
+            "count": 3,
+            "cooldown": null,
+            "id": null,
+            "returned": [
+              12,
+              400,
+              24,
+              25
+            ]
+          },
+          {
+            "icon": "img/shield.png",
+            "count": null,
+            "cooldown": null,
+            "id": null,
+            "returned": [
+              12,
+              425,
+              24,
+              25
+            ]
+          }
+        ],
+        "elapsed": 0.0
+      },
+      "expect": {
+        "ok": {
+          "rows": [
+            {
+              "x": 12,
+              "y": 400,
+              "w": 24,
+              "h": 25,
+              "dim": false,
+              "tab": 3
+            },
+            {
+              "x": 12,
+              "y": 425,
+              "w": 24,
+              "h": 25,
+              "dim": false,
+              "tab": null
+            }
+          ],
+          "rerun": false
+        }
+      }
+    },
+    {
+      "id": "item-rows-column-moved",
+      "description": "The player moved the column after the run: the kept rows are placed under it at once, and since their rects differ from what the calls returned, the hook runs again.",
+      "section": "item-rows",
+      "op": "item_rows",
+      "input": {
+        "ui": {
+          "width": 1280,
+          "height": 800,
+          "items": {
+            "x": 1220,
+            "y": 120,
+            "w": 36,
+            "h": 200,
+            "row": false
+          }
+        },
+        "rows": [
+          {
+            "icon": "img/dash.png",
+            "count": null,
+            "cooldown": null,
+            "id": "dash",
+            "returned": [
+              12,
+              400,
+              24,
+              25
+            ]
+          },
+          {
+            "icon": "img/shield.png",
+            "count": null,
+            "cooldown": null,
+            "id": "shield",
+            "returned": [
+              12,
+              425,
+              24,
+              25
+            ]
+          }
+        ],
+        "elapsed": 0.0
+      },
+      "expect": {
+        "ok": {
+          "rows": [
+            {
+              "x": 1232,
+              "y": 320,
+              "w": 24,
+              "h": 25,
+              "dim": false,
+              "tab": null
+            },
+            {
+              "x": 1232,
+              "y": 345,
+              "w": 24,
+              "h": 25,
+              "dim": false,
+              "tab": null
+            }
+          ],
+          "rerun": true
+        }
+      }
+    },
+    {
+      "id": "item-rows-column-gone",
+      "description": "The player died after the run: no column, so no row is shown, and the hook runs again, since the calls returned rects.",
+      "section": "item-rows",
+      "op": "item_rows",
+      "input": {
+        "ui": {
+          "width": 1280,
+          "height": 800,
+          "items": null
+        },
+        "rows": [
+          {
+            "icon": "img/dash.png",
+            "count": null,
+            "cooldown": null,
+            "id": null,
+            "returned": [
+              12,
+              400,
+              24,
+              25
+            ]
+          },
+          {
+            "icon": "img/shield.png",
+            "count": null,
+            "cooldown": null,
+            "id": null,
+            "returned": [
+              12,
+              425,
+              24,
+              25
+            ]
+          }
+        ],
+        "elapsed": 0.0
+      },
+      "expect": {
+        "ok": {
+          "rows": [
+            null,
+            null
+          ],
+          "rerun": true
+        }
+      }
+    },
+    {
+      "id": "item-rows-column-back",
+      "description": "Rows that were nil when the hook ran, with no column, would now be drawn: the hook runs again, and until it does they are placed from what it kept.",
+      "section": "item-rows",
+      "op": "item_rows",
+      "input": {
+        "ui": {
+          "width": 1280,
+          "height": 800,
+          "items": {
+            "x": 0,
+            "y": 300,
+            "w": 36,
+            "h": 100,
+            "row": false
+          }
+        },
+        "rows": [
+          {
+            "icon": "img/dash.png",
+            "count": null,
+            "cooldown": null,
+            "id": null,
+            "returned": null
+          },
+          {
+            "icon": "img/shield.png",
+            "count": null,
+            "cooldown": null,
+            "id": null,
+            "returned": null
+          }
+        ],
+        "elapsed": 0.0
+      },
+      "expect": {
+        "ok": {
+          "rows": [
+            {
+              "x": 12,
+              "y": 400,
+              "w": 24,
+              "h": 25,
+              "dim": false,
+              "tab": null
+            },
+            {
+              "x": 12,
+              "y": 425,
+              "w": 24,
+              "h": 25,
+              "dim": false,
+              "tab": null
+            }
+          ],
+          "rerun": true
+        }
+      }
+    },
+    {
+      "id": "item-rows-still-none",
+      "description": "Still no column: the rows stay nil, as the calls returned, and the hook does not run again.",
+      "section": "item-rows",
+      "op": "item_rows",
+      "input": {
+        "ui": {
+          "width": 1280,
+          "height": 800,
+          "items": null
+        },
+        "rows": [
+          {
+            "icon": "img/dash.png",
+            "count": null,
+            "cooldown": null,
+            "id": null,
+            "returned": null
+          }
+        ],
+        "elapsed": 0.0
+      },
+      "expect": {
+        "ok": {
+          "rows": [
+            null
+          ],
+          "rerun": false
+        }
+      }
+    },
+    {
+      "id": "item-rows-earlier-pack",
+      "description": "An earlier pack's run now draws one more row: this pack's kept rows move one row down, and its hook runs again.",
+      "section": "item-rows",
+      "op": "item_rows",
+      "input": {
+        "ui": {
+          "width": 1280,
+          "height": 800,
+          "items": {
+            "x": 0,
+            "y": 300,
+            "w": 36,
+            "h": 100,
+            "row": false
+          },
+          "rows_before": 1
+        },
+        "rows": [
+          {
+            "icon": "img/dash.png",
+            "count": null,
+            "cooldown": null,
+            "id": null,
+            "returned": [
+              12,
+              400,
+              24,
+              25
+            ]
+          },
+          {
+            "icon": "img/shield.png",
+            "count": null,
+            "cooldown": null,
+            "id": null,
+            "returned": [
+              12,
+              425,
+              24,
+              25
+            ]
+          }
+        ],
+        "elapsed": 0.0
+      },
+      "expect": {
+        "ok": {
+          "rows": [
+            {
+              "x": 12,
+              "y": 425,
+              "w": 24,
+              "h": 25,
+              "dim": false,
+              "tab": null
+            },
+            {
+              "x": 12,
+              "y": 450,
+              "w": 24,
+              "h": 25,
+              "dim": false,
+              "tab": null
+            }
+          ],
+          "rerun": true
+        }
+      }
+    },
+    {
+      "id": "item-rows-chat-grew",
+      "description": "The chat lines grew up over the second row: it is nil now, and the hook runs again.",
+      "section": "item-rows",
+      "op": "item_rows",
+      "input": {
+        "ui": {
+          "width": 1280,
+          "height": 800,
+          "items": {
+            "x": 0,
+            "y": 300,
+            "w": 36,
+            "h": 100,
+            "row": false
+          },
+          "chat": {
+            "x": 0,
+            "y": 440,
+            "w": 600,
+            "h": 120
+          }
+        },
+        "rows": [
+          {
+            "icon": "img/dash.png",
+            "count": null,
+            "cooldown": null,
+            "id": null,
+            "returned": [
+              12,
+              400,
+              24,
+              25
+            ]
+          },
+          {
+            "icon": "img/shield.png",
+            "count": null,
+            "cooldown": null,
+            "id": null,
+            "returned": [
+              12,
+              425,
+              24,
+              25
+            ]
+          }
+        ],
+        "elapsed": 0.0
+      },
+      "expect": {
+        "ok": {
+          "rows": [
+            {
+              "x": 12,
+              "y": 400,
+              "w": 24,
+              "h": 25,
+              "dim": false,
+              "tab": null
+            },
+            null
+          ],
+          "rerun": true
+        }
+      }
+    },
+    {
+      "id": "item-rows-no-cooldown",
+      "description": "Without a cooldown the tab shows the count, or nothing, and the row is not dimmed, however long since the run.",
+      "section": "item-rows",
+      "op": "item_rows",
+      "input": {
+        "ui": {
+          "width": 1280,
+          "height": 800,
+          "items": {
+            "x": 0,
+            "y": 300,
+            "w": 36,
+            "h": 100,
+            "row": false
+          }
+        },
+        "rows": [
+          {
+            "icon": "img/dash.png",
+            "count": 7,
+            "cooldown": null,
+            "id": null,
+            "returned": [
+              12,
+              400,
+              24,
+              25
+            ]
+          },
+          {
+            "icon": "img/shield.png",
+            "count": null,
+            "cooldown": null,
+            "id": null,
+            "returned": [
+              12,
+              425,
+              24,
+              25
+            ]
+          }
+        ],
+        "elapsed": 30.0
+      },
+      "expect": {
+        "ok": {
+          "rows": [
+            {
+              "x": 12,
+              "y": 400,
+              "w": 24,
+              "h": 25,
+              "dim": false,
+              "tab": 7
+            },
+            {
+              "x": 12,
+              "y": 425,
+              "w": 24,
+              "h": 25,
+              "dim": false,
+              "tab": null
+            }
+          ],
+          "rerun": false
+        }
+      }
+    },
+    {
+      "id": "item-rows-cooldown-counting",
+      "description": "A cooldown of 5 seconds, 1.2 seconds after the run: the row is dimmed and its tab shows the 3.8 seconds left rounded up, 4, in place of its count; the hook need not run.",
+      "section": "item-rows",
+      "op": "item_rows",
+      "input": {
+        "ui": {
+          "width": 1280,
+          "height": 800,
+          "items": {
+            "x": 0,
+            "y": 300,
+            "w": 36,
+            "h": 100,
+            "row": false
+          }
+        },
+        "rows": [
+          {
+            "icon": "img/dash.png",
+            "count": 2,
+            "cooldown": 5,
+            "id": null,
+            "returned": [
+              12,
+              400,
+              24,
+              25
+            ]
+          }
+        ],
+        "elapsed": 1.2
+      },
+      "expect": {
+        "ok": {
+          "rows": [
+            {
+              "x": 12,
+              "y": 400,
+              "w": 24,
+              "h": 25,
+              "dim": true,
+              "tab": 4
+            }
+          ],
+          "rerun": false
+        }
+      }
+    },
+    {
+      "id": "item-rows-cooldown-last-second",
+      "description": "4.9 seconds into a cooldown of 5, the tab shows 1.",
+      "section": "item-rows",
+      "op": "item_rows",
+      "input": {
+        "ui": {
+          "width": 1280,
+          "height": 800,
+          "items": {
+            "x": 0,
+            "y": 300,
+            "w": 36,
+            "h": 100,
+            "row": false
+          }
+        },
+        "rows": [
+          {
+            "icon": "img/dash.png",
+            "count": null,
+            "cooldown": 5,
+            "id": null,
+            "returned": [
+              12,
+              400,
+              24,
+              25
+            ]
+          }
+        ],
+        "elapsed": 4.9
+      },
+      "expect": {
+        "ok": {
+          "rows": [
+            {
+              "x": 12,
+              "y": 400,
+              "w": 24,
+              "h": 25,
+              "dim": true,
+              "tab": 1
+            }
+          ],
+          "rerun": false
+        }
+      }
+    },
+    {
+      "id": "item-rows-cooldown-ended-count",
+      "description": "Exactly at the end of its cooldown the row is undimmed and shows its count again, without the hook running.",
+      "section": "item-rows",
+      "op": "item_rows",
+      "input": {
+        "ui": {
+          "width": 1280,
+          "height": 800,
+          "items": {
+            "x": 0,
+            "y": 300,
+            "w": 36,
+            "h": 100,
+            "row": false
+          }
+        },
+        "rows": [
+          {
+            "icon": "img/dash.png",
+            "count": 2,
+            "cooldown": 3,
+            "id": null,
+            "returned": [
+              12,
+              400,
+              24,
+              25
+            ]
+          }
+        ],
+        "elapsed": 3.0
+      },
+      "expect": {
+        "ok": {
+          "rows": [
+            {
+              "x": 12,
+              "y": 400,
+              "w": 24,
+              "h": 25,
+              "dim": false,
+              "tab": 2
+            }
+          ],
+          "rerun": false
+        }
+      }
+    },
+    {
+      "id": "item-rows-cooldown-ended-no-count",
+      "description": "After its cooldown a row given no count is undimmed and its tab shows nothing.",
+      "section": "item-rows",
+      "op": "item_rows",
+      "input": {
+        "ui": {
+          "width": 1280,
+          "height": 800,
+          "items": {
+            "x": 0,
+            "y": 300,
+            "w": 36,
+            "h": 100,
+            "row": false
+          }
+        },
+        "rows": [
+          {
+            "icon": "img/dash.png",
+            "count": null,
+            "cooldown": 1.5,
+            "id": null,
+            "returned": [
+              12,
+              400,
+              24,
+              25
+            ]
+          },
+          {
+            "icon": "img/shield.png",
+            "count": null,
+            "cooldown": 60,
+            "id": null,
+            "returned": [
+              12,
+              425,
+              24,
+              25
+            ]
+          }
+        ],
+        "elapsed": 10.0
+      },
+      "expect": {
+        "ok": {
+          "rows": [
+            {
+              "x": 12,
+              "y": 400,
+              "w": 24,
+              "h": 25,
+              "dim": false,
+              "tab": null
+            },
+            {
+              "x": 12,
+              "y": 425,
+              "w": 24,
+              "h": 25,
+              "dim": true,
+              "tab": 50
+            }
+          ],
+          "rerun": false
+        }
+      }
     }
   ]
 }

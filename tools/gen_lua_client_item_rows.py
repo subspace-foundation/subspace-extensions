@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Vectors for lua-client-api 0.20.0: item rows, ui.item_row.
 
-Writes conformance/vectors/lua-client-api/item-rows.json. Each case is a client run of an API 2 pack whose
-on_draw_hud asks for item rows and returns, as one string, the rect of each ("x,y,w,h") or "nil". The expected
-rects and draw effects come from place_rows below, which follows the page's Item rows section and the test host's
-members for it. Every name and path is invented.
+Writes conformance/vectors/lua-client-api/item-rows.json. Most cases are client runs of an API 2 pack whose
+on_draw_hud asks for item rows and returns, as one string, the rect of each ("x,y,w,h") or "nil". The rest are
+the item_rows operation: the rows a pack's last run kept, placed in a later frame, with their cooldowns counted
+down, and whether the hook must run again. The expected values come from place_rows and shown below, which
+follow the page's Item rows section and the test host's members for it. Every name and path is invented.
 
     python3 tools/gen_lua_client_item_rows.py [--check]
 """
@@ -73,6 +74,25 @@ def place_rows(ui, count):
     return out
 
 
+def shown(inp):
+    """The item_rows operation: the kept rows placed in this frame, each with whether it is dimmed and what its
+    count tab shows, and whether the hook runs again because a rect, or a row's being nil, changed."""
+    ui = dict(inp["ui"])
+    rows = inp["rows"]
+    rects = place_rows(ui, len(rows))
+    out = []
+    for row, r in zip(rows, rects):
+        if r is None:
+            out.append(None)
+            continue
+        left = row["cooldown"] - inp["elapsed"] if row["cooldown"] is not None else 0
+        dim = left > 0
+        tab = -(-left // 1) if dim else row["count"]
+        out.append({"x": r[0], "y": r[1], "w": r[2], "h": r[3], "dim": dim,
+                    "tab": int(tab) if tab is not None else None})
+    return {"rows": out, "rerun": any(r != row["returned"] for r, row in zip(rects, rows))}
+
+
 # -------------------------------------------------------------------------------------------------- the cases
 
 def lua_opts(o):
@@ -109,6 +129,21 @@ def ok_step(ui, rows):
 
 
 CASES: list[dict] = []
+
+
+def op_case(cid, description, ui, rows, elapsed=0.0, tags=None):
+    ctx = {"width": 1280, "height": 800}
+    ctx.update(ui)
+    inp = {"ui": ctx, "rows": rows, "elapsed": elapsed}
+    c = {"id": cid, "description": description, "section": SECTION, "op": "item_rows", "input": inp,
+         "expect": {"ok": shown(inp)}}
+    if tags:
+        c["tags"] = tags
+    CASES.append(c)
+
+
+def kept(icon, returned, count=None, cooldown=None, id=None):
+    return {"icon": icon, "count": count, "cooldown": cooldown, "id": id, "returned": returned}
 
 
 def run_case(cid, description, ui, rows, tags=None, host=None, expect_step=None, src=None, api=2):
@@ -182,6 +217,7 @@ def cases():
             ("item-row-icon-not-string", "An icon that is not a string", 7, {}),
             ("item-row-icon-unknown", "An icon that is not one of the pack's images", "img/none.png", {}),
             ("item-row-count-fraction", "A count that is not a whole number", DASH, {"count": 1.5}),
+            ("item-row-count-string", "A count that is not a number", DASH, {"count": "3"}),
             ("item-row-count-negative", "A count below 0", DASH, {"count": -1}),
             ("item-row-count-too-big", "A count above 9999", DASH, {"count": 10000}),
             ("item-row-cooldown-zero", "A cooldown of 0", DASH, {"cooldown": 0}),
@@ -191,9 +227,58 @@ def cases():
             ("item-row-id-number", "An id that is not a string", DASH, {"id": 5})):
         run_case(cid, desc + " is a runtime error.", {"items": COL}, [(icon, opts)], ["negative"],
                  expect_step={"error": "runtime"})
+    run_case("item-row-opts-not-table", "An opts that is not a table is a runtime error.", {"items": COL}, [],
+             ["negative"], src="function on_draw_hud(ui) ui.item_row('img/dash.png', 3) end",
+             expect_step={"error": "runtime"})
+    run_case("item-row-drawing-calls", "item_row calls count toward the 1000 drawing calls of one hook call, nil "
+             "ones included: with no column, 1000 calls are allowed and the 1001st is a limit error.",
+             {"items": None}, [], ["negative"],
+             src="function on_draw_hud(ui)\n  for i = 1, 1001 do ui.item_row('img/dash.png') end\nend",
+             expect_step={"error": "limit"})
+    run_case("item-row-drawing-calls-at-limit", "1000 item_row calls in one hook call are allowed.",
+             {"items": None}, [],
+             src="function on_draw_hud(ui)\n  local n = 0\n  for i = 1, 1000 do\n"
+                 "    if ui.item_row('img/dash.png') == nil then n = n + 1 end\n  end\n  return n\nend",
+             expect_step={"values": [1000], "effects": []})
     run_case("item-row-error-without-column", "A bad icon is a runtime error even while the client draws no "
              "column, when no row would be drawn.", {"items": None}, [("img/none.png", {})], ["negative"],
              expect_step={"error": "runtime"})
+    # --- the item_rows operation: the rows kept from the last run, in a later frame ---
+    first = [12, 400, 24, 25]
+    second = [12, 425, 24, 25]
+    op_case("item-rows-kept", "Nothing changed since the run: the rows are placed where the calls returned, and "
+            "the hook does not run again.", {"items": COL}, [kept(DASH, first, count=3), kept(SHIELD, second)])
+    op_case("item-rows-column-moved", "The player moved the column after the run: the kept rows are placed under "
+            "it at once, and since their rects differ from what the calls returned, the hook runs again.",
+            {"items": {"x": 1220, "y": 120, "w": 36, "h": 200, "row": False}},
+            [kept(DASH, first, id="dash"), kept(SHIELD, second, id="shield")])
+    op_case("item-rows-column-gone", "The player died after the run: no column, so no row is shown, and the hook "
+            "runs again, since the calls returned rects.", {"items": None}, [kept(DASH, first), kept(SHIELD, second)])
+    op_case("item-rows-column-back", "Rows that were nil when the hook ran, with no column, would now be drawn: "
+            "the hook runs again, and until it does they are placed from what it kept.",
+            {"items": COL}, [kept(DASH, None), kept(SHIELD, None)])
+    op_case("item-rows-still-none", "Still no column: the rows stay nil, as the calls returned, and the hook does "
+            "not run again.", {"items": None}, [kept(DASH, None)])
+    op_case("item-rows-earlier-pack", "An earlier pack's run now draws one more row: this pack's kept rows move "
+            "one row down, and its hook runs again.", {"items": COL, "rows_before": 1},
+            [kept(DASH, first), kept(SHIELD, second)])
+    op_case("item-rows-chat-grew", "The chat lines grew up over the second row: it is nil now, and the hook runs "
+            "again.", {"items": COL, "chat": {"x": 0, "y": 440, "w": 600, "h": 120}},
+            [kept(DASH, first), kept(SHIELD, second)])
+    op_case("item-rows-no-cooldown", "Without a cooldown the tab shows the count, or nothing, and the row is not "
+            "dimmed, however long since the run.", {"items": COL},
+            [kept(DASH, first, count=7), kept(SHIELD, second)], elapsed=30.0)
+    op_case("item-rows-cooldown-counting", "A cooldown of 5 seconds, 1.2 seconds after the run: the row is "
+            "dimmed and its tab shows the 3.8 seconds left rounded up, 4, in place of its count; the hook need not "
+            "run.", {"items": COL}, [kept(DASH, first, count=2, cooldown=5)], elapsed=1.2)
+    op_case("item-rows-cooldown-last-second", "4.9 seconds into a cooldown of 5, the tab shows 1.", {"items": COL},
+            [kept(DASH, first, cooldown=5)], elapsed=4.9)
+    op_case("item-rows-cooldown-ended-count", "Exactly at the end of its cooldown the row is undimmed and shows its "
+            "count again, without the hook running.", {"items": COL}, [kept(DASH, first, count=2, cooldown=3)],
+            elapsed=3.0)
+    op_case("item-rows-cooldown-ended-no-count", "After its cooldown a row given no count is undimmed and its tab "
+            "shows nothing.", {"items": COL}, [kept(DASH, first, cooldown=1.5), kept(SHIELD, second, cooldown=60)],
+            elapsed=10.0)
     return list(CASES)
 
 
