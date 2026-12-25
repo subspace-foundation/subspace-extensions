@@ -22,7 +22,7 @@ import genargs  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
 OUT = REPO / "conformance" / "vectors" / "npc"
-SPEC_VERSION = "0.32.2"
+SPEC_VERSION = "0.33.0"
 
 # ---------------------------------------------------------------- example packs
 
@@ -2566,6 +2566,25 @@ def build_host():
                    for v in ("1500,1500", "a,b", "1,2,3", "1, 2")], "ticks": 100},
         lambda o: [(n["x"], n["y"]) == (1000, 1000) for n in o["npcs"]] == [False, True, True, True]
         and not evs(o, "call_refused"))
+    # since 0.33.0: a parameter's point, and a spawn's at, are on the map
+    run_case(H, "spawn-param-point-off-map", "A parameter's point is a point only on the map: 16383,16383 is one, so "
+             "that guard walks toward it; -1,0 and 16384,0 name no point, so those guards have none and stay "
+             "(since 0.33.0).", "spawning", {
+        "files": {"server/npcs/gd.npc.toml": npc("gd", guard, hp=100)},
+        "spawns": [{"npc": "gd", "at": [1000, 1000], "params": {"post": v}}
+                   for v in ("16383,16383", "-1,0", "16384,0")], "ticks": 100},
+        lambda o: [(n["x"], n["y"]) == (1000, 1000) for n in o["npcs"]] == [False, True, True])
+    still = npc("post", '[behaviour]\ninitial = "i"\nstates = [ { id = "i", kind = "idle" } ]\n', hp=100)
+    run_case(H, "spawn-at-map-edges", "A spawn's at may be anywhere on the map, its edges included (since 0.33.0).",
+             "spawning", {
+        "files": {"server/npcs/post.npc.toml": still},
+        "spawns": [{"npc": "post", "at": [0, 0]}, {"npc": "post", "at": [16383, 16383]}], "ticks": 5},
+        lambda o: [(n["x"], n["y"]) for n in o["npcs"]] == [(0, 0), (16383, 16383)])
+    for cid, at in (("spawn-at-past-map", [16384, 0]), ("spawn-at-negative", [0, -1])):
+        bad_run_case("run-numbers", f"input-{cid}", f"A spawn's at of {at} is off the map, so the run refuses "
+                     "the input (since 0.33.0).", "errors", {
+            "files": {"server/npcs/post.npc.toml": still},
+            "spawns": [{"npc": "post", "at": at}], "ticks": 5})
     # since 0.32.0: host calls made with a spawn
     walk = ('[behaviour]\ninitial = "g"\nstates = [ { id = "g", kind = "guard", at = [2000, 2000], radius = 0 }, '
             '{ id = "h", kind = "hold" } ]\n')
