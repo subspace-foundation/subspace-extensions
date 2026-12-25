@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.46.0
+version: 0.47.0
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link, chat_token, check_chat_token, owner_script, rights, may, shown_level, trusted_login, live_swaps]
 errors: [malformed, oversize, unknown_type, bad_token, bad_mac, not_bound, expired, too_far, before_start, replayed]
@@ -3770,6 +3770,22 @@ arena, the arena's **graphics file**, and owns it:
   `install_arena_feature` (at `checking`) and `set_arena_feature_graphics`
   (its step 6, step 5 before 0.45.0) for that feature in that arena are
   `name_taken`.
+- **Its entry name.** Since 0.47.0. A client that downloads an arena's level
+  files on entry knows each only by the name the arena's entry listing (core
+  `0x29`) gives it, which holds 16 bytes: a graphics file's **entry name** is
+  the first 16 bytes of its name (`zlgfx-` and 10 hex digits), or the first
+  15 where the zone's entry listing keeps a NUL in that field. No two
+  graphics files in one arena have the same entry name, so a client can
+  match the file it got on entry to a [`LEVEL_FILE`](extension-packet.md#level_file-s2c-0x20)
+  that names it in full. `install_arena_feature` (at `checking`) and
+  `set_arena_feature_graphics` (its step 6) for a feature in an arena are
+  `name_taken` while another feature running there that declares graphics
+  slots has a graphics file name with the same entry name as this
+  feature's. A sysop's [feature ops](#feature-operations) do not check this:
+  when two features in an arena have the same entry name all the same, the
+  zone builds there only the graphics file of the one listed first (see
+  below), leaves the other's out until one of them goes, and tells its
+  operator, as for an older owner file.
 - **What it holds** is the zone's to decide, since every client reads level
   files: for a `sheet` slot, its picture as that stock sheet's replacement;
   for an `object` slot, its picture and one map object with the slot's
@@ -3979,7 +3995,9 @@ Then the [stages](#stages), with a `progress` frame as each begins:
   graphics](#feature-graphics), `slot_clash`, for the bundle's first such
   slot in slot order, with `slot`, `object` or `sheet`, and `with` as for
   `set_arena_feature_graphics`), and no owner file there has the name of
-  its graphics file (`name_taken`); since 0.45.0, its stock pictures add
+  its graphics file, nor, since 0.47.0, another feature running there that
+  declares graphics slots a graphics file of the same [entry
+  name](#feature-graphics) (`name_taken`); since 0.45.0, its stock pictures add
   up to at most 7 MiB ([Feature graphics](#feature-graphics),
   `file_too_large`); and the throwaway load in this arena (`load_failed`).
 - **`installing`**: the config transaction names the module in the arena,
@@ -4073,7 +4091,9 @@ feature op](#carrying-out-an-owner-feature-op):
    or `sheet` the sheet's name, for a `sheet` slot; and `with` the first
    such feature's id in byte order);
 6. no owner file in the arena has the name of the feature's graphics file
-   there (`name_taken`; see [Feature graphics](#feature-graphics)).
+   there, and, since 0.47.0, no other feature running in the arena that
+   declares graphics slots has a graphics file of the same entry name
+   (`name_taken`; see [Feature graphics](#feature-graphics)).
 
 Then, without `progress` frames:
 
@@ -4617,6 +4637,13 @@ instead, as below.
 
 #### Bot entries
 
+Since 0.47.0 (bots 0.5.0), the bot ops see and change only the bots
+players added. An arena's [fill bots](bots.md#filling-teams), which the zone
+adds and removes on its own, are no bot entries: `list_bots` leaves them out
+of `bots`, `zone_bots` and `your_bots`, as `LIST`'s `max` leaves them out of
+the limits, and `set_bots` never names, changes or removes one (below). A
+fill bot's name is still a bot's name in the zone.
+
 A **bot entry** is one bot as the bot ops show it:
 
 | Member | Meaning |
@@ -4701,13 +4728,18 @@ After the checks of [Authorizing a request](#authorizing-a-request) up to
      `"bots"`), the player's own limit (`limit_reached`, `limit`
      `"bots_per_player"`); then the [name rules](bots.md#bot-names)
      (`name_refused`); a name a player the zone knows, or any bot in the
-     zone, already has (`name_taken`); and for `guard`, a region the arena's
-     map does not have, compared exactly (`no_such_region`);
+     zone, already has (`name_taken`), a fill bot's too; and for `guard`, a
+     region the arena's map does not have, compared exactly
+     (`no_such_region`). Since 0.47.0 the arena and the zone are full only
+     when the bots players added fill the limit by themselves, as for
+     `ADD_REQ`: otherwise the zone takes a fill bot out to make room when it
+     makes the change;
    - `remove` and `set`: a name no bot of the arena has, compared without
-     regard to case (`no_such_bot`);
+     regard to case (`no_such_bot`), a fill bot's too;
    - `match`: a ninth team's match size (`limit_reached`, `limit`
      `"matches"`); changing or removing one never is;
-   - `remove_all` always passes.
+   - `remove_all` always passes, and since 0.47.0 removes only the bots
+     players added.
 
 A change that fails is the error, with the member `index`, its place in
 `changes` from 0, and **nothing changes**: `set_bots` is all or nothing.
@@ -5516,6 +5548,21 @@ it can check for itself.
 
 ## Changes
 
+- **0.47.0** — [Feature graphics](#feature-graphics): a graphics file's
+  **entry name**, the first 16 bytes of its name (15 where the zone's entry
+  listing keeps a NUL), as the arena's entry listing gives it, is unique in
+  its arena, so a client can match the file it got on entry to a
+  `LEVEL_FILE` that names it in full (extension-packet 0.19.1).
+  `install_arena_feature` at `checking` and `set_arena_feature_graphics` at
+  its step 6 are `name_taken` while another feature running in the arena
+  that declares graphics slots has a graphics file of the same entry name;
+  after a sysop's ops, only the first-listed of two such files is built.
+  Vectors `gfx-entry-name-taken` and `gfx-install-entry-name-taken` in
+  `graphics.json`, with two invented features whose ids give the same
+  entry name. The [bot ops](#bot-entries) see and change only the bots
+  players added (bots 0.5.0): fill bots are no bot entries, `set_bots`
+  never removes or changes one, a fill bot gives way to an `add` as it does
+  to `ADD_REQ`, and its name is still taken.
 - **0.46.0** — From review of 0.45.0. The [graphics file
   check](#feature-graphics): an op that takes a feature out of an arena is
   never refused with `file_too_large`, though ending a clash can bring a

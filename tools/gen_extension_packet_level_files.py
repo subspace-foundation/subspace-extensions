@@ -23,7 +23,7 @@ import genargs  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "conformance" / "vectors" / "extension-packet" / "level-files.json"
-SPEC_VERSION = "0.19.0"
+SPEC_VERSION = "0.19.1"
 SECTION = "level_file-s2c-0x20"
 MSG = 0x20
 MAX_FILE = 8388608
@@ -173,12 +173,24 @@ def decode_level_file(data: bytes, via: str, max_frame: int = 480):
 
 # ------------------------------------------------------------------------------------------------- the client
 
+def entry_match(short: str, name: str) -> bool:
+    """Whether a level file the client knows as `short` is the file `name` (0.19.1): the same name, or an
+    entry-listing name of 15 or 16 bytes beginning `zlgfx-` that `name` starts with."""
+    return short == name or (short.startswith("zlgfx-") and len(short) in (15, 16) and name.startswith(short))
+
+
 def level_files(inp: dict) -> dict:
     """The `level_files` operation, as the page's client does it."""
-    granted, stay, files, seqs, log = inp["granted"], 0, {}, {}, 0
+    granted, stay, files, seqs, swapped, log = inp["granted"], 0, {}, {}, set(), 0
     for step in inp["steps"]:
         if "enter" in step:
-            stay, files, seqs = stay + 1, dict(step["enter"]), {}
+            stay, files, seqs, swapped = stay + 1, dict(step["enter"]), {}, set()
+            continue
+        if "entry_done" in step:
+            # a download from entry that ends now loses to a swap of that file applied in this stay
+            for short, sha in step["entry_done"].items():
+                if stay and not any(entry_match(short, n) for n in swapped):
+                    files[short] = sha
             continue
         if not granted or stay == 0:
             continue
@@ -189,19 +201,30 @@ def level_files(inp: dict) -> dict:
         if f is None or f["stay"] != stay or f["seq"] <= seqs.get(f["name"], 0):
             continue
         name = f["name"]
+        held = [k for k in files if entry_match(k, name)]
+        if len(held) > 1:
+            # a zone that broke zone-link's rule: none is replaced, as a file the client does not hold
+            log += 1
+            held = []
+        key = held[0] if held else None
         if f["action"] == "remove":
-            files.pop(name, None)
+            if key is not None:
+                files.pop(key)
             seqs[name] = f["seq"]
             continue
-        if files.get(name) == f["sha256_hex"]:
+        if key is not None and files[key] == f["sha256_hex"]:
             seqs[name] = f["seq"]
+            swapped.add(name)
             continue
         data = bytes.fromhex(f["file_hex"])
         if hashlib.sha256(data).hexdigest() != f["sha256_hex"] or not lvz_passes(data):
             log += 1
             continue
+        if key is not None:
+            files.pop(key)
         files[name] = f["sha256_hex"]
         seqs[name] = f["seq"]
+        swapped.add(name)
     return {"files": dict(sorted(files.items())), "log": log}
 
 
@@ -227,6 +250,10 @@ def sized(stay, seq, name, file=None, **kw):
 
 def datagram(stay, seq, name, file=None, **kw):
     return {"frame": level_file(stay, seq, name, file, **kw), "via": "datagram"}
+
+
+def entry_done(files):
+    return {"entry_done": dict(files)}
 
 
 def cases() -> list[dict]:
@@ -272,6 +299,35 @@ def cases() -> list[dict]:
          [enter(), datagram(1, 1, FLAG, lvz(("flag.png", NOISE)))], None),
         ("level-files-other-message", "A frame that is not a LEVEL_FILE changes nothing.", True,
          [enter({FLAG: SHA["A"]}), {"frame": staff_levels, "via": "datagram"}], None),
+        # 0.19.1: the entry listing's name is at most 16 bytes
+        ("level-files-entry-name", "The client knows the file it got on entry by the entry listing's 16 bytes "
+         "of its name: a swap of the full name replaces it, and it goes by the full name after.", True,
+         [enter({FLAG[:16]: SHA["A"]}), sized(1, 1, FLAG, B)], None),
+        ("level-files-entry-name-nul", "An entry-listing name of 15 bytes (the zone kept a NUL) is matched the "
+         "same way.", True, [enter({FLAG[:15]: SHA["A"]}), sized(1, 1, FLAG, B)], None),
+        ("level-files-entry-name-remove", "A removal of the full name takes away the file got on entry under its "
+         "16 bytes.", True, [enter({FLAG[:16]: SHA["A"]}), datagram(1, 1, FLAG)], None),
+        ("level-files-entry-name-same-file", "A swap of the file the client already holds under its entry name "
+         "changes nothing: it keeps that name, and the swap's seq.", True,
+         [enter({FLAG[:16]: SHA["A"]}), sized(1, 2, FLAG, A), sized(1, 1, FLAG, B)], None),
+        ("level-files-entry-name-late", "A swap applied while the entry copy was still downloading wins: the "
+         "entry copy under the 16-byte name that ends afterwards is not worn.", True,
+         [enter(), sized(1, 1, FLAG, B), entry_done({FLAG[:16]: SHA["A"]})], None),
+        ("level-files-entry-late-no-swap", "A download from entry that ends late, with no swap of that file, is "
+         "worn when it ends.", True, [enter(), entry_done({FLAG[:16]: SHA["A"]})], None),
+        ("level-files-entry-late-other-file", "A swap of one file does not stop the late entry copy of "
+         "another.", True, [enter(), sized(1, 1, FLAG, B), entry_done({BEACON[:16]: SHA["C"]})], None),
+        ("level-files-entry-name-14", "An entry-listing name of 14 bytes is not matched, though the full name "
+         "starts with it: the swap is added beside it.", True,
+         [enter({FLAG[:14]: SHA["A"]}), sized(1, 1, FLAG, B)], None),
+        ("level-files-entry-name-other", "Another file's 16-byte entry name is not matched: the swap is added "
+         "beside it.", True, [enter({BEACON[:16]: SHA["C"]}), sized(1, 1, FLAG, B)], None),
+        ("level-files-entry-name-two", "Two files got on entry both match the name (a zone that broke zone-link's "
+         "rule): neither is replaced, the swap is added after them, and the client logs it.", True,
+         [enter({FLAG[:16]: SHA["A"], FLAG[:15]: SHA["C"]}), sized(1, 1, FLAG, B)], ["negative"]),
+        ("level-files-entry-name-two-remove", "A removal whose name matches two files got on entry takes neither "
+         "away, and is logged.", True, [enter({FLAG[:16]: SHA["A"], FLAG[:15]: SHA["C"]}), datagram(1, 1, FLAG)],
+         ["negative"]),
     ]
     out = []
     for cid, desc, granted, steps, tags in rows:
@@ -289,8 +345,8 @@ def document() -> dict:
         "$schema": "../../schema/vectors.schema.json",
         "spec": "extension-packet",
         "spec_version": SPEC_VERSION,
-        "description": "LEVEL_FILE (0.19.0): the graphics files a client wears after arena entries and live "
-                       "swaps, with and without level_file_swap.",
+        "description": "LEVEL_FILE (0.19.0, entry-listing names 0.19.1): the graphics files a client wears "
+                       "after arena entries and live swaps, with and without level_file_swap.",
         "cases": cases(),
     }
 

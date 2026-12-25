@@ -1,4 +1,5 @@
-"""LEVEL_FILE and Live swap: extension-packet 0.19.0 and zone-link 0.45.0 (0.46.0: the catch-up at entry).
+"""LEVEL_FILE and Live swap: extension-packet 0.19.0 and zone-link 0.45.0 (0.46.0: the catch-up at entry;
+extension-packet 0.19.1: entry-listing names).
 
 The generators are the vectors' source; these tests check them against the pages from the other side: the
 page's worked example, the header rules, the level file check, and the one-second rule over every case.
@@ -92,7 +93,48 @@ class LevelFiles(unittest.TestCase):
         entry = by["level-files-not-granted"]["input"]["steps"][0]["enter"]
         self.assertEqual(by["level-files-not-granted"]["expect"]["ok"], {"files": entry, "log": 0})
         self.assertEqual(by["level-files-overtaken"]["expect"]["ok"]["files"], {})
-        self.assertEqual(sum(c["expect"]["ok"]["log"] for c in doc["cases"]), 3)
+        # three refused swaps, and since 0.19.1 a swap and a removal that matched two files
+        self.assertEqual(sum(c["expect"]["ok"]["log"] for c in doc["cases"]), 5)
+
+
+class EntryNames(unittest.TestCase):
+    """0.19.1: a client knows a file got on entry by the entry listing's name, at most 16 bytes."""
+
+    def test_match_rule(self):
+        name = lf.FLAG
+        self.assertTrue(lf.entry_match(name, name))
+        self.assertTrue(lf.entry_match(name[:16], name), "16 bytes: zlgfx- and 10 hex digits")
+        self.assertTrue(lf.entry_match(name[:15], name), "15 bytes: the zone kept a NUL")
+        self.assertFalse(lf.entry_match(name[:14], name), "only 15 or 16 bytes")
+        self.assertFalse(lf.entry_match(name[:17], name))
+        self.assertFalse(lf.entry_match(lf.BEACON[:16], name), "another file's entry name")
+        self.assertFalse(lf.entry_match("duel.lvz", name))
+        self.assertFalse(lf.entry_match("zlgfy-" + name[6:16], "zlgfy-" + name[6:]), "only zlgfx- names")
+
+    def test_entry_name_cases(self):
+        """Each 0.19.1 case's entry files are named as an entry listing names them, and a matched swap leaves
+        the file under its full name only."""
+        doc = json.loads(lf.OUT.read_text(encoding="utf-8"))
+        by = {c["id"]: c for c in doc["cases"]}
+        new = [c for c in doc["cases"] if "entry" in c["id"]]
+        self.assertEqual(len(new), 12)
+        for c in new:
+            for step in c["input"]["steps"]:
+                for k in {**step.get("enter", {}), **step.get("entry_done", {})}:
+                    self.assertLessEqual(len(k), 16, c["id"])
+        swapped = {lf.FLAG: by["level-files-entry-name"]["expect"]["ok"]["files"][lf.FLAG]}
+        for cid in ("level-files-entry-name", "level-files-entry-name-nul", "level-files-entry-name-late"):
+            self.assertEqual(by[cid]["expect"]["ok"], {"files": swapped, "log": 0}, cid)
+        self.assertEqual(by["level-files-entry-name-remove"]["expect"]["ok"], {"files": {}, "log": 0})
+        two = by["level-files-entry-name-two"]["expect"]["ok"]
+        self.assertEqual((len(two["files"]), two["log"]), (3, 1), "neither replaced, the swap added, logged")
+
+    def test_page_states_the_rule(self):
+        ep = EP.read_text(encoding="utf-8")
+        zl = ZL.read_text(encoding="utf-8")
+        self.assertIn("is 15 or 16 bytes long, and is the\nstart of `name`", ep)
+        self.assertIn("`entry_done`", ep)
+        self.assertIn("- **Its entry name.** Since 0.47.0.", zl)
 
 
 class LiveSwaps(unittest.TestCase):
@@ -187,7 +229,7 @@ class LiveSwaps(unittest.TestCase):
         self.assertIn("live_swaps]", zl.split("\n", 6)[5])
         self.assertIn("| `0x12` | `level_file_swap` | none |", ep)
         self.assertIn("#### Live swap", zl)
-        self.assertEqual(json.loads(lf.OUT.read_text(encoding="utf-8"))["spec_version"], "0.19.0")
+        self.assertEqual(json.loads(lf.OUT.read_text(encoding="utf-8"))["spec_version"], "0.19.1")
         self.assertEqual(json.loads(ls.OUT.read_text(encoding="utf-8"))["spec_version"], "0.46.0")
 
 

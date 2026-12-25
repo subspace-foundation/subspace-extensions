@@ -26,11 +26,13 @@ import genargs  # noqa: E402
 VEC = ROOT / "conformance" / "vectors"
 FIX = ROOT / "conformance" / "fixtures" / "zone-link"
 OUT = VEC / "zone-link" / "graphics.json"
-SPEC_VERSION = "0.46.0"
+SPEC_VERSION = "0.47.0"
 
 TEST_KEY = ROOT / "conformance" / "test-keys" / "test-fixtures-look.key"
 TEST_PUB = "b35975e6bf4132db218df12e1f400b0fc4a522f281876a26b0ace680051da6be"
 SIGS = {
+    "c59e07211c7b22d1bf476098fe1f0374836cf3329777dc42d3b098e0ffa7cf50":
+        "a9eadb8d6d64c33b7da4c09d7ceb7255dff7083602e758cbd41a685740f81eb4f647cc3e96208188e29de106330e27b3ba08d9dfa95940798dc635c6cfa6450c",
     "4d0c084b45db81460d6bb4dec4c2f87f7b770f3730a8faf1a0f27c0b9dc1d3fb":
         "69065b40a8f77e4491594a3349bd9387d07a2d4897b1146fe6a52ac3338ace94ee0da8bf053464983fe3d18cdae1f0ff1bfb810a1ecdb2f95ca955838074290d",
     "765ac06e78a86eb22dd46b48ecee4a30225b67b33d7dfb838842e92d8ccc2241":
@@ -180,15 +182,35 @@ def post_zip():
     return fb.build_zip({"feature.toml": toml, "server/module.toml": module, "server/main.lua": "-- post\n"})
 
 
+# Two invented features whose graphics files have the same entry name (0.47.0): the SHA-256 of each id begins
+# 6d67c75ac2, so both names begin zlgfx-6d67c75ac2, the 16 bytes an entry listing gives.
+TWIN_A, TWIN_B = "example.twin-97424", "example.twin-796915"
+
+
+def twin_zip(fid, slot, obj):
+    """An owner feature with one object slot and no stock picture."""
+    module_id = fid.split(".")[1].replace("-", "_")
+    toml = (f'id = "{fid}"\nversion = "1.0.0"\nname = "Twin {slot}"\n'
+            'summary = "A twin of another feature, by name."\nlicense = "MIT"\nmodule = "server/"\n\n'
+            '[requires]\nserver_api = ">=0.4"\n\n[uses]\nscope = ["arena"]\n\n[owner]\nsettings = {}\n'
+            f'\n[[graphics_slot]]\nid = "{slot}"\nlabel = "{slot.title()}"\nobject = {obj}\nmax_width = 64\n'
+            'max_height = 64\n')
+    module = f'id = "{module_id}"\nname = "Twin {slot}"\nversion = "1.0.0"\napi = "0.4.0"\n'
+    return fb.build_zip({"feature.toml": toml, "server/module.toml": module, "server/main.lua": "-- twin\n"})
+
+
 ZIPS = {"gfx-lamps-1.0.0.feature.zip": lamps_zip(), "gfx-lamps-1.1.0.feature.zip": big_lamps_zip(),
         "gfx-hunt-1.0.0.feature.zip": hunt_zip(), "gfx-relay-1.0.0.feature.zip": relay_zip(),
         "gfx-signal-1.0.0.feature.zip": signal_zip(), "gfx-hunt-1.1.0.feature.zip": hunt_zip("1.1.0", 64),
-        "gfx-post-1.0.0.feature.zip": post_zip()}
+        "gfx-post-1.0.0.feature.zip": post_zip(), "gfx-twin-a-1.0.0.feature.zip": twin_zip(TWIN_A, "knot", 7201),
+        "gfx-twin-b-1.0.0.feature.zip": twin_zip(TWIN_B, "loop", 7202)}
 SHA = {n: hashlib.sha256(d).hexdigest() for n, d in ZIPS.items()}
 HUNT_SHA, RELAY_SHA = SHA["gfx-hunt-1.0.0.feature.zip"], SHA["gfx-relay-1.0.0.feature.zip"]
 SIGNAL_SHA, HUNT11_SHA = SHA["gfx-signal-1.0.0.feature.zip"], SHA["gfx-hunt-1.1.0.feature.zip"]
 LAMPS_SHA, LAMPS11_SHA = SHA["gfx-lamps-1.0.0.feature.zip"], SHA["gfx-lamps-1.1.0.feature.zip"]
 POST_SHA = SHA["gfx-post-1.0.0.feature.zip"]
+TWIN_A_SHA, TWIN_B_SHA = SHA["gfx-twin-a-1.0.0.feature.zip"], SHA["gfx-twin-b-1.0.0.feature.zip"]
+assert len({hashlib.sha256(f.encode()).hexdigest()[:10] for f in (TWIN_A, TWIN_B)}) == 1, "the same entry name"
 
 
 def gfx_name(fid):
@@ -263,6 +285,22 @@ SIGNAL_LISTED = listed(SIGNAL, SIGNAL_SHA, "Signal fire", "signal_fire")
 LAMPS_LISTED = listed(LAMPS, LAMPS_SHA, "Lamp row", "lamp_row")
 LAMPS_OWNER = {"bundle_file": "zone-link/gfx-lamps-1.0.0.feature.zip", "scope": "arena", "arenas": ["duel"],
                "settings": {"duel": {}}, "pack_required": False, "owner_arenas": ["duel"]}
+
+
+def twin_owner(which):
+    return {"bundle_file": f"zone-link/gfx-twin-{which}-1.0.0.feature.zip", "scope": "arena", "arenas": ["duel"],
+            "settings": {"duel": {}}, "pack_required": False, "owner_arenas": ["duel"]}
+
+
+def twin_listed(fid, sha):
+    return listed(fid, sha, "Twin " + ("knot" if fid == TWIN_A else "loop"), fid.split(".")[1].replace("-", "_"))
+
+
+def twin_entry(fid, sha):
+    slot = "knot" if fid == TWIN_A else "loop"
+    return {"id": fid, "version": "1.0.0", "sha256": sha, "name": "Twin " + slot,
+            "module": fid.split(".")[1].replace("-", "_"), "pack": None, "settings": {}, "state": "running",
+            "error": None, "graphics": {slot: None}, "graphics_name": None}
 
 
 def lamps_entry():
@@ -572,6 +610,34 @@ def build():
          [{"type": "progress", "id": "r1", "stage": "fetching"}, {"type": "progress", "id": "r1", "stage": "checking"},
           err("name_taken", "checking")[0]], after, ["negative"], section="install_arena_feature")
 
+    # --- 0.47.0: two graphics files with the same entry name ---
+    inp = base()
+    inp["installed"] += [twin_owner("a"), twin_owner("b")]
+    inp["owner_list"] = inp["owner_list"] + [TWIN_A, TWIN_B]
+    req(inp, "b_owner", {"name": "duel", "id": TWIN_B, "picks": {"loop": picture(inp, "l.png", fb.png(8, 8))}})
+    after = unchanged(inp, [HUNT_LISTED, twin_listed(TWIN_A, TWIN_A_SHA), twin_listed(TWIN_B, TWIN_B_SHA)],
+                      [hunt_entry(), twin_entry(TWIN_A, TWIN_A_SHA), twin_entry(TWIN_B, TWIN_B_SHA)])
+    case("gfx-entry-name-taken", "A picture for a feature whose graphics file would have the same entry name (its "
+         "first 16 bytes, zlgfx-6d67c75ac2) as another feature's in the arena that declares graphics slots: "
+         "step 6, name_taken, before any fetch.", inp, err("name_taken"), after, ["negative"])
+
+    inp = base()
+    inp["installed"].append(twin_owner("a"))
+    inp["owner_list"] = inp["owner_list"] + [TWIN_A, TWIN_B]
+    url = f"{SITE}/features/twin-796915-1.0.0.feature.zip"
+    inp["fetch"][url] = {"archive_file": "zone-link/gfx-twin-b-1.0.0.feature.zip"}
+    req(inp, "b_owner", {"name": "duel", "id": TWIN_B, "version": "1.0.0", "url": url, "sha256": TWIN_B_SHA,
+                         "signature": signature(TWIN_B_SHA)}, op="install_arena_feature")
+    after = unchanged(inp, [HUNT_LISTED, twin_listed(TWIN_A, TWIN_A_SHA)],
+                      [hunt_entry(), twin_entry(TWIN_A, TWIN_A_SHA)],
+                      audit("b_owner", "duel owner", "name_taken", op="install_arena_feature", frm=None,
+                            sha=TWIN_B_SHA, fid=TWIN_B))
+    case("gfx-install-entry-name-taken", "Installing a feature whose graphics file would have the same entry name as "
+         "another feature's in the arena that declares graphics slots is refused at checking, though neither has "
+         "a picture yet.", inp,
+         [{"type": "progress", "id": "r1", "stage": "fetching"}, {"type": "progress", "id": "r1", "stage": "checking"},
+          err("name_taken", "checking")[0]], after, ["negative"], section="install_arena_feature")
+
     # --- the last picture goes: no file ---
     inp = base()
     relay = dict(RELAY_STAFF, owner_arenas=["duel"], graphics={"duel": {"baton": {"data_hex": fb.png(32, 32).hex(),
@@ -736,8 +802,8 @@ def render():
     CASES.clear()
     build()
     doc = {"$schema": "../../schema/vectors.schema.json", "spec": "zone-link", "spec_version": SPEC_VERSION,
-           "description": "Feature graphics (0.29.0): set_arena_feature_graphics, object-number clashes, and the "
-                          "zone's own graphics file.", "cases": CASES}
+           "description": "Feature graphics (0.29.0): set_arena_feature_graphics, object-number clashes, the "
+                          "zone's own graphics file, and (0.47.0) its entry name.", "cases": CASES}
     return json.dumps(doc, indent=2, ensure_ascii=False) + "\n", dict(ZIPS)
 
 
