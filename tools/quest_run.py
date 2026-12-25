@@ -1100,7 +1100,7 @@ class World:
             best = p.records.get(a["board"])
             if best is None or v < best:
                 p.records[a["board"]] = v
-            self.emit("record", pid=p.pid, board=a["board"], ms=v, best=p.records[a["board"]])
+            self.emit("record", pid=p.pid, quest=q["id"], board=a["board"], ms=v, best=p.records[a["board"]])
 
     def quest_loot(self, q, table_id, p):
         """Personal loot: the table rolled for one participant; won credits and items go to the ledger."""
