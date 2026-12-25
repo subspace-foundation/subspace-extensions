@@ -27,9 +27,10 @@ class BotsFill(unittest.TestCase):
 
     def test_versions(self):
         page = PAGE.read_text(encoding="utf-8")
-        self.assertIn("\nversion: 0.5.0\n", page)
+        self.assertIn("\nversion: 0.5.1\n", page)
         self.assertIn(", fill]", page.split("\n", 6)[5])
-        for name in ("fill.json", "messages.json", "room.json"):
+        self.assertEqual(json.loads((VEC / "room.json").read_text(encoding="utf-8"))["spec_version"], "0.5.1")
+        for name in ("fill.json", "messages.json"):
             self.assertEqual(json.loads((VEC / name).read_text(encoding="utf-8"))["spec_version"], "0.5.0")
 
     def test_list_cases(self):

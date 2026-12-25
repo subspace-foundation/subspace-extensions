@@ -1,9 +1,9 @@
 ---
 id: lua-client-api
 title: Lua client pack API
-version: 0.19.1
+version: 0.20.0
 status: draft
-ops: [run, hud_slots]
+ops: [run, hud_slots, item_rows]
 errors: []
 ---
 
@@ -293,6 +293,7 @@ world context `g` of `on_draw_world`, in world pixels with the game's camera.
 | `ui.window`, `ui.toggle`, `ui.slider`, `ui.input`, `ui.list` | API 2, HUD context only: [widgets](#widgets-api-2). |
 | `ui.ref(name)` | HUD context only: where a part of the game's own HUD is this frame ([the game's HUD places](#the-games-hud-places)). |
 | `ui.slot(name)` | API 2, HUD context only: where a [HUD slot](#reading-and-taking-a-slot) is, whether it is shown, and who has it. |
+| `ui.item_row(icon, opts?)` | API 2, HUD context only, since 0.20.0: a row the client adds to its item column, in its own art ([item rows](#item-rows)). |
 
 The options, all optional:
 
@@ -574,7 +575,9 @@ every frame, and runs it again:
   `oss.players()`, `oss.flags()`, `oss.balls()`, `oss.scores()`,
   `oss.selected()`, `oss.arena_name()`, or, in the HUD context,
   `ui.from_world`;
-- on every tick while the hook's last run failed.
+- on every tick while the hook's last run failed;
+- since 0.20.0, when an [item row](#item-rows)'s rect, or its being `nil`,
+  would differ from what `ui.item_row` returned in the hook's last run.
 
 So a pack that draws at ships with `follow`, and keys what moves, pays for
 its drawing only when it has something new to draw. A client MAY run draw
@@ -1226,6 +1229,69 @@ rest of the HUD.
   This runs again whenever what it depends on changes, so a panel can move
   when, for example, the chat gains lines.
 
+### Item rows
+
+Since 0.20.0, in API 2. A pack can add rows to the client's item column:
+each row is the client's own item frame with one of the pack's images in it
+and, optionally, a count, so a pack's usable items (abilities, charges)
+continue the column the player already reads, in the client's art rather
+than a look-alike.
+
+- **`ui.item_row(icon, opts?)`**, on the HUD context, asks the client to
+  draw one row, and returns the row's rect, `x, y, w, h` in [HUD
+  units](#units), or `nil` when no row is drawn. `icon` is the path of one
+  of the pack's images. `opts`, all optional:
+
+  | Option | Values |
+  |---|---|
+  | `count` | A whole number from 0 to 9999, shown in the frame's count tab as the client shows its own items' counts. Absent, the tab shows no count. |
+  | `cooldown` | A number of seconds greater than 0, counted down from the hook run that asked, as `spin` counts from the run that drew: while time is left the row is drawn dimmed, as the client draws an item it cannot use yet, and the count tab shows the seconds left rounded up to a whole number, in place of `count`. At 0 the row is drawn undimmed, with its `count`, or with no count if it was given none, without the hook running again. |
+  | `id` | A string of 1 to 64 bytes: a click on the row sends `on_ui_event({ kind = "click", id = id })`, as a click on a button does, and selects no ship. Absent, the row takes no clicks. |
+
+  An `icon` that is not a string, or not one of the pack's images, an `opts`
+  that is not a table, and an option of the wrong type or outside its
+  values, are runtime errors, whether or not a row would be drawn. Each
+  call, one that returns `nil` included, counts toward the [1000 drawing
+  calls](#colours) of a hook call.
+- **Part of the item column.** The rows are part of the `items`
+  [slot](#the-slots), not a part of their own, and follow it wherever it is:
+  when the player moves or resizes the column in the layout editor, or a
+  pack places it, or either turns it into a row, the rows move with it. The
+  player places them by placing the column, and only so, so every part the
+  client draws stays one the player can move. The first row is just past the
+  end of the slot's rect: under it and right-aligned with its right edge for
+  a column, or to its right and aligned with its bottom edge when it is
+  turned. Each next row is one row further on, touching the one before. A
+  row is the size of the client's item frame, as its own rows are.
+- **Kept and placed.** As for all drawing in API 2, the client keeps the
+  rows of a pack's last hook run ([When draw hooks
+  run](#when-draw-hooks-run)), and places them again in every frame by the
+  rules here: against the column's rect as it is in that frame, or `nil`
+  while there is no column, kept on screen and clear of the chat lines, in
+  the order the packs load and then the order of each pack's calls. When a
+  row's rect, or its being `nil`, would differ from what `ui.item_row`
+  returned in that run, the client runs the hook again, so the pack's
+  returned values stay true. The [`item_rows`](#the-item_rows-operation)
+  operation is the definition.
+- **When there are none.** `ui.item_row` returns `nil`, and draws nothing,
+  while the client draws no item column of its own: the player is dead or
+  spectating, the `items` slot is not shown, or its owner draws it `own` or
+  `hidden`. It also returns `nil` for a row that would not be wholly on
+  screen, or would overlap the chat lines while the `chat` slot is shown,
+  and then for every later row in that frame, the pack's own and later
+  packs'. Rects that only touch do not overlap.
+- **The art.** The client draws the frame and the count tab with the art it
+  draws its own counted items with, so a zone's or the player's replacement
+  graphics change the pack's rows too. The `icon` is drawn in the frame's
+  icon area, scaled to fit it with its aspect ratio kept, and centred.
+- **Other slots.** The rows lie outside the `items` slot's rect, so they
+  take no room where [slots go](#where-slots-go): a slot or panel placed
+  under the column, at `specials_bottom` for example, may overlap them, as
+  it is drawn.
+- **Styles.** A [HUD style](#hud-styles) can draw rows. It has no
+  `on_ui_event`, so its `id` is ignored.
+- On the world context, and in an API 1 pack, `item_row` is `nil`.
+
 ### HUD styles
 
 A **HUD style** is a pack the player picks for the whole HUD. The pick is
@@ -1269,7 +1335,7 @@ widgets, and while either is open no pack receives input.
 - `{ kind = "key", key = name, down = true|false }` for a key bound to the
   pack, and
 - `{ kind = "click", id = button_id }` for a click on one of the pack's
-  buttons, and
+  buttons or, since 0.20.0, [item rows](#item-rows), and
 - `{ kind = "select", pid = pid }` when the [selection](#selecting-a-ship)
   changes, and
 - `{ kind = "release", reason = why }` when the client ended the pack's
@@ -1819,6 +1885,10 @@ besides `print`:
   `oss.burst` that returned `true`, every member filled in with its default,
   pairs as two-number lists, `count` rounded down and colours normalised as
   above.
+- Since 0.20.0, `{ "ui": { "op": "item_row", "icon", "x", "y", "w", "h",
+  "count", "cooldown", "id", "style" } }` for each [item row](#item-rows)
+  drawn, with the row's rect, the options as given and `null` for absent
+  ones, and `style` `{}`. A `nil` row gives no effect.
 - [Widgets](#widgets-api-2) are `ui` effects too, each with `style` and
   `null` for absent options:
   - `"window"`: `id, x, y, w, h, title, draggable, closable, collapsible,
@@ -1887,6 +1957,17 @@ the world pixel at the centre of the context, and HUD units per world pixel.
 `(x - camera_x) * zoom + width / 2` and `(y - camera_y) * zoom + height / 2`.
 The context passed to `on_draw_world` is a world context, whose
 `from_world` returns its arguments.
+
+Since 0.20.0, for [item rows](#item-rows), a HUD context may also have:
+`items`, the `items` slot's rect as drawn this frame, `{ x, y, w, h, row }`,
+wherever the player or a pack put it, or `null` while the client draws no
+item column (absent: `{ x = sx - fw, y = sy, w = fw, h = 0, row = false }`,
+with `sx, sy` the context's `specials_bottom` and `fw` the frame's width);
+`item_frame`, the item frame's `[w, h]` (default `[24, 25]`); `rows_before`,
+the rows earlier packs drew this frame (default 0); and `chat`, the shown
+`chat` slot's rect `{ x, y, w, h }` (absent: when `refs` gives `chat_top`,
+the rect from it to the context's bottom right corner, and otherwise no chat
+lines).
 
 In `visible_players`, an entry may carry the API 2 fields `on_screen`,
 `rotation` and `label`. The host gives `rotation` and `label` to an API 2
@@ -2021,6 +2102,27 @@ The result is `{ results }`, one per state:
 Vectors `hud-slots.json`. The reference resolver, `tools/hud_slots.py`, writes
 their results.
 
+### The `item_rows` operation
+
+Since 0.20.0. `item_rows` places, in one frame, the [item rows](#item-rows)
+a pack's last `on_draw_hud` run kept, and counts their cooldowns down. Its
+input:
+
+| Member | Meaning |
+|---|---|
+| `ui` | The frame's HUD: `width` and `height`, and `items`, `item_frame`, `rows_before`, `chat` and `refs` as the test host's HUD context gives them for item rows, with the same defaults. |
+| `rows` | The rows of the last run, in the order of its calls: `{ icon, count, cooldown, id, returned }`, the options as given or `null`, and `returned` the `[x, y, w, h]` that call returned, or `null` for `nil`. |
+| `elapsed` | Seconds since that run, 0 or more. |
+
+The result is `{ rows, rerun }`. `rows` has, for each row in order, `null`
+when it is not drawn in this frame, or `{ x, y, w, h, dim, tab }`: its rect,
+placed as [Item rows](#item-rows) says; `dim`, whether time is left of its
+`cooldown` (`cooldown` less `elapsed` above 0); and `tab`, what its count
+tab shows: that time left rounded up to a whole number while `dim`, else
+`count`, or `null` for none. `rerun` is whether any row's rect, or `null`,
+differs from its `returned`, so that the client runs the hook again. It is
+never an error.
+
 ## Security considerations
 
 - The pack index is the host's, never the script's.
@@ -2146,6 +2248,19 @@ their results.
 
 ## Changes
 
+- **0.20.0**: [Item rows](#item-rows): `ui.item_row(icon, opts)` adds a row
+  to the client's item column, drawn in the client's own item frame and
+  count tab with one of the pack's images, a count, a cooldown and a click
+  `id`. The rows are part of the `items` slot and follow it wherever the
+  player moves it, stack in pack order and then call order, and are `nil`
+  while the client draws no column, off screen, and over the chat lines. As
+  for all API 2 drawing, the client keeps the rows of the last hook run and
+  places them every frame, running the hook again when a row's rect or `nil`
+  would change, and counts a cooldown down from the run that asked; the
+  `item_rows` operation defines both. API 2, HUD context only, allowed in
+  HUD styles. The test host's HUD context gains `items`, `item_frame`,
+  `rows_before` and `chat`, and the `item_row` effect; vectors for both
+  operations in `item-rows.json`.
 - **0.19.1**: Wording, and the cap made exact. The client refuses for an
   action every key it refuses `oss.bind_key` other than one only an action
   holds. The cap of 64 saved action bindings: declaring an action counts as

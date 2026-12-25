@@ -1,7 +1,7 @@
 {
   "$schema": "../../schema/vectors.schema.json",
   "spec": "bots",
-  "spec_version": "0.5.0",
+  "spec_version": "0.5.1",
   "description": "LIST's max and an ADD_REQ's answer from the limits (room).",
   "cases": [
     {
@@ -306,6 +306,28 @@
       "expect": {
         "ok": {
           "max": 8,
+          "add": 0
+        }
+      }
+    },
+    {
+      "id": "room-fill-own-arena",
+      "description": "The zone takes 3 bots and holds 4, all in this arena, 2 of them fill bots: max leaves this arena's own fill bots out too, so it is the 2 bots players added plus the 1 place left in the zone, 3. Counting them would give 5.",
+      "section": "limits",
+      "op": "room",
+      "input": {
+        "arena_limit": 8,
+        "zone_limit": 3,
+        "player_limit": null,
+        "arena_bots": 4,
+        "zone_bots": 4,
+        "player_bots": 0,
+        "arena_fill": 2,
+        "zone_fill": 2
+      },
+      "expect": {
+        "ok": {
+          "max": 3,
           "add": 0
         }
       }

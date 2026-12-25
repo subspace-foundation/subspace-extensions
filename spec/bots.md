@@ -1,7 +1,7 @@
 ---
 id: bots
 title: Bots DATA messages
-version: 0.5.0
+version: 0.5.1
 status: draft
 ops: [decode, encode, check_name, who_plays, room, fill]
 errors: [truncated, unknown_msg, malformed, too_many, bad_name]
@@ -747,6 +747,8 @@ define no errors, and no case gives them input outside those ranges.
 
 ## Changes
 
+- **0.5.1**: Vectors only: `room-fill-own-arena`, in which `max` leaves the
+  arena's own fill bots out as well as those of other arenas.
 - **0.5.0**: [Filling teams](#filling-teams): an arena whose setting
   `Bots:FillTeams` is `yes` (by default `no`) fills each team with a match
   size up to that size with fill bots of the zone's own (ship and behaviour

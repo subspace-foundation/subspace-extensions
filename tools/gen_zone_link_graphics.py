@@ -619,7 +619,7 @@ def build():
              "by": "duel owner", "reason": None, "change": {"what": "feature_removed", "id": POST}}
     case("gfx-remove-over-limit", "Since 0.46.0. A sysop installed lamp row 1.1.0 in duel, whose first lamp "
          "has the object number of the lamp post's slot, an owner feature there: the clash left both out, and "
-         "the lamp row's file holds the other seven stock pictures, 6 294 018 bytes. Removing the lamp post ends "
+         "the lamp row's file holds the other seven stock pictures, 6 295 018 bytes. Removing the lamp post ends "
          "the clash and brings the first lamp back, 7 340 552 bytes, more than 7 MiB. The removal is not "
          "refused: the lamp post goes, and the lamp row's file is not built, its operator told, as for a build "
          "outside any op.", inp,
