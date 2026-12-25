@@ -1,7 +1,7 @@
 {
   "$schema": "../../schema/vectors.schema.json",
   "spec": "npc",
-  "spec_version": "0.32.2",
+  "spec_version": "0.33.0",
   "description": "run_quest: the five example quests and world events, played through.",
   "cases": [
     {

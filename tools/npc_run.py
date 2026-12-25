@@ -350,9 +350,10 @@ def check_run_input(inp, quest=False):
         return
     for s in list_of("spawns", lambda s: isinstance(s, dict)):
         at = s.get("at")
+        # since 0.33.0: at on the map, each 0 to 16383
         if (not isinstance(s.get("npc"), str) or not isinstance(at, list) or len(at) != 2
-                or not all(whole(c) for c in at) or not whole(s.get("tick", 0))):
-            bad("a spawn needs an npc id, an at [x, y] of whole numbers and a whole-number tick")
+                or not all(whole(c) and 0 <= c <= 16383 for c in at) or not whole(s.get("tick", 0))):
+            bad("a spawn needs an npc id, an at [x, y] of whole numbers from 0 to 16383 and a whole-number tick")
         # since 0.10.0: params, when given, an object; group, when given, text
         if ("params" in s and not _object_of(_text)(s["params"])) or ("group" in s and not _text(s["group"])):
             bad("a spawn's params is an object of text and its group text")
@@ -700,10 +701,11 @@ class World:
             v = n.params.get(v[1:])
             if v is None:
                 return None
-            # since 0.32.0: x,y is exactly two whole numbers; any other value with a comma names no point
+            # since 0.32.0: x,y is exactly two whole numbers; any other value with a comma names no point.
+            # Since 0.33.0 the point must also be on the map.
             m = POINT_PARAM_RE.fullmatch(v)
             if m:
-                return int(m.group(1)) * 1000, int(m.group(2)) * 1000
+                return map_point([int(m.group(1)), int(m.group(2))])
             if "," in v:
                 return None
         if v in self.places.geo:

@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.32.2
+version: 0.33.0
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: [bad_input]
@@ -1430,9 +1430,10 @@ full health, facing rotation 20, with no threat. An NPC whose `Enabled.<id>`
 is false does not spawn. Spawn parameters come from the spawn (a place
 name, or `x,y` in pixels). Since 0.32.0, a value with a comma is a point
 only when it is exactly two whole numbers, each digits with an optional
-leading `-`, joined by one comma with no spaces; any other, such as `a,b`,
-`1,2,3` or `1, 2`, names no point, so a point field it fills is as if not
-given.
+leading `-`, joined by one comma with no spaces, and since 0.33.0 only
+when the point is on the map, each number from 0 to 16383; any other, such
+as `a,b`, `1,2,3`, `1, 2` or `-1,0`, names no point, so a point field it
+fills is as if not given.
 
 Its full health is `stats.hp` (or the arena's value of its setting) ×
 `Difficulty`'s health factor × `HpScale`, and with scaling on and `n`
@@ -2538,7 +2539,8 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     for `run_quest`, `xp` and `credits`, whole numbers, 0 or more, `looks`
     and `banners`, lists of text, and `wearing`, text.
   - `spawns`: a list of objects, each with an `npc` id as text, `at` a list of
-    two whole numbers, and a `tick`, when given, a whole number; since 0.10.0,
+    two whole numbers (since 0.33.0, each from 0 to 16383, on the map), and a
+    `tick`, when given, a whole number; since 0.10.0,
     `params`, when given, an object of text, and `group` text; since 0.32.0,
     `calls`, when given, a list of objects, each with a `do` that is a host
     call naming an NPC, its members as a script entry has them, and no `npc`
@@ -2806,6 +2808,12 @@ server's Lua sandbox, under its budgets.
 
 ## Changes
 
+- **0.33.0**: every point from `run_npc`'s input is on the map: a spawn
+  parameter's point `x,y` off the map (a number below 0 or above 16383)
+  names no point, as a malformed one does (see [Spawning](#spawning)), and
+  a spawn's `at` off the map is `bad_input`. So no implementation's
+  position arithmetic meets a huge coordinate. Every npc vector file moves
+  to 0.33.0.
 - **0.32.2**: a `point` setting value that is not two whole numbers from
   0 to 16383 (the map's pixels), or a `path` value with any point that is
   not, is not used: the field is as if not given (see

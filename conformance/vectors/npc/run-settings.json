@@ -1,7 +1,7 @@
 {
   "$schema": "../../schema/vectors.schema.json",
   "spec": "npc",
-  "spec_version": "0.32.2",
+  "spec_version": "0.33.0",
   "description": "run_npc: place fields that refer to region, point and path settings, with the values a host passes for them (since 0.32.1), and values the engine does not use (since 0.32.2).",
   "cases": [
     {
