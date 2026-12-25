@@ -1,9 +1,9 @@
 ---
 id: extension-packet
 title: Extension packet and capability handshake
-version: 0.18.0
+version: 0.19.0
 status: draft
-ops: [decode, encode, check_ack, transport_limits, assemble_pack_list, hud_policy, staff_levels]
+ops: [decode, encode, check_ack, transport_limits, assemble_pack_list, hud_policy, staff_levels, level_files]
 errors: [truncated, wrong_type, unknown_proto, unknown_msg, length_mismatch, oversize, bad_pack_idx, malformed, not_offered]
 ---
 
@@ -165,6 +165,7 @@ page.
 | `0x1D` | `BANNER_SEQ_SET` | C2S | yes | the same |
 | `0x1E` | `HUD_POLICY` | S2C | yes | [HUD_POLICY](#hud_policy-s2c-0x1e) |
 | `0x1F` | `STAFF_LEVELS` | S2C | yes | [STAFF_LEVELS](#staff_levels-s2c-0x1f) |
+| `0x20` | `LEVEL_FILE` | S2C | yes | [LEVEL_FILE](#level_file-s2c-0x20) |
 
 A message sent in the wrong direction is ignored.
 
@@ -591,6 +592,86 @@ For example, a full list in which pid 5 is a sysop and pid 42 a mod:
 2a 00 01                  pid 42, mod
 ```
 
+### `LEVEL_FILE` (S2C, 0x20)
+
+Since 0.19.0. A **live swap** of one of the receiver's arena's level files:
+the zone has rebuilt or removed it, and a client that may swap level files
+wears the new one at once, with no re-entry. A server sends it only after
+`level_file_swap` was granted, only for an arena's [graphics
+file](zone-link.md#feature-graphics), and only as zone-link's [Live
+swap](zone-link.md#live-swap) says, as a control message (`pack_idx`
+`0xFFFF`), always reliably: a removal, and a swap that fits the frame limit,
+in reliable datagrams within it, as `STAFF_LEVELS` is; a swap that does not
+fit in a sized transfer, with the long flag when it needs it. A removal
+always fits a datagram. A client that was not granted `level_file_swap`
+ignores it, and a client without the extension is never sent one: it keeps
+the arena's level files as it got them on entry, until it enters again.
+
+| Size | Type | Field | Meaning |
+|---|---|---|---|
+| 1 | u8 | `version` | 0. Any other value is `malformed`. |
+| 4 | u32 | `stay` | Which of the receiver's arena stays it is for: the number of core `0x02` (entering arena) packets the server had sent the receiver in the session when it sent this one, so 1 in its first arena, 2 in the next, and so on. 0 is `malformed`. |
+| 4 | u32 | `seq` | The file's swap number in the arena, from 1, greater with each `LEVEL_FILE` the zone sends for that file there. 0 is `malformed`. |
+| 1 | u8 | `action` | 1: swap, the file follows. 2: removal. Any other value is `malformed`. |
+| 1 | u8 | `name_len` | 26. Any other value is `malformed`. |
+| 26 | bytes | `name` | The file's name: `zlgfx-`, 16 lower-case hex digits and `.lvz`, as zone-link names a graphics file. Anything else is `malformed`. |
+| 32 | bytes | `sha256` | Swap only: the SHA-256 of the file. |
+| 4 | u32 | `size` | Swap only: the file's length, 1–8388608 (8 MiB, the limit of zone-link's [graphics file check](zone-link.md#feature-graphics)). Anything else is `malformed`. |
+| `size` | bytes | `file` | Swap only: the file. |
+
+The fields are read in order and each is checked as it is read, as for
+`STAFF_LEVELS`; a body with fewer than `size` bytes of file is `truncated`.
+A removal ends after `name`. The decoded body is `{ version, stay, seq,
+action, name }`, `action` `"swap"` or `"remove"`, and for a swap also
+`sha256_hex` and `file_hex`.
+
+**What a client does.** It counts the core `0x02` (entering arena) packets
+it receives in the session, as the server counts those it sends, so both
+ends agree on the current stay; and it keeps, for each level file of the
+arena, the greatest `seq` it has applied for that file in this stay, none on
+entry. It drops a `LEVEL_FILE` whose `stay` is not its current stay
+(one sent before it left, overtaken by its next entry), and one whose
+`seq` is not greater than the file's kept `seq` (an older swap overtaken
+by a newer one, as a sized transfer and a datagram may be). Otherwise:
+
+- **A swap** whose `sha256` is that of the file it holds under `name`
+  changes nothing, and keeps `seq`. Else it checks the file: its SHA-256 is
+  `sha256`, and it passes zone-link's [level file check](zone-link.md#files).
+  A file that fails changes nothing and keeps nothing: the client goes on
+  with what it had (the old file, or none) and says so in its log. A file
+  that passes replaces the arena's level file of that name, or, when it has
+  none, is added after the arena's other level files, and is worn at once:
+  its sheet replacements, its images and its map objects. Each map object
+  keeps what the server last did to it in this stay (shown, hidden or
+  moved); an object the server has not touched takes the file's own state.
+  The client remembers what the server does in this stay to an object
+  number that no file it holds has yet, and applies it when a file brings
+  that object. The client keeps `seq`.
+- **A removal** takes the arena's level file of that name away, and keeps
+  `seq`: the arena goes back to its stock sheets and its map's own object
+  images, as it would have been on entering with no such file, and its
+  other level files stay worn. A removal of a file it does not hold changes
+  nothing but `seq`.
+
+A swap the client has applied wins over the arena's level file of the same
+name that it was still downloading at entry: when that download ends
+afterwards, the client keeps the swapped file. A client never writes a
+swapped file anywhere the arena's next entry would read it from: on its next
+entry it takes the arena's level files from the zone again, as always.
+
+For example, the removal of a graphics file in a client's second stay, as
+the zone's third swap of that file:
+
+```
+40 01 20 00 ff ff 25 00                header: LEVEL_FILE, 37 bytes
+00                                     version 0
+02 00 00 00                            stay 2
+03 00 00 00                            seq 3
+02                                     removal
+1a                                     26 bytes of name
+7a6c6766782d30313233343536373839616263646566 2e6c767a  the name
+```
+
 ## Capabilities
 
 Capabilities are a list of entries, each:
@@ -620,9 +701,10 @@ Capabilities are a list of entries, each:
 | `0x0F` | `hud_layout` | none | The zone sends [`HUD_POLICY`](#hud_policy-s2c-0x1e) on each arena entry: which [HUD slots](lua-client-api.md#hud-slots-api-2) packs may take, and whether personal HUD styles may run. | The client applies no zone rule to HUD slots. |
 | `0x10` | `pack_signatures` | none | Pack entries may carry the pack's [signature](pack-format.md#signatures) ([signed pack entries](#signed-pack-entries)). | No entry carries a signature. |
 | `0x11` | `staff_levels` | none | The zone may send [`STAFF_LEVELS`](#staff_levels-s2c-0x1f): the staff levels of players in the arena, for the client's player list. | No player is marked as staff. |
+| `0x12` | `level_file_swap` | none | Since 0.19.0. The zone may send [`LEVEL_FILE`](#level_file-s2c-0x20): a rebuilt or removed graphics file of the client's arena, which the client wears at once. | The client wears an arena's level files as they were on entry, until it enters again. |
 
 `ext_protocol` is a field of `CAPS` and `CAPS_ACK` rather than a capability
-entry. Ids `0x12`–`0xFF` are reserved for later versions; `0x00` is never
+entry. Ids `0x13`–`0xFF` are reserved for later versions; `0x00` is never
 used. Encoders SHOULD write entries in ascending `cap_id` order; decoders MUST
 accept any order. How each feature behaves is defined by its own page; this
 page only negotiates it.
@@ -808,7 +890,7 @@ Vectors use these operations. Bytes are hex, as in
   `"compressed"`, `"data"`, `"tile_layer"`, `"ship_visual"`, `"cmd_list_req"`,
   `"cmd_list"`, `"cmd_list_changed"`, `"pack_list"`, `"settings"`,
   `"settings_set"`, `"settings_result"`, `"pack_list_add"`, `"banner_seq"`,
-  `"banner_seq_set"`, `"staff_levels"`) and `body` is:
+  `"banner_seq_set"`, `"staff_levels"`, `"level_file"`) and `body` is:
   - `caps`: `{ "ext_protocol", "api_version", "caps", "packs" }`
   - `caps_ack`: `{ "ext_protocol", "caps", "packs" }`, each pack also with
     `"required"` (boolean) and `"pack_idx"`, and a signed pack with
@@ -827,6 +909,9 @@ Vectors use these operations. Bytes are hex, as in
   - `pack_list_add`: `{ "packs" }`, each pack as in `caps_ack`
   - `staff_levels`: `{ "version", "full", "entries" }`, each entry
     `{ "pid", "level" }`
+  - `level_file`: `{ "version", "stay", "seq", "action", "name" }`,
+    `action` `"swap"` or `"remove"`, and for a swap also `"sha256_hex"` and
+    `"file_hex"`
   - `ship_visual`: `{ "pid", "radius_px", "ship_kind", "sprite_id",
     "sheet_pack_idx" }`, with `sprite_id` and `sheet_pack_idx` `null` when
     absent
@@ -883,6 +968,18 @@ Vectors use these operations. Bytes are hex, as in
   `show` `false`, nobody is marked. A frame that does not decode, or is not
   a `STAFF_LEVELS`, changes nothing.
 
+- **`level_files`** — since 0.19.0, input `{ "granted", "steps" }`: whether
+  `level_file_swap` was granted, and what happened to a client, in order,
+  each step `{ "enter": { name: sha256 hex } }` (the client entered an arena
+  and got these graphics files there; `{}` for none) or `{ "frame",
+  "via" }` (a frame received, `via` `"datagram"` or `"sized"` as for
+  `decode`). The result is `{ "files", "log" }`: the graphics files the
+  client wears after the last step, name → SHA-256 hex, and the number of
+  swaps it refused and logged, by [`LEVEL_FILE`](#level_file-s2c-0x20).
+  Without the grant every frame is ignored. A frame that does not decode,
+  or is not a `LEVEL_FILE`, changes nothing, and nor does a frame before the
+  first entry. The level file check is zone-link's.
+
 ## Errors
 
 - **`truncated`** — the input ended before a complete header, payload or field.
@@ -916,6 +1013,21 @@ Vectors use these operations. Bytes are hex, as in
   exactly as without the grant.
 
 ## Changes
+
+- **0.19.0** — Assigns capability `0x12` to `level_file_swap`, which takes
+  no value, and msg `0x20` to [`LEVEL_FILE`](#level_file-s2c-0x20) (S2C):
+  the live swap of an arena's graphics file, rebuilt or removed, which a
+  granted client wears at once, keeping each map object's state, while
+  other clients keep the file they got on entry. It is always sent
+  reliably. A frame names the stay it is for, counted in core `0x02`
+  packets, and the file's swap number, so a client drops one that a later
+  entry or a newer swap overtook, and a client that refuses a swapped file
+  keeps what it had and logs it. Capability ids `0x13`–`0xFF` are reserved.
+  The `level_files` operation gives the files a client wears after a
+  sequence of entries and frames; vectors `level-files.json`, with decode
+  and encode cases in `decode.json` and `encode.json`. The
+  `decode-unknown-msg-0x20` vector, which used `0x20` as unassigned, is now
+  `decode-unknown-msg-0x21`.
 
 - **0.18.0** — Assigns capability `0x11` to `staff_levels`, which takes
   no value, and msg `0x1F` to [`STAFF_LEVELS`](#staff_levels-s2c-0x1f)

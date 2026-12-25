@@ -1,7 +1,7 @@
 """The zone-link 0.29.0 feature graphics vectors are up to date, and their hand-written answers agree with a reference
 reading of the page, written here: for each set_arena_feature_graphics case, the first refusal in the page's order
-(arguments, authorization, the record's state, WritesPerMinute, then the op's own steps 1 to 4, fetching, and
-feature-bundle's step 16 on each picture), or success with the picks it reports; slot clashes read from the two
+(arguments, authorization, the record's state, WritesPerMinute, then the op's own steps 1 to 5, with since 0.45.0
+the 7 MiB picture total at step 4, fetching, and feature-bundle's step 16 on each picture), or success with the picks it reports; slot clashes read from the two
 fixture bundles' manifests; and the graphics file's name derived from the feature's id. Every zone_info case in
 every vector file lists the new op after set_arena_feature_settings."""
 
@@ -35,6 +35,17 @@ def graphics_name(fid):
 def manifest(bundle_file):
     with zipfile.ZipFile(io.BytesIO((FIX / bundle_file).read_bytes())) as z:
         return tomllib.loads(z.read("feature.toml").decode())
+
+
+def stock_size(bundle_file, slot):
+    """The size of a slot's stock picture in its bundle, 0 without one."""
+    if "stock" not in slot:
+        return 0
+    with zipfile.ZipFile(io.BytesIO((FIX / bundle_file).read_bytes())) as z:
+        return z.getinfo(slot["stock"]).file_size
+
+
+PICTURES_MAX = 7340032
 
 
 def bad_picks(picks):
@@ -111,6 +122,18 @@ def answer_against(inp, installed):
     for k in keys:
         if args["picks"][k] and args["picks"][k]["size"] > 1048576:
             return ("too_large", None, {"slot": k})
+    kept = mans[args["id"]][1].get("graphics", {}).get("duel", {})
+    total = 0
+    for sid, slot in slots.items():
+        if sid in args["picks"]:
+            p = args["picks"][sid]
+            total += p["size"] if p else stock_size(mans[args["id"]][1]["bundle_file"], slot)
+        elif sid in kept:
+            total += len(bytes.fromhex(kept[sid]["data_hex"]))
+        else:
+            total += stock_size(mans[args["id"]][1]["bundle_file"], slot)
+    if total > PICTURES_MAX:
+        return ("file_too_large", None, {"arena": "duel"})
     for k in keys:
         if args["picks"][k]:
             kind = "object" if "object" in slots[k] else "sheet"
@@ -205,13 +228,13 @@ class ZoneLinkGraphicsVectors(unittest.TestCase):
                 code, stage, members = ref
                 err = res["error"]
                 self.assertEqual((err["code"], err["stage"]), (code, stage))
-                for k in ("slot", "object", "sheet", "with", "limit"):
+                for k in ("slot", "object", "sheet", "with", "limit", "arena"):
                     self.assertEqual(err.get(k), members.get(k), k)
                 if code == "invalid_file":
                     self.assertEqual((err["check"]["code"], err["check"]["where"]), (members["code"], members["where"]))
                 audit = c["expect"]["ok"]["after"]["audit"]
                 self.assertEqual([a["result"] for a in audit], [code] if stage else [])
-        self.assertEqual(checked, 33)
+        self.assertEqual(checked, 35)
 
     def test_remove_and_update(self):
         """Removal takes the file away; an update keeps only picks that still fit the new version's slot."""
