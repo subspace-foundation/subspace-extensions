@@ -285,6 +285,37 @@ class ZoneLinkGraphicsVectors(unittest.TestCase):
         self.assertEqual((err["code"], err["stage"]), ("name_taken", "checking"))
         self.assertEqual(c["expect"]["ok"]["after"]["audit"][0]["result"], "name_taken")
 
+    def test_install_and_update_over_seven_mib(self):
+        """Since 0.45.0, install_feature and update_feature refuse a feature whose stock pictures (with no pick
+        kept) would make duel's graphics file hold more than 7 MiB. The bundle's stock pictures really do add up
+        to more, each fits its slot and the 1 MiB a graphics/ file may have, and the archive is the one named."""
+        found = 0
+        for c in self.cases:
+            req = c["input"]["request"]
+            if req["op"] not in ("install_feature", "update_feature"):
+                continue
+            res = c["expect"]["ok"]["frames"][-1]
+            if "error" not in res or res["error"]["code"] != "file_too_large":
+                continue
+            found += 1
+            with self.subTest(c["id"]):
+                self.assertEqual((res["error"]["stage"], res["error"]["arena"]), ("checking", "duel"))
+                archive = c["input"]["fetch"][req["args"]["url"]]["archive_file"]
+                data = (FIX / archive).read_bytes()
+                self.assertEqual(hashlib.sha256(data).hexdigest(), req["args"]["sha256"])
+                slots = manifest(archive)["graphics_slot"]
+                total = 0
+                with zipfile.ZipFile(io.BytesIO(data)) as z:
+                    for s in slots:
+                        info = z.getinfo(s["stock"])
+                        self.assertLessEqual(info.file_size, 1048576)
+                        w, h = picture_size(s["stock"], z.read(s["stock"]))
+                        self.assertTrue(w <= s["max_width"] and h <= s["max_height"])
+                        total += info.file_size
+                self.assertGreater(total, PICTURES_MAX)
+                self.assertEqual(c["expect"]["ok"]["after"]["audit"][0]["result"], "file_too_large")
+        self.assertEqual(found, 2)
+
     def test_hostile_pictures_are_never_decoded(self):
         """A picture whose header claims an enormous size is refused by reading the header alone."""
         c = next(c for c in self.cases if c["id"] == "gfx-huge-width")

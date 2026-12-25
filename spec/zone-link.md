@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.45.0
+version: 0.46.0
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link, chat_token, check_chat_token, owner_script, rights, may, shown_level, trusted_login, live_swaps]
 errors: [malformed, oversize, unknown_type, bad_token, bad_mac, not_bound, expired, too_far, before_start, replayed]
@@ -3813,15 +3813,20 @@ arena, the arena's **graphics file**, and owns it:
   `checking`, after its other checks, among them
   [`install_feature`](#install_feature), [`update_feature`](#update_feature)
   (with the picks it keeps) and
-  [`install_arena_feature`](#install_arena_feature). So a file a committed
+  [`install_arena_feature`](#install_arena_feature). Since 0.46.0 an op that
+  takes a feature out of an arena is never refused for this, though ending a
+  [clash](#feature-graphics) can bring a slot back into another feature's
+  file there: the feature goes, and that other file, if its pictures would
+  then add up to more, is treated as below. So a file a committed
   transaction wrote always passes. A file the zone would build outside any
   op (a feature starting in an arena made later, or a zone's first run of
-  0.29.0) whose pictures add up to more is not built: the arena has no
-  graphics file for that feature until its pictures change, and the zone
-  tells its operator. The zone builds, serves at entry and sends in a [live
-  swap](#live-swap) only a file that passes this check. `FileMaxBytes`
-  limits only owner files, and keeps its meaning: with it `0`, an owner adds
-  no level file, and graphics files are built all the same.
+  0.29.0), or since 0.46.0 after a removal, whose pictures add up to more is
+  not built: the arena has no graphics file for that feature until its
+  pictures change, and the zone tells its operator. The zone builds, serves
+  at entry and sends in a [live swap](#live-swap) only a file that passes
+  this check. `FileMaxBytes` limits only owner files, and keeps its meaning:
+  with it `0`, an owner adds no level file, and graphics files are built all
+  the same.
 
 **Pictures.** A pick names a picture as an owner write names a file:
 `{"url", "sha256", "size", "type"}`, `type` `"png"` or `"bmp"`. The zone
@@ -3841,7 +3846,7 @@ The fetches and checks come before the op's turn, as for every [owner
 feature op](#carrying-out-an-owner-feature-op), so no feature change ever
 waits on them: at most 16 fetches of 30 seconds each, made one after
 another, before the zone takes its turn. At `installing` the zone checks the
-op's steps 1 to 5, and each fetched picture as `checking` does, again
+op's steps 1 to 6, and each fetched picture as `checking` does, again
 against the bundle installed then, so a feature updated meanwhile, whose
 slot was narrowed or changed kind, never takes a picture that no longer
 fits it.
@@ -3906,7 +3911,11 @@ another form of the picks.
   zone completed its arena entry before that moment and it has not left. A
   swap queued for a client that has not begun to go out when a newer send of
   the same file is made for that client is dropped, and only the newer one
-  goes.
+  goes. Since 0.46.0, a change that settles while a client's entry is under
+  way, after the zone took the files it serves that client, is sent to that
+  client when its entry completes: the zone then sends it each file whose
+  settled state differs from the one it got, at once, neither waiting for
+  the arena's second nor starting one.
 - **Entry.** A client entering the arena gets its graphics files as settled
   at that moment, the same state that sends use: never a file that a settled
   transaction has replaced or removed, and never one from a transaction that
@@ -5497,6 +5506,18 @@ it can check for itself.
   (`Arenas`, `Features`, `ZoneLink`).
 
 ## Changes
+
+- **0.46.0** — From review of 0.45.0. The [graphics file
+  check](#feature-graphics): an op that takes a feature out of an arena is
+  never refused with `file_too_large`, though ending a clash can bring a
+  slot back into another feature's file; that file, if it would then hold
+  more than 7 MiB of pictures, is not built and the operator is told, as for
+  a build outside any op. [Live swap](#live-swap): a change that settles
+  while a client's entry is under way is sent to it when the entry
+  completes. Feature graphics says `set_arena_feature_graphics`'s steps 1 to
+  6 are checked again at `installing`, since 0.45.0 added a step. Vectors in
+  `graphics.json` for `file_too_large` from `install_feature` and
+  `update_feature`.
 
 - **0.45.0** — [Live swap](#live-swap): a zone sends a rebuilt or removed
   graphics file to the clients in the arena granted `level_file_swap`

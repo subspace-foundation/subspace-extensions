@@ -1,9 +1,9 @@
 ---
 id: bots
 title: Bots DATA messages
-version: 0.4.0
+version: 0.5.0
 status: draft
-ops: [decode, encode, check_name, who_plays, room]
+ops: [decode, encode, check_name, who_plays, room, fill]
 errors: [truncated, unknown_msg, malformed, too_many, bad_name]
 ---
 
@@ -14,7 +14,9 @@ arena's bots, and a player the server trusts to manage bots there adds one
 (its ship, behaviour, team, priority and name), changes its team or priority,
 sets how many players a team fields, removes one, or removes them all. Bots
 [make room for pilots](#making-room-for-pilots): when pilots fill a team, its
-lowest-priority bots step aside, and they come back when the pilots go. The
+lowest-priority bots step aside, and they come back when the pilots go. Since
+0.5.0 an arena may also [fill teams](#filling-teams): the zone adds bots of
+its own up to a team's match size, and takes them away as pilots come. The
 server alone decides who may, starts each bot as a pilot that logs in like any
 other, and takes it out again. This page defines the bytes the pack's client
 script and the server's bot-control module exchange inside
@@ -48,6 +50,12 @@ change to it).
 0.4.0 adds a bot's [senses](#senses) the same way: an optional byte after
 `skill` in `ADD_REQ` and `SET_REQ`, and in `LIST` two bits of `flags`, which
 0.3.0 ignores, and an optional bit for each bot after the skills.
+
+0.5.0 adds [filling teams](#filling-teams) the same way: in `LIST` a bit of
+`flags`, whether the arena fills teams, and an optional byte after `machine`,
+how many of the last entries are the zone's fill bots. A 0.4.0 reader ignores
+both and shows fill bots as bots; it may offer to change or remove one, which
+the server answers with code 6. The requests are unchanged.
 
 ## Payload
 
@@ -250,7 +258,7 @@ pack removes the bot and adds it again.
 | Offset | Size | Type | Field | Meaning |
 |---|---|---|---|---|
 | 0 | 1 | u8 | `type` | `0x10` |
-| 1 | 1 | u8 | `flags` | Bit 0 (`manage`): the receiver may add and remove bots here. Bit 1 (0.4.0, `machine_default`): the arena's default [senses](#senses) are `machine`; 0, `human`. Bit 2 (0.4.0, `no_machine`): the arena does not allow `machine` senses. A server never sets both bits 1 and 2; a reader takes them as they are. Other bits are 0 in this version and ignored when read. |
+| 1 | 1 | u8 | `flags` | Bit 0 (`manage`): the receiver may add and remove bots here. Bit 1 (0.4.0, `machine_default`): the arena's default [senses](#senses) are `machine`; 0, `human`. Bit 2 (0.4.0, `no_machine`): the arena does not allow `machine` senses. A server never sets both bits 1 and 2; a reader takes them as they are. Bit 3 (0.5.0, `fill_teams`): the arena [fills teams](#filling-teams). Other bits are 0 in this version and ignored when read. |
 | 2 | 1 | u8 | `max` | The most bots this arena takes now, 0–16: the arena's own limit, or fewer when the zone's total leaves less room (see [Limits](#limits)). More is `malformed`. |
 | 3 | 1 | u8 | `count` | The bots that follow, 0–16. More is `too_many`. |
 | 4 | … | | `bots` | `count` entries, below. |
@@ -258,6 +266,7 @@ pack removes the bot and adds it again.
 | | … | | | `matches` entries, each u16 `team` (0–9999) and u8 `size` (1–16; anything else is `malformed`), in increasing order of team; a team twice, or out of order, is `malformed`. |
 | | … | | `skills` | Optional (0.3.0): each bot's [skill](#skill), two to a byte, `count` / 2 bytes rounded up. The first bot's is the low four bits of the first byte, the second's the high four, the third's the low four bits of the next byte, and so on; when `count` is odd the last byte's high four bits are 0 and ignored. Each is 0–4; more is `malformed`. With no bytes after the match sizes, or when `count` is 0, there are none and every bot shows as `default`; with some, but fewer than `count` / 2 rounded up, the payload is `truncated`. |
 | | 2 | u16 | `machine` | Optional (0.4.0), only after the skills: a bit for each bot, the first bot's bit 0, the second's bit 1, and so on: 1 when the bot has `machine` [senses](#senses) now, whether asked for or the arena's default; 0, `human`. Bits from `count` up are 0 and ignored. When `count` is 0, or there are no skills or no bytes after them, there is none and no bot's senses are shown; with one byte after the skills, the payload is `truncated`. |
+| | 1 | u8 | `fill` | Optional (0.5.0), only after `machine`: how many of the last entries are the zone's [fill bots](#filling-teams), 0–`count`; more is `malformed`. With no byte after `machine`, there is none and no bot is shown as a fill bot. |
 
 Each bot entry:
 
@@ -271,16 +280,19 @@ Each bot entry:
 | 1 | u8 | `len` | 1–20. |
 | `len` | ASCII | `name` | The bot's name. |
 
-Entries come in the order the bots were added. Routes and regions are not
-listed. At most 16 entries of at most 27 bytes each after the 4-byte head,
-8 match sizes of 3 bytes each after the count byte, 8 bytes of skills and
-2 of `machine` make at most 471 bytes: with the 8-byte frame header, a
-`LIST` fits one `DATA` frame under the default frame limit of 480 bytes.
+Entries come in the order the bots were added, and since 0.5.0 the zone's fill
+bots after all the others, in the order the zone added them. Routes and
+regions are not listed. At most 16 entries of at most 27 bytes each after the
+4-byte head, 8 match sizes of 3 bytes each after the count byte, 8 bytes of
+skills, 2 of `machine` and 1 of `fill` make at most 472 bytes: with the 8-byte
+frame header, a `LIST` fits one `DATA` frame within the default frame limit of
+480 bytes.
 (So skills are four bits each, and senses one bit, the senses the bot has
 rather than those asked for: anything larger would not fit. A pack shows a
 bot that follows the arena's default by its senses now; `flags` says what
 the default is.) A server speaking 0.3.0 always sends the skills when
-`count` is more than 0, and one speaking 0.4.0 the skills and `machine`.
+`count` is more than 0, one speaking 0.4.0 the skills and `machine`, and
+one speaking 0.5.0 the skills, `machine` and `fill`.
 
 ```
 10 01 08 01 02 03 02 01 00 05 07 53 70 61 72 72 6f 77 00
@@ -297,6 +309,12 @@ the default is.) A server speaking 0.3.0 always sends the skills when
                one bot: playing, Spider, roam, team 1, priority 5,
                "Sparrow"; no match sizes; skills: Sparrow hard; Sparrow
                has machine senses
+10 09 08 02 02 03 02 01 00 05 07 53 70 61 72 72 6f 77 02 01 02 01 00 01
+   04 42 6f 74 31 01 01 00 02 00 00 00 01
+               LIST, manage, fills teams, max 8, two bots: Sparrow as
+               above, and the zone's fill bot "Bot1" (Warbird, roam,
+               team 1); team 1 fields 2; skills: both default; human
+               senses; the last 1 entry is a fill bot
 ```
 
 ### `RESULT` (S2C, 0x11)
@@ -316,7 +334,7 @@ the default is.) A server speaking 0.3.0 always sends the skills when
 | 3 | Full: the arena or the zone has as many bots as it takes. |
 | 4 | Bad name: the name breaks the [name rules](#bot-names). |
 | 5 | Name taken: a player or a bot already has the name. |
-| 6 | No such bot in this arena. |
+| 6 | No such bot in this arena, or since 0.5.0 a [fill bot](#filling-teams), which only the zone changes. |
 | 7 | Unavailable: the server cannot start bots now. |
 | 8 | No such region: the arena's map has no region of that name. |
 | 9 | Too many match sizes: the arena already has 8 teams with one. |
@@ -399,14 +417,16 @@ a player who is in an arena and holds the pack:
 6. **Removing.** A `REMOVE_REQ` takes the named bot out of the arena and the
    zone (code 0), or answers code 6 if the arena has no bot of that name.
    `REMOVE_ALL_REQ` takes out every bot in the arena and answers code 0. A
-   removed bot is gone, waiting or not; the arena's match sizes stay.
-7. **Changing.** A `SET_REQ` for a bot the arena does not have is answered
-   with code 6. Otherwise the server gives the bot its new team and priority,
-   and its new skill and senses when the request has them (as for
-   `ADD_REQ`), and
-   answers code 0; a playing bot moves to its new team at once, and the
-   arena's bots are then placed again as [Making room for
-   pilots](#making-room-for-pilots) says.
+   removed bot is gone, waiting or not; the arena's match sizes stay. Since
+   0.5.0, a `REMOVE_REQ` naming a [fill bot](#filling-teams) is answered with
+   code 6, and `REMOVE_ALL_REQ` takes out only the bots players added: the
+   zone's fill bots are then as [Filling teams](#filling-teams) says.
+7. **Changing.** A `SET_REQ` for a bot the arena does not have, or since
+   0.5.0 for a fill bot, is answered with code 6. Otherwise the server
+   gives the bot its new team and priority, and its new skill and senses
+   when the request has them (as for `ADD_REQ`), and answers code 0; a
+   playing bot moves to its new team at once, and the arena's bots are then
+   placed again as [Making room for pilots](#making-room-for-pilots) says.
 8. **Match sizes.** A `MATCH_REQ` sets or removes one team's match size and
    answers code 0, after which the arena's bots are placed again. Setting a
    ninth team's match size is answered with code 9 and changes nothing;
@@ -423,7 +443,8 @@ a player who is in an arena and holds the pack:
    while: 60 seconds by default, and at most 10 minutes, counted from when
    its last pilot left or, if it has had none since its first bot was
    added, from that add. Spectators do not keep bots: a manager who only
-   watches them loses them too. Bots never keep an
+   watches them loses them too. The zone's fill bots go with them, and none
+   is added again until the arena has a pilot. Bots never keep an
    arena or the zone busy on their own, and the room they took in the limits
    comes back. The arena's match sizes stay.
 
@@ -461,21 +482,31 @@ bots, bound that.
 
 Every bot counts against the limits from the moment it is added until it is
 removed, `waiting` bots included, so a bot that steps aside can always come
-back. An `ADD_REQ`, checked in this order, is answered:
+back. Since 0.5.0 the zone's [fill bots](#filling-teams) count against the
+per-arena and zone-wide limits too, never against the per-player limit, and
+give way to bots players add. An `ADD_REQ`, checked in this order, is
+answered:
 
 1. code 7 if the zone-wide limit is 0: bots are off;
 2. code 3 if the arena has at least as many bots as its limit, or the zone
-   at least as many as its limit;
+   at least as many as its limit, not counting fill bots;
 3. code 11 if the player has at least as many as the per-player limit.
+
+When the request is allowed but the arena or the zone has no room left with
+its fill bots counted, the zone first takes out the fill bot it added last, in
+the arena or, for the zone-wide limit, in the arena whose fill bot was added
+last, and then adds the new bot.
 
 `LIST`'s `max` is the per-arena limit, or the arena's bots plus the room left
 in the zone (the zone-wide limit less the zone's bots, or 0 if that is
 negative) when that is smaller. The per-player limit does not change `max`.
 The [`room`](#operations) op computes `max` and the answer.
 
-Lowering a limit never removes bots: the arena keeps those it has, `max`
-falls as the rule above says, and `ADD_REQ` is refused until there is room.
-So `max` may be less than `count`; decoding does not compare them.
+Lowering a limit never removes bots players added: the arena keeps those it
+has, `max` falls as the rule above says, and `ADD_REQ` is refused until there
+is room. So `max` may be less than `count`; decoding does not compare them.
+The zone's fill bots that no longer fit go, as [Filling teams](#filling-teams)
+says.
 
 ### Making room for pilots
 
@@ -512,6 +543,49 @@ match size is set or removed:
 A bot that comes back has its ship, behaviour, team, priority and route or
 region as before.
 
+### Filling teams
+
+Since 0.5.0. An arena that **fills teams** fields each team that has a match
+size at that size: when the team's pilots and the bots players added that play
+there are fewer than its size, the zone adds bots of its own, **fill bots**,
+up to it, and takes them away again as pilots come or the size goes down.
+Whether an arena fills teams is its setting `Bots:FillTeams`, `yes` or `no`,
+by default `no`, so a match size only caps a team, as before 0.5.0, until an
+operator turns it on. In a play-test, players setting a match size expected
+the team to be filled, so an operator SHOULD turn it on in arenas where
+players set up matches. `LIST`'s `fill_teams` flag says whether it is on.
+
+- **What a fill bot is.** A bot of the zone's own, with the ship of the
+  arena's setting `Bots:FillShip` (1–8, by default 1) and the behaviour of
+  `Bots:FillBehaviour` (`roam` or `chase`, by default `roam`; a behaviour that
+  needs a route or a region is not allowed), the arena's default skill and
+  senses, and a name the server chooses as for an `ADD_REQ` without one. It
+  ranks below every bot a player added, whatever their priorities, and `LIST`
+  shows its priority as 1. It logs in and plays as any bot does.
+- **How many.** With the bots players added placed as [Making room for
+  pilots](#making-room-for-pilots) says, a team wants as many fill bots as its
+  size, less its pilots, less those bots of its that play, or none if that is
+  negative; a team without a match size wants none. An arena that has no pilot
+  in any team wants none. The fill bots the [limits](#limits) leave room for,
+  after the bots players added, go to the teams that want them in increasing
+  order of team, as many as each wants, until the room is used up. A fill bot
+  never makes a bot a player added wait.
+- **Adding and taking away.** The zone works this out again whenever it places
+  the arena's bots again, and whenever a bot elsewhere in the zone is added or
+  removed. A team that wants more fill bots than it has gets them, each
+  joining 3 to 15 seconds later, as a bot that comes back does. A team that
+  has more than it wants loses the ones the zone added last first: each steps
+  aside as a bot that should wait does, and then, in place of waiting, is
+  removed, so a fill bot is never `waiting`. Fill bots are never moved from
+  one team to another.
+- **Players' requests.** Only the zone changes a fill bot: `SET_REQ` and
+  `REMOVE_REQ` naming one are answered with code 6, and `REMOVE_ALL_REQ`
+  leaves them, and then the arena is filled as these rules say. A fill bot's
+  name is in use as any bot's is.
+
+The [`fill`](#operations) op computes how many fill bots each team has, and
+which the zone adds and takes away.
+
 ## Operations
 
 - **`decode`** — input `{ "payload_hex" }`, the `DATA` payload. The result is
@@ -527,35 +601,40 @@ region as before.
   - `{ "msg": "set_req", "name", "team", "priority" }`, plus `"skill"` when
     the payload has it and `"senses"` when it has that too;
   - `{ "msg": "match_req", "team", "size" }`, `size` 0 to remove;
-  - `{ "msg": "list", "manage", "max", "senses", "bots": [{ "state",
-    "ship", "behaviour", "team", "priority", "name" }], "matches": [{
-    "team", "size" }] }`, with `manage` a boolean, `senses` `{ "default",
+  - `{ "msg": "list", "manage", "max", "senses", "fill_teams", "bots": [{
+    "state", "ship", "behaviour", "team", "priority", "name" }], "matches":
+    [{ "team", "size" }] }`, with `manage` a boolean, `senses` `{ "default",
     "machine" }` from `flags` (`default` `"human"` or `"machine"`, and
-    `machine` a boolean, true when the arena allows `machine`), `state`
-    `"joining"`, `"playing"`, `"leaving"` or `"waiting"`, and each bot with
-    `"skill"` when the payload has the skills and `"senses"`, `"human"` or
-    `"machine"`, when it has `machine`;
+    `machine` a boolean, true when the arena allows `machine`), `fill_teams`
+    a boolean from `flags` bit 3, `state` `"joining"`, `"playing"`,
+    `"leaving"` or `"waiting"`, and each bot with `"skill"` when the payload
+    has the skills, `"senses"`, `"human"` or `"machine"`, when it has
+    `machine`, and `"fill"`, a boolean, when it has `fill`;
   - `{ "msg": "result", "request", "code" }`, plus `"seconds"` when the
     payload has it, with `request` the request's message name
     (`"list_req"`, `"add_req"`, `"remove_req"`, `"remove_all_req"`,
     `"set_req"` or `"match_req"`).
 - **`encode`** — input `{ "message" }` in the shape `decode` returns; the
-  result is `{ "payload_hex" }`. A `skill` is written when the message has
-  it, and a `list` writes the skills when its bots have them: some bots with
-  `skill` and others without is `malformed`. `senses` likewise: an
-  `add_req` or `set_req` writes it after the skill, and a `list` writes
-  `machine` when its bots have `senses`; `senses` without `skill`, in a
-  request or a bot, or some bots with `senses` and others without, is
-  `malformed`. A `list` without `senses` writes `flags` bits 1 and 2 as 0,
-  the default `human` with `machine` allowed. Encoding refuses a value that decoding would
-  call `malformed` or `too_many`, and writes `seconds` when, and only when,
-  the message has it, whatever the code (that a server sends it only with
-  code 2 is the server's rule, not the encoding's). It writes 0 for the `flags` bits other than `manage`. An `add_req`
-  with a `route` that is not `patrol`, a `region` that is not `guard`, or a
-  `patrol` or `guard` without one, is `malformed`; so is a name or region
-  with a character outside printable ASCII. A `msg` that is not one of these
-  is `unknown_msg`. Names and regions are counted in characters, which for
-  printable ASCII are bytes.
+  result is `{ "payload_hex" }`. A `skill` is written when the message has it,
+  and a `list` writes the skills when its bots have them: some bots with
+  `skill` and others without is `malformed`. `senses` likewise: an `add_req`
+  or `set_req` writes it after the skill, and a `list` writes `machine` when
+  its bots have `senses`; `senses` without `skill`, in a request or a bot, or
+  some bots with `senses` and others without, is `malformed`. A `list` without
+  `senses` writes `flags` bits 1 and 2 as 0, the default `human` with
+  `machine` allowed. `fill` likewise: a `list` writes the `fill` byte when its
+  bots have `fill`, counting those with `fill` true, which must be the last;
+  `fill` without `senses`, some bots with `fill` and others without, or a bot
+  with `fill` false after one with `fill` true, is `malformed`. A `list`
+  without `fill_teams` writes bit 3 as 0. Encoding refuses a value that
+  decoding would call `malformed` or `too_many`, and writes `seconds` when,
+  and only when, the message has it, whatever the code (that a server sends it
+  only with code 2 is the server's rule, not the encoding's). It writes 0 for
+  the `flags` bits it is not given. An `add_req` with a `route` that is not
+  `patrol`, a `region` that is not `guard`, or a `patrol` or `guard` without
+  one, is `malformed`; so is a name or region with a character outside
+  printable ASCII. A `msg` that is not one of these is `unknown_msg`. Names
+  and regions are counted in characters, which for printable ASCII are bytes.
   A `skill` in these shapes is its name: `"default"`, `"easy"`, `"normal"`,
   `"hard"` or `"expert"`, for 0 to 4. A request's `senses` is `"default"`,
   `"human"` or `"machine"`, for 0 to 2.
@@ -573,22 +652,41 @@ region as before.
   "arena_limit", "zone_limit", "player_limit", "arena_bots", "zone_bots",
   "player_bots" }`: `arena_limit` 0–16, `player_limit` 1–65535 or `null` when
   the server states none, the rest integers 0–65535, with `arena_bots` and
-  `player_bots` each at most `zone_bots`. The result is `{ "max", "add" }`:
-  `LIST`'s `max` for the arena, and the `RESULT` code the `ADD_REQ` gets from
-  the limits, 0 when they allow it.
+  `player_bots` each at most `zone_bots`, and since 0.5.0 optionally
+  `arena_fill` and `zone_fill` (default 0): how many of `arena_bots` and of
+  `zone_bots` are fill bots, `arena_fill` at most both and `zone_fill` at
+  most `zone_bots`, with `arena_fill` at most `zone_fill`. The result is `{
+  "max", "add" }`: `LIST`'s `max` for the arena, and the `RESULT` code the
+  `ADD_REQ` gets from the limits, 0 when they allow it.
+- **`fill`** — since 0.5.0, [Filling teams](#filling-teams) for one arena.
+  Input `{ "fill_teams", "matches", "pilots", "bots", "fill_bots",
+  "arena_limit", "zone_limit", "zone_other" }`: `fill_teams` a boolean;
+  `matches`, `pilots` and `bots` (the bots players added) as for
+  `who_plays`; `fill_bots` the arena's fill bots now, in the order the zone
+  added them, each `{ "name", "team" }`, with names distinct from each
+  other and from `bots`; `arena_limit` 0–16 and `zone_limit` 0–65535 as in
+  [Limits](#limits), with `bots` no more than `arena_limit`; and
+  `zone_other` the bots of every other arena, fill bots included, 0–65535.
+  The result is `{ "play", "wait", "fill", "remove", "add" }`: `play` and
+  `wait` as `who_plays` gives them; `fill`, `{ team: count }`, the fill
+  bots each team has afterwards, teams with none left out; `remove`, the
+  names of the fill bots the zone takes away, in the order it added them;
+  and `add`, `{ team: count }`, the fill bots it adds to each team, teams
+  with none left out.
 
-`who_plays` and `room` take only input in the ranges they state; they define
-no errors, and no case gives them input outside those ranges.
+`who_plays`, `room` and `fill` take only input in the ranges they state; they
+define no errors, and no case gives them input outside those ranges.
 
 ## Errors
 
 - **`truncated`** — the payload ended before a field the message has (but see
   `RESULT`'s optional `seconds`).
 - **`unknown_msg`** — the first byte is not a bots message type.
-- **`malformed`** — a `ship`, `behaviour`, `team`, `priority`, `skill`, `senses`, `size`,
-  `state`, `max`, `request`, waypoint, waypoint count, name length or region
-  length out of range; a byte in a name or region that is not printable
-  ASCII; or `LIST` match sizes out of order or with a team twice.
+- **`malformed`** — a `ship`, `behaviour`, `team`, `priority`, `skill`,
+  `senses`, `size`, `state`, `max`, `fill`, `request`, waypoint, waypoint
+  count, name length or region length out of range; a byte in a name or region
+  that is not printable ASCII; or `LIST` match sizes out of order or with a
+  team twice.
 - **`too_many`** — a `LIST` with more than 16 bots or more than 8 match
   sizes.
 - **`bad_name`** — a name that breaks the [name rules](#bot-names).
@@ -608,6 +706,11 @@ no errors, and no case gives them input outside those ranges.
   player holding more than a share of it.
 - Bots never take a pilot's place: making room moves only bots, and only
   pilots in ships count, so nobody can push bots out, or in, by spectating.
+- Fill bots are the zone's: they count against the per-arena and zone-wide
+  limits, so filling never lets an arena or the zone go past them; they give
+  way to bots players add, so filling never refuses a manager; an arena with
+  no pilot has none, so they never hold the zone's pool on their own; and no
+  player can change or remove one.
 - The burst limit counts every request, refused ones included, so a player
   cannot make the server work without limit by sending requests it will
   refuse.
@@ -622,6 +725,24 @@ no errors, and no case gives them input outside those ranges.
   `LIST` or `RESULT` from a client is ignored.
 
 ## Changes
+
+- **0.5.0**: [Filling teams](#filling-teams): an arena whose setting
+  `Bots:FillTeams` is `yes` (by default `no`) fills each team with a match
+  size up to that size with fill bots of the zone's own (ship and behaviour
+  from `Bots:FillShip` and `Bots:FillBehaviour`), ranked below every bot a
+  player added and taken away, the last added first, as pilots come or the
+  size goes down. They count against the per-arena and zone-wide limits, never
+  the per-player limit, and give way to bots players add; `SET_REQ` and
+  `REMOVE_REQ` naming one are answered with code 6, and `REMOVE_ALL_REQ`
+  leaves them. `LIST`'s `flags` bit 3 says whether the arena fills teams, fill
+  bots are listed last, and `LIST` ends with an optional byte, how many of the
+  last entries are fill bots, so the largest `LIST` is 472 bytes, 480 with the
+  frame header, still within the default frame limit. Compatible with 0.4.0
+  both ways: a 0.4.0 reader ignores the bit and the byte. A byte after
+  `machine`, which 0.4.0 ignored, is now `fill`: the
+  `decode-list-senses-extra` vector puts its extra bytes after one. Every
+  `list` that `decode` returns now has `fill_teams`. The `fill` op, vectors in
+  `fill.json`; the `room` op takes the fill bots counted in the limits.
 
 - **0.4.0**: A bot's [senses](#senses): `default` (the arena's), `human` or
   `machine`, chosen apart from its skill, so an arena can field the bot at

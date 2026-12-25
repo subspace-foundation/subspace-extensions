@@ -1,0 +1,738 @@
+{
+  "$schema": "../../schema/vectors.schema.json",
+  "spec": "bots",
+  "spec_version": "0.5.0",
+  "description": "Filling teams (0.5.0): the fill bots an arena has, and which the zone takes away and adds.",
+  "cases": [
+    {
+      "id": "fill-below-size",
+      "description": "Team 1 fields 4 with one pilot and one bot a player added: the zone adds two fill bots.",
+      "section": "filling-teams",
+      "op": "fill",
+      "input": {
+        "fill_teams": true,
+        "matches": {
+          "1": 4
+        },
+        "pilots": {
+          "1": 1
+        },
+        "bots": [
+          {
+            "name": "Kestrel",
+            "team": 1,
+            "priority": 5
+          }
+        ],
+        "fill_bots": [],
+        "arena_limit": 16,
+        "zone_limit": 64,
+        "zone_other": 0
+      },
+      "expect": {
+        "ok": {
+          "play": [
+            "Kestrel"
+          ],
+          "wait": [],
+          "fill": {
+            "1": 2
+          },
+          "remove": [],
+          "add": {
+            "1": 2
+          }
+        }
+      }
+    },
+    {
+      "id": "fill-pilot-joins",
+      "description": "A second pilot joins team 1: one fill bot is surplus, and the one added last goes.",
+      "section": "filling-teams",
+      "op": "fill",
+      "input": {
+        "fill_teams": true,
+        "matches": {
+          "1": 4
+        },
+        "pilots": {
+          "1": 2
+        },
+        "bots": [
+          {
+            "name": "Kestrel",
+            "team": 1,
+            "priority": 5
+          }
+        ],
+        "fill_bots": [
+          {
+            "name": "Bot1",
+            "team": 1
+          },
+          {
+            "name": "Bot2",
+            "team": 1
+          }
+        ],
+        "arena_limit": 16,
+        "zone_limit": 64,
+        "zone_other": 0
+      },
+      "expect": {
+        "ok": {
+          "play": [
+            "Kestrel"
+          ],
+          "wait": [],
+          "fill": {
+            "1": 1
+          },
+          "remove": [
+            "Bot2"
+          ],
+          "add": {}
+        }
+      }
+    },
+    {
+      "id": "fill-before-added",
+      "description": "Pilots fill team 1 but for one place: the fill bot goes, and the bot a player added keeps playing, though its priority is the lowest.",
+      "section": "filling-teams",
+      "op": "fill",
+      "input": {
+        "fill_teams": true,
+        "matches": {
+          "1": 3
+        },
+        "pilots": {
+          "1": 2
+        },
+        "bots": [
+          {
+            "name": "Kestrel",
+            "team": 1,
+            "priority": 1
+          }
+        ],
+        "fill_bots": [
+          {
+            "name": "Bot1",
+            "team": 1
+          }
+        ],
+        "arena_limit": 16,
+        "zone_limit": 64,
+        "zone_other": 0
+      },
+      "expect": {
+        "ok": {
+          "play": [
+            "Kestrel"
+          ],
+          "wait": [],
+          "fill": {},
+          "remove": [
+            "Bot1"
+          ],
+          "add": {}
+        }
+      }
+    },
+    {
+      "id": "fill-lower-size",
+      "description": "Team 1's size goes from 4 to 2: both fill bots go, and the added bots keep playing.",
+      "section": "filling-teams",
+      "op": "fill",
+      "input": {
+        "fill_teams": true,
+        "matches": {
+          "1": 2
+        },
+        "pilots": {
+          "1": 0,
+          "0": 1
+        },
+        "bots": [
+          {
+            "name": "Kestrel",
+            "team": 1,
+            "priority": 5
+          },
+          {
+            "name": "Wren",
+            "team": 1,
+            "priority": 5
+          }
+        ],
+        "fill_bots": [
+          {
+            "name": "Bot1",
+            "team": 1
+          },
+          {
+            "name": "Bot2",
+            "team": 1
+          }
+        ],
+        "arena_limit": 16,
+        "zone_limit": 64,
+        "zone_other": 0
+      },
+      "expect": {
+        "ok": {
+          "play": [
+            "Kestrel",
+            "Wren"
+          ],
+          "wait": [],
+          "fill": {},
+          "remove": [
+            "Bot1",
+            "Bot2"
+          ],
+          "add": {}
+        }
+      }
+    },
+    {
+      "id": "fill-size-removed",
+      "description": "Team 1's match size is removed: it wants no fill bots, and all its fill bots go.",
+      "section": "filling-teams",
+      "op": "fill",
+      "input": {
+        "fill_teams": true,
+        "matches": {},
+        "pilots": {
+          "1": 1
+        },
+        "bots": [],
+        "fill_bots": [
+          {
+            "name": "Bot1",
+            "team": 1
+          },
+          {
+            "name": "Bot2",
+            "team": 1
+          }
+        ],
+        "arena_limit": 16,
+        "zone_limit": 64,
+        "zone_other": 0
+      },
+      "expect": {
+        "ok": {
+          "play": [],
+          "wait": [],
+          "fill": {},
+          "remove": [
+            "Bot1",
+            "Bot2"
+          ],
+          "add": {}
+        }
+      }
+    },
+    {
+      "id": "fill-turned-off",
+      "description": "Bots:FillTeams is no: a match size only caps the team, and fill bots left over go.",
+      "section": "filling-teams",
+      "op": "fill",
+      "input": {
+        "fill_teams": false,
+        "matches": {
+          "1": 4
+        },
+        "pilots": {
+          "1": 1
+        },
+        "bots": [
+          {
+            "name": "Kestrel",
+            "team": 1,
+            "priority": 5
+          }
+        ],
+        "fill_bots": [
+          {
+            "name": "Bot1",
+            "team": 1
+          }
+        ],
+        "arena_limit": 16,
+        "zone_limit": 64,
+        "zone_other": 0
+      },
+      "expect": {
+        "ok": {
+          "play": [
+            "Kestrel"
+          ],
+          "wait": [],
+          "fill": {},
+          "remove": [
+            "Bot1"
+          ],
+          "add": {}
+        }
+      }
+    },
+    {
+      "id": "fill-no-pilot",
+      "description": "The arena has no pilot in any team: it wants no fill bots.",
+      "section": "filling-teams",
+      "op": "fill",
+      "input": {
+        "fill_teams": true,
+        "matches": {
+          "1": 4
+        },
+        "pilots": {},
+        "bots": [
+          {
+            "name": "Kestrel",
+            "team": 1,
+            "priority": 5
+          }
+        ],
+        "fill_bots": [
+          {
+            "name": "Bot1",
+            "team": 1
+          }
+        ],
+        "arena_limit": 16,
+        "zone_limit": 64,
+        "zone_other": 0
+      },
+      "expect": {
+        "ok": {
+          "play": [
+            "Kestrel"
+          ],
+          "wait": [],
+          "fill": {},
+          "remove": [
+            "Bot1"
+          ],
+          "add": {}
+        }
+      }
+    },
+    {
+      "id": "fill-pilot-elsewhere",
+      "description": "A pilot on team 2 is enough: team 1, with nobody, is filled to its size.",
+      "section": "filling-teams",
+      "op": "fill",
+      "input": {
+        "fill_teams": true,
+        "matches": {
+          "1": 2
+        },
+        "pilots": {
+          "2": 1
+        },
+        "bots": [],
+        "fill_bots": [],
+        "arena_limit": 16,
+        "zone_limit": 64,
+        "zone_other": 0
+      },
+      "expect": {
+        "ok": {
+          "play": [],
+          "wait": [],
+          "fill": {
+            "1": 2
+          },
+          "remove": [],
+          "add": {
+            "1": 2
+          }
+        }
+      }
+    },
+    {
+      "id": "fill-two-teams",
+      "description": "Two teams fill in increasing order of team, each to its own size.",
+      "section": "filling-teams",
+      "op": "fill",
+      "input": {
+        "fill_teams": true,
+        "matches": {
+          "2": 3,
+          "1": 2
+        },
+        "pilots": {
+          "1": 1,
+          "2": 1
+        },
+        "bots": [],
+        "fill_bots": [],
+        "arena_limit": 16,
+        "zone_limit": 64,
+        "zone_other": 0
+      },
+      "expect": {
+        "ok": {
+          "play": [],
+          "wait": [],
+          "fill": {
+            "1": 1,
+            "2": 2
+          },
+          "remove": [],
+          "add": {
+            "1": 1,
+            "2": 2
+          }
+        }
+      }
+    },
+    {
+      "id": "fill-arena-limit",
+      "description": "An arena limit of 4 with one added bot leaves room for three fill bots: team 1 takes two, team 2 the last one, though it wants two.",
+      "section": "filling-teams",
+      "op": "fill",
+      "input": {
+        "fill_teams": true,
+        "matches": {
+          "1": 3,
+          "2": 3
+        },
+        "pilots": {
+          "1": 1
+        },
+        "bots": [
+          {
+            "name": "Kestrel",
+            "team": 2,
+            "priority": 5
+          }
+        ],
+        "fill_bots": [],
+        "arena_limit": 4,
+        "zone_limit": 64,
+        "zone_other": 0
+      },
+      "expect": {
+        "ok": {
+          "play": [
+            "Kestrel"
+          ],
+          "wait": [],
+          "fill": {
+            "1": 2,
+            "2": 1
+          },
+          "remove": [],
+          "add": {
+            "1": 2,
+            "2": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "fill-zone-limit",
+      "description": "Other arenas hold 61 of the zone's 64 bots: with one added bot here, two fill bots fit.",
+      "section": "filling-teams",
+      "op": "fill",
+      "input": {
+        "fill_teams": true,
+        "matches": {
+          "1": 4
+        },
+        "pilots": {
+          "1": 1
+        },
+        "bots": [
+          {
+            "name": "Kestrel",
+            "team": 3,
+            "priority": 5
+          }
+        ],
+        "fill_bots": [],
+        "arena_limit": 16,
+        "zone_limit": 64,
+        "zone_other": 61
+      },
+      "expect": {
+        "ok": {
+          "play": [
+            "Kestrel"
+          ],
+          "wait": [],
+          "fill": {
+            "1": 2
+          },
+          "remove": [],
+          "add": {
+            "1": 2
+          }
+        }
+      }
+    },
+    {
+      "id": "fill-zone-full",
+      "description": "Other arenas hold every bot the zone takes: no fill bot fits, and the ones here go.",
+      "section": "filling-teams",
+      "op": "fill",
+      "input": {
+        "fill_teams": true,
+        "matches": {
+          "1": 4
+        },
+        "pilots": {
+          "1": 1
+        },
+        "bots": [],
+        "fill_bots": [
+          {
+            "name": "Bot1",
+            "team": 1
+          }
+        ],
+        "arena_limit": 16,
+        "zone_limit": 64,
+        "zone_other": 64
+      },
+      "expect": {
+        "ok": {
+          "play": [],
+          "wait": [],
+          "fill": {},
+          "remove": [
+            "Bot1"
+          ],
+          "add": {}
+        }
+      }
+    },
+    {
+      "id": "fill-added-takes-room",
+      "description": "A player adds a bot to team 2 of a full arena: the fill bot the zone added last goes to make room, though it is on team 1.",
+      "section": "filling-teams",
+      "op": "fill",
+      "input": {
+        "fill_teams": true,
+        "matches": {
+          "1": 3
+        },
+        "pilots": {
+          "1": 1
+        },
+        "bots": [
+          {
+            "name": "Kestrel",
+            "team": 2,
+            "priority": 5
+          },
+          {
+            "name": "Wren",
+            "team": 2,
+            "priority": 5
+          }
+        ],
+        "fill_bots": [
+          {
+            "name": "Bot1",
+            "team": 1
+          },
+          {
+            "name": "Bot2",
+            "team": 1
+          }
+        ],
+        "arena_limit": 3,
+        "zone_limit": 64,
+        "zone_other": 0
+      },
+      "expect": {
+        "ok": {
+          "play": [
+            "Kestrel",
+            "Wren"
+          ],
+          "wait": [],
+          "fill": {
+            "1": 1
+          },
+          "remove": [
+            "Bot2"
+          ],
+          "add": {}
+        }
+      }
+    },
+    {
+      "id": "fill-waiting-added",
+      "description": "An added bot that waits leaves room on its team, which a fill bot never takes: the team is full of pilots and playing bots.",
+      "section": "filling-teams",
+      "op": "fill",
+      "input": {
+        "fill_teams": true,
+        "matches": {
+          "1": 2
+        },
+        "pilots": {
+          "1": 1
+        },
+        "bots": [
+          {
+            "name": "Kestrel",
+            "team": 1,
+            "priority": 9
+          },
+          {
+            "name": "Wren",
+            "team": 1,
+            "priority": 1
+          }
+        ],
+        "fill_bots": [],
+        "arena_limit": 16,
+        "zone_limit": 64,
+        "zone_other": 0
+      },
+      "expect": {
+        "ok": {
+          "play": [
+            "Kestrel"
+          ],
+          "wait": [
+            "Wren"
+          ],
+          "fill": {},
+          "remove": [],
+          "add": {}
+        }
+      }
+    },
+    {
+      "id": "fill-keeps-earliest",
+      "description": "A team with three fill bots that wants two keeps the two the zone added first.",
+      "section": "filling-teams",
+      "op": "fill",
+      "input": {
+        "fill_teams": true,
+        "matches": {
+          "1": 3
+        },
+        "pilots": {
+          "1": 1
+        },
+        "bots": [],
+        "fill_bots": [
+          {
+            "name": "Bot1",
+            "team": 1
+          },
+          {
+            "name": "Bot2",
+            "team": 1
+          },
+          {
+            "name": "Bot3",
+            "team": 1
+          }
+        ],
+        "arena_limit": 16,
+        "zone_limit": 64,
+        "zone_other": 0
+      },
+      "expect": {
+        "ok": {
+          "play": [],
+          "wait": [],
+          "fill": {
+            "1": 2
+          },
+          "remove": [
+            "Bot3"
+          ],
+          "add": {}
+        }
+      }
+    },
+    {
+      "id": "fill-not-moved",
+      "description": "A fill bot on team 2, which no longer wants it, goes, and team 1 gets a new one: fill bots never change team.",
+      "section": "filling-teams",
+      "op": "fill",
+      "input": {
+        "fill_teams": true,
+        "matches": {
+          "1": 2
+        },
+        "pilots": {
+          "1": 1
+        },
+        "bots": [],
+        "fill_bots": [
+          {
+            "name": "Bot1",
+            "team": 2
+          }
+        ],
+        "arena_limit": 16,
+        "zone_limit": 64,
+        "zone_other": 0
+      },
+      "expect": {
+        "ok": {
+          "play": [],
+          "wait": [],
+          "fill": {
+            "1": 1
+          },
+          "remove": [
+            "Bot1"
+          ],
+          "add": {
+            "1": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "fill-none-needed",
+      "description": "Pilots and added bots already fill the team: no fill bot.",
+      "section": "filling-teams",
+      "op": "fill",
+      "input": {
+        "fill_teams": true,
+        "matches": {
+          "1": 2
+        },
+        "pilots": {
+          "1": 1
+        },
+        "bots": [
+          {
+            "name": "Kestrel",
+            "team": 1,
+            "priority": 5
+          }
+        ],
+        "fill_bots": [],
+        "arena_limit": 16,
+        "zone_limit": 64,
+        "zone_other": 0
+      },
+      "expect": {
+        "ok": {
+          "play": [
+            "Kestrel"
+          ],
+          "wait": [],
+          "fill": {},
+          "remove": [],
+          "add": {}
+        }
+      }
+    }
+  ]
+}
