@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.32.0
+version: 0.32.1
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: [bad_input]
@@ -113,8 +113,19 @@ number field to an `int` or `number` setting.
 
 A [place field](#place-references) may also refer to a setting:
 `{ setting = "Route" }`, with no default. An area refers to a `region`
-setting, a point to a `point` setting and a path to a `path` setting. Their
-values are read from the map, as the module API's map-bound settings are.
+setting, a point to a `point` setting and a path to a `path` setting; no
+place field refers to a `regions`, `staged_regions` or `stops` setting
+(`setting_type`). Their values are read from the map, as the module API's
+map-bound settings are, and reach the engine in map pixels:
+
+- a `region` value is the name of one of the map's regions;
+- a `point` value is `[x, y]`, the centre of the tile the arena names,
+  `16 × t + 8` on each axis, as the module API gives a module a `point`;
+- a `path` value is a list of such points, one for each tile, in order.
+
+The host converts the tiles. The engine never sees tile numbers. With no
+valid value and no default in the setting itself, a reference has no
+default of its own, so the field is as if not given.
 
 A reference to a setting the pack does not declare is a warning
 (`unknown_setting`): the default is used. A reference to a setting of the
@@ -2436,7 +2447,11 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     valid.
   - `values`: the arena's setting values, key → value, for the pack's
     settings and the standard block. A value outside its setting's range is
-    not used.
+    not used. A `region`, `point` or `path` value has the form
+    [Setting references](#setting-references) gives: a region's name (one
+    of `regions`), `[x, y]` in map pixels, or a list of 2–64 such points. A
+    host passes only values that the module API's reading found valid for
+    the arena's map.
   - `regions`: the map's regions, name → one of two forms:
     - since 0.7.0, the **tile form** `{ "tiles": [[tx, ty, tw, th], ...] }`:
       the region is every tile of the union of 1–1024 rectangles of tiles,
@@ -2788,6 +2803,12 @@ server's Lua sandbox, under its budgets.
 
 ## Changes
 
+- **0.32.1**: [setting references](#setting-references) say how a place
+  field's `region`, `point` and `path` setting values reach the engine: a
+  region's name, and the centres of the arena's tiles in map pixels
+  (`16 × t + 8`), as the module API gives them; `run_npc`'s `values` takes
+  them in that form. New vectors in `run-settings.json`; every npc vector
+  file moves to 0.32.1.
 - **0.32.0**: [host calls](#host-calls-at-run-time) made with a spawn, for
   lua-server-api's handle actions in the run that spawned the NPC: they
   take effect right after the NPC is made, before its first update, and a

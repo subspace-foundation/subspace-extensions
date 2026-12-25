@@ -1,0 +1,541 @@
+{
+  "$schema": "../../schema/vectors.schema.json",
+  "spec": "npc",
+  "spec_version": "0.32.1",
+  "description": "run_npc: place fields that refer to region, point and path settings, with the values a host passes for them (since 0.32.1).",
+  "cases": [
+    {
+      "id": "path-setting-patrol",
+      "description": "A patrol's path refers to a path setting. The arena names the tiles (62, 62) and (68, 62); the host passes their centres in map pixels, [1000, 1000] and [1096, 1000], and the NPC patrols between them.",
+      "section": "setting-references",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/walker.npc.toml": "format = 1\nid = \"walker\"\nname = \"Walker\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"s\"\nstates = [ { id = \"s\", kind = \"patrol\", path = { setting = \"Route\" }, speed = 100, wait_ms = 500 } ]\n"
+        },
+        "settings": [
+          {
+            "key": "Route",
+            "type": "path"
+          }
+        ],
+        "values": {
+          "Route": [
+            [
+              1000,
+              1000
+            ],
+            [
+              1096,
+              1000
+            ]
+          ]
+        },
+        "spawns": [
+          {
+            "npc": "walker",
+            "at": [
+              1000,
+              1000
+            ]
+          }
+        ],
+        "ticks": 400,
+        "sample_every": 50
+      },
+      "expect": {
+        "ok": {
+          "events": [
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 0,
+              "id": "walker",
+              "x": 1000,
+              "y": 1000,
+              "hp": 1000
+            },
+            {
+              "tick": 0,
+              "ev": "pos",
+              "npc": 0,
+              "x": 1000,
+              "y": 1000,
+              "hp": 1000,
+              "state": "s",
+              "rot": 20,
+              "vx": 0,
+              "vy": 0
+            },
+            {
+              "tick": 50,
+              "ev": "pos",
+              "npc": 0,
+              "x": 1001,
+              "y": 1000,
+              "hp": 1000,
+              "state": "s",
+              "rot": 10,
+              "vx": 0,
+              "vy": 0
+            },
+            {
+              "tick": 100,
+              "ev": "pos",
+              "npc": 0,
+              "x": 1051,
+              "y": 1000,
+              "hp": 1000,
+              "state": "s",
+              "rot": 10,
+              "vx": 0,
+              "vy": 0
+            },
+            {
+              "tick": 150,
+              "ev": "pos",
+              "npc": 0,
+              "x": 1096,
+              "y": 1000,
+              "hp": 1000,
+              "state": "s",
+              "rot": 10,
+              "vx": 0,
+              "vy": 0
+            },
+            {
+              "tick": 200,
+              "ev": "pos",
+              "npc": 0,
+              "x": 1090,
+              "y": 1000,
+              "hp": 1000,
+              "state": "s",
+              "rot": 30,
+              "vx": 0,
+              "vy": 0
+            },
+            {
+              "tick": 250,
+              "ev": "pos",
+              "npc": 0,
+              "x": 1040,
+              "y": 1000,
+              "hp": 1000,
+              "state": "s",
+              "rot": 30,
+              "vx": 0,
+              "vy": 0
+            },
+            {
+              "tick": 300,
+              "ev": "pos",
+              "npc": 0,
+              "x": 1000,
+              "y": 1000,
+              "hp": 1000,
+              "state": "s",
+              "rot": 30,
+              "vx": 0,
+              "vy": 0
+            },
+            {
+              "tick": 350,
+              "ev": "pos",
+              "npc": 0,
+              "x": 1011,
+              "y": 1000,
+              "hp": 1000,
+              "state": "s",
+              "rot": 10,
+              "vx": 0,
+              "vy": 0
+            },
+            {
+              "tick": 400,
+              "ev": "pos",
+              "npc": 0,
+              "x": 1061,
+              "y": 1000,
+              "hp": 1000,
+              "state": "s",
+              "rot": 10,
+              "vx": 0,
+              "vy": 0
+            }
+          ],
+          "npcs": [
+            {
+              "npc": 0,
+              "id": "walker",
+              "alive": true,
+              "x": 1061,
+              "y": 1000,
+              "hp": 1000,
+              "hp_max": 1000,
+              "state": "s",
+              "phase": 0,
+              "target": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "point-setting-warp",
+      "description": "A warp's point refers to a point setting. The arena names the tile (40, 30); the host passes its centre, [648, 488], and the NPC warps there.",
+      "section": "setting-references",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/blinker.npc.toml": "format = 1\nid = \"blinker\"\nname = \"Blinker\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"s\"\nstates = [ { id = \"s\", kind = \"warp\", to = { setting = \"Post\" } } ]\n"
+        },
+        "settings": [
+          {
+            "key": "Post",
+            "type": "point"
+          }
+        ],
+        "values": {
+          "Post": [
+            648,
+            488
+          ]
+        },
+        "spawns": [
+          {
+            "npc": "blinker",
+            "at": [
+              1000,
+              1000
+            ]
+          }
+        ],
+        "ticks": 20,
+        "sample_every": 10
+      },
+      "expect": {
+        "ok": {
+          "events": [
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 0,
+              "id": "blinker",
+              "x": 1000,
+              "y": 1000,
+              "hp": 1000
+            },
+            {
+              "tick": 0,
+              "ev": "warp",
+              "npc": 0,
+              "x": 648,
+              "y": 488
+            },
+            {
+              "tick": 0,
+              "ev": "pos",
+              "npc": 0,
+              "x": 648,
+              "y": 488,
+              "hp": 1000,
+              "state": "s",
+              "rot": 20,
+              "vx": 0,
+              "vy": 0
+            },
+            {
+              "tick": 10,
+              "ev": "pos",
+              "npc": 0,
+              "x": 648,
+              "y": 488,
+              "hp": 1000,
+              "state": "s",
+              "rot": 20,
+              "vx": 0,
+              "vy": 0
+            },
+            {
+              "tick": 20,
+              "ev": "pos",
+              "npc": 0,
+              "x": 648,
+              "y": 488,
+              "hp": 1000,
+              "state": "s",
+              "rot": 20,
+              "vx": 0,
+              "vy": 0
+            }
+          ],
+          "npcs": [
+            {
+              "npc": 0,
+              "id": "blinker",
+              "alive": true,
+              "x": 648,
+              "y": 488,
+              "hp": 1000,
+              "hp_max": 1000,
+              "state": "s",
+              "phase": 0,
+              "target": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "point-setting-unset",
+      "description": "With no value for the point setting a warp refers to, the reference has no default, so the point is not given and the NPC stays where it spawned.",
+      "section": "setting-references",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/blinker.npc.toml": "format = 1\nid = \"blinker\"\nname = \"Blinker\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"s\"\nstates = [ { id = \"s\", kind = \"warp\", to = { setting = \"Post\" } } ]\n"
+        },
+        "settings": [
+          {
+            "key": "Post",
+            "type": "point"
+          }
+        ],
+        "spawns": [
+          {
+            "npc": "blinker",
+            "at": [
+              1000,
+              1000
+            ]
+          }
+        ],
+        "ticks": 20,
+        "sample_every": 10
+      },
+      "expect": {
+        "ok": {
+          "events": [
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 0,
+              "id": "blinker",
+              "x": 1000,
+              "y": 1000,
+              "hp": 1000
+            },
+            {
+              "tick": 0,
+              "ev": "pos",
+              "npc": 0,
+              "x": 1000,
+              "y": 1000,
+              "hp": 1000,
+              "state": "s",
+              "rot": 20,
+              "vx": 0,
+              "vy": 0
+            },
+            {
+              "tick": 10,
+              "ev": "pos",
+              "npc": 0,
+              "x": 1000,
+              "y": 1000,
+              "hp": 1000,
+              "state": "s",
+              "rot": 20,
+              "vx": 0,
+              "vy": 0
+            },
+            {
+              "tick": 20,
+              "ev": "pos",
+              "npc": 0,
+              "x": 1000,
+              "y": 1000,
+              "hp": 1000,
+              "state": "s",
+              "rot": 20,
+              "vx": 0,
+              "vy": 0
+            }
+          ],
+          "npcs": [
+            {
+              "npc": 0,
+              "id": "blinker",
+              "alive": true,
+              "x": 1000,
+              "y": 1000,
+              "hp": 1000,
+              "hp_max": 1000,
+              "state": "s",
+              "phase": 0,
+              "target": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "region-setting-wander",
+      "description": "A wander's area refers to a region setting. Its value is the name of one of the map's regions, here the 4 x 4 tiles from (40, 40), and the NPC wanders inside that region's pixels, 640 to 703 on each axis.",
+      "section": "setting-references",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/roamer.npc.toml": "format = 1\nid = \"roamer\"\nname = \"Roamer\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"s\"\nstates = [ { id = \"s\", kind = \"wander\", region = { setting = \"Yard\" }, speed = 300 } ]\n"
+        },
+        "settings": [
+          {
+            "key": "Yard",
+            "type": "region"
+          }
+        ],
+        "values": {
+          "Yard": "pen"
+        },
+        "regions": {
+          "pen": {
+            "tiles": [
+              [
+                40,
+                40,
+                4,
+                4
+              ]
+            ]
+          }
+        },
+        "spawns": [
+          {
+            "npc": "roamer",
+            "at": [
+              664,
+              664
+            ]
+          }
+        ],
+        "seed": 7,
+        "ticks": 600,
+        "sample_every": 100
+      },
+      "expect": {
+        "ok": {
+          "events": [
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 0,
+              "id": "roamer",
+              "x": 664,
+              "y": 664,
+              "hp": 1000
+            },
+            {
+              "tick": 0,
+              "ev": "pos",
+              "npc": 0,
+              "x": 665,
+              "y": 666,
+              "hp": 1000,
+              "state": "s",
+              "rot": 17,
+              "vx": 0,
+              "vy": 0
+            },
+            {
+              "tick": 100,
+              "ev": "pos",
+              "npc": 0,
+              "x": 664,
+              "y": 679,
+              "hp": 1000,
+              "state": "s",
+              "rot": 32,
+              "vx": 0,
+              "vy": 0
+            },
+            {
+              "tick": 200,
+              "ev": "pos",
+              "npc": 0,
+              "x": 680,
+              "y": 681,
+              "hp": 1000,
+              "state": "s",
+              "rot": 3,
+              "vx": 0,
+              "vy": 0
+            },
+            {
+              "tick": 300,
+              "ev": "pos",
+              "npc": 0,
+              "x": 669,
+              "y": 674,
+              "hp": 1000,
+              "state": "s",
+              "rot": 9,
+              "vx": 0,
+              "vy": 0
+            },
+            {
+              "tick": 400,
+              "ev": "pos",
+              "npc": 0,
+              "x": 646,
+              "y": 649,
+              "hp": 1000,
+              "state": "s",
+              "rot": 29,
+              "vx": 0,
+              "vy": 0
+            },
+            {
+              "tick": 500,
+              "ev": "pos",
+              "npc": 0,
+              "x": 651,
+              "y": 649,
+              "hp": 1000,
+              "state": "s",
+              "rot": 35,
+              "vx": 0,
+              "vy": 0
+            },
+            {
+              "tick": 600,
+              "ev": "pos",
+              "npc": 0,
+              "x": 678,
+              "y": 671,
+              "hp": 1000,
+              "state": "s",
+              "rot": 26,
+              "vx": 0,
+              "vy": 0
+            }
+          ],
+          "npcs": [
+            {
+              "npc": 0,
+              "id": "roamer",
+              "alive": true,
+              "x": 678,
+              "y": 671,
+              "hp": 1000,
+              "hp_max": 1000,
+              "state": "s",
+              "phase": 0,
+              "target": null
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
