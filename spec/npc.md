@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.33.0
+version: 0.34.0
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: [bad_input]
@@ -1428,12 +1428,14 @@ An NPC spawns at its given position, or at its encounter's `home`. Its home
 is where it spawned, or that `home`. It starts in its `initial` state, at
 full health, facing rotation 20, with no threat. An NPC whose `Enabled.<id>`
 is false does not spawn. Spawn parameters come from the spawn (a place
-name, or `x,y` in pixels). Since 0.32.0, a value with a comma is a point
-only when it is exactly two whole numbers, each digits with an optional
-leading `-`, joined by one comma with no spaces, and since 0.33.0 only
-when the point is on the map, each number from 0 to 16383; any other, such
-as `a,b`, `1,2,3`, `1, 2` or `-1,0`, names no point, so a point field it
-fills is as if not given.
+name, or `x,y` in pixels), whoever makes it: a `run_npc` spawn, a spawner,
+a `summon` step, the script API or the host. For every parameter value,
+whoever gives it: since 0.32.0, a value with a comma is a point only when it
+is exactly two whole numbers, each digits with an optional leading `-`,
+joined by one comma with no spaces, and since 0.33.0 only when the point
+is on the map, each number from 0 to 16383; any other, such as `a,b`,
+`1,2,3`, `1, 2` or `-1,0`, names no point, so a point field it fills is as
+if not given.
 
 Its full health is `stats.hp` (or the arena's value of its setting) ×
 `Difficulty`'s health factor × `HpScale`, and with scaling on and `n`
@@ -2751,7 +2753,7 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
   | `standing` | `pid`, `faction`, `amount`, `value` |
   | `flag` | `pid`, `flag`, `set` |
   | `grant` | `pid`, `kind` (`title`, `skin`, `banner`), `item`; `worn` when a banner is worn at once |
-  | `record` | `pid`, `board`, `ms`, `best` |
+  | `record` | `pid`, `quest` (since 0.34.0: the quest whose action kept the time), `board`, `ms`, `best` |
 
   `players` gives each player's end state: `{ "pid", "level", "xp", "credits",
   "flags", "items", "standing", "titles", "looks", "banners", "wearing",
@@ -2808,6 +2810,13 @@ server's Lua sandbox, under its budgets.
 
 ## Changes
 
+- **0.34.0**: `run_quest`'s `record` event names the quest whose action
+  kept the time (`quest`), as `xp`, `credits` and `loot` do, so a host can
+  keep a best time under that quest's pack when two packs in an arena have
+  a board of the same name. [Spawning](#spawning) now says outright that
+  the `x,y` point rule holds for every parameter value, whoever gives it (a
+  spawn, a spawner, a `summon`, the script API or the host); the rule is
+  unchanged. Every npc vector file moves to 0.34.0.
 - **0.33.0**: every point from `run_npc`'s input is on the map: a spawn
   parameter's point `x,y` off the map (a number below 0 or above 16383)
   names no point, as a malformed one does (see [Spawning](#spawning)), and
