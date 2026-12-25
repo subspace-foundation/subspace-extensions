@@ -1270,7 +1270,10 @@ two and stops. Each problem stops the op at once.
       and runs in a **throwaway host**: one with the arena's map and the
       settings it will have, that delivers no events and sends nothing to
       anyone. A compile error, an error in the main chunk or an overrun is
-      `load_failed`.
+      `load_failed`;
+   7. since 0.45.0, each [graphics file](#feature-graphics) the op would
+      build holds pictures that add up to at most 7 MiB: `file_too_large`,
+      with `arena`.
 3. **`installing`**: the [config transaction](#applying).
 4. **`starting`**: the module reloads in every target arena that is running,
    and the zone waits until each reports that it is running, for at most 10
@@ -1280,7 +1283,8 @@ two and stops. Each problem stops the op at once.
 
 A bundle without a module, such as a [pack-only
 bundle](feature-bundle.md#pack-only-bundles), skips 2.6 and has nothing to
-start: its `starting` stage ends at once.
+start: its `starting` stage ends at once. A bundle without graphics slots
+builds no graphics file, so 2.7 never refuses it.
 
 ### Settings
 
@@ -1627,12 +1631,12 @@ these members besides `code` and `message`:
 |---|---|---|
 | `stage` | ops that change features, and `check_feature` | The [stage](#stages) that failed, or `null` for an error before the stages. |
 | `rolled_back` | ops that change features | `true` when the zone [rolled back](#rollback) changes it had made, `false` when it had made none. |
-| `arena` | `start_failed`, `load_failed`, `rollback_failed` | The arena it failed in, or `null` when the op is not tied to one (`configure_zone_pack`). |
+| `arena` | `start_failed`, `load_failed`, `rollback_failed`, and since 0.45.0 `file_too_large` | The arena it failed in, or `null` when the op is not tied to one (`configure_zone_pack`). |
 | `check` | `invalid_bundle`, `signature_rejected` | The bundle problem: `{"code", "where", "message"}` from [Checking a bundle](feature-bundle.md#checking-a-bundle) or [Verifying](feature-bundle.md#verifying). |
 | `unmet` | `unmet` | The unmet conditions, as [`resolve`](feature-bundle.md#operations) lists them. |
 | `settings` | `bad_settings` | The [setting problems](#settings). |
 | `by` | `in_use` | The ids of installed features that require this one, in byte order. |
-| `slot` | since 0.29.0, `set_arena_feature_graphics`'s errors from its steps 2 to 4, `fetching` and `checking`, and from a picture that fails the check again at `installing`; and every `slot_clash` | The slot id the error is about, as the request spelled it, or for `install_arena_feature` as the bundle does. |
+| `slot` | since 0.29.0, `set_arena_feature_graphics`'s errors from its steps 2, 3 and 5 (2 to 4 before 0.45.0), `fetching` and `checking`, and from a picture that fails the check again at `installing`; and every `slot_clash` | The slot id the error is about, as the request spelled it, or for `install_arena_feature` as the bundle does. |
 | `object`, `sheet`, `with` | since 0.29.0, `slot_clash` | The object number, or the sheet's name, whichever clashes (the other is absent), and the id of the other feature that declares it. |
 | `check` | since 0.29.0 also `invalid_file` from `set_arena_feature_graphics` | The feature-bundle problem, `{"code", "where", "message"}`, as [Feature graphics](#feature-graphics) says. |
 
@@ -3764,7 +3768,8 @@ arena, the arena's **graphics file**, and owns it:
   owner file has the name of a feature's graphics file in its arena, the
   zone does not build that file there and tells its operator, and
   `install_arena_feature` (at `checking`) and `set_arena_feature_graphics`
-  (its step 5) for that feature in that arena are `name_taken`.
+  (its step 6, step 5 before 0.45.0) for that feature in that arena are
+  `name_taken`.
 - **What it holds** is the zone's to decide, since every client reads level
   files: for a `sheet` slot, its picture as that stock sheet's replacement;
   for an `object` slot, its picture and one map object with the slot's
@@ -3791,6 +3796,32 @@ arena, the arena's **graphics file**, and owns it:
 - **It is outside** the owner's `FilesMax`, and outside what `list_files`
   and `arena_content`'s `files` show; an [owner feature
   entry](#owner-feature-entries) names it.
+- **Its check.** Since 0.45.0. A graphics file passes the zone's **graphics
+  file check** when it passes the [level file check](#files) and is at most
+  8 MiB (8 388 608 bytes) long. The zone holds each picture in the file as
+  the bytes it checked, so a file whose pictures add up to at most 7 MiB
+  (7 340 032 bytes) always passes: the rest is room for the file's headers,
+  its map objects and its zlib framing. The pictures a file would hold are, for
+  each slot of the feature, its pick in the arena or else its stock picture,
+  by their sizes, leaving out a slot left out for a
+  [clash](#feature-graphics). Every op whose config transaction would build
+  a graphics file checks, before it changes anything, that the pictures of
+  each file it would build add up to at most 7 MiB, and refuses with
+  `file_too_large`, with `arena` the first such arena in name order, when
+  one would not: [`set_arena_feature_graphics`](#set_arena_feature_graphics)
+  at its step 4, from the sizes the request declares, and every other op at
+  `checking`, after its other checks, among them
+  [`install_feature`](#install_feature), [`update_feature`](#update_feature)
+  (with the picks it keeps) and
+  [`install_arena_feature`](#install_arena_feature). So a file a committed
+  transaction wrote always passes. A file the zone would build outside any
+  op (a feature starting in an arena made later, or a zone's first run of
+  0.29.0) whose pictures add up to more is not built: the arena has no
+  graphics file for that feature until its pictures change, and the zone
+  tells its operator. The zone builds, serves at entry and sends in a [live
+  swap](#live-swap) only a file that passes this check. `FileMaxBytes`
+  limits only owner files, and keeps its meaning: with it `0`, an owner adds
+  no level file, and graphics files are built all the same.
 
 **Pictures.** A pick names a picture as an owner write names a file:
 `{"url", "sha256", "size", "type"}`, `type` `"png"` or `"bmp"`. The zone
@@ -3850,42 +3881,50 @@ another form of the picks.
 
 - **When.** Only after the config transaction that rebuilt or removed the
   file has committed, never for one that is [rolled back](#rollback), and
-  only once the change can no longer be rolled back. A swap carries
-  exactly the file the transaction wrote. A removal is sent for a file a
-  transaction took away: the feature taken out of the arena, or no slot of
-  it left with a picture.
+  only once the change can no longer be rolled back. A swap carries exactly
+  the file the transaction wrote. A removal is sent for a file a transaction
+  took away: the feature taken out of the arena, or no slot of it left with
+  a picture. The arena's **settled** graphics files are those of the last
+  transaction that can no longer be rolled back.
+- **What each client holds.** For each client granted `level_file_swap` in
+  the arena, the zone keeps the state of each of the arena's graphics files
+  that the client holds: the file, or none, as it got it at entry or as it
+  was last sent to it.
 - **At most one send a second.** In each arena, the zone starts a send at
-  least 1 second (1000 milliseconds) after the last send it started there.
-  A commit within that second waits until the second is over. Then, and at
-  a commit that need not wait, the zone sends, for each graphics file of
-  the arena that has changed since its last send for that file, the file as
-  it is then, or its removal, and nothing for a file that is back as it was
-  last sent. So pictures changed many times in quick succession, by an
-  owner trying one after another, reach the arena as at most one swap a
-  second for each file, each the latest. A moment at which nothing is to be
-  sent is no send, and starts no second.
-- **To whom.** Each client granted `level_file_swap` that is in the arena
-  at the moment of the send: one whose arena entry the zone completed
-  before that moment, and who has not left. A zone MAY leave out a client
-  it knows already holds that exact file.
-- **Entry.** A client entering the arena gets its level files as of the
-  last transaction that has committed, the graphics files among them: never
-  a file that a committed transaction has replaced or removed, and never
-  one from a transaction that has not committed. So a client that enters
-  while a send waits, or is on its way, gets the current file at entry, and
-  a send that reaches it afterwards with the same file changes nothing, as
+  least 1 second (1000 milliseconds) after the last send it started there. A
+  commit within that second waits until the second is over. Then, and at a
+  commit that need not wait, the zone sends each granted client in the
+  arena, for each graphics file whose settled state differs from the state
+  that client holds, the settled file, or its removal; a client whose files
+  are all as settled is sent nothing. So pictures changed many times in
+  quick succession, by an owner trying one after another, reach the arena as
+  at most one swap a second for each file, each the latest, and a client
+  that holds a file that was later replaced, whenever it got it, is always
+  sent the settled one. A moment at which no client is to be sent anything
+  is no send, and starts no second.
+- **To whom.** A client is in the arena at the moment of a send when the
+  zone completed its arena entry before that moment and it has not left. A
+  swap queued for a client that has not begun to go out when a newer send of
+  the same file is made for that client is dropped, and only the newer one
+  goes.
+- **Entry.** A client entering the arena gets its graphics files as settled
+  at that moment, the same state that sends use: never a file that a settled
+  transaction has replaced or removed, and never one from a transaction that
+  could still be rolled back. So a client never gets a file that is then
+  rolled back, and one that enters while a send waits, or is on its way,
+  gets the settled file at entry; what it holds is then that file, and a
+  send that reaches it afterwards with the same file changes nothing, as
   `LEVEL_FILE` says.
-- **Fields.** `stay` is the zone's count of the client's arena entries in
-  the session, the current one included. `seq` counts the zone's
-  `LEVEL_FILE` sends for that file name in that arena, from 1, and only
-  grows while the zone runs: a removal and a later rebuild of the same name
-  go on with the count. A swap carries the file's SHA-256, its size and its
-  bytes.
-- **Checks.** The zone sends only a file it would serve at entry: one it
-  built under the arena's graphics file name, that passes the [level file
-  check](#files) and is at most `FileMaxBytes` long. A rebuilt file that
-  fails this is not sent; clients in the arena get it at their next entry,
-  as everyone else does.
+- **Fields.** `stay` is the number of core `0x02` (entering arena) packets
+  the zone has sent the client in the session, the one that completed the
+  current entry included: the same count the client keeps, as `LEVEL_FILE`
+  says. `seq` counts the zone's sends of that file name in that arena, from
+  1, a send counting once however many clients it goes to, and only grows
+  while the zone runs: a removal and a later rebuild of the same name go on
+  with the count. A swap carries the file's SHA-256, its size and its bytes.
+- **Checks.** The zone sends only a file that passes the [graphics file
+  check](#feature-graphics), as it serves at entry; a committed file always
+  does.
 
 A client that refuses a swapped file keeps what it had and says so in its
 log; a removal takes the arena back to its stock sheets and its map's own
@@ -3928,7 +3967,9 @@ Then the [stages](#stages), with a `progress` frame as each begins:
   graphics](#feature-graphics), `slot_clash`, for the bundle's first such
   slot in slot order, with `slot`, `object` or `sheet`, and `with` as for
   `set_arena_feature_graphics`), and no owner file there has the name of
-  its graphics file (`name_taken`); and the throwaway load in this arena (`load_failed`).
+  its graphics file (`name_taken`); since 0.45.0, its stock pictures add
+  up to at most 7 MiB ([Feature graphics](#feature-graphics),
+  `file_too_large`); and the throwaway load in this arena (`load_failed`).
 - **`installing`**: the config transaction names the module in the arena,
   writes `settings` to its section there, lists the pack in the arena under
   `Optional`, writes the feature's [graphics file](#feature-graphics) there
@@ -4010,12 +4051,16 @@ feature op](#carrying-out-an-owner-feature-op):
    bundle's graphics slots (`unknown_slot`, with `slot`);
 3. each picture's `size`, in byte order of the keys, is at most 1 048 576
    (`too_large`, with `slot`);
-4. each picture, in byte order of the keys, is for a slot whose object
+4. since 0.45.0, the pictures the arena's graphics file would hold
+   afterwards, each new pick by the `size` the request declares, add up to
+   at most 7 MiB ([Feature graphics](#feature-graphics), `file_too_large`,
+   with `arena`);
+5. each picture, in byte order of the keys, is for a slot whose object
    number, or sheet, no other feature running in the arena declares
    (`slot_clash`, with `slot`; `object` the number, for an `object` slot,
    or `sheet` the sheet's name, for a `sheet` slot; and `with` the first
    such feature's id in byte order);
-5. no owner file in the arena has the name of the feature's graphics file
+6. no owner file in the arena has the name of the feature's graphics file
    there (`name_taken`; see [Feature graphics](#feature-graphics)).
 
 Then, without `progress` frames:
@@ -4755,6 +4800,7 @@ Errors in `res` and the handshake, carried in [error objects](#error-objects):
 | `no_such_script` | Since 0.27.0. The arena has no script of that name. |
 | `unknown_slot` | Since 0.29.0. The feature has no graphics slot of that id; `slot` says which. |
 | `slot_clash` | Since 0.29.0. Another feature running in the arena declares the same object number or stock sheet; `object` or `sheet`, and `with`, say which. |
+| `file_too_large` | Since 0.45.0. A graphics file the op would build would hold pictures adding up to more than 7 MiB, so it could fail the [graphics file check](#feature-graphics); `arena` says where. |
 
 Errors the [harness operations](#harness-operations) report, as the
 conformance vectors expect them:
@@ -4770,7 +4816,7 @@ conformance vectors expect them:
 
 ## Harness operations
 
-The vectors drive fourteen pure functions, so a harness needs no network.
+The vectors drive fifteen pure functions, so a harness needs no network.
 
 - **`parse_frame`**: input `{"text": <string>, "max_bytes": <integer, optional>}`.
   Parse one frame as a receiver would, with a limit of `max_bytes` (4 194 304
@@ -4883,21 +4929,22 @@ The vectors drive fourteen pure functions, so a harness needs no network.
 - **`live_swaps`**: since 0.45.0, the
   [`LEVEL_FILE`](extension-packet.md#level_file-s2c-0x20) frames a zone
   sends, by [Live swap](#live-swap). Input: `files`, `{arena: {file name:
-  sha256 hex}}`, the graphics files each arena had when its clients were
-  last sent anything, as every client in it holds them (default `{}`);
-  `commits`, in time order, each `{"at", "arena", "name", "sha256"}`: at
-  `at` milliseconds, a transaction that committed left the arena's graphics
-  file `name` with that SHA-256, or removed it (`sha256` `null`); and
-  `clients`, each `{"pid", "granted", "arena", "entered", "left"}`: a
-  client, whether it was granted `level_file_swap`, the arena it was in,
-  and when it entered and left it (`left` `null` while it stays). Every
-  commit is taken to need a send and to pass the checks. Result `{"sends":
-  [...]}`, in time order, then by arena and name in byte order, each
-  `{"at", "arena", "name", "seq", "action", "sha256", "to"}`: `action`
-  `"swap"` or `"remove"`, `sha256` `null` for a removal, and `to` the pids
-  it is for, ascending, `[]` for none. A client is in the arena at `at` when
-  `entered` < `at` and `left` is `null` or greater than `at`. Commits at
-  the same `at` all count before that moment's send. It is never an error.
+  sha256 hex}}`, each arena's settled graphics files before the first commit
+  (default `{}`); `commits`, in time order, each `{"at", "arena", "name",
+  "sha256"}`: at `at` milliseconds, a transaction settled, leaving the
+  arena's graphics file `name` with that SHA-256, or removing it (`sha256`
+  `null`); and `clients`, each `{"pid", "granted", "arena", "entered",
+  "left"}`: a client, whether it was granted `level_file_swap`, the arena it
+  was in, and when it entered and left it (`left` `null` while it stays).
+  Every file is taken to pass the checks. A client is in the arena at `at`
+  when `entered` < `at` and `left` is `null` or greater than `at`; at entry
+  it holds the arena's files as settled by every commit at or before
+  `entered`, and afterwards what it was last sent. Result `{"sends":
+  [...]}`, in time order, then by arena and name in byte order, each `{"at",
+  "arena", "name", "seq", "action", "sha256", "to"}`: `action` `"swap"` or
+  `"remove"`, `sha256` `null` for a removal, and `to` the pids it goes to,
+  ascending, never empty. Commits at the same `at` all count before that
+  moment's send. It is never an error.
 - **`answer`**: a zone's answer to one `req`. Input:
   - `zone`: `{"name", "software", "players", "arenas": [...]}`; each arena
     `{"name", "live", "players", "settings": [{"section", "key", "value"}],
@@ -5453,11 +5500,16 @@ it can check for itself.
 
 - **0.45.0** — [Live swap](#live-swap): a zone sends a rebuilt or removed
   graphics file to the clients in the arena granted `level_file_swap`
-  (extension-packet 0.19.0), in `LEVEL_FILE`, only after the transaction
-  commits; at most one send a second in each arena, each the latest file; an
-  entering client always gets the committed file. Other clients keep what
-  they got on entry, and the earlier MAY that let a zone send the file to
-  those in the arena now goes through this. The `live_swaps` operation, with
+  (extension-packet 0.19.0), in `LEVEL_FILE`, only once the transaction can
+  no longer be rolled back; at most one send a second in each arena, each
+  the latest file, to each client whose file differs from it, as the zone
+  keeps track for each client; an entering client gets the same settled
+  file. Other clients keep what they got on entry, and the earlier MAY that
+  let a zone send the file to those in the arena now goes through this. The
+  [graphics file check](#feature-graphics): at most 8 MiB and the level file
+  check, at build, entry and swap; an op that would build a file whose
+  pictures add up to more than 7 MiB is `file_too_large` (a new code), so a
+  committed file always passes. The `live_swaps` operation, with
   vectors `live-swaps.json`. [Numbered arenas](#numbered-arenas) also says
   that a zone pack look already kept for such an arena is removed with
   `configure_zone_pack`.

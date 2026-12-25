@@ -24,34 +24,52 @@ GAP = 1000
 
 
 def live_swaps(inp: dict) -> dict:
-    """The `live_swaps` operation, as Live swap says."""
-    sent = {a: dict(f) for a, f in inp.get("files", {}).items()}  # what each arena's clients were last sent
-    now = {a: dict(f) for a, f in sent.items()}                     # what each arena's files are
+    """The `live_swaps` operation, as Live swap says: the zone keeps, for each granted client, the files it
+    holds (from entry, or its last send), and sends each client the settled files that differ."""
+    base = {a: dict(f) for a, f in inp.get("files", {}).items()}
+    now = {a: dict(f) for a, f in base.items()}                      # each arena's settled files
     seq: dict[tuple[str, str], int] = {}
     last_start: dict[str, int] = {}
-    due: dict[str, int] = {}                                         # a held send, per arena
+    due: dict[str, int] = {}                                          # a held send, per arena
     commits = sorted(inp["commits"], key=lambda c: c["at"])
     times = sorted({c["at"] for c in commits})
+    held: dict[int, dict] = {}                                        # what each granted client holds
     out = []
 
+    def settled(arena, t):
+        files = dict(base.get(arena, {}))
+        for c in commits:
+            if c["arena"] == arena and c["at"] <= t:
+                if c["sha256"] is None:
+                    files.pop(c["name"], None)
+                else:
+                    files[c["name"]] = c["sha256"]
+        return files
+
     def send(arena, at):
-        names = sorted(set(now.get(arena, {})) | set(sent.get(arena, {})))
-        changed = [n for n in names if now[arena].get(n) != sent.get(arena, {}).get(n)]
-        if not changed:
+        clients = sorted((c for c in inp["clients"] if c["granted"] and c["arena"] == arena
+                          and c["entered"] < at and (c["left"] is None or c["left"] > at)), key=lambda c: c["pid"])
+        for c in clients:
+            held.setdefault(c["pid"], settled(arena, c["entered"]))
+        names = sorted(set(now.get(arena, {})).union(*(held[c["pid"]] for c in clients)), key=str.encode)
+        sends = []
+        for n in names:
+            sha = now.get(arena, {}).get(n)
+            to = [c["pid"] for c in clients if held[c["pid"]].get(n) != sha]
+            if to:
+                sends.append((n, sha, to))
+        if not sends:
             return
         last_start[arena] = at
-        to = sorted(c["pid"] for c in inp["clients"] if c["granted"] and c["arena"] == arena
-                    and c["entered"] < at and (c["left"] is None or c["left"] > at))
-        for n in changed:
+        for n, sha, to in sends:
             seq[(arena, n)] = seq.get((arena, n), 0) + 1
-            sha = now[arena].get(n)
             out.append({"at": at, "arena": arena, "name": n, "seq": seq[(arena, n)],
                         "action": "swap" if sha is not None else "remove", "sha256": sha, "to": to})
-            sent.setdefault(arena, {})
-            if sha is None:
-                sent[arena].pop(n, None)
-            else:
-                sent[arena][n] = sha
+            for pid in to:
+                if sha is None:
+                    held[pid].pop(n, None)
+                else:
+                    held[pid][n] = sha
 
     pending = list(times)
     while pending or due:
@@ -108,8 +126,8 @@ def cases() -> list[dict]:
         ("live-swaps-coalesce", "Three commits within a second: the first goes at once, the next two wait for "
          "the second to end and only the latest is sent.",
          {}, [commit(1000, FLAG, A), commit(1200, FLAG, B), commit(1500, FLAG, C)], CLIENTS),
-        ("live-swaps-back-as-sent", "A file that is back as it was last sent when the second ends is not sent "
-         "again, and that moment starts no second: a commit just after it goes at once.",
+        ("live-swaps-back-as-sent", "A file that is back, when the second ends, as every client in the arena "
+         "holds it is not sent again, and that moment starts no second: a commit just after it goes at once.",
          {}, [commit(1000, FLAG, A), commit(1300, FLAG, B), commit(1600, FLAG, A), commit(2100, FLAG, B)],
          CLIENTS),
         ("live-swaps-same-as-entry", "A commit that leaves the file as the clients already hold it sends "
@@ -132,14 +150,28 @@ def cases() -> list[dict]:
         ("live-swaps-same-moment", "Two commits at the same moment count together: only the later file is "
          "sent.",
          {}, [commit(1000, FLAG, A), commit(1000, FLAG, B)], CLIENTS),
-        ("live-swaps-who-is-in", "A client who entered while the send waited is sent it too (it got the "
-         "file at entry, and a zone may leave it out); one who enters at the moment of the send gets it at "
-         "entry instead, and one who left at or before that moment is not sent it.",
+        ("live-swaps-who-is-in", "A client who entered while the send waited got the settled file at entry, "
+         "so it is not sent it again; one who enters at the moment of the send gets it at entry instead, and "
+         "one who left at or before that moment is not sent it.",
          {}, [commit(1000, FLAG, A), commit(1200, FLAG, B)],
          [client(1), client(5, entered=1500), client(6, entered=2000), client(7, left=2000),
           client(8, left=1100)]),
-        ("live-swaps-nobody", "A send with nobody to send it to still starts the arena's second.",
+        ("live-swaps-nobody", "With nobody in the arena nothing is sent, and no second starts.",
          {}, [commit(1000, FLAG, A), commit(1500, FLAG, B)], []),
+        ("live-swaps-entered-with-replaced", "A is sent; B waits for the second to end; a client enters with "
+         "B; A again before the second ends. The client that was there all along holds A and is sent nothing, "
+         "but the one that entered holds B and is sent A.",
+         {}, [commit(1000, FLAG, A), commit(1200, FLAG, B), commit(1700, FLAG, A)],
+         [client(1), client(5, entered=1500)]),
+        ("live-swaps-entered-with-added", "The beacon's file is added and taken away again within a wait. A "
+         "client there all along never held it and is sent nothing for it; one that entered between got it at "
+         "entry and is sent its removal.",
+         {}, [commit(1000, FLAG, A), commit(1200, BEACON, C), commit(1600, BEACON, None)],
+         [client(1), client(5, entered=1400)]),
+        ("live-swaps-only-who-differs", "Each send goes only to the clients whose file differs: a client that "
+         "entered after the beacon file was added and before the flag changed is sent only the flag's.",
+         {}, [commit(1000, FLAG, A), commit(1500, BEACON, C), commit(1600, FLAG, B)],
+         [client(1), client(5, entered=1550)]),
     ]
     out = []
     for cid, desc, files, commits, clients in rows:

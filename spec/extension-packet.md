@@ -600,22 +600,23 @@ wears the new one at once, with no re-entry. A server sends it only after
 `level_file_swap` was granted, only for an arena's [graphics
 file](zone-link.md#feature-graphics), and only as zone-link's [Live
 swap](zone-link.md#live-swap) says, as a control message (`pack_idx`
-`0xFFFF`). A swap that does not fit the frame limit goes in a sized
-transfer, with the long flag when it needs it; a removal always fits a
-datagram. A client that was not granted `level_file_swap` ignores it, and
-a client without the extension is never sent one: it keeps the arena's
-level files as it got them on entry, until it enters again.
+`0xFFFF`), always reliably: a removal, and a swap that fits the frame limit,
+in reliable datagrams within it, as `STAFF_LEVELS` is; a swap that does not
+fit in a sized transfer, with the long flag when it needs it. A removal
+always fits a datagram. A client that was not granted `level_file_swap`
+ignores it, and a client without the extension is never sent one: it keeps
+the arena's level files as it got them on entry, until it enters again.
 
 | Size | Type | Field | Meaning |
 |---|---|---|---|
 | 1 | u8 | `version` | 0. Any other value is `malformed`. |
-| 4 | u32 | `stay` | Which of the receiver's arena stays it is for: 1 for its first arena entry of the session, 2 for the next, and so on. 0 is `malformed`. |
+| 4 | u32 | `stay` | Which of the receiver's arena stays it is for: the number of core `0x02` (entering arena) packets the server had sent the receiver in the session when it sent this one, so 1 in its first arena, 2 in the next, and so on. 0 is `malformed`. |
 | 4 | u32 | `seq` | The file's swap number in the arena, from 1, greater with each `LEVEL_FILE` the zone sends for that file there. 0 is `malformed`. |
 | 1 | u8 | `action` | 1: swap, the file follows. 2: removal. Any other value is `malformed`. |
 | 1 | u8 | `name_len` | 26. Any other value is `malformed`. |
 | 26 | bytes | `name` | The file's name: `zlgfx-`, 16 lower-case hex digits and `.lvz`, as zone-link names a graphics file. Anything else is `malformed`. |
 | 32 | bytes | `sha256` | Swap only: the SHA-256 of the file. |
-| 4 | u32 | `size` | Swap only: the file's length, 1–8388608 (8 MiB, the largest `FileMaxBytes` a zone may set). Anything else is `malformed`. |
+| 4 | u32 | `size` | Swap only: the file's length, 1–8388608 (8 MiB, the limit of zone-link's [graphics file check](zone-link.md#feature-graphics)). Anything else is `malformed`. |
 | `size` | bytes | `file` | Swap only: the file. |
 
 The fields are read in order and each is checked as it is read, as for
@@ -624,10 +625,11 @@ A removal ends after `name`. The decoded body is `{ version, stay, seq,
 action, name }`, `action` `"swap"` or `"remove"`, and for a swap also
 `sha256_hex` and `file_hex`.
 
-**What a client does.** It counts its arena entries in the session, the
-current stay being the latest, and keeps, for each level file of the
-arena, the greatest `seq` it has applied for that file in this stay, none
-on entry. It drops a `LEVEL_FILE` whose `stay` is not its current stay
+**What a client does.** It counts the core `0x02` (entering arena) packets
+it receives in the session, as the server counts those it sends, so both
+ends agree on the current stay; and it keeps, for each level file of the
+arena, the greatest `seq` it has applied for that file in this stay, none on
+entry. It drops a `LEVEL_FILE` whose `stay` is not its current stay
 (one sent before it left, overtaken by its next entry), and one whose
 `seq` is not greater than the file's kept `seq` (an older swap overtaken
 by a newer one, as a sized transfer and a datagram may be). Otherwise:
@@ -642,16 +644,20 @@ by a newer one, as a sized transfer and a datagram may be). Otherwise:
   its sheet replacements, its images and its map objects. Each map object
   keeps what the server last did to it in this stay (shown, hidden or
   moved); an object the server has not touched takes the file's own state.
-  The client keeps `seq`.
+  The client remembers what the server does in this stay to an object
+  number that no file it holds has yet, and applies it when a file brings
+  that object. The client keeps `seq`.
 - **A removal** takes the arena's level file of that name away, and keeps
   `seq`: the arena goes back to its stock sheets and its map's own object
   images, as it would have been on entering with no such file, and its
   other level files stay worn. A removal of a file it does not hold changes
   nothing but `seq`.
 
-A client never writes a swapped file anywhere the arena's next entry would
-read it from: on its next entry it takes the arena's level files from the
-zone again, as always.
+A swap the client has applied wins over the arena's level file of the same
+name that it was still downloading at entry: when that download ends
+afterwards, the client keeps the swapped file. A client never writes a
+swapped file anywhere the arena's next entry would read it from: on its next
+entry it takes the arena's level files from the zone again, as always.
 
 For example, the removal of a graphics file in a client's second stay, as
 the zone's third swap of that file:
@@ -1012,8 +1018,9 @@ Vectors use these operations. Bytes are hex, as in
   no value, and msg `0x20` to [`LEVEL_FILE`](#level_file-s2c-0x20) (S2C):
   the live swap of an arena's graphics file, rebuilt or removed, which a
   granted client wears at once, keeping each map object's state, while
-  other clients keep the file they got on entry. A frame names the stay it
-  is for and the file's swap number, so a client drops one that a later
+  other clients keep the file they got on entry. It is always sent
+  reliably. A frame names the stay it is for, counted in core `0x02`
+  packets, and the file's swap number, so a client drops one that a later
   entry or a newer swap overtook, and a client that refuses a swapped file
   keeps what it had and logs it. Capability ids `0x13`–`0xFF` are reserved.
   The `level_files` operation gives the files a client wears after a

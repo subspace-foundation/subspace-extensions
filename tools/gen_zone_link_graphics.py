@@ -24,7 +24,7 @@ import genargs  # noqa: E402
 VEC = ROOT / "conformance" / "vectors"
 FIX = ROOT / "conformance" / "fixtures" / "zone-link"
 OUT = VEC / "zone-link" / "graphics.json"
-SPEC_VERSION = "0.29.1"
+SPEC_VERSION = "0.45.0"
 
 TEST_KEY = ROOT / "conformance" / "test-keys" / "test-fixtures-look.key"
 TEST_PUB = "b35975e6bf4132db218df12e1f400b0fc4a522f281876a26b0ace680051da6be"
@@ -38,6 +38,7 @@ SIGS = {
 }
 
 HUNT, RELAY, SIGNAL = "example.beacon-hunt", "example.relay-race", "example.signal-fire"
+LAMPS = "example.lamp-row"
 SITE = "https://subspacefoundation.com"
 
 
@@ -72,11 +73,23 @@ def relay_zip():
     return fb.build_zip({"feature.toml": toml, "server/module.toml": module, "server/main.lua": "-- relay\n"})
 
 
-ZIPS = {"gfx-hunt-1.0.0.feature.zip": hunt_zip(), "gfx-relay-1.0.0.feature.zip": relay_zip(),
+def lamps_zip():
+    """Eight object slots and no stock pictures: enough slots for picks that add up to more than 7 MiB."""
+    slots = "".join(f'\n[[graphics_slot]]\nid = "lamp{i}"\nlabel = "Lamp {i}"\nobject = {7100 + i}\n'
+                    'max_width = 96\nmax_height = 96\n' for i in range(1, 9))
+    toml = ('id = "example.lamp-row"\nversion = "1.0.0"\nname = "Lamp row"\n'
+            'summary = "Light the lamps in order."\nlicense = "MIT"\nmodule = "server/"\n\n'
+            '[requires]\nserver_api = ">=0.4"\n\n[uses]\nscope = ["arena"]\n\n[owner]\nsettings = {}\n' + slots)
+    module = 'id = "lamp_row"\nname = "Lamp row"\nversion = "1.0.0"\napi = "0.4.0"\n'
+    return fb.build_zip({"feature.toml": toml, "server/module.toml": module, "server/main.lua": "-- lamps\n"})
+
+
+ZIPS = {"gfx-lamps-1.0.0.feature.zip": lamps_zip(), "gfx-hunt-1.0.0.feature.zip": hunt_zip(), "gfx-relay-1.0.0.feature.zip": relay_zip(),
         "gfx-signal-1.0.0.feature.zip": signal_zip(), "gfx-hunt-1.1.0.feature.zip": hunt_zip("1.1.0", 64)}
 SHA = {n: hashlib.sha256(d).hexdigest() for n, d in ZIPS.items()}
 HUNT_SHA, RELAY_SHA = SHA["gfx-hunt-1.0.0.feature.zip"], SHA["gfx-relay-1.0.0.feature.zip"]
 SIGNAL_SHA, HUNT11_SHA = SHA["gfx-signal-1.0.0.feature.zip"], SHA["gfx-hunt-1.1.0.feature.zip"]
+LAMPS_SHA = SHA["gfx-lamps-1.0.0.feature.zip"]
 
 
 def gfx_name(fid):
@@ -148,6 +161,26 @@ def listed(fid, sha, name, module, version="1.0.0"):
 HUNT_LISTED = listed(HUNT, HUNT_SHA, "Beacon hunt", "beacon_hunt")
 RELAY_LISTED = listed(RELAY, RELAY_SHA, "Relay race", "relay_race")
 SIGNAL_LISTED = listed(SIGNAL, SIGNAL_SHA, "Signal fire", "signal_fire")
+LAMPS_LISTED = listed(LAMPS, LAMPS_SHA, "Lamp row", "lamp_row")
+LAMPS_OWNER = {"bundle_file": "zone-link/gfx-lamps-1.0.0.feature.zip", "scope": "arena", "arenas": ["duel"],
+               "settings": {"duel": {}}, "pack_required": False, "owner_arenas": ["duel"]}
+
+
+def lamps_entry():
+    return {"id": LAMPS, "version": "1.0.0", "sha256": LAMPS_SHA, "name": "Lamp row", "module": "lamp_row",
+            "pack": None, "settings": {}, "state": "running", "error": None,
+            "graphics": {f"lamp{i}": None for i in range(1, 9)}, "graphics_name": None}
+
+
+def lamps_input(count):
+    """The lamp row installed in duel for its owner too, and a request picking `count` lamps, each declared at
+    1 MiB. Nothing is fetchable: the pictures are never fetched in these cases."""
+    inp = base()
+    inp["installed"].append(LAMPS_OWNER)
+    inp["owner_list"] = inp["owner_list"] + [LAMPS]
+    picks = {f"lamp{i}": {"url": f"{SITE}/uploads/lamp{i}.png", "sha256": hashlib.sha256(f"lamp {i}".encode())
+                          .hexdigest(), "size": 1048576, "type": "png"} for i in range(1, count + 1)}
+    return req(inp, "b_owner", {"name": "duel", "id": LAMPS, "picks": picks})
 
 
 def content(features):
@@ -287,6 +320,18 @@ def build():
     req(inp, "b_owner", {"name": "duel", "id": HUNT, "picks": {"beacon": dict(good, size=1048577)}})
     case("gfx-too-large", "A picture over 1 MiB is refused before anything is fetched.", inp,
          err("too_large", slot="beacon"), unchanged(inp, [HUNT_LISTED], [hunt_entry()]), ["negative", "security"])
+
+    inp = lamps_input(8)
+    case("gfx-file-too-large", "Since 0.45.0. Eight lamp pictures declared at 1 MiB each would make the arena's "
+         "graphics file hold 8 MiB of pictures, more than 7 MiB: file_too_large, with the arena, before anything "
+         "is fetched.", inp, err("file_too_large", arena="duel"),
+         unchanged(inp, [HUNT_LISTED, LAMPS_LISTED], [hunt_entry(), lamps_entry()]), ["negative", "security"])
+    inp = lamps_input(7)
+    case("gfx-file-at-limit", "Since 0.45.0. Seven lamp pictures at 1 MiB each add up to exactly 7 MiB, which "
+         "is allowed: the op goes on to fetch them, and fails there, since none can be fetched.", inp,
+         err("fetch_failed", "fetching", slot="lamp1"),
+         unchanged(inp, [HUNT_LISTED, LAMPS_LISTED], [hunt_entry(), lamps_entry()],
+                   audit("b_owner", "duel owner", "fetch_failed", fid=LAMPS, sha=LAMPS_SHA)), ["negative"])
 
     inp = base()
     inp["installed"].append(RELAY_STAFF)

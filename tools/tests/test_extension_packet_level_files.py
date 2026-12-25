@@ -113,6 +113,42 @@ class LiveSwaps(unittest.TestCase):
                 for at in starts.values():
                     self.assertTrue(all(b - a >= ls.GAP for a, b in zip(at, at[1:])), at)
 
+    def test_nobody_is_stranded(self):
+        """Replaying each case from the client side: a client holds the settled files at entry, then what it is
+        sent. No send repeats a file the client holds, and once the last send is over every granted client still
+        in the arena holds the arena's settled files, however it entered."""
+        doc = json.loads(ls.OUT.read_text(encoding="utf-8"))
+        for c in doc["cases"]:
+            inp, sends = c["input"], c["expect"]["ok"]["sends"]
+            with self.subTest(c["id"]):
+                def settled(arena, t):
+                    files = dict(inp["files"].get(arena, {}))
+                    for m in inp["commits"]:
+                        if m["arena"] == arena and m["at"] <= t:
+                            if m["sha256"] is None:
+                                files.pop(m["name"], None)
+                            else:
+                                files[m["name"]] = m["sha256"]
+                    return files
+
+                end = max([m["at"] for m in inp["commits"]] + [s["at"] for s in sends]) + ls.GAP
+                for cl in inp["clients"]:
+                    if not cl["granted"]:
+                        self.assertFalse(any(cl["pid"] in s["to"] for s in sends))
+                        continue
+                    held = settled(cl["arena"], cl["entered"])
+                    for s in sends:
+                        if cl["pid"] not in s["to"]:
+                            continue
+                        self.assertEqual(s["arena"], cl["arena"])
+                        self.assertNotEqual(held.get(s["name"]), s["sha256"], "a send repeats what it holds")
+                        if s["sha256"] is None:
+                            held.pop(s["name"])
+                        else:
+                            held[s["name"]] = s["sha256"]
+                    if cl["left"] is None and cl["entered"] < end:
+                        self.assertEqual(held, settled(cl["arena"], end), f"pid {cl['pid']} is stranded")
+
     def test_latest_wins(self):
         """Within a held second only the last commit's file goes out."""
         doc = json.loads(ls.OUT.read_text(encoding="utf-8"))
