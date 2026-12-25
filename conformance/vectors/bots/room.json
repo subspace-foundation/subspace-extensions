@@ -290,7 +290,7 @@
     },
     {
       "id": "room-fill-zone",
-      "description": "The zone is at its limit of 10, 3 of them fill bots in other arenas: allowed.",
+      "description": "The zone is at its limit of 10, 7 of them fill bots in other arenas: allowed, and max leaves the fill bots out, so it is the arena's 1 bot plus the 7 places left in the zone, 8.",
       "section": "limits",
       "op": "room",
       "input": {
@@ -301,11 +301,11 @@
         "zone_bots": 10,
         "player_bots": 1,
         "arena_fill": 0,
-        "zone_fill": 3
+        "zone_fill": 7
       },
       "expect": {
         "ok": {
-          "max": 1,
+          "max": 8,
           "add": 0
         }
       }
@@ -329,6 +329,28 @@
         "ok": {
           "max": 8,
           "add": 11
+        }
+      }
+    },
+    {
+      "id": "room-fill-limit-lowered",
+      "description": "The arena's limit was lowered to 4 below the 6 bots players added there, with fill bots in other arenas: max is 4, less than the arena's count, and adding is refused, code 3, though fill bots elsewhere would give way.",
+      "section": "limits",
+      "op": "room",
+      "input": {
+        "arena_limit": 4,
+        "zone_limit": 30,
+        "player_limit": null,
+        "arena_bots": 6,
+        "zone_bots": 9,
+        "player_bots": 1,
+        "arena_fill": 0,
+        "zone_fill": 3
+      },
+      "expect": {
+        "ok": {
+          "max": 4,
+          "add": 3
         }
       }
     }

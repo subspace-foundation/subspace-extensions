@@ -3896,26 +3896,29 @@ another form of the picks.
   that the client holds: the file, or none, as it got it at entry or as it
   was last sent to it.
 - **At most one send a second.** In each arena, the zone starts a send at
-  least 1 second (1000 milliseconds) after the last send it started there. A
-  commit within that second waits until the second is over. Then, and at a
-  commit that need not wait, the zone sends each granted client in the
-  arena, for each graphics file whose settled state differs from the state
-  that client holds, the settled file, or its removal; a client whose files
-  are all as settled is sent nothing. So pictures changed many times in
-  quick succession, by an owner trying one after another, reach the arena as
-  at most one swap a second for each file, each the latest, and a client
-  that holds a file that was later replaced, whenever it got it, is always
-  sent the settled one. A moment at which no client is to be sent anything
-  is no send, and starts no second.
+  least 1 second (1000 milliseconds) after the last send it started there.
+  The one exception, since 0.46.0, is the catch-up send that completes a
+  client's entry (see **To whom**), which neither waits for the second nor
+  starts one. A commit within that second waits until the second is over.
+  Then, and at a commit that need not wait, the zone sends each granted
+  client in the arena, for each graphics file whose settled state differs
+  from the state that client holds, the settled file, or its removal; a
+  client whose files are all as settled is sent nothing. So pictures changed
+  many times in quick succession, by an owner trying one after another,
+  reach the arena as at most one swap a second for each file, each the
+  latest, and a client that holds a file that was later replaced, whenever
+  it got it, is always sent the settled one. A moment at which no client is
+  to be sent anything is no send, and starts no second.
 - **To whom.** A client is in the arena at the moment of a send when the
   zone completed its arena entry before that moment and it has not left. A
   swap queued for a client that has not begun to go out when a newer send of
   the same file is made for that client is dropped, and only the newer one
   goes. Since 0.46.0, a change that settles while a client's entry is under
   way, after the zone took the files it serves that client, is sent to that
-  client when its entry completes: the zone then sends it each file whose
-  settled state differs from the one it got, at once, neither waiting for
-  the arena's second nor starting one.
+  client when its entry completes, in a **catch-up send**: the zone then
+  sends it alone each file whose settled state differs from the one it got,
+  at once, neither waiting for the arena's second nor starting one. A
+  catch-up send counts in `seq` as any send does.
 - **Entry.** A client entering the arena gets its graphics files as settled
   at that moment, the same state that sends use: never a file that a settled
   transaction has replaced or removed, and never one from a transaction that
@@ -4944,16 +4947,22 @@ The vectors drive fifteen pure functions, so a harness needs no network.
   arena's graphics file `name` with that SHA-256, or removing it (`sha256`
   `null`); and `clients`, each `{"pid", "granted", "arena", "entered",
   "left"}`: a client, whether it was granted `level_file_swap`, the arena it
-  was in, and when it entered and left it (`left` `null` while it stays).
-  Every file is taken to pass the checks. A client is in the arena at `at`
-  when `entered` < `at` and `left` is `null` or greater than `at`; at entry
-  it holds the arena's files as settled by every commit at or before
-  `entered`, and afterwards what it was last sent. Result `{"sends":
+  was in, and when it entered and left it (`left` `null` while it stays),
+  and since 0.46.0 optionally `"taken"`, when the zone took the files it
+  serves that client at entry, at most `entered` (default `entered`). Every
+  file is taken to pass the checks. A client is in the arena at `at` when
+  `entered` < `at` and `left` is `null` or greater than `at`; at entry it
+  holds the arena's files as settled by every commit at or before `taken`,
+  and afterwards what it was last sent. Where those differ from the files
+  settled by every commit at or before `entered`, the zone makes a catch-up
+  send at `entered` of each file that differs, to that client alone, which
+  neither waits for the arena's second nor starts one. Result `{"sends":
   [...]}`, in time order, then by arena and name in byte order, each `{"at",
   "arena", "name", "seq", "action", "sha256", "to"}`: `action` `"swap"` or
   `"remove"`, `sha256` `null` for a removal, and `to` the pids it goes to,
-  ascending, never empty. Commits at the same `at` all count before that
-  moment's send. It is never an error.
+  ascending, never empty; sends at the same `at`, arena and name in `seq`
+  order. Commits at the same `at` all count before that moment's send. It is
+  never an error.
 - **`answer`**: a zone's answer to one `req`. Input:
   - `zone`: `{"name", "software", "players", "arenas": [...]}`; each arena
     `{"name", "live", "players", "settings": [{"section", "key", "value"}],
@@ -5514,11 +5523,14 @@ it can check for itself.
   more than 7 MiB of pictures, is not built and the operator is told, as for
   a build outside any op. [Live swap](#live-swap): a change that settles
   while a client's entry is under way is sent to it when the entry
-  completes. Feature graphics says `set_arena_feature_graphics`'s steps 1 to
-  6 are checked again at `installing`, since 0.45.0 added a step. Vectors in
-  `graphics.json` for `file_too_large` from `install_feature` and
-  `update_feature`.
-
+  completes, in a catch-up send. Feature graphics says
+  `set_arena_feature_graphics`'s steps 1 to 6 are checked again at
+  `installing`, since 0.45.0 added a step. The catch-up send is named as the
+  one exception to one send a second. The `live_swaps` op takes an optional
+  `taken` for each client, with catch-up vectors in `live-swaps.json`.
+  Vectors in `graphics.json` for `file_too_large` from `install_feature` and
+  `update_feature`, and `gfx-remove-over-limit` for a removal that is not
+  refused.
 - **0.45.0** — [Live swap](#live-swap): a zone sends a rebuilt or removed
   graphics file to the clients in the arena granted `level_file_swap`
   (extension-packet 0.19.0), in `LEVEL_FILE`, only once the transaction can

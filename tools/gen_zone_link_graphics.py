@@ -26,7 +26,7 @@ import genargs  # noqa: E402
 VEC = ROOT / "conformance" / "vectors"
 FIX = ROOT / "conformance" / "fixtures" / "zone-link"
 OUT = VEC / "zone-link" / "graphics.json"
-SPEC_VERSION = "0.45.0"
+SPEC_VERSION = "0.46.0"
 
 TEST_KEY = ROOT / "conformance" / "test-keys" / "test-fixtures-look.key"
 TEST_PUB = "b35975e6bf4132db218df12e1f400b0fc4a522f281876a26b0ace680051da6be"
@@ -42,7 +42,7 @@ SIGS = {
 }
 
 HUNT, RELAY, SIGNAL = "example.beacon-hunt", "example.relay-race", "example.signal-fire"
-LAMPS = "example.lamp-row"
+LAMPS, POST = "example.lamp-row", "example.lamp-post"
 SITE = "https://subspacefoundation.com"
 
 
@@ -170,12 +170,25 @@ BIG_LAMPS_STOCK = sum(54 + n for _, n in [black_bmp(590, 590)] * 7 + [black_bmp(
 assert BIG_LAMPS_STOCK == 7340552
 
 
-ZIPS = {"gfx-lamps-1.0.0.feature.zip": lamps_zip(), "gfx-lamps-1.1.0.feature.zip": big_lamps_zip(), "gfx-hunt-1.0.0.feature.zip": hunt_zip(), "gfx-relay-1.0.0.feature.zip": relay_zip(),
-        "gfx-signal-1.0.0.feature.zip": signal_zip(), "gfx-hunt-1.1.0.feature.zip": hunt_zip("1.1.0", 64)}
+def post_zip():
+    """An owner feature with one object slot, no stock picture, whose object number is the lamp row's first."""
+    toml = ('id = "example.lamp-post"\nversion = "1.0.0"\nname = "Lamp post"\n'
+            'summary = "A post to hang a lamp on."\nlicense = "MIT"\nmodule = "server/"\n\n'
+            '[requires]\nserver_api = ">=0.4"\n\n[uses]\nscope = ["arena"]\n\n[owner]\nsettings = {}\n'
+            '\n[[graphics_slot]]\nid = "post"\nlabel = "Post"\nobject = 7101\nmax_width = 64\nmax_height = 64\n')
+    module = 'id = "lamp_post"\nname = "Lamp post"\nversion = "1.0.0"\napi = "0.4.0"\n'
+    return fb.build_zip({"feature.toml": toml, "server/module.toml": module, "server/main.lua": "-- post\n"})
+
+
+ZIPS = {"gfx-lamps-1.0.0.feature.zip": lamps_zip(), "gfx-lamps-1.1.0.feature.zip": big_lamps_zip(),
+        "gfx-hunt-1.0.0.feature.zip": hunt_zip(), "gfx-relay-1.0.0.feature.zip": relay_zip(),
+        "gfx-signal-1.0.0.feature.zip": signal_zip(), "gfx-hunt-1.1.0.feature.zip": hunt_zip("1.1.0", 64),
+        "gfx-post-1.0.0.feature.zip": post_zip()}
 SHA = {n: hashlib.sha256(d).hexdigest() for n, d in ZIPS.items()}
 HUNT_SHA, RELAY_SHA = SHA["gfx-hunt-1.0.0.feature.zip"], SHA["gfx-relay-1.0.0.feature.zip"]
 SIGNAL_SHA, HUNT11_SHA = SHA["gfx-signal-1.0.0.feature.zip"], SHA["gfx-hunt-1.1.0.feature.zip"]
 LAMPS_SHA, LAMPS11_SHA = SHA["gfx-lamps-1.0.0.feature.zip"], SHA["gfx-lamps-1.1.0.feature.zip"]
+POST_SHA = SHA["gfx-post-1.0.0.feature.zip"]
 
 
 def gfx_name(fid):
@@ -592,6 +605,32 @@ def build():
          {"records": sorted_records(inp), "events": [event], "features": [], "blocked": False,
           "audit": audit("b_owner", "duel owner", "done", op="remove_arena_feature", to=None),
           "content": content([]), "level_files": {"duel": ["duel.lvz"]}},
+         section="feature-graphics")
+
+    # --- since 0.46.0: a removal is never refused with file_too_large ---
+    inp = base()
+    inp["owner_list"] = inp["owner_list"] + [POST]
+    inp["installed"] += [{"bundle_file": "zone-link/gfx-post-1.0.0.feature.zip", "scope": "arena",
+                          "arenas": ["duel"], "settings": {"duel": {}}, "pack_required": False,
+                          "owner_arenas": ["duel"]},
+                         dict(RELAY_STAFF, bundle_file="zone-link/gfx-lamps-1.1.0.feature.zip")]
+    req(inp, "b_owner", {"name": "duel", "id": POST}, op="remove_arena_feature")
+    event = {"seq": 12, "at": inp["now"], "arena": "duel", "kind": "changed", "owner": "duel owner",
+             "by": "duel owner", "reason": None, "change": {"what": "feature_removed", "id": POST}}
+    case("gfx-remove-over-limit", "Since 0.46.0. A sysop installed lamp row 1.1.0 in duel, whose first lamp "
+         "has the object number of the lamp post's slot, an owner feature there: the clash left both out, and "
+         "the lamp row's file holds the other seven stock pictures, 6 294 018 bytes. Removing the lamp post ends "
+         "the clash and brings the first lamp back, 7 340 552 bytes, more than 7 MiB. The removal is not "
+         "refused: the lamp post goes, and the lamp row's file is not built, its operator told, as for a build "
+         "outside any op.", inp,
+         [{"type": "res", "id": "r1", "ok": {"arena": "duel", "removed": POST}},
+          {"type": "arena_event", "event": event, "record": duel_record(inp)}],
+         {"records": sorted_records(inp), "events": [event],
+          "features": [HUNT_LISTED, listed(LAMPS, LAMPS11_SHA, "Lamp row", "lamp_row", "1.1.0")],
+          "blocked": False,
+          "audit": audit("b_owner", "duel owner", "done", op="remove_arena_feature", to=None, fid=POST,
+                         sha=POST_SHA),
+          "content": content([hunt_entry()]), "level_files": {"duel": ["duel.lvz", gfx_name(HUNT)]}},
          section="feature-graphics")
 
     # --- an update keeps the picks that still fit ---

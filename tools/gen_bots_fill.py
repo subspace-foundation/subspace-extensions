@@ -43,9 +43,9 @@ def who_plays(matches: dict, pilots: dict, bots: list) -> dict:
 
 
 def fill(inp: dict) -> dict:
-    """Filling teams, as the page says."""
+    """Filling teams, as the page says. A fill bot in any state counts against the limits and as its team's."""
     placed = who_plays(inp["matches"], inp["pilots"], inp["bots"])
-    playing = {b["name"] for b in inp["bots"]} & set(placed["play"])
+    playing = set(placed["play"])
     anyone = sum(inp["pilots"].values()) > 0
     wants = {}
     for team, size in sorted(inp["matches"].items(), key=lambda kv: int(kv[0])):
@@ -57,28 +57,50 @@ def fill(inp: dict) -> dict:
             wants[team] = w
     added = len(inp["bots"])
     room = max(0, min(inp["arena_limit"] - added, inp["zone_limit"] - inp["zone_other"] - added))
-    target = {}
+    target, left = {}, room
     for team, w in wants.items():
-        n = min(w, room)
-        room -= n
+        n = min(w, left)
+        left -= n
         if n:
             target[team] = n
-    keep, remove = {}, []
-    for f in inp["fill_bots"]:
-        t = str(f["team"])
-        if keep.get(t, 0) < target.get(t, 0):
-            keep[t] = keep.get(t, 0) + 1
-        else:
-            remove.append(f["name"])
-    add = {t: n - keep.get(t, 0) for t, n in target.items() if n > keep.get(t, 0)}
-    return {"play": placed["play"], "wait": placed["wait"], "fill": target, "remove": remove, "add": add}
+    fbs = inp["fill_bots"]
+    # 1. more fill bots than the room: taken out at once, leaving ones first, each the one added last first
+    over = max(0, len(fbs) - room)
+    order = [f for f in reversed(fbs) if f["state"] == "leaving"] + \
+            [f for f in reversed(fbs) if f["state"] != "leaving"]
+    gone = {f["name"] for f in order[:over]}
+    # 2. each team keeps its earliest active fill bots up to its target; a leaving one wanted again goes back
+    leave, back, fields = set(), set(), {}
+    for team in sorted({str(f["team"]) for f in fbs}, key=int):
+        mine = [f for f in fbs if str(f["team"]) == team and f["name"] not in gone]
+        active = [f for f in mine if f["state"] != "leaving"]
+        aside = [f for f in mine if f["state"] == "leaving"]
+        t = target.get(team, 0)
+        for f in active[t:]:
+            (gone if f["state"] == "joining" else leave).add(f["name"])
+        back |= {f["name"] for f in aside[:max(0, t - len(active))]}
+        fields[team] = min(t, len(active)) + min(max(0, t - len(active)), len(aside))
+    # 3. the rest of each target, as far as the room left by every fill bot still there allows
+    free = room - sum(1 for f in fbs if f["name"] not in gone)
+    add, fill_ = {}, {}
+    for team, t in target.items():
+        n = min(t - fields.get(team, 0), free)
+        free -= n
+        if n:
+            add[team] = n
+        if fields.get(team, 0) + n:
+            fill_[team] = fields.get(team, 0) + n
+    names = [f["name"] for f in fbs]
+    return {"play": placed["play"], "wait": placed["wait"], "fill": fill_,
+            "leave": [n for n in names if n in leave], "back": [n for n in names if n in back],
+            "remove": [n for n in names if n in gone], "add": add}
 
 
 def room(inp: dict) -> dict:
-    """The limits for one ADD_REQ, with the fill bots counted in max and left out of the refusal."""
-    left = max(0, inp["zone_limit"] - inp["zone_bots"])
-    mx = min(inp["arena_limit"], inp["arena_bots"] + left)
+    """The limits for one ADD_REQ: fill bots give way, so neither max nor the refusal counts them."""
     af, zf = inp.get("arena_fill", 0), inp.get("zone_fill", 0)
+    left = max(0, inp["zone_limit"] - (inp["zone_bots"] - zf))
+    mx = min(inp["arena_limit"], inp["arena_bots"] - af + left)
     if inp["zone_limit"] == 0:
         add = 7
     elif inp["arena_bots"] - af >= inp["arena_limit"] or inp["zone_bots"] - zf >= inp["zone_limit"]:
@@ -229,8 +251,8 @@ def bot(name, team, priority=5):
     return {"name": name, "team": team, "priority": priority}
 
 
-def fb(name, team):
-    return {"name": name, "team": team}
+def fb(name, team, state="playing"):
+    return {"name": name, "team": team, "state": state}
 
 
 BASE = {"fill_teams": True, "arena_limit": 16, "zone_limit": 64, "zone_other": 0}
@@ -240,21 +262,25 @@ def cases() -> list[dict]:
     rows = [
         ("fill-below-size", "Team 1 fields 4 with one pilot and one bot a player added: the zone adds two fill bots.",
          {"matches": {"1": 4}, "pilots": {"1": 1}, "bots": [bot("Kestrel", 1)], "fill_bots": []}),
-        ("fill-pilot-joins", "A second pilot joins team 1: one fill bot is surplus, and the one added last goes.",
+        ("fill-pilot-joins", "A second pilot joins team 1: one fill bot is surplus, and the one added last steps "
+         "aside.",
          {"matches": {"1": 4}, "pilots": {"1": 2}, "bots": [bot("Kestrel", 1)],
           "fill_bots": [fb("Bot1", 1), fb("Bot2", 1)]}),
-        ("fill-before-added", "Pilots fill team 1 but for one place: the fill bot goes, and the bot a player added "
+        ("fill-before-added", "Pilots fill team 1 but for one place: the fill bot steps aside, and the bot a player added "
          "keeps playing, though its priority is the lowest.",
          {"matches": {"1": 3}, "pilots": {"1": 2}, "bots": [bot("Kestrel", 1, 1)], "fill_bots": [fb("Bot1", 1)]}),
-        ("fill-lower-size", "Team 1's size goes from 4 to 2: both fill bots go, and the added bots keep playing.",
+        ("fill-lower-size", "Team 1's size goes from 4 to 2: both fill bots step aside, and the added bots keep "
+         "playing.",
          {"matches": {"1": 2}, "pilots": {"1": 0}, "bots": [bot("Kestrel", 1), bot("Wren", 1)],
           "fill_bots": [fb("Bot1", 1), fb("Bot2", 1)], "pilots_other": True}),
-        ("fill-size-removed", "Team 1's match size is removed: it wants no fill bots, and all its fill bots go.",
+        ("fill-size-removed", "Team 1's match size is removed: it wants no fill bots, and both its fill bots "
+         "step aside, to be removed once they have left.",
          {"matches": {}, "pilots": {"1": 1}, "bots": [], "fill_bots": [fb("Bot1", 1), fb("Bot2", 1)]}),
-        ("fill-turned-off", "Bots:FillTeams is no: a match size only caps the team, and fill bots left over go.",
+        ("fill-turned-off", "Bots:FillTeams is no: a match size only caps the team, and a fill bot left over "
+         "steps aside.",
          {"fill_teams": False, "matches": {"1": 4}, "pilots": {"1": 1}, "bots": [bot("Kestrel", 1)],
           "fill_bots": [fb("Bot1", 1)]}),
-        ("fill-no-pilot", "The arena has no pilot in any team: it wants no fill bots.",
+        ("fill-no-pilot", "The arena has no pilot in any team: it wants no fill bots, and its one steps aside.",
          {"matches": {"1": 4}, "pilots": {}, "bots": [bot("Kestrel", 1)], "fill_bots": [fb("Bot1", 1)]}),
         ("fill-pilot-elsewhere", "A pilot on team 2 is enough: team 1, with nobody, is filled to its size.",
          {"matches": {"1": 2}, "pilots": {"2": 1}, "bots": [], "fill_bots": []}),
@@ -267,22 +293,51 @@ def cases() -> list[dict]:
         ("fill-zone-limit", "Other arenas hold 61 of the zone's 64 bots: with one added bot here, two fill bots fit.",
          {"matches": {"1": 4}, "pilots": {"1": 1}, "bots": [bot("Kestrel", 3)], "fill_bots": [],
           "zone_other": 61}),
-        ("fill-zone-full", "Other arenas hold every bot the zone takes: no fill bot fits, and the ones here go.",
+        ("fill-zone-full", "Other arenas hold every bot the zone takes: no fill bot fits, and the one here is "
+         "taken out at once.",
          {"matches": {"1": 4}, "pilots": {"1": 1}, "bots": [], "fill_bots": [fb("Bot1", 1)], "zone_other": 64}),
         ("fill-added-takes-room", "A player adds a bot to team 2 of a full arena: the fill bot the zone added last "
-         "goes to make room, though it is on team 1.",
+         "is taken out at once to make room, though it is on team 1.",
          {"matches": {"1": 3}, "pilots": {"1": 1}, "bots": [bot("Kestrel", 2), bot("Wren", 2)],
           "fill_bots": [fb("Bot1", 1), fb("Bot2", 1)], "arena_limit": 3}),
         ("fill-waiting-added", "An added bot that waits leaves room on its team, which a fill bot never takes: the "
          "team is full of pilots and playing bots.",
          {"matches": {"1": 2}, "pilots": {"1": 1}, "bots": [bot("Kestrel", 1, 9), bot("Wren", 1, 1)],
           "fill_bots": []}),
-        ("fill-keeps-earliest", "A team with three fill bots that wants two keeps the two the zone added first.",
+        ("fill-keeps-earliest", "A team with three fill bots that wants two keeps the two the zone added first; "
+         "the third steps aside.",
          {"matches": {"1": 3}, "pilots": {"1": 1}, "bots": [], "fill_bots": [fb("Bot1", 1), fb("Bot2", 1),
                                                                           fb("Bot3", 1)]}),
-        ("fill-not-moved", "A fill bot on team 2, which no longer wants it, goes, and team 1 gets a new one: fill "
-         "bots never change team.",
+        ("fill-not-moved", "A fill bot on team 2, which no longer wants it, steps aside, and team 1 gets a new "
+         "one: fill bots never change team.",
          {"matches": {"1": 2}, "pilots": {"1": 1}, "bots": [], "fill_bots": [fb("Bot1", 2)]}),
+        ("fill-leaving-counted", "Team 1's size was removed and its eight fill bots are leaving; team 2, size 16 "
+         "with one pilot, wants 15. The leaving ones still count against the arena limit of 16: team 2 gets "
+         "eight now, and the rest only as the leaving ones are removed.",
+         {"matches": {"2": 16}, "pilots": {"2": 1}, "bots": [],
+          "fill_bots": [fb(f"Bot{k}", 1, "leaving") for k in range(1, 9)]}),
+        ("fill-leaving-back", "A pilot leaves team 1 while one of its fill bots is leaving: that one is wanted "
+         "again and goes back at once, and no new one is added.",
+         {"matches": {"1": 3}, "pilots": {"1": 1}, "bots": [], "fill_bots": [fb("Bot1", 1), fb("Bot2", 1, "leaving")]}),
+        ("fill-leaving-back-earliest", "Team 1 wants one more and has two leaving fill bots: the one the zone added "
+         "first goes back, and the other goes on leaving.",
+         {"matches": {"1": 3}, "pilots": {"1": 1}, "bots": [],
+          "fill_bots": [fb("Bot1", 1), fb("Bot2", 1, "leaving"), fb("Bot3", 1, "leaving")]}),
+        ("fill-joining-counted", "A fill bot whose join is still pending counts as its team's: team 1 wants two, "
+         "has one joining and one playing, and gets no more.",
+         {"matches": {"1": 3}, "pilots": {"1": 1}, "bots": [], "fill_bots": [fb("Bot1", 1), fb("Bot2", 1, "joining")]}),
+        ("fill-joining-dropped", "A second pilot joins team 1 before its newest fill bot's join comes due: that "
+         "one never logs in and is removed at once.",
+         {"matches": {"1": 3}, "pilots": {"1": 2}, "bots": [], "fill_bots": [fb("Bot1", 1), fb("Bot2", 1, "joining")]}),
+        ("fill-added-takes-leaving", "A player adds a bot to a full arena that has a leaving fill bot: that one is "
+         "taken out at once, though another was added later, and the playing one stays.",
+         {"matches": {"1": 3}, "pilots": {"1": 1}, "bots": [bot("Kestrel", 2), bot("Wren", 2)],
+          "fill_bots": [fb("Bot1", 1, "leaving"), fb("Bot2", 1)], "arena_limit": 3}),
+        ("fill-limit-lowered", "The arena limit was lowered to 4 with six bots players added: they all stay, as "
+         "lowering a limit never removes them, and with no room left the fill bots are taken out at once.",
+         {"matches": {"1": 4}, "pilots": {"1": 1}, "bots": [bot(n, 2) for n in ("Kestrel", "Wren", "Heron", "Finch",
+                                                                                 "Plover", "Swift")],
+          "fill_bots": [fb("Bot1", 1), fb("Bot2", 1, "leaving")], "arena_limit": 4}),
         ("fill-none-needed", "Pilots and added bots already fill the team: no fill bot.",
          {"matches": {"1": 2}, "pilots": {"1": 1}, "bots": [bot("Kestrel", 1)], "fill_bots": []}),
     ]

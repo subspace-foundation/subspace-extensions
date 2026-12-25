@@ -493,20 +493,24 @@ answered:
 3. code 11 if the player has at least as many as the per-player limit.
 
 When the request is allowed but the arena or the zone has no room left with
-its fill bots counted, the zone first takes out the fill bot it added last, in
-the arena or, for the zone-wide limit, in the arena whose fill bot was added
-last, and then adds the new bot.
+its fill bots counted, every state included, the zone first takes out at
+once a fill bot: a `leaving` one if there is one, else any, each time the
+one it added last, in the arena or, for the zone-wide limit, in the arena
+whose fill bot of that kind was added last. Then it adds the new bot.
 
-`LIST`'s `max` is the per-arena limit, or the arena's bots plus the room left
-in the zone (the zone-wide limit less the zone's bots, or 0 if that is
-negative) when that is smaller. The per-player limit does not change `max`.
-The [`room`](#operations) op computes `max` and the answer.
+`LIST`'s `max` is the per-arena limit, or the arena's bots plus the room
+left in the zone (the zone-wide limit less the zone's bots, or 0 if that is
+negative) when that is smaller. Since 0.5.0 fill bots, which give way, are
+left out on both sides: the arena's bots and the zone's bots here are those
+players added. So a pack judges whether the arena is full by `count` less
+the fill bots, never by `count` alone. The per-player limit does not change
+`max`. The [`room`](#operations) op computes `max` and the answer.
 
 Lowering a limit never removes bots players added: the arena keeps those it
 has, `max` falls as the rule above says, and `ADD_REQ` is refused until there
 is room. So `max` may be less than `count`; decoding does not compare them.
-The zone's fill bots that no longer fit go, as [Filling teams](#filling-teams)
-says.
+The zone's fill bots that no longer fit are taken out at once, as [Filling
+teams](#filling-teams) says.
 
 ### Making room for pilots
 
@@ -563,28 +567,40 @@ players set up matches. `LIST`'s `fill_teams` flag says whether it is on.
   ranks below every bot a player added, whatever their priorities, and `LIST`
   shows its priority as 1. It logs in and plays as any bot does.
 - **How many.** With the bots players added placed as [Making room for
-  pilots](#making-room-for-pilots) says, a team wants as many fill bots as its
-  size, less its pilots, less those bots of its that play, or none if that is
-  negative; a team without a match size wants none. An arena that has no pilot
-  in any team wants none. The fill bots the [limits](#limits) leave room for,
-  after the bots players added, go to the teams that want them in increasing
-  order of team, as many as each wants, until the room is used up. A fill bot
-  never makes a bot a player added wait.
-- **Adding and taking away.** The zone works this out again whenever it places
-  the arena's bots again, and whenever a bot elsewhere in the zone is added or
-  removed. A team that wants more fill bots than it has gets them, each
-  joining 3 to 15 seconds later, as a bot that comes back does. A team that
-  has more than it wants loses the ones the zone added last first: each steps
-  aside as a bot that should wait does, and then, in place of waiting, is
-  removed, so a fill bot is never `waiting`. Fill bots are never moved from
-  one team to another.
+  pilots](#making-room-for-pilots) says, a team wants as many fill bots as
+  its size, less its pilots, less those bots of its that play, or none if
+  that is negative; a team without a match size wants none. An arena that
+  has no pilot in any team wants none. The fill bots the [limits](#limits)
+  leave room for, after the bots players added, go to the teams that want
+  them in increasing order of team, as many as each wants, until the room is
+  used up. A fill bot never makes a bot a player added wait. A fill bot
+  counts as its team's, and against the limits, in every state, from the
+  moment the zone adds it until it is removed: `joining`, whose join is
+  pending, and `leaving` included.
+- **Adding and taking away.** The zone works this out again whenever it
+  places the arena's bots again, whenever a bot elsewhere in the zone is
+  added or removed, and when a fill bot's pending join comes due, so a join
+  that comes due is still wanted. If the arena has more fill bots than the
+  limits leave room for, the zone takes out at once as many as it must,
+  `leaving` ones first, each time the one it added last. Then each team
+  keeps the fill bots it added first that are `joining` or `playing`, as
+  many as the team wants. One it does not keep that is `playing` steps
+  aside: it spectates (`leaving`), and is removed 20 to 60 seconds later in
+  place of waiting, so a fill bot is never `waiting`. One it does not keep
+  that is `joining` never logs in and is removed at once. A team that wants
+  more than it keeps takes back first its `leaving` fill bots, the earliest
+  added first, each going back into its ship at once with no new login, and
+  then gets new fill bots, each joining 3 to 15 seconds later, as a bot
+  that comes back does, in increasing order of team and only as far as the
+  room left by every fill bot still in the arena allows. Fill bots are
+  never moved from one team to another.
 - **Players' requests.** Only the zone changes a fill bot: `SET_REQ` and
   `REMOVE_REQ` naming one are answered with code 6, and `REMOVE_ALL_REQ`
   leaves them, and then the arena is filled as these rules say. A fill bot's
   name is in use as any bot's is.
 
 The [`fill`](#operations) op computes how many fill bots each team has, and
-which the zone adds and takes away.
+which step aside, go back, are taken out at once and are added.
 
 ## Operations
 
@@ -654,8 +670,9 @@ which the zone adds and takes away.
   the server states none, the rest integers 0–65535, with `arena_bots` and
   `player_bots` each at most `zone_bots`, and since 0.5.0 optionally
   `arena_fill` and `zone_fill` (default 0): how many of `arena_bots` and of
-  `zone_bots` are fill bots, `arena_fill` at most both and `zone_fill` at
-  most `zone_bots`, with `arena_fill` at most `zone_fill`. The result is `{
+  `zone_bots` are fill bots, with `arena_fill` at most `arena_bots`,
+  `zone_fill` at most `zone_bots`, and `arena_fill` at most `zone_fill`. The
+  result is `{
   "max", "add" }`: `LIST`'s `max` for the arena, and the `RESULT` code the
   `ADD_REQ` gets from the limits, 0 when they allow it.
 - **`fill`** — since 0.5.0, [Filling teams](#filling-teams) for one arena.
@@ -663,16 +680,20 @@ which the zone adds and takes away.
   "arena_limit", "zone_limit", "zone_other" }`: `fill_teams` a boolean;
   `matches`, `pilots` and `bots` (the bots players added) as for
   `who_plays`; `fill_bots` the arena's fill bots now, in the order the zone
-  added them, each `{ "name", "team" }`, with names distinct from each
-  other and from `bots`; `arena_limit` 0–16 and `zone_limit` 0–65535 as in
-  [Limits](#limits), with `bots` no more than `arena_limit`; and
-  `zone_other` the bots of every other arena, fill bots included, 0–65535.
-  The result is `{ "play", "wait", "fill", "remove", "add" }`: `play` and
-  `wait` as `who_plays` gives them; `fill`, `{ team: count }`, the fill
-  bots each team has afterwards, teams with none left out; `remove`, the
-  names of the fill bots the zone takes away, in the order it added them;
-  and `add`, `{ team: count }`, the fill bots it adds to each team, teams
-  with none left out.
+  added them, each `{ "name", "team", "state" }`, `state` `"joining"`,
+  `"playing"` or `"leaving"`, with names distinct from each other and from
+  `bots`; `arena_limit` 0–16 and `zone_limit` 0–65535 as in
+  [Limits](#limits), `bots` at most 16, and more than `arena_limit` only
+  after a limit was lowered; and `zone_other` the bots of every other
+  arena, fill bots included, 0–65535. The result is `{ "play", "wait",
+  "fill", "leave", "back", "remove", "add" }`: `play` and `wait` as
+  `who_plays` gives them; `fill`, `{ team: count }`, the fill bots each
+  team has afterwards that are not `leaving`, those added now included,
+  teams with none left out; `leave`, the names of the fill bots that step
+  aside; `back`, of the `leaving` ones that go back; `remove`, of those the
+  zone takes out at once; each list in the order the zone added them; and
+  `add`, `{ team: count }`, the fill bots it adds to each team, teams with
+  none left out.
 
 `who_plays`, `room` and `fill` take only input in the ranges they state; they
 define no errors, and no case gives them input outside those ranges.
@@ -731,19 +752,25 @@ define no errors, and no case gives them input outside those ranges.
   size up to that size with fill bots of the zone's own (ship and behaviour
   from `Bots:FillShip` and `Bots:FillBehaviour`), ranked below every bot a
   player added and taken away, the last added first, as pilots come or the
-  size goes down. They count against the per-arena and zone-wide limits, never
-  the per-player limit, and give way to bots players add; `SET_REQ` and
-  `REMOVE_REQ` naming one are answered with code 6, and `REMOVE_ALL_REQ`
-  leaves them. `LIST`'s `flags` bit 3 says whether the arena fills teams, fill
-  bots are listed last, and `LIST` ends with an optional byte, how many of the
-  last entries are fill bots, so the largest `LIST` is 472 bytes, 480 with the
-  frame header, still within the default frame limit. Compatible with 0.4.0
-  both ways: a 0.4.0 reader ignores the bit and the byte. A byte after
-  `machine`, which 0.4.0 ignored, is now `fill`: the
-  `decode-list-senses-extra` vector puts its extra bytes after one. Every
-  `list` that `decode` returns now has `fill_teams`. The `fill` op, vectors in
-  `fill.json`; the `room` op takes the fill bots counted in the limits.
-
+  size goes down: each steps aside and is then removed, never waiting. A
+  fill bot counts as its team's and against the limits in every state, a
+  `leaving` one wanted again goes back at once, and a pending join is
+  checked again when it comes due. They count against the per-arena and
+  zone-wide limits, never the per-player limit, and give way to bots players
+  add, `leaving` ones first; `max` leaves them out, so a pack judges
+  fullness by `count` less the fill bots; `SET_REQ` and `REMOVE_REQ` naming
+  one are answered with code 6, and `REMOVE_ALL_REQ` leaves them. `LIST`'s
+  `flags` bit 3 says whether the arena fills teams, fill bots are listed
+  last, and `LIST` ends with an optional byte, how many of the last entries
+  are fill bots, so the largest `LIST` is 472 bytes, 480 with the frame
+  header, still within the default frame limit. Compatible with 0.4.0 both
+  ways: a 0.4.0 reader ignores the bit and the byte. Bit 3, which 0.4.0
+  ignored, now has a meaning, so the `decode-list-other-flags` vector sets
+  bits 4 to 7 only. A byte after `machine`, which 0.4.0 ignored, is now
+  `fill`: the `decode-list-senses-extra` vector puts its extra bytes after
+  one. Every `list` that `decode` returns now has `fill_teams`. The `fill`
+  op, vectors in `fill.json`; the `room` op takes the fill bots counted in
+  the limits.
 - **0.4.0**: A bot's [senses](#senses): `default` (the arena's), `human` or
   `machine`, chosen apart from its skill, so an arena can field the bot at
   its fastest as well as a human-like one; neither ever knows more than a

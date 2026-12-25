@@ -316,6 +316,27 @@ class ZoneLinkGraphicsVectors(unittest.TestCase):
                 self.assertEqual(c["expect"]["ok"]["after"]["audit"][0]["result"], "file_too_large")
         self.assertEqual(found, 2)
 
+    def test_removal_over_seven_mib(self):
+        """Since 0.46.0, a removal is never refused with file_too_large. In the case, the removed feature's slot
+        really has the object number of the lamp row's first lamp; the lamp row's stock pictures fit 7 MiB with
+        that lamp left out and not with it back; and the removal succeeds, with the lamp row's file not built."""
+        c = next(c for c in self.cases if c["id"] == "gfx-remove-over-limit")
+        req = c["input"]["request"]
+        self.assertEqual(req["op"], "remove_arena_feature")
+        removed = next(f for f in c["input"]["installed"] if manifest(f["bundle_file"])["id"] == req["args"]["id"])
+        lamps = next(f for f in c["input"]["installed"] if manifest(f["bundle_file"])["id"] == gen.LAMPS)
+        self.assertNotIn("owner_arenas", lamps)
+        objects = {s["object"] for s in manifest(removed["bundle_file"])["graphics_slot"]}
+        slots = manifest(lamps["bundle_file"])["graphics_slot"]
+        with zipfile.ZipFile(FIX / lamps["bundle_file"]) as z:
+            sizes = {s["id"]: z.getinfo(s["stock"]).file_size for s in slots}
+        clashing = [s["id"] for s in slots if s["object"] in objects]
+        self.assertEqual(clashing, ["lamp1"])
+        self.assertLessEqual(sum(v for k, v in sizes.items() if k not in clashing), PICTURES_MAX)
+        self.assertGreater(sum(sizes.values()), PICTURES_MAX)
+        self.assertIn("ok", c["expect"]["ok"]["frames"][0])
+        self.assertNotIn(gen.gfx_name(gen.LAMPS), c["expect"]["ok"]["after"]["level_files"]["duel"])
+
     def test_hostile_pictures_are_never_decoded(self):
         """A picture whose header claims an enormous size is refused by reading the header alone."""
         c = next(c for c in self.cases if c["id"] == "gfx-huge-width")
