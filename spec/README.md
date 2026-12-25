@@ -11,7 +11,7 @@ directory of conformance vectors, `conformance/vectors/<page id>/`.
 | [Extension packet and capability handshake](extension-packet.md) | 0.19.0 | draft | [extension-packet](../conformance/vectors/extension-packet/) |
 | [Voice Menu DATA messages](voice-menu.md) | 0.2.0 | draft | [voice-menu](../conformance/vectors/voice-menu/) |
 | [Lua sandbox](lua-sandbox.md) | 0.5.0 | draft | [lua-sandbox](../conformance/vectors/lua-sandbox/) |
-| [Lua client pack API](lua-client-api.md) | 0.19.1 | draft | [lua-client-api](../conformance/vectors/lua-client-api/) |
+| [Lua client pack API](lua-client-api.md) | 0.20.0 | draft | [lua-client-api](../conformance/vectors/lua-client-api/) |
 | [Lua server module API](lua-server-api.md) | 0.17.1 | draft | [lua-server-api](../conformance/vectors/lua-server-api/) |
 | [Pack format, zone declaration, download and cache](pack-format.md) | 0.16.1 | draft | [pack-format](../conformance/vectors/pack-format/) |
 | [Extended positions (POS_EXT)](positions-ext.md) | 0.1.0 | draft | [positions-ext](../conformance/vectors/positions-ext/) |
@@ -26,7 +26,7 @@ directory of conformance vectors, `conformance/vectors/<page id>/`.
 | [Player card DATA messages](player-card.md) | 0.1.0 | draft | [player-card](../conformance/vectors/player-card/) |
 | [Zone link](zone-link.md) | 0.46.0 | draft | [zone-link](../conformance/vectors/zone-link/) |
 | [Hill DATA messages](hill.md) | 0.1.0 | draft | [hill](../conformance/vectors/hill/) |
-| [Bots DATA messages](bots.md) | 0.5.0 | draft | [bots](../conformance/vectors/bots/) |
+| [Bots DATA messages](bots.md) | 0.5.1 | draft | [bots](../conformance/vectors/bots/) |
 | [Pack settings](pack-settings.md) | 0.4.0 | draft | [pack-settings](../conformance/vectors/pack-settings/) |
 | [Name effects DATA messages](name-effects.md) | 0.1.0 | draft | [name-effects](../conformance/vectors/name-effects/) |
 | [Game HUD DATA messages](game-hud.md) | 0.4.1 | draft | [game-hud](../conformance/vectors/game-hud/) |

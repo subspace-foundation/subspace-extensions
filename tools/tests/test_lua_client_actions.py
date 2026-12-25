@@ -186,7 +186,9 @@ class Actions(unittest.TestCase):
 
     def test_page(self):
         page = (REPO / "spec" / "lua-client-api.md").read_text(encoding="utf-8")
-        self.assertIn(f"version: {gen.SPEC_VERSION}\n", page)
+        self.assertIn(f"- **{gen.SPEC_VERSION}**", page, "the vectors' version is one of the page's")
+        page_version = tuple(int(n) for n in page.split("\nversion: ", 1)[1].split("\n", 1)[0].split("."))
+        self.assertGreaterEqual(page_version, tuple(int(n) for n in gen.SPEC_VERSION.split(".")))
         self.assertIn("### Actions", page)
         for name in ("oss.action(id, opts)", "oss.remove_action(id)", "oss.action_key(id)", '"game": "press"',
                      '"game": "rebind"', '"game": "key_taken"', "`keys_taken`", "`action_keys`"):
