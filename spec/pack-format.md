@@ -1,7 +1,7 @@
 ---
 id: pack-format
 title: Pack format, zone declaration, download and cache
-version: 0.16.1
+version: 0.17.0
 status: draft
 ops: [check_image, validate_manifest, validate_archive, content_hash, parse_packs_setting, personal_packs, load_layouts, load_hud, load_look, read_look_value, stock_sheets, verify_pack_signature, check_signed_entry]
 errors: []
@@ -245,7 +245,7 @@ and to a pack with no entry script.
 | `name` | text | A slot in the [slot table](lua-client-api.md#the-slots). Required. |
 | `draw` | text | `classic` (default), `own` or `hidden`, as for `oss.hud_take`. |
 | `place` | table | Optional: a look anchor `{ anchor, dx, dy }`, `anchor` required and one of `tl`, `tc`, `tr`, `ml`, `mc`, `mr`, `bl`, `bc`, `br` and `dx` and `dy` integers from −1000 to 1000, each default 0; other members are ignored. Absent, the slot stays at its home. |
-| `size` | table | Optional: the slot's size fields, each an integer: `half` for `energy_bar`, `side` for `radar`, and `lines` and `width` for `chat`. Every value must be an integer; then a field the slot does not have is ignored. A value outside its range is kept within it when the client applies the request, as for `oss.hud_take`. `row` is a field of its own, not a size field. |
+| `size` | table | Optional: the slot's size fields, each an integer: `half` for `energy_bar`, `side` for `radar`, `lines` and `width` for `chat`, and, since 0.17.0, `scale` for every other slot in the table. Every value must be an integer; then a field the slot does not have is ignored. A value outside its range is kept within it when the client applies the request, as for `oss.hud_take`. `row` is a field of its own, not a size field. |
 | `row` | boolean | Optional, default `false`: `true` draws the `items` or `weapons` column as a row. Ignored on any other slot. |
 
 | `[[hud_panel]]` field | Type | Rule |
@@ -1444,6 +1444,10 @@ result that says it is invalid. So this page defines no error codes.
 
 ## Changes
 
+- **0.17.0** — A [`[[hud_slot]]`](#hud-slots-and-panels)'s `size` may give
+  `scale` (lua-client-api 0.21.0) for every slot in the table that has no
+  other size field: kept as given, like any size field, and kept within
+  1–4 when the client applies the request. Vectors in `hud.json`.
 - **0.16.1** — [Where a signature travels](#where-a-signature-travels)
   says that a publisher may put a pack's signature file inside the feature
   bundle that carries the pack, and that a zone installing such a bundle

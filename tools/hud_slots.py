@@ -1,4 +1,4 @@
-"""Reference resolver for the `hud_slots` operation (lua-client-api 0.18.0).
+"""Reference resolver for the `hud_slots` operation (lua-client-api 0.21.0).
 
 Given the classic places of the client's HUD parts, the player's pins, the
 zone's HUD_POLICY, the packs' claims and the packs' panels, it works out where
@@ -70,6 +70,9 @@ ENERGY_HALF = (80, 240)
 RADAR_MIN = 64
 CHAT_LINES = (1, 16)
 CHAT_WIDTH_MIN = 160
+# The slots whose size is `scale`: a whole number of times their classic size.
+SCALED = ("energy_number", "effects", "status", "items", "weapons", "stat_box", "centre_note")
+SCALE = (1, 4)
 GAP = 4  # HUD units kept between a panel that was moved and what it moved for
 
 
@@ -124,7 +127,7 @@ def keep_on_screen(r: Rect, sw: int, sh: int) -> Rect:
 # ------------------------------------------------------------------ classic slots
 
 
-def sized(name: str, classic: dict, how: dict, sw: int) -> tuple[int, int, bool]:
+def sized(name: str, classic: dict, how: dict, sw: int, sh: int) -> tuple[int, int, bool]:
     """The w, h and row of a classic slot after `size` and `row`."""
     c = classic[name]
     w, h = c["w"], c["h"]
@@ -141,6 +144,13 @@ def sized(name: str, classic: dict, how: dict, sw: int) -> tuple[int, int, bool]
             w = clamp(size["width"], CHAT_WIDTH_MIN, sw)
     if name in ("items", "weapons") and how.get("row"):
         w, h, row = h, w, True
+    if name in SCALED and "scale" in size:
+        # The largest whole scale up to the one asked for at which the rect,
+        # turned if it is, fits the HUD; never less than 1.
+        k = clamp(size["scale"], *SCALE)
+        while k > 1 and (w * k > sw or h * k > sh):
+            k -= 1
+        w, h = w * k, h * k
     return w, h, row
 
 
@@ -149,7 +159,7 @@ def classic_rect(name: str, state: dict, how: dict | None) -> tuple[Rect, bool]:
     c = state["classic"][name]
     if how is None:
         return keep_on_screen(Rect(c["x"], c["y"], c["w"], c["h"]), sw, sh), False
-    w, h, row = sized(name, state["classic"], how, sw)
+    w, h, row = sized(name, state["classic"], how, sw, sh)
     if "place" in how:
         return place(how["place"], w, h, sw, sh), row
     # No place: the slot keeps its classic home point.

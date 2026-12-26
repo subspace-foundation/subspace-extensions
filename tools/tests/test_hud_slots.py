@@ -85,6 +85,28 @@ class Geometry(unittest.TestCase):
         r = run(pins={"items": {"row": True}})
         self.assertEqual(rect(r["slots"]["items"]), (0, 411, 175, 26))  # centred on 424, its classic middle
 
+    def test_scale(self):
+        # 96 x 36 at 2 is 192 x 72, its top right staying at 1276, 26.
+        r = run(pins={"status": {"size": {"scale": 2}}})
+        self.assertEqual(rect(r["slots"]["status"]), (1084, 26, 192, 72))
+        # Kept within 1-4: 184 x 12 at 4 is 736 x 48, centred on 640, 358.
+        r = run(pins={"centre_note": {"size": {"scale": 9}}})
+        self.assertEqual(rect(r["slots"]["centre_note"]), (272, 334, 736, 48))
+        r = run(pins={"centre_note": {"size": {"scale": -3}}})
+        self.assertEqual(rect(r["slots"]["centre_note"]), (548, 352, 184, 12))
+        # The turned item column, 175 x 26, fits 1280 x 800 at 4 (700 x 104);
+        # the column, 26 x 175, only at 4 too (104 x 700).
+        r = run(pins={"items": {"row": True, "size": {"scale": 4}}})
+        self.assertEqual(rect(r["slots"]["items"]), (0, 372, 700, 104))  # centred on 424
+        # On a 600 x 800 HUD the turned row fits only at 3 (525 x 78).
+        inp = {"screen": {"w": 600, "h": 800}, "classic": gen.CLASSIC, "states": [
+            {"pack_slots": None, "packs_on": True, "pins": {"items": {"row": True, "size": {"scale": 4}}}, "claims": [], "panels": []}]}
+        r = resolve(copy.deepcopy(inp))["results"][0]
+        self.assertEqual(rect(r["slots"]["items"]), (0, 385, 525, 78))
+        # The energy bar has a size field of its own: scale is ignored.
+        r = run(pins={"energy_bar": {"size": {"scale": 2}}})
+        self.assertEqual(rect(r["slots"]["energy_bar"]), (400, 0, 480, 28))
+
     def test_refs_follow(self):
         r = run(claims=[gen.take("example.a", "radar", place=gen.at("tr", 0, 30))])
         self.assertEqual(r["refs"]["radar"], [1068, 30])

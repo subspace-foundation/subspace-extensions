@@ -21,7 +21,7 @@ import genargs  # noqa: E402
 REPO = Path(__file__).resolve().parents[1]
 OUT = REPO / "conformance" / "vectors" / "lua-client-api"
 NAME = "hud-slots.json"
-SPEC_VERSION = "0.18.0"
+SPEC_VERSION = "0.21.0"
 
 # A 1280 x 800 HUD laid out as the classic HUD lays it out (a 1920 x 1200
 # window at UI scale 1.5): the energy bar 480 across at the top centre, the
@@ -133,6 +133,13 @@ def cases() -> list[dict]:
         case("resize-radar-side", "The radar side within 64 to 1.5 times classic (318): 300 as asked, 32 gives 64, 400 gives 318; it stays in its corner.", [st(pins={"radar": {"size": {"side": 300}}}), st(pins={"radar": {"size": {"side": 32}}}), st(pins={"radar": {"size": {"side": 400}}})], refs=True),
         case("resize-chat", "Chat at 3 lines and 400 across stays at the bottom left; lines within 1-16 and width within 160 and the screen.", [st(pins={"chat": {"size": {"lines": 3, "width": 400}}}), st(pins={"chat": {"size": {"lines": 30, "width": 100}}}), st(pins={"chat": {"size": {"lines": 0, "width": 2000}}})], refs=True),
         case("resize-ignored", "A size on a slot that has none in the table is ignored.", [st(claims=[take(A, "stat_box", size={"half": 100, "side": 100, "lines": 2})])]),
+        case("resize-scale-status", "The status part at scale 2 is twice its classic size, 192 x 72, about its top-right home; scale 1 is its classic rect.", [st(pins={"status": {"size": {"scale": 2}}}), st(pins={"status": {"size": {"scale": 1}}})]),
+        case("resize-scale-limits", "scale is kept within 1-4: 9 gives 4 and 0 gives 1, the kill notice staying centred on its classic middle.", [st(pins={"centre_note": {"size": {"scale": 9}}}), st(pins={"centre_note": {"size": {"scale": 0}}})]),
+        case("resize-scale-fits-screen", "A long player list, 300 tall, asked for scale 4 gets 2: at 3 or 4 it would be taller than the HUD's 800.", [st(pins={"stat_box": {"size": {"scale": 4}}})], refs=True, classic={**CLASSIC, "stat_box": {"x": 0, "y": 0, "w": 180, "h": 300}}),
+        case("resize-scale-turned", "The weapon column turned into a row and scaled 2: 300 x 52 about its middle-right home, and its refs follow; the fit is of the turned rect.", [st(pins={"weapons": {"row": True, "size": {"scale": 2}}})], refs=True),
+        case("resize-scale-pack", "A pack asks for the energy number at scale 3 and placed at the top centre: 192 x 72 where it asked.", [st(claims=[take(A, "energy_number", size={"scale": 3}, place=at("tc", 0, 40))])]),
+        case("resize-scale-ignored", "scale on a slot with size fields of its own (energy bar, radar, chat) is ignored, and so is a panel pin's scale; its own fields still apply.", [st(pins={"energy_bar": {"size": {"scale": 2}}, "radar": {"size": {"scale": 3, "side": 100}}, "chat": {"size": {"scale": 2}}, f"{A}:score": {"size": {"scale": 2}}}, panels=[panel(A, "score", 80, 20, at("bc"))])]),
+        case("resize-scale-reset", "A reset clears the pin: the effects slot goes from scale 3 back to its classic rect.", [st(pins={"effects": {"size": {"scale": 3}}}), st()]),
         case("row-items", "The item column turned into a row: width and height swap about its home, and its refs follow.", [st(pins={"items": {"row": True}})], refs=True),
         case("row-weapons-placed", "The weapon column as a row placed at the bottom centre.", [st(claims=[take(A, "weapons", row=True, place=at("bc", 0, -40))])], refs=True),
         case("refs-follow-moved-slots", "Refs follow moved slots: the radar to the top right, the stat box to the bottom right, the chat to the top centre.", [st(claims=[take(A, "radar", place=at("tr", 0, 30)), take(A, "stat_box", place=at("br")), take(A, "chat", place=at("tc", 0, 40))])], refs=True),
