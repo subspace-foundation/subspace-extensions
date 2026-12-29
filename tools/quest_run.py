@@ -64,6 +64,12 @@ class World:
         self.pack_id = inp.get("pack_id", DEFAULT_PACK_ID)
         if not isinstance(self.pack_id, str) or not PACK_ID_RE.match(self.pack_id):
             raise ValueError("pack_id must be a pack id")
+        # since 0.36.0: the pack each path belongs to, when the pack is several packs merged; a path not in it is
+        # pack_id's
+        self.file_packs = inp.get("file_packs", {})
+        if not isinstance(self.file_packs, dict) or not all(
+                isinstance(v, str) and PACK_ID_RE.match(v) for v in self.file_packs.values()):
+            raise ValueError("file_packs must be an object of pack ids")
         self.values = {k.lower(): v for k, v in (inp.get("values") or {}).items()}
         self.scripts = dict(inp.get("scripts", {}))
         self.players = {p["pid"]: QPlayer(p) for p in inp.get("players", [])}
@@ -217,7 +223,7 @@ class World:
         if name == "items":
             return (p.items.get(arg, 0) if p else 0) * PPM
         if name == "standing":
-            return (p.standing.get(self.faction(arg), 0) if p else 0) * PPM
+            return (p.standing.get(self.faction(arg, inst), 0) if p else 0) * PPM
         if name == "hits_taken":
             return (inst.hits.get(p.pid, 0) if inst and p else 0) * PPM
         if name == "deaths":
@@ -244,9 +250,9 @@ class World:
         if name == "alive":
             return bool(p and p.alive)
         if name == "flag":
-            return bool(p and arg in p.flags)
+            return bool(p and self.flag_key(inst, arg) in p.flags)
         if name == "title":
-            return bool(p and arg in p.titles)
+            return bool(p and self.item_key(inst, arg) in p.titles)
         if name == "world":
             return arg in self.world
         if name == "in":
@@ -641,9 +647,26 @@ class World:
     def std(self, key):
         return npc_run.World.std(self, key)
 
-    def faction(self, f):
-        """Standing is zone-wide, kept under <pack_id>/<faction>; a bare faction is the pack's own."""
-        return f if "/" in f else f"{self.pack_id}/{f}"
+    def quest_pack(self, inst):
+        """Since 0.36.0: the pack of the attempt's quest file, from file_packs, else pack_id."""
+        if inst is None:
+            return self.pack_id
+        return self.file_packs.get(f"server/quests/{inst.quest['id']}.quest.toml", self.pack_id)
+
+    def faction(self, f, inst=None):
+        """Standing is zone-wide, kept under <pack_id>/<faction>; a bare faction is the quest's pack's own."""
+        return f if "/" in f else f"{self.quest_pack(inst)}/{f}"
+
+    def flag_key(self, inst, f):
+        """A flag, or an npc_attitude faction, of the quest's pack: bare for pack_id's, <pack>/<name> for another's
+        (since 0.36.0)."""
+        pack = self.quest_pack(inst)
+        return f if pack == self.pack_id else f"{pack}/{f}"
+
+    def item_key(self, inst, item):
+        """A title or look of the quest's pack: bare for pack_id's, <pack>:<id> for another's (since 0.36.0)."""
+        pack = self.quest_pack(inst)
+        return item if pack == self.pack_id else f"{pack}:{item}"
 
     def enter_stage(self, inst, idx):
         if inst.entry_t != self.t:
@@ -992,6 +1015,8 @@ class World:
             kw["size"] = n
             kw["index"] = [self.spawn_npc(inst, a["npc"], a["at"], None) for _ in range(n)]
         elif do in ("despawn", "npc_path", "npc_state", "bark", "npc_attitude"):
+            if do == "npc_attitude" and a.get("faction"):
+                kw["faction"] = self.flag_key(inst, a["faction"])  # since 0.36.0: the quest's pack's faction
             if isinstance(a.get("npc"), str) and a["npc"].startswith("@"):
                 kw["index"] = self.npc_index(inst, a["npc"])
                 if do == "despawn" and kw["index"] is not None:
@@ -1057,13 +1082,15 @@ class World:
         do = a["do"]
         q = inst.quest
         if do in ("set_flag", "unlock"):
-            if a["flag"] not in p.flags:
-                p.flags.add(a["flag"])
-                self.emit("flag", pid=p.pid, flag=a["flag"], set=True)
+            flag = self.flag_key(inst, a["flag"])
+            if flag not in p.flags:
+                p.flags.add(flag)
+                self.emit("flag", pid=p.pid, flag=flag, set=True)
         elif do == "clear_flag":
-            if a["flag"] in p.flags:
-                p.flags.discard(a["flag"])
-                self.emit("flag", pid=p.pid, flag=a["flag"], set=False)
+            flag = self.flag_key(inst, a["flag"])
+            if flag in p.flags:
+                p.flags.discard(flag)
+                self.emit("flag", pid=p.pid, flag=flag, set=False)
         elif do == "give_xp":
             if a["once_per_day"]:
                 key = (q["id"], i)
@@ -1081,18 +1108,18 @@ class World:
             p.items[a["item"]] = have + n
             self.emit("item", pid=p.pid, item=a["item"], count=n)
         elif do == "standing":
-            key = self.faction(a["faction"])
+            key = self.faction(a["faction"], inst)
             v = max(-1000, min(1000, p.standing.get(key, 0) + a["amount"]))
             p.standing[key] = v
             self.emit("standing", pid=p.pid, faction=key, amount=a["amount"], value=v)
         elif do == "loot":
             self.quest_loot(q, a["table"], p)
         elif do == "title":
-            self.grant(p, "title", a["id"])
+            self.grant(p, "title", self.item_key(inst, a["id"]))
             if a.get("banner"):
                 self.grant(p, "banner", self.banner_id(a["banner"]))
         elif do == "look":
-            self.grant(p, "skin", a["id"])
+            self.grant(p, "skin", self.item_key(inst, a["id"]))
         elif do == "grant_banner":
             self.grant(p, "banner", self.banner_id(a["banner"]))
         elif do == "record":

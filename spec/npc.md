@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.35.0
+version: 0.36.0
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: [bad_input]
@@ -1150,6 +1150,24 @@ so two packs never share them.
   reaches another pack's only by its full name, as the
   [module API](lua-server-api.md#npcs-rpg-and-quests) says.
 - **Records** keep each player's best (lowest) time on a named board.
+
+**Merged packs.** Since 0.36.0. A server may run several NPC packs in one
+arena as one merged pack, telling the engine which pack each file came
+from; the merged pack's own id is the arena's pack. A quest keys what it
+names by the pack of its own file:
+
+- a flag (`flag:`, `set_flag`, `clear_flag`, `unlock`) and the faction an
+  `npc_attitude` action names: bare for the arena's pack, as before, and
+  `<pack_id>/<name>` for another pack's, so a host turns only that pack's
+  NPCs of the faction;
+- standing: a bare faction (in `standing:` and the `standing` action) is
+  kept under `<pack_id>/<faction>` of the quest's pack;
+- a title or look it grants, and a title its `title:` condition reads:
+  bare for the arena's pack and `<pack_id>:<id>` for another's, in the
+  `grant` event and in the player's titles and looks. A banner is a banner
+  pack's, so it is passed as it resolves.
+
+`run_quest` models it with `file_packs`.
 
 **What lasts.** A player's XP, credits and items (the ledger), standing,
 flags and unlocks, titles, looks, banners and the one worn, records, and
@@ -2687,10 +2705,15 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
 - **`run_quest`** (since 0.3.0): input `{ "files", "settings"?,
   "values"?, "regions"?, "banner_packs"?, "reserved_ships"?,
   "npc_emit_budget"?, "scripts"?, "seed"?, "clock"?, "pack_id"?,
-  "spec_freq"?, "world"?, "players", "script", "ticks" }`.
+  "file_packs"?, "spec_freq"?, "world"?, "players", "script", "ticks" }`.
   - `files`, `settings` and `banner_packs`: as for `check_npc_pack`; the
     pack must check valid. `values`, `regions` (since 0.7.0 either form)
     and `pack_id`: as for `run_npc`.
+  - `file_packs` (since 0.36.0): an object of pack path to pack id, for a
+    pack that is several packs [merged](#lasting-results): a quest's pack is
+    its file's (`server/quests/<id>.quest.toml`) entry, else `pack_id`.
+    Absent means every file is `pack_id`'s. A value that is not a pack id,
+    or a `file_packs` that is not an object, is `bad_input`.
   - `scripts`: function name → `true` or `false`, for `script:` atoms.
   - `seed`: as for `run_npc`. `clock`: the Unix time in seconds at tick 0,
     default 0.
@@ -2786,7 +2809,7 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
   | `item` | `pid`, `item`, `count` (negative when taken) |
   | `standing` | `pid`, `faction`, `amount`, `value` |
   | `flag` | `pid`, `flag`, `set` |
-  | `grant` | `pid`, `kind` (`title`, `skin`, `banner`), `item`; `worn` when a banner is worn at once |
+  | `grant` | `pid`, `kind` (`title`, `skin`, `banner`), `item`; `worn` when a banner is worn at once. Since 0.36.0 a title's or look's `item` is `<pack_id>:<id>` when the quest is another pack's than `pack_id` ([merged packs](#lasting-results)) |
   | `record` | `pid`, `quest` (since 0.34.0: that quest's id, the quest whose action kept the time), `board`, `ms`, `best` |
 
   `players` gives each player's end state: `{ "pid", "level", "xp", "credits",
@@ -2844,6 +2867,20 @@ server's Lua sandbox, under its budgets.
 
 ## Changes
 
+- **0.36.0**: [Merged packs](#lasting-results). New: a quest of another
+  pack than the arena's names the titles and looks it grants as
+  `<pack_id>:<id>`, in the `grant` event and the player's titles and looks,
+  and its `title:` condition reads them so; the arena's own pack's stay
+  bare, and a banner is passed as it resolves. So a server running several
+  NPC packs in one arena gives the granting quest's pack's title or look.
+  Specified here, already the engine's behaviour for a merged pack: such a
+  quest's flags and `npc_attitude` factions are `<pack_id>/<name>`, and a
+  bare faction's standing is kept under its own pack. `run_quest` gains
+  `file_packs` (pack path to pack id). New vectors `grant-by-pack` in
+  `run-quests.json`, and `file-packs-flags`, `file-packs-standing`,
+  `file-packs-npc-attitude`, `file-packs-bad-pack-id` and
+  `file-packs-not-object` in `run-quest-zone.json`. Every npc vector file
+  moves to 0.36.0.
 - **0.35.0**: [Spectators at run time](#spectators-at-run-time): the NPC
   engine's players can spectate, as the quest engine's can since 0.27.0.
   `run_npc` gains a `ship_change` script entry (`pid`, `ship` 1–9), and a

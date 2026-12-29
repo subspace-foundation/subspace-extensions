@@ -1966,6 +1966,81 @@ goals = [ {{ id = "dropped", on = "ball_drop", ball = "@b", at = "@spot" }} ]
               "script": [{"tick": 5, "ev": "talk", "pid": 1, "npc": "smuggler", "node": "job"}], "ticks": 10},
              lambda o: evs(o, "start") and evs(o, "complete")
              and o["players"][0]["quests"] == {"example.npc-harbour/q": "done", "q": "done"})
+    # since 0.36.0: file_packs, for a pack that is several packs merged: a quest keys its flags, standing,
+    # npc_attitude factions, titles and looks by its file's pack, bare for pack_id's own
+    HARBOUR = "example.npc-harbour"
+    by_pack = {"server/quests/other.quest.toml": HARBOUR}
+
+    def other_quest(on_enter, rule_if):
+        return (MINIQ.replace('id = "q"', 'id = "other"')
+                .replace('start = { on = "enter", region = "needle_start" }',
+                         'start = { talk = "harbourmaster", node = "root" }')
+                .replace('goals = [ { id = "g", on = "enter", region = "fence" } ]',
+                         f'on_enter = [ {on_enter} ]\n'
+                         f'rules = [ {{ on = "signal", name = "check", if = "{rule_if}", do = [{{ do = "complete" }}] }} ]'))
+
+    def own_quest(on_enter):
+        return (MINIQ.replace('start = { on = "enter", region = "needle_start" }',
+                              'start = { talk = "smuggler", node = "job" }')
+                .replace('goals = [ { id = "g", on = "enter", region = "fence" } ]', f'on_enter = [ {on_enter} ]'))
+
+    talks = [{"tick": 5, "ev": "talk", "pid": 1, "npc": "smuggler", "node": "job"},
+             {"tick": 6, "ev": "talk", "pid": 1, "npc": "harbourmaster", "node": "root"},
+             {"tick": 10, "ev": "signal", "name": "check"}]
+    grant_files = quest_only(
+        own_quest('{ do = "title", id = "untouched" }, { do = "complete" }'),
+        {"server/quests/other.quest.toml": other_quest(
+            '{ do = "title", id = "threader" }, { do = "look", id = "needle" }, '
+            '{ do = "grant_banner", banner = "lantern" }, { do = "grant_banner", banner = "example.banners-sea/gull" }',
+            "title:threader"),
+         "server/rewards.toml": QUEST_REWARDS + 'uses_banners = ["example.banners-dock", "example.banners-sea"]\n'})
+    run_case(R, "grant-by-pack", "A quest of another pack than pack_id, by file_packs, names its titles and looks "
+             "as <pack>:<id> in its grant rows and in the player's titles and looks, and its title: condition reads "
+             "them so; the pack_id's own quest's title stays bare. A banner is the banner pack's, passed as it "
+             "resolves (since 0.36.0).", "lasting-results",
+             {"files": grant_files, "pack_id": "example.npc-dock", "file_packs": by_pack,
+              "banner_packs": BANNER_PACKS, "players": [pl(1, 100, 100)], "script": talks, "ticks": 20},
+             lambda o: [(e["kind"], e["item"]) for e in evs(o, "grant")] == [
+                 ("title", "untouched"), ("title", HARBOUR + ":threader"), ("skin", HARBOUR + ":needle"),
+                 ("banner", "example.banners-dock/lantern"), ("banner", "example.banners-sea/gull")]
+             and o["players"][0]["titles"] == [HARBOUR + ":threader", "untouched"]
+             and o["players"][0]["looks"] == [HARBOUR + ":needle"]
+             and [e["quest"] for e in evs(o, "complete")] == ["q", "other"])
+    run_case(Z, "file-packs-flags", "A quest of another pack, by file_packs, sets and clears and reads its own "
+             "pack's flags, kept as <pack>/<flag>; the bare trusted, pack_id's own, is not touched (since 0.36.0).",
+             "lasting-results",
+             {"files": quest_only(MINIQ, {"server/quests/other.quest.toml": other_quest(
+                 '{ do = "set_flag", flag = "met_ilse" }, { do = "clear_flag", flag = "trusted" }',
+                 "flag:met_ilse and not flag:trusted")}),
+              "pack_id": "example.npc-dock", "file_packs": by_pack,
+              "players": [pl(1, 100, 100, flags=["trusted", HARBOUR + "/trusted"])], "script": talks, "ticks": 20},
+             lambda o: [(e["flag"], e["set"]) for e in evs(o, "flag")] == [(HARBOUR + "/met_ilse", True),
+                                                                            (HARBOUR + "/trusted", False)]
+             and o["players"][0]["flags"] == [HARBOUR + "/met_ilse", "trusted"] and evs(o, "complete", quest="other"))
+    run_case(Z, "file-packs-standing", "A quest of another pack, by file_packs, keeps a bare faction under its own "
+             "pack, <pack>/<faction>, and reads it so; pack_id's dock is read by its full id (since 0.36.0).",
+             "lasting-results",
+             {"files": quest_only(MINIQ, {"server/quests/other.quest.toml": other_quest(
+                 '{ do = "standing", faction = "dock", amount = 10 }',
+                 "standing:dock >= 10 and standing:example.npc-dock/dock >= 50")}),
+              "pack_id": "example.npc-dock", "file_packs": by_pack,
+              "players": [pl(1, 100, 100, standing={"example.npc-dock/dock": 50})], "script": talks, "ticks": 20},
+             lambda o: o["players"][0]["standing"] == {"example.npc-dock/dock": 50, HARBOUR + "/dock": 10}
+             and evs(o, "standing", faction=HARBOUR + "/dock") and evs(o, "complete", quest="other"))
+    attitude = '{ do = "npc_attitude", faction = "patrol", attitude = "hostile", to = "player", for = 300 }'
+    run_case(Z, "file-packs-npc-attitude", "The faction an npc_attitude action names is keyed as a flag is: bare "
+             "in pack_id's own quest, <pack>/<faction> in another pack's, by file_packs, so the host turns only "
+             "that pack's NPCs (since 0.36.0).", "lasting-results",
+             {"files": quest_only(own_quest(attitude), {"server/quests/other.quest.toml": other_quest(
+                 attitude, "party > 0")}),
+              "pack_id": "example.npc-dock", "file_packs": by_pack,
+              "players": [pl(1, 100, 100)], "script": talks, "ticks": 20},
+             lambda o: [e.get("faction") for e in evs(o, "action", do="npc_attitude")] == ["patrol",
+                                                                                         HARBOUR + "/patrol"])
+    for cid, fp in (("file-packs-bad-pack-id", {"server/quests/other.quest.toml": "Not A Pack"}),
+                    ("file-packs-not-object", ["example.npc-harbour"])):
+        bad_run_case(Z, cid, "file_packs is an object of pack path to pack id (since 0.36.0).", "lasting-results",
+                     {"files": quest_only(MINIQ), "file_packs": fp, "players": [pl(1, 100, 100)], "ticks": 1})
     xp_a = (MINIQ.replace('id = "q"', 'id = "first"')
             .replace('start = { on = "enter", region = "needle_start" }', 'start = { talk = "smuggler", node = "job" }\nwho = "arena"')
             .replace('goals = [ { id = "g", on = "enter", region = "fence" } ]',

@@ -22,7 +22,7 @@ import genargs  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
 OUT = REPO / "conformance" / "vectors" / "npc"
-SPEC_VERSION = "0.35.0"
+SPEC_VERSION = "0.36.0"
 
 # ---------------------------------------------------------------- example packs
 
