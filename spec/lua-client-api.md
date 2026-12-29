@@ -1,7 +1,7 @@
 ---
 id: lua-client-api
 title: Lua client pack API
-version: 0.21.1
+version: 0.22.0
 status: draft
 ops: [run, hud_slots, item_rows]
 errors: []
@@ -593,7 +593,10 @@ not repeat it. It returns `true`, or `false` without error:
 - after 8 bursts in a second of host time, counted as for
   [sounds](#sound);
 - for an `image` the pack does not have;
-- in a [HUD style](#hud-styles), for `layer` `"world"` or `"under"`.
+- in a [HUD style](#hud-styles), for `layer` `"world"` or `"under"` (since
+  0.22.0).
+
+A burst that returns `false` starts nothing and does not count toward the 8.
 
 | Member | Values | Default |
 |---|---|---|
@@ -1317,9 +1320,10 @@ saved for each zone, and the style ranks third in the
   `on_flag_victory` or a hook a later version adds;
 - it has no `oss.send`, `oss.configure`, `oss.chat_input`, key binding, key
   capture, menu key or widgets. These functions are `nil` in a style;
-- its [particles](#particles) stay on the HUD: `oss.burst` with `layer`
-  `"world"` or `"under"` returns `false` without error, from any hook, as for
-  an image the pack does not have. A `"hud"` burst works as in any pack.
+- since 0.22.0, its [particles](#particles) stay on the HUD: `oss.burst`
+  with `layer` `"world"` or `"under"` returns `false` without error, from any
+  hook, as for an image the pack does not have. A `"hud"` burst works as in
+  any pack.
 
 So a style can show the player's own HUD as they like it, and can never
 reach the zone. A zone's `HUD_POLICY` says whether the player's personal
@@ -1863,6 +1867,7 @@ The [`run`](lua-sandbox.md#operations) operation with `profile` `"client"`.
 | `windows` | Optional, API 2: the window places the client remembers at start, an object of window `id` to `[x, y]`. Absent means none. |
 | `chat_open` | Optional, API 2, default `false`: whether the chat line is open at start. A field's click closes it and `oss.chat_input` opens it. |
 | `settings` | Optional: the [pack settings](#pack-settings) the client holds at start, `{ "revision", "entries", "can_configure" }` with `entries` an object of key to value. Absent or `null` means none held. |
+| `hud_style` | Optional, since 0.22.0, default `false`: the pack runs as a [HUD style](#hud-styles). The functions a style lacks are `nil`. No step calls a hook outside the nine a style has: such a `call` or `game` step's outcome is empty values with no effects, as for a hook that is not defined, though a `commands` game step still changes the list `oss.commands()` returns. `oss.burst` refuses the `"world"` and `"under"` layers. |
 | `look` | Optional: the pack's [look](#look), `{ "settings", "variants", "files", "overrides" }`. `settings` and `variants` are as pack-format's `load_look` gives them; `files` is the list of the pack's file paths; `overrides` is the player's overrides at start, an object of key to a value in `load_look`'s form of a default. Absent means the pack has no look and no overrides. |
 
 The load step runs the main chunk, then `on_load`, then `on_arena_enter` with
@@ -2266,12 +2271,16 @@ never an error.
 
 ## Changes
 
-- **0.21.1**: [HUD styles](#hud-styles), two gaps closed. A style's nine
-  hooks are its only ones: no other hook is ever called in a style, those a
-  later version adds included. In a style, `oss.burst` with `layer`
-  `"world"` or `"under"` returns `false` without error, so a style's
-  particles stay on the HUD; [Particles](#particles) lists it. No vectors:
-  the client-API vectors never run a pack as a style.
+- **0.22.0**: [HUD styles](#hud-styles). A style's nine hooks are its
+  only ones: no other hook is ever called in a style, those a later version
+  adds included. In a style, `oss.burst` with `layer` `"world"` or
+  `"under"` returns `false` without error (it returned `true` before), so a
+  style's particles stay on the HUD; [Particles](#particles) lists it, and
+  says that a burst that returns `false` does not count toward the 8 a
+  second. The test host gains `hud_style`, which runs the pack as a style.
+  Vectors in `hud-styles.json`: `style-burst-world-under-refused`,
+  `style-refused-burst-not-counted`, `style-game-hooks-not-called` and
+  `style-functions-nil`.
 - **0.21.0**: [Scale](#the-slots): the slots with no size field of their
   own (`energy_number`, `effects`, `status`, `items`, `weapons`,
   `stat_box`, `centre_note`) gain `scale`, a whole number from 1 to 4 that
