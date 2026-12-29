@@ -1,0 +1,788 @@
+{
+  "$schema": "../../schema/vectors.schema.json",
+  "spec": "lua-client-api",
+  "spec_version": "0.22.0",
+  "description": "HUD styles in the test host (host.hud_style): bursts stay on the HUD, a refused burst does not count toward the limit, only the nine hooks are called, and the functions a style lacks are nil.",
+  "cases": [
+    {
+      "id": "style-burst-world-under-refused",
+      "description": "In a HUD style, oss.burst with layer world or under returns false without error and starts nothing, from on_draw_hud and from on_tick alike; a hud burst works as in any pack.",
+      "section": "hud-styles",
+      "op": "run",
+      "input": {
+        "profile": "client",
+        "source": "function on_draw_hud(ui)\n  return oss.burst({ layer = 'world', x = 8192, y = 8192 }), oss.burst({ layer = 'under', x = 8192, y = 8192 }),\n    oss.burst({ layer = 'hud', x = 640, y = 400, count = 4 })\nend\nfunction on_tick(dt)\n  return oss.burst({ layer = 'world', x = 100, y = 200 }), oss.burst({ layer = 'under', x = 100, y = 200 })\nend",
+        "steps": [
+          {
+            "call": "on_draw_hud",
+            "args": [
+              {
+                "ui": {
+                  "width": 1280,
+                  "height": 800,
+                  "scale": 2
+                }
+              }
+            ]
+          },
+          {
+            "call": "on_tick",
+            "args": [
+              0.01
+            ]
+          }
+        ],
+        "host": {
+          "api_version": 2,
+          "hud_style": true
+        }
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [],
+            "effects": []
+          },
+          "steps": [
+            {
+              "values": [
+                false,
+                false,
+                true
+              ],
+              "effects": [
+                {
+                  "burst": {
+                    "layer": "hud",
+                    "x": 640,
+                    "y": 400,
+                    "image": null,
+                    "count": 4,
+                    "speed": [
+                      50,
+                      150
+                    ],
+                    "angle": [
+                      0,
+                      6.283185307179586
+                    ],
+                    "life": [
+                      0.5,
+                      1
+                    ],
+                    "scale": [
+                      1,
+                      1
+                    ],
+                    "alpha": [
+                      1,
+                      0
+                    ],
+                    "color": "white",
+                    "blend": "normal",
+                    "drag": 0,
+                    "gravity": 0
+                  }
+                }
+              ]
+            },
+            {
+              "values": [
+                false,
+                false
+              ],
+              "effects": []
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "style-refused-burst-not-counted",
+      "description": "A burst refused in a HUD style starts nothing, so it does not count toward the 8 bursts a second: after 8 refused world bursts, 8 hud bursts start and the ninth is refused for the limit.",
+      "section": "hud-styles",
+      "op": "run",
+      "input": {
+        "profile": "client",
+        "source": "n = 0\nfunction on_tick(dt)\n  n = n + 1\n  return oss.burst({ layer = n <= 8 and 'world' or 'hud', x = 0, y = 0, count = 1 })\nend",
+        "steps": [
+          {
+            "call": "on_tick",
+            "args": [
+              0.01
+            ]
+          },
+          {
+            "call": "on_tick",
+            "args": [
+              0.01
+            ]
+          },
+          {
+            "call": "on_tick",
+            "args": [
+              0.01
+            ]
+          },
+          {
+            "call": "on_tick",
+            "args": [
+              0.01
+            ]
+          },
+          {
+            "call": "on_tick",
+            "args": [
+              0.01
+            ]
+          },
+          {
+            "call": "on_tick",
+            "args": [
+              0.01
+            ]
+          },
+          {
+            "call": "on_tick",
+            "args": [
+              0.01
+            ]
+          },
+          {
+            "call": "on_tick",
+            "args": [
+              0.01
+            ]
+          },
+          {
+            "call": "on_tick",
+            "args": [
+              0.01
+            ]
+          },
+          {
+            "call": "on_tick",
+            "args": [
+              0.01
+            ]
+          },
+          {
+            "call": "on_tick",
+            "args": [
+              0.01
+            ]
+          },
+          {
+            "call": "on_tick",
+            "args": [
+              0.01
+            ]
+          },
+          {
+            "call": "on_tick",
+            "args": [
+              0.01
+            ]
+          },
+          {
+            "call": "on_tick",
+            "args": [
+              0.01
+            ]
+          },
+          {
+            "call": "on_tick",
+            "args": [
+              0.01
+            ]
+          },
+          {
+            "call": "on_tick",
+            "args": [
+              0.01
+            ]
+          },
+          {
+            "call": "on_tick",
+            "args": [
+              0.01
+            ]
+          }
+        ],
+        "host": {
+          "api_version": 2,
+          "hud_style": true
+        }
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [],
+            "effects": []
+          },
+          "steps": [
+            {
+              "values": [
+                false
+              ],
+              "effects": []
+            },
+            {
+              "values": [
+                false
+              ],
+              "effects": []
+            },
+            {
+              "values": [
+                false
+              ],
+              "effects": []
+            },
+            {
+              "values": [
+                false
+              ],
+              "effects": []
+            },
+            {
+              "values": [
+                false
+              ],
+              "effects": []
+            },
+            {
+              "values": [
+                false
+              ],
+              "effects": []
+            },
+            {
+              "values": [
+                false
+              ],
+              "effects": []
+            },
+            {
+              "values": [
+                false
+              ],
+              "effects": []
+            },
+            {
+              "values": [
+                true
+              ],
+              "effects": [
+                {
+                  "burst": {
+                    "layer": "hud",
+                    "x": 0,
+                    "y": 0,
+                    "image": null,
+                    "count": 1,
+                    "speed": [
+                      50,
+                      150
+                    ],
+                    "angle": [
+                      0,
+                      6.283185307179586
+                    ],
+                    "life": [
+                      0.5,
+                      1
+                    ],
+                    "scale": [
+                      1,
+                      1
+                    ],
+                    "alpha": [
+                      1,
+                      0
+                    ],
+                    "color": "white",
+                    "blend": "normal",
+                    "drag": 0,
+                    "gravity": 0
+                  }
+                }
+              ]
+            },
+            {
+              "values": [
+                true
+              ],
+              "effects": [
+                {
+                  "burst": {
+                    "layer": "hud",
+                    "x": 0,
+                    "y": 0,
+                    "image": null,
+                    "count": 1,
+                    "speed": [
+                      50,
+                      150
+                    ],
+                    "angle": [
+                      0,
+                      6.283185307179586
+                    ],
+                    "life": [
+                      0.5,
+                      1
+                    ],
+                    "scale": [
+                      1,
+                      1
+                    ],
+                    "alpha": [
+                      1,
+                      0
+                    ],
+                    "color": "white",
+                    "blend": "normal",
+                    "drag": 0,
+                    "gravity": 0
+                  }
+                }
+              ]
+            },
+            {
+              "values": [
+                true
+              ],
+              "effects": [
+                {
+                  "burst": {
+                    "layer": "hud",
+                    "x": 0,
+                    "y": 0,
+                    "image": null,
+                    "count": 1,
+                    "speed": [
+                      50,
+                      150
+                    ],
+                    "angle": [
+                      0,
+                      6.283185307179586
+                    ],
+                    "life": [
+                      0.5,
+                      1
+                    ],
+                    "scale": [
+                      1,
+                      1
+                    ],
+                    "alpha": [
+                      1,
+                      0
+                    ],
+                    "color": "white",
+                    "blend": "normal",
+                    "drag": 0,
+                    "gravity": 0
+                  }
+                }
+              ]
+            },
+            {
+              "values": [
+                true
+              ],
+              "effects": [
+                {
+                  "burst": {
+                    "layer": "hud",
+                    "x": 0,
+                    "y": 0,
+                    "image": null,
+                    "count": 1,
+                    "speed": [
+                      50,
+                      150
+                    ],
+                    "angle": [
+                      0,
+                      6.283185307179586
+                    ],
+                    "life": [
+                      0.5,
+                      1
+                    ],
+                    "scale": [
+                      1,
+                      1
+                    ],
+                    "alpha": [
+                      1,
+                      0
+                    ],
+                    "color": "white",
+                    "blend": "normal",
+                    "drag": 0,
+                    "gravity": 0
+                  }
+                }
+              ]
+            },
+            {
+              "values": [
+                true
+              ],
+              "effects": [
+                {
+                  "burst": {
+                    "layer": "hud",
+                    "x": 0,
+                    "y": 0,
+                    "image": null,
+                    "count": 1,
+                    "speed": [
+                      50,
+                      150
+                    ],
+                    "angle": [
+                      0,
+                      6.283185307179586
+                    ],
+                    "life": [
+                      0.5,
+                      1
+                    ],
+                    "scale": [
+                      1,
+                      1
+                    ],
+                    "alpha": [
+                      1,
+                      0
+                    ],
+                    "color": "white",
+                    "blend": "normal",
+                    "drag": 0,
+                    "gravity": 0
+                  }
+                }
+              ]
+            },
+            {
+              "values": [
+                true
+              ],
+              "effects": [
+                {
+                  "burst": {
+                    "layer": "hud",
+                    "x": 0,
+                    "y": 0,
+                    "image": null,
+                    "count": 1,
+                    "speed": [
+                      50,
+                      150
+                    ],
+                    "angle": [
+                      0,
+                      6.283185307179586
+                    ],
+                    "life": [
+                      0.5,
+                      1
+                    ],
+                    "scale": [
+                      1,
+                      1
+                    ],
+                    "alpha": [
+                      1,
+                      0
+                    ],
+                    "color": "white",
+                    "blend": "normal",
+                    "drag": 0,
+                    "gravity": 0
+                  }
+                }
+              ]
+            },
+            {
+              "values": [
+                true
+              ],
+              "effects": [
+                {
+                  "burst": {
+                    "layer": "hud",
+                    "x": 0,
+                    "y": 0,
+                    "image": null,
+                    "count": 1,
+                    "speed": [
+                      50,
+                      150
+                    ],
+                    "angle": [
+                      0,
+                      6.283185307179586
+                    ],
+                    "life": [
+                      0.5,
+                      1
+                    ],
+                    "scale": [
+                      1,
+                      1
+                    ],
+                    "alpha": [
+                      1,
+                      0
+                    ],
+                    "color": "white",
+                    "blend": "normal",
+                    "drag": 0,
+                    "gravity": 0
+                  }
+                }
+              ]
+            },
+            {
+              "values": [
+                true
+              ],
+              "effects": [
+                {
+                  "burst": {
+                    "layer": "hud",
+                    "x": 0,
+                    "y": 0,
+                    "image": null,
+                    "count": 1,
+                    "speed": [
+                      50,
+                      150
+                    ],
+                    "angle": [
+                      0,
+                      6.283185307179586
+                    ],
+                    "life": [
+                      0.5,
+                      1
+                    ],
+                    "scale": [
+                      1,
+                      1
+                    ],
+                    "alpha": [
+                      1,
+                      0
+                    ],
+                    "color": "white",
+                    "blend": "normal",
+                    "drag": 0,
+                    "gravity": 0
+                  }
+                }
+              ]
+            },
+            {
+              "values": [
+                false
+              ],
+              "effects": []
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "style-game-hooks-not-called",
+      "description": "A HUD style's only hooks are the nine: kill, chat, commands, goal and flag victory game steps call nothing though the style defines on_kill, on_chat, on_commands, on_goal and on_flag_victory. A commands step still changes the list oss.commands() returns.",
+      "section": "hud-styles",
+      "op": "run",
+      "input": {
+        "profile": "client",
+        "source": "function on_kill(ev) print('kill') end\nfunction on_chat(ev) print('chat') end\nfunction on_commands() print('commands') end\nfunction on_goal(ev) print('goal') end\nfunction on_flag_victory(ev) print('victory') end\nfunction on_tick(dt) print(#oss.commands()) end",
+        "steps": [
+          {
+            "game": "kill",
+            "data": {
+              "killer": {
+                "pid": 9,
+                "name": "Pilot Nine",
+                "ship": 7,
+                "freq": 1,
+                "x": 8000,
+                "y": 8400
+              },
+              "killed": {
+                "pid": 2,
+                "name": "Pilot Two",
+                "ship": 0,
+                "freq": 0,
+                "x": 7900,
+                "y": 8100
+              },
+              "bounty": 35,
+              "flags": 0
+            }
+          },
+          {
+            "game": "chat",
+            "data": {
+              "kind": "public",
+              "from": {
+                "pid": 9,
+                "name": "Pilot Nine",
+                "ship": 7,
+                "freq": 1,
+                "x": 8000,
+                "y": 8400
+              },
+              "text": "hello all"
+            }
+          },
+          {
+            "game": "commands",
+            "data": {
+              "commands": [
+                {
+                  "name": "find",
+                  "args": "<name>",
+                  "summary": "Where a player is.",
+                  "category": "",
+                  "help": "",
+                  "targets": [
+                    "none",
+                    "player"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "game": "goal",
+            "data": {
+              "freq": 1,
+              "pid": 9
+            }
+          },
+          {
+            "game": "flag_victory",
+            "data": {
+              "freq": 1,
+              "points": 1000
+            }
+          },
+          {
+            "call": "on_tick",
+            "args": [
+              0.01
+            ]
+          }
+        ],
+        "host": {
+          "api_version": 2,
+          "hud_style": true,
+          "me": {
+            "pid": 5,
+            "name": "Pilot Five",
+            "ship": 2,
+            "freq": 0,
+            "x": 8192,
+            "y": 8192
+          },
+          "visible_players": [
+            {
+              "pid": 5,
+              "name": "Pilot Five",
+              "ship": 2,
+              "freq": 0,
+              "x": 8192,
+              "y": 8192
+            },
+            {
+              "pid": 9,
+              "name": "Pilot Nine",
+              "ship": 7,
+              "freq": 1,
+              "x": 8000,
+              "y": 8400
+            }
+          ],
+          "arena_name": "0"
+        }
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [],
+            "effects": []
+          },
+          "steps": [
+            {
+              "values": [],
+              "effects": []
+            },
+            {
+              "values": [],
+              "effects": []
+            },
+            {
+              "values": [],
+              "effects": []
+            },
+            {
+              "values": [],
+              "effects": []
+            },
+            {
+              "values": [],
+              "effects": []
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "print": "1"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "style-functions-nil",
+      "description": "In a HUD style the functions a style lacks are nil: oss.send, oss.configure, oss.chat_input, oss.bind_key and oss.capture_keys; oss.burst is there.",
+      "section": "hud-styles",
+      "op": "run",
+      "input": {
+        "profile": "client",
+        "source": "function on_load()\n  print(type(oss.send), type(oss.configure), type(oss.chat_input), type(oss.bind_key), type(oss.capture_keys), type(oss.burst))\nend",
+        "steps": [],
+        "host": {
+          "api_version": 2,
+          "hud_style": true
+        }
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [],
+            "effects": [
+              {
+                "print": "nil\tnil\tnil\tnil\tnil\tfunction"
+              }
+            ]
+          },
+          "steps": []
+        }
+      }
+    }
+  ]
+}
