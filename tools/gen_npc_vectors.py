@@ -2909,6 +2909,28 @@ def build_host():
                    {"tick": 5, "do": "damage", "npc": 2, "amount": 10}], "ticks": 10},
         lambda o: [(e["npc"], e["to"]) for e in evs(o, "state")] == [(0, "hurt")]
         and [(e["npc"], e["pid"]) for e in evs(o, "aggro")] == [(0, 1), (1, 1)])
+    still = '[behaviour]\ninitial = "s"\naggro_radius = 0\nstates = [ { id = "s", kind = "idle", hit = "turn" } ]\n'
+    run_case(H, "damage-hit-reaction", "A host damage with a pid raises hit, so with no transition on it the NPC "
+             "reacts from that player's position: hit = \"turn\" turns it toward them, as a hit does. One with no "
+             "pid raises nothing, so the NPC beside it does not turn (since 0.37.0).", HC, {
+        "files": {"server/npcs/s.npc.toml": npc("s", still, flight=None)},
+        "players": [pl(1, 5000, 4000)],
+        "spawns": [{"npc": "s", "at": [5000, 5000]}, {"npc": "s", "at": [8000, 5000]}],
+        "script": [{"tick": 10, "do": "damage", "npc": 0, "amount": 10, "pid": 1},
+                   {"tick": 10, "do": "damage", "npc": 1, "amount": 10}], "ticks": 140, "sample_every": 10},
+        lambda o: at_tick(o, 10)["rot"] == 20 and at_tick(o, 30)["rot"] not in (0, 20) and at_tick(o, 140)["rot"] == 0
+        and all(e["rot"] == 20 for e in samples(o, 1)))
+    run_case(H, "damage-without-pid-kill-rewards", "A host damage with no pid that kills, after a player's hits: the "
+             "death's killer is null, and the player who did damage is still a contributor and rewarded by share, "
+             "with XP and loot (since 0.37.0).", HC, {
+        "files": {"server/npcs/m.npc.toml": npc("m", idle + '[rewards]\nxp = 40\nloot = "chest"\n', hp=1000),
+                  "server/loot/chest.toml": 'drops = [ { points = 100, split = "share" } ]\n'},
+        "players": [pl(1, 1100, 1000)], "spawns": [{"npc": "m", "at": [1000, 1000]}],
+        "script": [{"tick": 5, "do": "hit", "pid": 1, "npc": 0, "damage": 300},
+                   {"tick": 10, "do": "damage", "npc": 0, "amount": 700}], "ticks": 12},
+        lambda o: [(e["killer"], e["contributors"]) for e in evs(o, "death")] == [(None, [1])]
+        and [(e["pid"], e["amount"]) for e in evs(o, "xp")] == [(1, 40)]
+        and [(e["pid"], e["kind"], e["amount"], e["won"]) for e in evs(o, "loot")] == [(1, "points", 100, True)])
     run_case(H, "damage-spawn-call", "A damage made with a spawn goes with it, before the NPC's first update, "
              "as any host call does (since 0.37.0).", HC, {
         "files": {"server/npcs/m.npc.toml": npc("m", idle, hp=1000)},

@@ -2935,7 +2935,8 @@ server's Lua sandbox, under its budgets.
     play.
   - New vectors in `run-host.json`: `damage-with-pid`,
     `damage-without-pid`, `damage-blocked`, `damage-shield-and-phase`,
-    `damage-social-and-hit`, `damage-refused`, `damage-spawn-call`,
+    `damage-social-and-hit`, `damage-hit-reaction`,
+    `damage-without-pid-kill-rewards`, `damage-refused`, `damage-spawn-call`,
     `damage-spawn-call-amount-zero`, `damage-amount-zero`,
     `damage-no-amount`, `roll-loot`, `roll-loot-generous`,
     `roll-loot-dead-or-spectating`, `roll-loot-off-and-unknown` and
