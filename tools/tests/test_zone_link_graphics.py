@@ -221,6 +221,27 @@ class ZoneLinkGraphicsVectors(unittest.TestCase):
         for name, data in self.zips.items():
             self.assertEqual((FIX / "zone-link" / name).read_bytes(), data, name)
 
+    def test_feature_ops_have_the_features_scope(self):
+        """0.47.2: a case that expects a feature op to run (not refused scope_denied) lists the scope features, as
+        Who may change features says; a zone without it refuses every feature op."""
+        feature_ops = ("install_feature", "update_feature", "remove_feature", "list_features", "feature_log")
+        for c in self.cases:
+            inp = c["input"]
+            if inp["request"]["op"] not in feature_ops:
+                continue
+            codes = [f.get("error", {}).get("code") for f in c["expect"]["ok"]["frames"]]
+            if "scope_denied" in codes:
+                continue
+            with self.subTest(case=c["id"]):
+                self.assertIn("features", inp["scopes"])
+
+    def test_listed_features_sorted_by_id(self):
+        """0.47.2: after.features is list_features' answer, the features sorted by id in byte order."""
+        for c in self.cases:
+            ids = [f["id"] for f in c["expect"]["ok"]["after"].get("features") or []]
+            with self.subTest(case=c["id"]):
+                self.assertEqual(ids, sorted(ids, key=str.encode))
+
     def test_version_matches_page(self):
         """The vectors' version is the page's, or an earlier one that a later page keeps."""
         page = (ROOT / "spec" / "zone-link.md").read_text(encoding="utf-8")

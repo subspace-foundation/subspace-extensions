@@ -26,7 +26,7 @@ import genargs  # noqa: E402
 VEC = ROOT / "conformance" / "vectors"
 FIX = ROOT / "conformance" / "fixtures" / "zone-link"
 OUT = VEC / "zone-link" / "graphics.json"
-SPEC_VERSION = "0.47.1"
+SPEC_VERSION = "0.47.2"
 
 TEST_KEY = ROOT / "conformance" / "test-keys" / "test-fixtures-look.key"
 TEST_PUB = "b35975e6bf4132db218df12e1f400b0fc4a522f281876a26b0ace680051da6be"
@@ -352,6 +352,9 @@ CASES = []
 
 
 def case(cid, description, inp, frames, after, tags=None, section="set_arena_feature_graphics"):
+    # list_features lists the features sorted by id, in byte order.
+    if after.get("features"):
+        after["features"] = sorted(after["features"], key=lambda f: f["id"].encode())
     c = {"id": cid, "description": description, "section": section, "op": "answer", "input": inp,
          "expect": {"ok": {"frames": frames, "after": after}}}
     if tags:
@@ -359,8 +362,14 @@ def case(cid, description, inp, frames, after, tags=None, section="set_arena_fea
     CASES.append(c)
 
 
+# The staff feature ops, in scope `features` (Who may change features): a zone that runs them lists it.
+FEATURE_OPS = ("install_feature", "update_feature")
+
+
 def req(inp, binding, args, op="set_arena_feature_graphics"):
     inp["request"] = {"type": "req", "id": "r1", "op": op, "binding": binding, "args": args}
+    if op in FEATURE_OPS and "features" not in inp["scopes"]:
+        inp["scopes"] = ["read", "features", "arenas"]
     return inp
 
 

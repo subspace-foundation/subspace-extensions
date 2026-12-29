@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.47.1
+version: 0.47.2
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link, chat_token, check_chat_token, owner_script, rights, may, shown_level, trusted_login, live_swaps]
 errors: [malformed, oversize, unknown_type, bad_token, bad_mac, not_bound, expired, too_far, before_start, replayed]
@@ -5554,6 +5554,20 @@ it can check for itself.
   (`Arenas`, `Features`, `ZoneLink`).
 
 ## Changes
+
+- **0.47.2** — Vector fixes, no change in behaviour, in `graphics.json`,
+  which moves to 0.47.2:
+  - `gfx-update`, `gfx-install-file-too-large` and
+    `gfx-update-file-too-large` run `update_feature` and `install_feature`,
+    so their zone lists the scope `features`, as [Who may change
+    features](#who-may-change-features) requires; they had only `read` and
+    `arenas`, under which a zone refuses those ops with `scope_denied`.
+  - In `gfx-entry-name-taken`, `gfx-entry-name-first-listed`,
+    `gfx-entry-name-take-back`, `gfx-entry-name-take-back-first` and
+    `gfx-entry-name-keep`, `after.features` is sorted by id in byte order,
+    as `list_features` lists it: `example.twin-796915` before
+    `example.twin-97424`. Which twin is listed first among the arena's
+    level files, by install order, is unchanged.
 
 - **0.47.1** — [Feature graphics](#feature-graphics): after an entry-name
   clash that a sysop's op made, `set_arena_feature_graphics` whose picks
