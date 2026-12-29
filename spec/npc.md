@@ -2004,7 +2004,8 @@ with `number` in place of `npc`.
 from the stream `loot:host`, one draw a drop in order, apart from the NPCs'
 `loot:<i>`. Its rows are `loot` events with `table` in place of `npc`; with
 `LootTable` `off` there are none. The player need not be alive or in the
-arena. A table the pack does not have is refused as `unknown`, a
+arena. A table the pack does not have is refused as `unknown`, even with
+`LootTable` `off`, a
 `call_refused` event with `table` in place of `npc`. Unlike the other host
 calls it does not wait for a tick: the engine rolls when it is called, and
 its rows are the call's answer, so a script API can return them at once.
@@ -2052,7 +2053,9 @@ dead player, from the change to 9 until a change to a ship:
   A conversation already held stays held: a pick for it counts, as a dead
   player's does, and the next node's conditions read ship 9.
 - **A host call naming them** is refused as for a player who is not alive:
-  a `use_skill` with their `pid` is `unknown`.
+  a `use_skill` or (since 0.37.0) `damage` with their `pid` is `unknown`.
+  A `roll_loot` for them is not refused: a reward is not an action in play,
+  so a dead or spectating player can be paid.
 
 A change to a ship makes them a living player again, at their position
 then, unless they are dead. A death and a respawn while spectating change
@@ -2586,7 +2589,8 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
   - `spawns`: `{ "npc", "at", "tick"?, "params"?, "group"?, "calls"? }`;
     since 0.32.0, `calls` the [host calls](#host-calls-at-run-time) made
     with the spawn, each a `set_state`, `say`, `set_encounter_open`,
-    `use_skill` or `move_to` entry without `npc` and `tick`.
+    `use_skill`, `move_to` or (since 0.37.0) `damage` entry without `npc`
+    and `tick`.
   - `script`: entries with `tick` and `do`: `hit` (`pid`, `npc` index,
     `part`?, `weapon`? default `bullet`, `damage`), `death`, `respawn`,
     `leave`, `enter` (`pid`), `signal` (`name`, `npc`? for one NPC),
@@ -2601,7 +2605,9 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     `max_alive`, `respawn_s`, and `group_size` and `params` when given) and
     `spawner_stop` (`number`); since 0.35.0, `ship_change` (`pid`, `ship`,
     9 for going into spectator mode: see [Spectators at run
-    time](#spectators-at-run-time)).
+    time](#spectators-at-run-time)); since 0.37.0, `damage` (`npc`,
+    `amount`, `pid` when given) and `roll_loot` (`table`, `pid`), the
+    [host calls](#host-calls-at-run-time).
   - `ticks`: the run covers ticks 0 to `ticks`.
   - `sample_every`: when above 0, a `pos` event for each living NPC every
     that many ticks, after the NPCs' updates.
@@ -2924,11 +2930,16 @@ server's Lua sandbox, under its budgets.
     `unknown`.
   - `run_npc` gains both as script entries (`damage` also as a spawn's
     call) and the member `table`.
-  - New vectors `damage-with-pid`, `damage-without-pid`, `damage-blocked`,
-    `damage-refused`, `damage-amount-zero`, `damage-no-amount`,
-    `roll-loot`, `roll-loot-generous`, `roll-loot-off-and-unknown` and
-    `roll-loot-no-pid` in `run-host.json`. Every npc vector file moves to
-    0.37.0.
+  - A spectating or dead player is `unknown` for `damage`'s `pid`, as for
+    `use_skill`'s, but `roll_loot` pays them: a reward is not an action in
+    play.
+  - New vectors in `run-host.json`: `damage-with-pid`,
+    `damage-without-pid`, `damage-blocked`, `damage-shield-and-phase`,
+    `damage-social-and-hit`, `damage-refused`, `damage-spawn-call`,
+    `damage-spawn-call-amount-zero`, `damage-amount-zero`,
+    `damage-no-amount`, `roll-loot`, `roll-loot-generous`,
+    `roll-loot-dead-or-spectating`, `roll-loot-off-and-unknown` and
+    `roll-loot-no-pid`. Every npc vector file moves to 0.37.0.
 - **0.36.0**: [Merged packs](#lasting-results). New: a quest of another
   pack than the arena's names the titles and looks it grants as
   `<pack_id>:<id>`, in the `grant` event and the player's titles and looks,

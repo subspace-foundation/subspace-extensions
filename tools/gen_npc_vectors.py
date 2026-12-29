@@ -2881,6 +2881,47 @@ def build_host():
         bad_run_case(H, cid, desc, HC, {"files": {"server/npcs/m.npc.toml": npc("m", idle)},
                                         "players": [pl(1, 1100, 1000)], "spawns": [{"npc": "m", "at": [1000, 1000]}],
                                         "script": [entry], "ticks": 2})
+    shielded = ('[behaviour]\ninitial = "f"\nstates = [ { id = "f", kind = "idle" } ]\n'
+                '[[phase]]\nid = "one"\nuntil_hp = 0.5\non_exit = [ { do = "shield", ms = 1000 } ]\n'
+                '[[phase]]\nid = "two"\ndamage_mult = 0.5\n')
+    run_case(H, "damage-shield-and-phase", "A host damage is blocked by a shield, as a hit is, and the phase's "
+             "damage_mult does not apply to it: in the second phase a hit of 100 deals 50 and a damage of 100 deals "
+             "100 (since 0.37.0).", HC, {
+        "files": {"server/npcs/b.npc.toml": npc("b", shielded, hp=1000)}, "players": [pl(1, 1000, 1200)],
+        "spawns": [{"npc": "b", "at": [1000, 1000]}],
+        "script": [{"tick": 10, "do": "damage", "npc": 0, "amount": 500, "pid": 1},
+                   {"tick": 30, "do": "damage", "npc": 0, "amount": 100, "pid": 1},
+                   {"tick": 150, "do": "hit", "pid": 1, "npc": 0, "damage": 100},
+                   {"tick": 160, "do": "damage", "npc": 0, "amount": 100, "pid": 1}], "ticks": 170},
+        lambda o: [(e["amount"], e["kind"], e.get("by")) for e in evs(o, "hit")]
+        == [(500, "hit", "host"), (0, "blocked", "host"), (50, "hit", None), (100, "hit", "host")])
+    pack = ('[behaviour]\ninitial = "w"\nsocial = { group = "pack", radius = 500 }\n'
+            'states = [ { id = "w", kind = "idle" }, { id = "hurt", kind = "idle" } ]\n'
+            'on = [ { from = "w", when = "hit", to = "hurt" } ]\n')
+    run_case(H, "damage-social-and-hit", "A host damage with a pid raises hit (a transition on it is taken) and "
+             "pulls in the NPC's social group (ally_attacked, threat for that player); one with no pid does "
+             "neither (since 0.37.0).", HC, {
+        "files": {"server/npcs/d.npc.toml": npc("d", pack)},
+        "players": [pl(1, 3000, 3000)],
+        "spawns": [{"npc": "d", "at": [1000, 1000]}, {"npc": "d", "at": [1300, 1000]},
+                   {"npc": "d", "at": [5000, 5000]}, {"npc": "d", "at": [5300, 5000]}],
+        "script": [{"tick": 5, "do": "damage", "npc": 0, "amount": 10, "pid": 1},
+                   {"tick": 5, "do": "damage", "npc": 2, "amount": 10}], "ticks": 10},
+        lambda o: [(e["npc"], e["to"]) for e in evs(o, "state")] == [(0, "hurt")]
+        and [(e["npc"], e["pid"]) for e in evs(o, "aggro")] == [(0, 1), (1, 1)])
+    run_case(H, "damage-spawn-call", "A damage made with a spawn goes with it, before the NPC's first update, "
+             "as any host call does (since 0.37.0).", HC, {
+        "files": {"server/npcs/m.npc.toml": npc("m", idle, hp=1000)},
+        "players": [pl(1, 1100, 1000)],
+        "spawns": [{"npc": "m", "at": [1000, 1000], "tick": 3,
+                    "calls": [{"do": "damage", "amount": 250}, {"do": "damage", "amount": 100, "pid": 1}]}],
+        "ticks": 5},
+        lambda o: [(e["tick"], e["pid"], e["amount"]) for e in evs(o, "hit")] == [(3, None, 250), (3, 1, 100)]
+        and o["npcs"][0]["hp"] == 650)
+    bad_run_case(H, "damage-spawn-call-amount-zero", "A damage made with a spawn deals 1 or more: 0 is refused "
+                 "(since 0.37.0).", HC, {
+        "files": {"server/npcs/m.npc.toml": npc("m", idle)}, "players": [pl(1, 1100, 1000)],
+        "spawns": [{"npc": "m", "at": [1000, 1000], "calls": [{"do": "damage", "amount": 0}]}], "ticks": 2})
     chest = ('drops = [\n  { points = 100, split = "share" },\n  { credits = 20, min_share = 0.3 },\n'
              '  { item = "gear", chance = 0.5 },\n]\nvariants.generous = { chance_scale = 2.0, credits_scale = 1.5 }\n')
     tables = {"server/npcs/m.npc.toml": npc("m", idle), "server/loot/chest.toml": chest}
@@ -2902,6 +2943,13 @@ def build_host():
         "players": [pl(1, 1100, 1000), pl(2, 1200, 1000)], "seed": 9, "script": rolls, "ticks": 4},
         lambda o: [e["amount"] for e in evs(o, "loot", kind="credits")] == [30, 30, 30]
         and {e["need"] for e in evs(o, "loot", kind="item")} == {50})
+    run_case(H, "roll-loot-dead-or-spectating", "A host loot roll pays a dead player and a spectating one: a "
+             "reward is not an action in play, so it is not refused (since 0.37.0).", HC, {
+        "files": tables, "players": [pl(1, 1100, 1000), pl(2, 1200, 1000)], "seed": 1,
+        "script": [{"tick": 1, "do": "death", "pid": 1}, {"tick": 1, "do": "ship_change", "pid": 2, "ship": 9},
+                   {"tick": 2, "do": "roll_loot", "table": "chest", "pid": 1},
+                   {"tick": 3, "do": "roll_loot", "table": "chest", "pid": 2}], "ticks": 4},
+        lambda o: [e["pid"] for e in evs(o, "loot")] == [1, 1, 1, 2, 2, 2] and not evs(o, "call_refused"))
     run_case(H, "roll-loot-off-and-unknown", "With LootTable off a host roll gives no rows and no refusal; a table "
              "the pack does not have is refused as unknown, with table in place of npc (since 0.37.0).", HC, {
         "files": tables, "values": {"LootTable": "off"}, "players": [pl(1, 1100, 1000)],

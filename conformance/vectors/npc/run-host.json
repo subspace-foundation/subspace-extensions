@@ -10013,6 +10013,523 @@
       ]
     },
     {
+      "id": "damage-shield-and-phase",
+      "description": "A host damage is blocked by a shield, as a hit is, and the phase's damage_mult does not apply to it: in the second phase a hit of 100 deals 50 and a damage of 100 deals 100 (since 0.37.0).",
+      "section": "host-calls-at-run-time",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/b.npc.toml": "format = 1\nid = \"b\"\nname = \"B\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"f\"\nstates = [ { id = \"f\", kind = \"idle\" } ]\n[[phase]]\nid = \"one\"\nuntil_hp = 0.5\non_exit = [ { do = \"shield\", ms = 1000 } ]\n[[phase]]\nid = \"two\"\ndamage_mult = 0.5\n"
+        },
+        "players": [
+          {
+            "pid": 1,
+            "name": "Pilot1",
+            "track": [
+              {
+                "tick": 0,
+                "x": 1000,
+                "y": 1200
+              }
+            ]
+          }
+        ],
+        "spawns": [
+          {
+            "npc": "b",
+            "at": [
+              1000,
+              1000
+            ]
+          }
+        ],
+        "script": [
+          {
+            "tick": 10,
+            "do": "damage",
+            "npc": 0,
+            "amount": 500,
+            "pid": 1
+          },
+          {
+            "tick": 30,
+            "do": "damage",
+            "npc": 0,
+            "amount": 100,
+            "pid": 1
+          },
+          {
+            "tick": 150,
+            "do": "hit",
+            "pid": 1,
+            "npc": 0,
+            "damage": 100
+          },
+          {
+            "tick": 160,
+            "do": "damage",
+            "npc": 0,
+            "amount": 100,
+            "pid": 1
+          }
+        ],
+        "ticks": 170
+      },
+      "expect": {
+        "ok": {
+          "events": [
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 0,
+              "id": "b",
+              "x": 1000,
+              "y": 1000,
+              "hp": 1000
+            },
+            {
+              "tick": 10,
+              "ev": "hit",
+              "npc": 0,
+              "pid": 1,
+              "part": null,
+              "amount": 500,
+              "kind": "hit",
+              "by": "host"
+            },
+            {
+              "tick": 10,
+              "ev": "aggro",
+              "npc": 0,
+              "pid": 1
+            },
+            {
+              "tick": 10,
+              "ev": "phase",
+              "npc": 0,
+              "phase": 1,
+              "id": "one",
+              "banner": ""
+            },
+            {
+              "tick": 10,
+              "ev": "phase",
+              "npc": 0,
+              "phase": 2,
+              "id": "two",
+              "banner": ""
+            },
+            {
+              "tick": 10,
+              "ev": "shield",
+              "npc": 0,
+              "on": true,
+              "ms": 1000
+            },
+            {
+              "tick": 30,
+              "ev": "hit",
+              "npc": 0,
+              "pid": 1,
+              "part": null,
+              "amount": 0,
+              "kind": "blocked",
+              "by": "host"
+            },
+            {
+              "tick": 110,
+              "ev": "shield",
+              "npc": 0,
+              "on": false,
+              "ms": 0
+            },
+            {
+              "tick": 150,
+              "ev": "hit",
+              "npc": 0,
+              "pid": 1,
+              "part": null,
+              "amount": 50,
+              "kind": "hit"
+            },
+            {
+              "tick": 160,
+              "ev": "hit",
+              "npc": 0,
+              "pid": 1,
+              "part": null,
+              "amount": 100,
+              "kind": "hit",
+              "by": "host"
+            }
+          ],
+          "npcs": [
+            {
+              "npc": 0,
+              "id": "b",
+              "alive": true,
+              "x": 1000,
+              "y": 1000,
+              "hp": 350,
+              "hp_max": 1000,
+              "state": "f",
+              "phase": 2,
+              "target": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "damage-social-and-hit",
+      "description": "A host damage with a pid raises hit (a transition on it is taken) and pulls in the NPC's social group (ally_attacked, threat for that player); one with no pid does neither (since 0.37.0).",
+      "section": "host-calls-at-run-time",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/d.npc.toml": "format = 1\nid = \"d\"\nname = \"D\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"w\"\nsocial = { group = \"pack\", radius = 500 }\nstates = [ { id = \"w\", kind = \"idle\" }, { id = \"hurt\", kind = \"idle\" } ]\non = [ { from = \"w\", when = \"hit\", to = \"hurt\" } ]\n"
+        },
+        "players": [
+          {
+            "pid": 1,
+            "name": "Pilot1",
+            "track": [
+              {
+                "tick": 0,
+                "x": 3000,
+                "y": 3000
+              }
+            ]
+          }
+        ],
+        "spawns": [
+          {
+            "npc": "d",
+            "at": [
+              1000,
+              1000
+            ]
+          },
+          {
+            "npc": "d",
+            "at": [
+              1300,
+              1000
+            ]
+          },
+          {
+            "npc": "d",
+            "at": [
+              5000,
+              5000
+            ]
+          },
+          {
+            "npc": "d",
+            "at": [
+              5300,
+              5000
+            ]
+          }
+        ],
+        "script": [
+          {
+            "tick": 5,
+            "do": "damage",
+            "npc": 0,
+            "amount": 10,
+            "pid": 1
+          },
+          {
+            "tick": 5,
+            "do": "damage",
+            "npc": 2,
+            "amount": 10
+          }
+        ],
+        "ticks": 10
+      },
+      "expect": {
+        "ok": {
+          "events": [
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 0,
+              "id": "d",
+              "x": 1000,
+              "y": 1000,
+              "hp": 1000
+            },
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 1,
+              "id": "d",
+              "x": 1300,
+              "y": 1000,
+              "hp": 1000
+            },
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 2,
+              "id": "d",
+              "x": 5000,
+              "y": 5000,
+              "hp": 1000
+            },
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 3,
+              "id": "d",
+              "x": 5300,
+              "y": 5000,
+              "hp": 1000
+            },
+            {
+              "tick": 5,
+              "ev": "hit",
+              "npc": 0,
+              "pid": 1,
+              "part": null,
+              "amount": 10,
+              "kind": "hit",
+              "by": "host"
+            },
+            {
+              "tick": 5,
+              "ev": "hit",
+              "npc": 2,
+              "pid": null,
+              "part": null,
+              "amount": 10,
+              "kind": "hit",
+              "by": "host"
+            },
+            {
+              "tick": 5,
+              "ev": "aggro",
+              "npc": 0,
+              "pid": 1
+            },
+            {
+              "tick": 5,
+              "ev": "state",
+              "npc": 0,
+              "from": "w",
+              "to": "hurt",
+              "why": "hit"
+            },
+            {
+              "tick": 5,
+              "ev": "aggro",
+              "npc": 1,
+              "pid": 1
+            }
+          ],
+          "npcs": [
+            {
+              "npc": 0,
+              "id": "d",
+              "alive": true,
+              "x": 1000,
+              "y": 1000,
+              "hp": 990,
+              "hp_max": 1000,
+              "state": "hurt",
+              "phase": 0,
+              "target": 1
+            },
+            {
+              "npc": 1,
+              "id": "d",
+              "alive": true,
+              "x": 1300,
+              "y": 1000,
+              "hp": 1000,
+              "hp_max": 1000,
+              "state": "w",
+              "phase": 0,
+              "target": 1
+            },
+            {
+              "npc": 2,
+              "id": "d",
+              "alive": true,
+              "x": 5000,
+              "y": 5000,
+              "hp": 990,
+              "hp_max": 1000,
+              "state": "w",
+              "phase": 0,
+              "target": null
+            },
+            {
+              "npc": 3,
+              "id": "d",
+              "alive": true,
+              "x": 5300,
+              "y": 5000,
+              "hp": 1000,
+              "hp_max": 1000,
+              "state": "w",
+              "phase": 0,
+              "target": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "damage-spawn-call",
+      "description": "A damage made with a spawn goes with it, before the NPC's first update, as any host call does (since 0.37.0).",
+      "section": "host-calls-at-run-time",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/m.npc.toml": "format = 1\nid = \"m\"\nname = \"M\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"f\"\nstates = [ { id = \"f\", kind = \"idle\" } ]\n"
+        },
+        "players": [
+          {
+            "pid": 1,
+            "name": "Pilot1",
+            "track": [
+              {
+                "tick": 0,
+                "x": 1100,
+                "y": 1000
+              }
+            ]
+          }
+        ],
+        "spawns": [
+          {
+            "npc": "m",
+            "at": [
+              1000,
+              1000
+            ],
+            "tick": 3,
+            "calls": [
+              {
+                "do": "damage",
+                "amount": 250
+              },
+              {
+                "do": "damage",
+                "amount": 100,
+                "pid": 1
+              }
+            ]
+          }
+        ],
+        "ticks": 5
+      },
+      "expect": {
+        "ok": {
+          "events": [
+            {
+              "tick": 3,
+              "ev": "spawn",
+              "npc": 0,
+              "id": "m",
+              "x": 1000,
+              "y": 1000,
+              "hp": 1000
+            },
+            {
+              "tick": 3,
+              "ev": "hit",
+              "npc": 0,
+              "pid": null,
+              "part": null,
+              "amount": 250,
+              "kind": "hit",
+              "by": "host"
+            },
+            {
+              "tick": 3,
+              "ev": "hit",
+              "npc": 0,
+              "pid": 1,
+              "part": null,
+              "amount": 100,
+              "kind": "hit",
+              "by": "host"
+            },
+            {
+              "tick": 3,
+              "ev": "aggro",
+              "npc": 0,
+              "pid": 1
+            }
+          ],
+          "npcs": [
+            {
+              "npc": 0,
+              "id": "m",
+              "alive": true,
+              "x": 1000,
+              "y": 1000,
+              "hp": 650,
+              "hp_max": 1000,
+              "state": "f",
+              "phase": 0,
+              "target": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "damage-spawn-call-amount-zero",
+      "description": "A damage made with a spawn deals 1 or more: 0 is refused (since 0.37.0).",
+      "section": "host-calls-at-run-time",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/m.npc.toml": "format = 1\nid = \"m\"\nname = \"M\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"f\"\nstates = [ { id = \"f\", kind = \"idle\" } ]\n"
+        },
+        "players": [
+          {
+            "pid": 1,
+            "name": "Pilot1",
+            "track": [
+              {
+                "tick": 0,
+                "x": 1100,
+                "y": 1000
+              }
+            ]
+          }
+        ],
+        "spawns": [
+          {
+            "npc": "m",
+            "at": [
+              1000,
+              1000
+            ],
+            "calls": [
+              {
+                "do": "damage",
+                "amount": 0
+              }
+            ]
+          }
+        ],
+        "ticks": 2
+      },
+      "expect": {
+        "error": "bad_input"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
       "id": "roll-loot",
       "description": "A host loot roll rolls the table for the player with the whole share, so points are whole and min_share always met, drawing from loot:host: the item is won and lost; the rows name the table in place of an NPC, and no NPC need be spawned (since 0.37.0).",
       "section": "host-calls-at-run-time",
@@ -10341,6 +10858,144 @@
               "roll": 73,
               "need": 50,
               "won": false,
+              "kind": "item",
+              "item": "gear",
+              "amount": 1
+            }
+          ],
+          "npcs": []
+        }
+      }
+    },
+    {
+      "id": "roll-loot-dead-or-spectating",
+      "description": "A host loot roll pays a dead player and a spectating one: a reward is not an action in play, so it is not refused (since 0.37.0).",
+      "section": "host-calls-at-run-time",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/m.npc.toml": "format = 1\nid = \"m\"\nname = \"M\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"f\"\nstates = [ { id = \"f\", kind = \"idle\" } ]\n",
+          "server/loot/chest.toml": "drops = [\n  { points = 100, split = \"share\" },\n  { credits = 20, min_share = 0.3 },\n  { item = \"gear\", chance = 0.5 },\n]\nvariants.generous = { chance_scale = 2.0, credits_scale = 1.5 }\n"
+        },
+        "players": [
+          {
+            "pid": 1,
+            "name": "Pilot1",
+            "track": [
+              {
+                "tick": 0,
+                "x": 1100,
+                "y": 1000
+              }
+            ]
+          },
+          {
+            "pid": 2,
+            "name": "Pilot2",
+            "track": [
+              {
+                "tick": 0,
+                "x": 1200,
+                "y": 1000
+              }
+            ]
+          }
+        ],
+        "seed": 1,
+        "script": [
+          {
+            "tick": 1,
+            "do": "death",
+            "pid": 1
+          },
+          {
+            "tick": 1,
+            "do": "ship_change",
+            "pid": 2,
+            "ship": 9
+          },
+          {
+            "tick": 2,
+            "do": "roll_loot",
+            "table": "chest",
+            "pid": 1
+          },
+          {
+            "tick": 3,
+            "do": "roll_loot",
+            "table": "chest",
+            "pid": 2
+          }
+        ],
+        "ticks": 4
+      },
+      "expect": {
+        "ok": {
+          "events": [
+            {
+              "tick": 2,
+              "ev": "loot",
+              "pid": 1,
+              "table": "chest",
+              "roll": 41,
+              "need": 100,
+              "won": true,
+              "kind": "points",
+              "amount": 100
+            },
+            {
+              "tick": 2,
+              "ev": "loot",
+              "pid": 1,
+              "table": "chest",
+              "roll": 1,
+              "need": 100,
+              "won": true,
+              "kind": "credits",
+              "amount": 20
+            },
+            {
+              "tick": 2,
+              "ev": "loot",
+              "pid": 1,
+              "table": "chest",
+              "roll": 23,
+              "need": 50,
+              "won": true,
+              "kind": "item",
+              "item": "gear",
+              "amount": 1
+            },
+            {
+              "tick": 3,
+              "ev": "loot",
+              "pid": 2,
+              "table": "chest",
+              "roll": 53,
+              "need": 100,
+              "won": true,
+              "kind": "points",
+              "amount": 100
+            },
+            {
+              "tick": 3,
+              "ev": "loot",
+              "pid": 2,
+              "table": "chest",
+              "roll": 78,
+              "need": 100,
+              "won": true,
+              "kind": "credits",
+              "amount": 20
+            },
+            {
+              "tick": 3,
+              "ev": "loot",
+              "pid": 2,
+              "table": "chest",
+              "roll": 44,
+              "need": 50,
+              "won": true,
               "kind": "item",
               "item": "gear",
               "amount": 1
