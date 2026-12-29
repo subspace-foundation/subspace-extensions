@@ -178,7 +178,9 @@ SCRIPT_NEEDS = {
     # since 0.31.0: a module's spawners; group_size and params are optional
     "spawner_add": ("number", "id", "region", "max_alive", "respawn_s"), "spawner_stop": ("number",),
     # since 0.35.0: a player changes ship, 9 into spectator mode
-    "ship_change": ("pid", "ship")}
+    "ship_change": ("pid", "ship"),
+    # since 0.37.0: a host's damage (its pid optional) and a host loot roll
+    "damage": ("npc", "amount"), "roll_loot": ("table", "pid")}
 QUEST_SCRIPT_NEEDS = {
     "talk": ("pid", "npc", "node"), "choice": ("pid", "npc", "node", "option"), "start_quest": ("pid", "quest"),
     "prize": ("pid", "kind"), "attach": ("pid",), "hit_taken": ("pid",), "death": ("pid",), "respawn": ("pid",),
@@ -242,7 +244,9 @@ SCRIPT_FORMS = {
     "group_size": lambda v: _whole(v) and 1 <= v <= 16,
     # since 0.35.0: a ship_change's ship, 9 the spectator ship
     "ship": lambda v: _whole(v) and 1 <= v <= 9,
-    "params": lambda v: _object_of(_text)(v) and all(1 <= len(s.encode("utf-8")) <= 64 for s in v.values())}
+    "params": lambda v: _object_of(_text)(v) and all(1 <= len(s.encode("utf-8")) <= 64 for s in v.values()),
+    # since 0.37.0: a roll_loot's loot table
+    "table": _text}
 QUEST_SCRIPT_FORMS = {
     "npc": lambda v: _count(v) or _text(v), "node": _text, "option": _count, "quest": _text, "kind": _text,
     # since 0.27.0: a ship_change may be to 9, the spectator ship
@@ -341,6 +345,9 @@ def check_run_input(inp, quest=False):
         # since 0.10.0: a pid names one of the run's players
         if e.get("pid") is not None and e["pid"] not in pids:
             bad("a script entry's pid names no player")
+        # since 0.37.0: a host damage deals at least 1
+        if not quest and kind == "damage" and whole(e["amount"]) and e["amount"] < 1:
+            bad("a damage entry's amount is 1 or more")
     ticks = inp.get("ticks")
     if not whole(ticks) or not 0 <= ticks <= MAX_RUN_TICKS:
         bad(f"ticks must be a whole number from 0 to {MAX_RUN_TICKS}")
@@ -381,6 +388,8 @@ def check_run_input(inp, quest=False):
                     bad("a call's pid is a whole number")
                 if c.get("pid") is not None and c["pid"] not in pids:
                     bad("a call's pid names no player")
+                if kind == "damage" and c["amount"] < 1:
+                    bad("a damage call's amount is 1 or more")
     sample = inp.get("sample_every", 0)
     if not whole(sample) or sample < 0:
         bad("sample_every must be a whole number, 0 or more")
@@ -1245,7 +1254,7 @@ def respawns(w):
 # since 0.29.0: the host calls a server module makes through a handle, each answered by its event or by
 # call_refused (do, npc, why): dead for an NPC not alive, unknown for a state it does not have or an encounter
 # it has not got
-HOST_CALLS = ("set_state", "say", "set_encounter_open", "use_skill", "move_to")
+HOST_CALLS = ("set_state", "say", "set_encounter_open", "use_skill", "move_to", "damage")
 
 
 def host_call(w, n, s):
@@ -1285,6 +1294,56 @@ def host_call(w, n, s):
         if (w.state_def(n) or {}).get("kind") == "return":
             return refuse("busy")
         n.host_move = {"to": (on_map(s["x"]) * 1000, on_map(s["y"]) * 1000), "arrived": False}
+    elif do == "damage":
+        pid = s.get("pid")
+        if pid is not None and not (w.players[pid].alive and w.players[pid].present):
+            return refuse("unknown")
+        host_damage(w, n, pid, min(s["amount"], MAX_HIT_DAMAGE))
+
+
+def host_damage(w, n, pid, amount):
+    """since 0.37.0: a host's damage: the amount as given (no armour, part or phase multiplier) to the body. Blocked
+    as a hit is by invulnerability, a shield or a friendly attitude, and, with a pid, by an encounter locked against
+    that player. With a pid it counts as that player's hit (threat, share, attacked and hit, social aggro, and the
+    kill); without one it gives no threat or share, raises nothing, and a kill is credited to no one."""
+    d = n.d
+    blocked = d["stats"]["invulnerable"] or n.shield_until is not None or d["attitude"] == "friendly"
+    if pid is not None and n.encounter == "engaged" and not lateopen(w, n) and pid not in n.engaged_set:
+        blocked = True
+    if blocked:
+        w.emit("hit", npc=n.index, pid=pid, part=None, amount=0, kind="blocked", by="host")
+        return
+    if pid is not None:
+        n.threat[pid] = n.threat.get(pid, 0) + amount * 1000
+        n.damage[pid] = n.damage.get(pid, 0) + amount
+        n.events_next.append("attacked")
+        if "hit" not in n.events_next:
+            n.events_next.append("hit")
+        n.hit_from = w.ppos(w.players[pid])
+    n.hp = max(0, n.hp - amount)
+    if n.hp == 0:
+        w.emit("hit", npc=n.index, pid=pid, part=None, amount=amount, kind="kill", by="host")
+        die(w, n, pid)
+        return
+    w.emit("hit", npc=n.index, pid=pid, part=None, amount=amount, kind="hit", by="host")
+    if pid is not None:
+        social(w, n, pid)
+
+
+def roll_loot(w, s):
+    """since 0.37.0: a host loot roll: the pack's loot table for the player with the whole share, as a death rolls
+    it, from the stream loot:host. A table the pack does not have is refused as unknown, with table in place of
+    npc."""
+    tid = s["table"]
+    if tid not in w.pack.loot_data:
+        w.emit("call_refused", do="roll_loot", table=tid, why="unknown")
+        return
+    lt = w.std("LootTable")
+    if lt == "off":
+        return
+    table = w.pack.loot_data[tid]
+    variant = (table["variants"] or {}).get("generous") if lt == "generous" else None
+    loot_rows(w, s["pid"], PPM, table["drops"] or [], variant, "loot:host", {"table": tid})
 
 
 def forced_blocked(w, n):
@@ -1352,6 +1411,8 @@ def script_entry(w, s):
     do = s["do"]
     if do in ("spawner_add", "spawner_stop"):
         return spawner_call(w, s)
+    if do == "roll_loot":
+        return roll_loot(w, s)
     # since 0.10.0: an entry whose do lists npc, naming an index the run has not made yet, does nothing
     if "npc" in SCRIPT_NEEDS.get(do, ()) and s["npc"] >= len(w.npcs):
         return
@@ -1562,30 +1623,35 @@ def loot(w, n, pids, total):
         variant = None
     if not drops:
         return
+    for pid in pids:
+        loot_rows(w, pid, n.damage[pid] * PPM // total, drops, variant, f"loot:{n.index}", {"npc": n.index})
+
+
+def loot_rows(w, pid, share, drops, variant, stream, by):
+    """One player's rolls of drops with share (millionths), from stream; each row names its source by (npc, or
+    since 0.37.0 a host roll's table)."""
     cs = ppm(variant["chance_scale"]) if variant else PPM
     ps = ppm(variant["points_scale"]) if variant else PPM
     crs = ppm(variant["credits_scale"]) if variant else PPM
     ls = ppm(w.std("LootScale"))
-    for pid in pids:
-        share = n.damage[pid] * PPM // total
-        for d in drops:
-            if share < ppm(d["min_share"]):
-                continue
-            chance = min(PPM, ppm(d["chance"]) * ls // PPM * cs // PPM)
-            need = chance * 100 // PPM
-            roll = w.rng.below(f"loot:{n.index}", 100) + 1
-            won = roll <= need
-            row = {"pid": pid, "npc": n.index, "roll": roll, "need": need, "won": won}
-            if d["points"] is not None:
-                amt = d["points"] * ps // PPM
-                if d["split"] == "share":
-                    amt = amt * share // PPM
-                row.update(kind="points", amount=amt)
-            elif d["credits"] is not None:
-                row.update(kind="credits", amount=d["credits"] * crs // PPM)
-            else:
-                row.update(kind="item", item=d["item"], amount=d["count"])
-            w.emit("loot", **row)
+    for d in drops:
+        if share < ppm(d["min_share"]):
+            continue
+        chance = min(PPM, ppm(d["chance"]) * ls // PPM * cs // PPM)
+        need = chance * 100 // PPM
+        roll = w.rng.below(stream, 100) + 1
+        won = roll <= need
+        row = {"pid": pid, **by, "roll": roll, "need": need, "won": won}
+        if d["points"] is not None:
+            amt = d["points"] * ps // PPM
+            if d["split"] == "share":
+                amt = amt * share // PPM
+            row.update(kind="points", amount=amt)
+        elif d["credits"] is not None:
+            row.update(kind="credits", amount=d["credits"] * crs // PPM)
+        else:
+            row.update(kind="item", item=d["item"], amount=d["count"])
+        w.emit("loot", **row)
 
 
 # ---- the per-NPC update

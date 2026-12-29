@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.36.0
+version: 0.37.0
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: [bad_input]
@@ -1387,7 +1387,8 @@ valid input). A stream's state starts at `seed XOR FNV-1a-64(name)` (the
 2⁶⁴. A number **below** `n` is a draw modulo `n`. The streams are
 `wander:<i>`, `spawn:<s>`, `skill:<i>`, `target:<i>`, `gaps:<i>`, `bark:<i>`
 and `loot:<i>`, where `<i>` is the NPC's index and `<s>` the spawner's;
-since 0.31.0, `spawn:m<n>` for the module spawner number `<n>`.
+since 0.31.0, `spawn:m<n>` for the module spawner number `<n>`; since
+0.37.0, `loot:host` for the host's loot rolls.
 
 An area's **bounding box** is inclusive, from `(x0, y0)` to `(x1, y1)`:
 for a circle `x ± r` and `y ± r`, so it is `2r + 1` wide; for a rect `x` to
@@ -1671,6 +1672,9 @@ nothing.
 The host's player positions are clamped to the map: each of `x` and `y` to
 0–16383.
 
+A server module's own damage, with or without a player, is the `damage`
+[host call](#host-calls-at-run-time) (since 0.37.0), not a hit.
+
 ### Skill choice
 
 An NPC uses skills while it has a target (or, for a host `use_skill` with
@@ -1863,8 +1867,9 @@ the next tick the engine runs (in `run_npc`, the entry's tick), before the
 NPCs update, after the calls made before it. In `run_npc` it is a script
 entry, like `heal` and `reset`.
 
-`set_state`, `say`, `set_encounter_open`, `use_skill` and `move_to` name
-an NPC; one that is not alive is refused as `dead`. (`heal` and `reset`
+`set_state`, `say`, `set_encounter_open`, `use_skill`, `move_to` and
+(since 0.37.0) `damage` name an NPC; one that is not alive is refused as
+`dead`. (`heal` and `reset`
 keep their own rule: on a dead NPC they do nothing, and report nothing.)
 A refused call changes nothing and is reported as a `call_refused` event
 (`do`, `npc`, `why`).
@@ -1930,6 +1935,24 @@ Otherwise:
   past it the NPC raises `leash`, and a transition on it ends the move. In a
   `return` state it is refused as `busy`. `arrive` is an event of this call
   only, not a `when` for `on`.
+- `damage` (`amount`, a whole number, 1 or more, and `pid` when given),
+  since 0.37.0, takes health from the NPC's body; a `pid` that is not a
+  living player in the arena is refused as `unknown`. It deals `amount` as
+  given, at most 1,000,000: no armour, part `mult` or phase `damage_mult`
+  applies, and it never hits a part. It is blocked, dealing nothing, as a
+  [hit](#damage) is, when the NPC is invulnerable, friendly or shielded,
+  and, with a `pid`, when the NPC's encounter is locked against that player
+  ([late join](#encounters-at-run-time)); with no `pid` late join does not
+  apply. It is reported as a `hit` event with `by` `"host"`, `part` `null`,
+  and `kind` `hit`, `kill` or `blocked`.
+  - **With a `pid`** it counts as that player's hit: it adds threat and
+    damage toward their share as a hit does, raises `attacked` and `hit`
+    (the reaction from the player's position) and social aggro, and a kill
+    credits them, with XP and loot by share as for any death.
+  - **With no `pid`** it adds no threat and no share and raises nothing.
+    A kill is credited to no one: the `death` event's `killer` is `null`,
+    and the NPC's contributors so far are rewarded by their shares as for
+    any death.
 
 **With a spawn.** Since 0.32.0, the host calls a module makes on an NPC in
 the same run of its code that asked for the spawn
@@ -1972,6 +1995,23 @@ with `number` in place of `npc`.
   then free, and a later `spawner_add` with it starts a new spawner. A
   number that is not running is refused as `unknown`.
 
+**A host loot roll.** Since 0.37.0, the host call `roll_loot` (`table`,
+`pid`) names no NPC: it rolls the pack's loot table `table` for the player
+`pid` as a death rolls an NPC's for a contributor
+([XP and loot](#xp-and-loot)) with the whole share. So every drop's
+`min_share` is met and a `split = "share"` drop's points are whole;
+`LootTable`, `LootScale` and the table's `generous` variant apply. It draws
+from the stream `loot:host`, one draw a drop in order, apart from the NPCs'
+`loot:<i>`. Its rows are `loot` events with `table` in place of `npc`; with
+`LootTable` `off` there are none. The player need not be alive or in the
+arena. A table the pack does not have is refused as `unknown`, even with
+`LootTable` `off`, a
+`call_refused` event with `table` in place of `npc`. Unlike the other host
+calls it does not wait for a tick: the engine rolls when it is called, and
+its rows are the call's answer, so a script API can return them at once.
+In `run_npc` it is a script entry, rolled in its place among the tick's
+entries. It is not one of a spawn's `calls`.
+
 **Phase and state.** A host follows each NPC's state and phase from the
 events it already gets: the `spawn` event (the NPC's `initial` state, phase
 0), then each `state` and `phase` event. That is how a server answers a
@@ -2013,7 +2053,9 @@ dead player, from the change to 9 until a change to a ship:
   A conversation already held stays held: a pick for it counts, as a dead
   player's does, and the next node's conditions read ship 9.
 - **A host call naming them** is refused as for a player who is not alive:
-  a `use_skill` with their `pid` is `unknown`.
+  a `use_skill` or (since 0.37.0) `damage` with their `pid` is `unknown`.
+  A `roll_loot` for them is not refused: a reward is not an action in play,
+  so a dead or spectating player can be paid.
 
 A change to a ship makes them a living player again, at their position
 then, unless they are dead. A death and a respawn while spectating change
@@ -2035,7 +2077,9 @@ with a **share** of the damage in millionths.
   `chance` × `LootScale` × `chance_scale`, at most 1; `need` is the chance ×
   100, rounded down; `roll` is a draw below 100 from `loot:<i>`, plus 1; it
   is won when `roll ≤ need`. Points are × `points_scale` and, with `split =
-  "share"`, × the share; credits × `credits_scale`.
+  "share"`, × the share; credits × `credits_scale`. Since 0.37.0 a host may
+  roll a table for one player at any time, with the whole share
+  ([a host loot roll](#host-calls-at-run-time)).
 
 ### Running quests
 
@@ -2545,7 +2589,8 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
   - `spawns`: `{ "npc", "at", "tick"?, "params"?, "group"?, "calls"? }`;
     since 0.32.0, `calls` the [host calls](#host-calls-at-run-time) made
     with the spawn, each a `set_state`, `say`, `set_encounter_open`,
-    `use_skill` or `move_to` entry without `npc` and `tick`.
+    `use_skill`, `move_to` or (since 0.37.0) `damage` entry without `npc`
+    and `tick`.
   - `script`: entries with `tick` and `do`: `hit` (`pid`, `npc` index,
     `part`?, `weapon`? default `bullet`, `damage`), `death`, `respawn`,
     `leave`, `enter` (`pid`), `signal` (`name`, `npc`? for one NPC),
@@ -2560,7 +2605,9 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     `max_alive`, `respawn_s`, and `group_size` and `params` when given) and
     `spawner_stop` (`number`); since 0.35.0, `ship_change` (`pid`, `ship`,
     9 for going into spectator mode: see [Spectators at run
-    time](#spectators-at-run-time)).
+    time](#spectators-at-run-time)); since 0.37.0, `damage` (`npc`,
+    `amount`, `pid` when given) and `roll_loot` (`table`, `pid`), the
+    [host calls](#host-calls-at-run-time).
   - `ticks`: the run covers ticks 0 to `ticks`.
   - `sample_every`: when above 0, a `pos` event for each living NPC every
     that many ticks, after the NPCs' updates.
@@ -2614,7 +2661,8 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     and `region`, text; `max_alive`, 1–64, `respawn_s`, 0–86400, and
     `group_size`, 1–16, whole numbers; `params`, an object of text of 1–64
     bytes; since 0.35.0, `ship`, a whole number from 1 to 9, 9 the
-    spectator ship.
+    spectator ship; since 0.37.0, `table`, text, and a `damage` entry's
+    (or call's) `amount` 1 or more.
     For `run_quest`: an `npc`, a whole number, 0 or more, or text; `node`,
     `quest`, `kind`, `at`, `phase`, `state` and `name`, text; `option` and
     `ball`, whole numbers, 0 or more; since 0.19.0 `arena_ball`, a whole
@@ -2672,7 +2720,7 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
   | `skill` | `npc`, `skill` |
   | `telegraph` | `npc`, `skill`, `shape`, `x`, `y`, `rot` (a list), `size`, `size2`, `ms`, `hold_ms`, `safe` |
   | `emit` | `npc`, `skill`, `pattern`, `weapon`, `level`, `x`, `y` (or `at`, a list of points), `rot` (a list); `from` (an emitter), `lead`, `call` (a script pattern's call), `dropped` (projectiles past the budget) |
-  | `hit` | `npc`, `pid`, `part`, `amount`, `kind` (`hit`, `weak_point`, `blocked`, `kill`) |
+  | `hit` | `npc`, `pid`, `part`, `amount`, `kind` (`hit`, `weak_point`, `blocked`, `kill`); since 0.37.0 `by` `host` for a host `damage`, whose `pid` is `null` when it names none |
   | `part` | `npc`, `part`, `state` (`open`, `closed`, `destroyed`, `restored`) |
   | `shield` | `npc`, `on`, `ms` |
   | `phase` | `npc`, `phase`, `id`, `banner` |
@@ -2682,14 +2730,14 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
   | `warp` | `npc`, `x`, `y` |
   | `say`, `signal`, `script`, `bricks` | `npc` and the step's `text` and `to`, `name`, `fn`, or `path` and `ms`; a script behaviour's `script` has `fn` and `call` (`behaviour`) |
   | `bark` | `npc`, `text`, `to` (pids within 1024 pixels) |
-  | `death` | `npc`, `killer`, `contributors` |
+  | `death` | `npc`, `killer` (since 0.37.0 `null` for a host `damage` with no `pid`), `contributors` |
   | `xp` | `pid`, `npc`, `amount`, `reason` (`kill`, `dialogue`) |
-  | `loot` | `pid`, `npc`, `roll`, `need`, `won`, `kind` (`points`, `credits`, `item`), `amount`, `item` |
+  | `loot` | `pid`, `npc` (since 0.37.0 `table` in its place for a host `roll_loot`), `roll`, `need`, `won`, `kind` (`points`, `credits`, `item`), `amount`, `item` |
   | `dialog` | `npc`, `pid`, `node`, `text`, `options` (`text`, `enabled`, `reason`) |
   | `dialog_close` | `npc`, `pid` |
   | `action` | `npc`, `pid`, `do`, `arg`, `amount`, `count` |
   | `encounter` | `npc`, `state` (`engaged`, `resetting`, `idle`, `defeated`), and `players`, `lock`, `announce` or `hp`; since 0.29.0, `late_join` (`open`, `locked`) when a host call sets it |
-  | `call_refused` | since 0.29.0: `do`, `npc`, `why` (`dead`, `unknown`; since 0.30.0 `busy`; since 0.31.0 `limit`): a [host call](#host-calls-at-run-time) that changed nothing; since 0.31.0 a spawner call's has `number` in place of `npc` |
+  | `call_refused` | since 0.29.0: `do`, `npc`, `why` (`dead`, `unknown`; since 0.30.0 `busy`; since 0.31.0 `limit`): a [host call](#host-calls-at-run-time) that changed nothing; since 0.31.0 a spawner call's has `number` in place of `npc`; since 0.37.0 a `roll_loot`'s has `table` |
   | `arrive` | since 0.30.0: `npc`, `x`, `y`: a host `move_to` arrived |
   | `pos` | `npc`, `x`, `y`, `hp`, `state`; since 0.16.0 `rot` (the facing), `vx` and `vy` (the velocity, milli-pixels a tick) |
 
@@ -2867,6 +2915,32 @@ server's Lua sandbox, under its budgets.
 
 ## Changes
 
+- **0.37.0**: two [host calls](#host-calls-at-run-time) for a server
+  module's `h:damage` and `npc.roll_loot` (lua-server-api).
+  - `damage` (`npc`, `amount` 1 or more, `pid` optional) deals its amount
+    to the body, at most 1,000,000, with no armour, part or phase
+    multiplier. It is blocked as a hit is, and with a `pid` by an encounter
+    locked against that player. With a `pid` it counts as that player's
+    hit (threat, share, `attacked`, the kill). With none it gives no threat
+    or share and raises nothing, and its kill has `killer` `null`. It is
+    reported as a `hit` with `by` `host`.
+  - `roll_loot` (`table`, `pid`) rolls a loot table for one player with the
+    whole share, from the new stream `loot:host`, answered at once. Its
+    `loot` rows have `table` in place of `npc`; a table the pack lacks is
+    `unknown`.
+  - `run_npc` gains both as script entries (`damage` also as a spawn's
+    call) and the member `table`.
+  - A spectating or dead player is `unknown` for `damage`'s `pid`, as for
+    `use_skill`'s, but `roll_loot` pays them: a reward is not an action in
+    play.
+  - New vectors in `run-host.json`: `damage-with-pid`,
+    `damage-without-pid`, `damage-blocked`, `damage-shield-and-phase`,
+    `damage-social-and-hit`, `damage-hit-reaction`,
+    `damage-without-pid-kill-rewards`, `damage-refused`, `damage-spawn-call`,
+    `damage-spawn-call-amount-zero`, `damage-amount-zero`,
+    `damage-no-amount`, `roll-loot`, `roll-loot-generous`,
+    `roll-loot-dead-or-spectating`, `roll-loot-off-and-unknown` and
+    `roll-loot-no-pid`. Every npc vector file moves to 0.37.0.
 - **0.36.0**: [Merged packs](#lasting-results). New: a quest of another
   pack than the arena's names the titles and looks it grants as
   `<pack_id>:<id>`, in the `grant` event and the player's titles and looks,
