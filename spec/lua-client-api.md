@@ -1,7 +1,7 @@
 ---
 id: lua-client-api
 title: Lua client pack API
-version: 0.20.0
+version: 0.21.0
 status: draft
 ops: [run, hud_slots, item_rows]
 errors: []
@@ -1029,15 +1029,15 @@ With nothing pinned or taken, the HUD is classic.
 | Slot | Bit | What the client draws there | Home | Refs on it | Size |
 |---|---|---|---|---|---|
 | `energy_bar` | 0 | The energy gauge at the top centre. | `tc` | `energy_below`: bottom centre | `half`: half its width, 80–240 |
-| `energy_number` | 1 | The energy number at the top right. | `tr` | | |
-| `effects` | 2 | The timed effects under the energy number. | `tr` | | |
-| `status` | 3 | The status lines at the top right: flags carried, team flags, the crown, recording. | `tr` | | |
-| `items` | 4 | The item column down the left. | `ml` | `specials_top`: top right; `specials_bottom`: bottom right | `row` |
-| `weapons` | 5 | The weapon column down the right. | `mr` | `weapons_top`: top left; `weapons_bottom`: bottom left | `row` |
+| `energy_number` | 1 | The energy number at the top right. | `tr` | | `scale` |
+| `effects` | 2 | The timed effects under the energy number. | `tr` | | `scale` |
+| `status` | 3 | The status lines at the top right: flags carried, team flags, the crown, recording. | `tr` | | `scale` |
+| `items` | 4 | The item column down the left. | `ml` | `specials_top`: top right; `specials_bottom`: bottom right | `row`, `scale` |
+| `weapons` | 5 | The weapon column down the right. | `mr` | `weapons_top`: top left; `weapons_bottom`: bottom left | `row`, `scale` |
 | `radar` | 6 | The radar. | `br` | `radar`: top left; `radar_text` | `side`: 64 to 1.5 × its classic side, rounded down; 64 when that is less |
-| `stat_box` | 7 | The player list. | `tl` | `stat_box`: bottom right | |
+| `stat_box` | 7 | The player list. | `tl` | `stat_box`: bottom right | `scale` |
 | `chat` | 8 | The chat lines. | `bl` | `chat_top`: top left | `lines`: 1–16, each the client's line height; `width`: 160 to the HUD's width |
-| `centre_note` | 9 | The kill notice in the middle of the screen. | `mc` | | |
+| `centre_note` | 9 | The kill notice in the middle of the screen. | `mc` | | `scale` |
 
 - **Rects.** A slot's rect is `{ x, y, w, h }` in [HUD units](#units),
   whole numbers, always all on screen. Its **classic rect** is where the
@@ -1051,6 +1051,15 @@ With nothing pinned or taken, the HUD is classic.
 - **Home.** The point of a slot's rect that stays where it is when the slot
   is resized or turned without being given a place: the energy bar stays
   centred, the radar stays in its corner.
+- **Scale.** Since 0.21.0, the slots with `scale` in the table are resized
+  by whole steps: `scale` is a whole number from 1 to 4 (default 1), and
+  the slot's rect is its classic rect, turned if it is a turned column,
+  with `w` and `h` each multiplied by it. The client draws the part at that
+  scale, every pixel of its art and text an exact square, so art drawn from
+  sheets stays sharp. The scale used is the largest whole number up to the
+  one asked for at which that rect is no wider and no taller than the HUD,
+  and 1 when even 1 is not. A turned column is turned first and then
+  scaled.
 - **Refs.** The [`ui.ref`](#the-games-hud-places) points on a slot are on
   its rect, at the corner the table gives, so they follow a slot that was
   moved, resized or turned. `radar_text` keeps its classic offset from the
@@ -1262,7 +1271,8 @@ than a look-alike.
   end of the slot's rect: under it and right-aligned with its right edge for
   a column, or to its right and aligned with its bottom edge when it is
   turned. Each next row is one row further on, touching the one before. A
-  row is the size of the client's item frame, as its own rows are.
+  row is the size of the client's item frame, as its own rows are: at the
+  column's [scale](#the-slots), that many times its size.
 - **Kept and placed.** As for all drawing in API 2, the client keeps the
   rows of a pack's last hook run ([When draw hooks
   run](#when-draw-hooks-run)), and places them again in every frame by the
@@ -1963,7 +1973,8 @@ Since 0.20.0, for [item rows](#item-rows), a HUD context may also have:
 wherever the player or a pack put it, or `null` while the client draws no
 item column (absent: `{ x = sx - fw, y = sy, w = fw, h = 0, row = false }`,
 with `sx, sy` the context's `specials_bottom` and `fw` the frame's width);
-`item_frame`, the item frame's `[w, h]` (default `[24, 25]`); `rows_before`,
+`item_frame`, the item frame's `[w, h]` as drawn this frame, at the
+`items` slot's scale (default `[24, 25]`); `rows_before`,
 the rows earlier packs drew this frame (default 0); and `chat`, the shown
 `chat` slot's rect `{ x, y, w, h }` (absent: when `refs` gives `chat_top`,
 the rect from it to the context's bottom right corner, and otherwise no chat
@@ -2248,6 +2259,16 @@ never an error.
 
 ## Changes
 
+- **0.21.0**: [Scale](#the-slots): the slots with no size field of their
+  own (`energy_number`, `effects`, `status`, `items`, `weapons`,
+  `stat_box`, `centre_note`) gain `scale`, a whole number from 1 to 4 that
+  multiplies the slot's classic rect, turned if it is, about its home; the
+  largest scale up to the one asked for at which the rect fits the HUD is
+  used. The client draws the part at that scale, so the player can resize
+  every slot, as this section promised, and parts drawn from sheets stay
+  sharp. `scale` is a size field like any other: in pins, in
+  `oss.hud_take`'s `size` and in the manifest's `[[hud_slot]]`. Item rows
+  are drawn at the column's scale. Vectors in `hud-slots.json`.
 - **0.20.0**: [Item rows](#item-rows): `ui.item_row(icon, opts)` adds a row
   to the client's item column, drawn in the client's own item frame and
   count tab with one of the pack's images, a count, a cooldown and a click

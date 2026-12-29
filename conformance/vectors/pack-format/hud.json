@@ -1,7 +1,7 @@
 {
   "$schema": "../../schema/vectors.schema.json",
   "spec": "pack-format",
-  "spec_version": "0.13.0",
+  "spec_version": "0.17.0",
   "description": "Reading [[hud_slot]] and [[hud_panel]]: the entries that apply, and the message for each that is skipped.",
   "cases": [
     {
@@ -221,6 +221,87 @@
           "problems": []
         }
       }
+    },
+    {
+      "id": "size-scale",
+      "description": "scale is a size field of every slot with no other: kept as given (9 is kept within 1-4 by the client, not refused here); on the energy bar, which has half, it is dropped; a scale that is not an integer is hud_slot_value.",
+      "section": "hud-slots-and-panels",
+      "op": "load_hud",
+      "input": {
+        "hud_slot": [
+          {
+            "name": "status",
+            "size": {
+              "scale": 2
+            }
+          },
+          {
+            "name": "weapons",
+            "row": true,
+            "size": {
+              "scale": 9
+            }
+          },
+          {
+            "name": "energy_bar",
+            "size": {
+              "scale": 2,
+              "half": 100
+            }
+          },
+          {
+            "name": "effects",
+            "size": {
+              "scale": "big"
+            }
+          }
+        ],
+        "hud_panel": null
+      },
+      "expect": {
+        "ok": {
+          "slots": [
+            {
+              "name": "status",
+              "draw": "classic",
+              "place": null,
+              "size": {
+                "scale": 2
+              },
+              "row": false
+            },
+            {
+              "name": "weapons",
+              "draw": "classic",
+              "place": null,
+              "size": {
+                "scale": 9
+              },
+              "row": true
+            },
+            {
+              "name": "energy_bar",
+              "draw": "classic",
+              "place": null,
+              "size": {
+                "half": 100
+              },
+              "row": false
+            }
+          ],
+          "panels": [],
+          "problems": [
+            {
+              "code": "hud_slot_value",
+              "where": "hud_slot.4.size",
+              "message": "hud_slot 4 size is not valid."
+            }
+          ]
+        }
+      },
+      "tags": [
+        "negative"
+      ]
     },
     {
       "id": "row-ignored-elsewhere",
