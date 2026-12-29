@@ -1,7 +1,7 @@
 ---
 id: lua-client-api
 title: Lua client pack API
-version: 0.21.0
+version: 0.21.1
 status: draft
 ops: [run, hud_slots, item_rows]
 errors: []
@@ -592,7 +592,8 @@ called from any hook. It does not draw, so a draw hook that runs again does
 not repeat it. It returns `true`, or `false` without error:
 - after 8 bursts in a second of host time, counted as for
   [sounds](#sound);
-- for an `image` the pack does not have.
+- for an `image` the pack does not have;
+- in a [HUD style](#hud-styles), for `layer` `"world"` or `"under"`.
 
 | Member | Values | Default |
 |---|---|---|
@@ -1308,11 +1309,17 @@ A **HUD style** is a pack the player picks for the whole HUD. The pick is
 saved for each zone, and the style ranks third in the
 [owner order](#who-owns-a-slot). A style runs the HUD part of this page only:
 
-- its hooks are `on_load`, `on_unload`, `on_arena_enter`, `on_arena_leave`,
-  `on_tick`, `on_draw_hud`, `on_hud_slot`, `on_look` and `on_settings`;
-- it has no `on_draw_world`, `on_draw_under`, `on_ext` or `on_ui_event`, and
-  no `oss.send`, `oss.configure`, `oss.chat_input`, key binding, key capture,
-  menu key or widgets. These functions are `nil` in a style.
+- its only hooks are `on_load`, `on_unload`, `on_arena_enter`,
+  `on_arena_leave`, `on_tick`, `on_draw_hud`, `on_hud_slot`, `on_look` and
+  `on_settings`. No other hook is ever called in a style, whatever the style
+  defines: not `on_draw_world`, `on_draw_under`, `on_ext` or `on_ui_event`,
+  nor `on_kill`, `on_chat`, `on_commands`, `on_configured`, `on_goal`,
+  `on_flag_victory` or a hook a later version adds;
+- it has no `oss.send`, `oss.configure`, `oss.chat_input`, key binding, key
+  capture, menu key or widgets. These functions are `nil` in a style;
+- its [particles](#particles) stay on the HUD: `oss.burst` with `layer`
+  `"world"` or `"under"` returns `false` without error, from any hook, as for
+  an image the pack does not have. A `"hud"` burst works as in any pack.
 
 So a style can show the player's own HUD as they like it, and can never
 reach the zone. A zone's `HUD_POLICY` says whether the player's personal
@@ -2259,6 +2266,12 @@ never an error.
 
 ## Changes
 
+- **0.21.1**: [HUD styles](#hud-styles), two gaps closed. A style's nine
+  hooks are its only ones: no other hook is ever called in a style, those a
+  later version adds included. In a style, `oss.burst` with `layer`
+  `"world"` or `"under"` returns `false` without error, so a style's
+  particles stay on the HUD; [Particles](#particles) lists it. No vectors:
+  the client-API vectors never run a pack as a style.
 - **0.21.0**: [Scale](#the-slots): the slots with no size field of their
   own (`energy_number`, `effects`, `status`, `items`, `weapons`,
   `stat_box`, `centre_note`) gain `scale`, a whole number from 1 to 4 that
