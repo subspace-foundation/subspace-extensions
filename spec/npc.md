@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.34.0
+version: 0.35.0
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: [bad_input]
@@ -1972,6 +1972,34 @@ any other pick is dropped silently. A counted pick or a close clears the
 held node. A counted pick runs its `do` and then sends its `go` node, or
 closes the conversation.
 
+### Spectators at run time
+
+Since 0.35.0. A player in spectator mode has ship 9, the spectator ship, as
+in the quest engine. A host tells the engine with a `ship_change` to 9 when
+the player goes into spectator mode, and one to their new ship (1–8) when
+they come out; a player already spectating when the engine starts is given
+on a ship, then changed to 9. The `ship` a dialogue condition reads is the
+last change's, so `ship >= 9` holds for a spectator.
+
+A spectator is not in the world, so the engine treats them as it treats a
+dead player, from the change to 9 until a change to a ship:
+
+- **No NPC targets them.** The change drops them from every NPC's threat,
+  as a death does, and no NPC aggroes on them, engages on them or counts
+  them as a living player (`player_near`, a `return` or `flee` state's
+  nearest player, `target:<i>`, an encounter's engage), wherever they are.
+- **They do nothing to an NPC.** A `hit` from them does nothing, and an
+  `open` from them opens nothing, both unreported, as from a dead player.
+  A conversation already held stays held: a pick for it counts, as a dead
+  player's does, and the next node's conditions read ship 9.
+- **A host call naming them** is refused as for a player who is not alive:
+  a `use_skill` with their `pid` is `unknown`.
+
+A change to a ship makes them a living player again, at their position
+then, unless they are dead. A death and a respawn while spectating change
+nothing until they come out. `run_npc` models it with its `ship_change`
+script entry.
+
 ### XP and loot
 
 When an NPC dies, its **contributors** are the players who damaged it, each
@@ -2510,7 +2538,9 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     `use_skill` (`npc`, `skill`, `pid` when given) and `move_to` (`npc`,
     `x`, `y`); since 0.31.0, `spawner_add` (`number`, `id`, `region`,
     `max_alive`, `respawn_s`, and `group_size` and `params` when given) and
-    `spawner_stop` (`number`).
+    `spawner_stop` (`number`); since 0.35.0, `ship_change` (`pid`, `ship`,
+    9 for going into spectator mode: see [Spectators at run
+    time](#spectators-at-run-time)).
   - `ticks`: the run covers ticks 0 to `ticks`.
   - `sample_every`: when above 0, a `pos` event for each living NPC every
     that many ticks, after the NPCs' updates.
@@ -2531,7 +2561,8 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     member, when given: `name`, text; `level`, a whole number, 1 or more;
     `ship`, a whole number from 1 to 8 (a starting ship is never 9: a
     player already spectating when the run starts is given as on a ship
-    and needs a `ship_change` entry to 9, since 0.27.0); `freq`, a whole
+    and needs a `ship_change` entry to 9, since 0.27.0 in `run_quest` and
+    since 0.35.0 in `run_npc`); `freq`, a whole
     number; `flags` and
     `titles`, lists of text; `items` and `standing`, objects of whole numbers;
     `quests`, an object of text (since 0.28.0, `flags` and `quests` hold the
@@ -2562,7 +2593,8 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     0.32.0, at most 2147483647); `id`
     and `region`, text; `max_alive`, 1–64, `respawn_s`, 0–86400, and
     `group_size`, 1–16, whole numbers; `params`, an object of text of 1–64
-    bytes.
+    bytes; since 0.35.0, `ship`, a whole number from 1 to 9, 9 the
+    spectator ship.
     For `run_quest`: an `npc`, a whole number, 0 or more, or text; `node`,
     `quest`, `kind`, `at`, `phase`, `state` and `name`, text; `option` and
     `ball`, whole numbers, 0 or more; since 0.19.0 `arena_ball`, a whole
@@ -2809,6 +2841,21 @@ goes through the zone's usual chat and name rules. Hooks run in the
 server's Lua sandbox, under its budgets.
 
 ## Changes
+
+- **0.35.0**: [Spectators at run time](#spectators-at-run-time): the NPC
+  engine's players can spectate, as the quest engine's can since 0.27.0.
+  `run_npc` gains a `ship_change` script entry (`pid`, `ship` 1–9), and a
+  starting ship stays 1–8 in both ops. A spectator has ship 9, which a
+  dialogue `ship` condition reads, and the engine treats them as a dead
+  player until they change to a ship: dropped from every NPC's threat and
+  never targeted; a `hit` or `open` from them does nothing, unreported; a
+  `use_skill` naming them is `unknown`; a conversation already held goes
+  on. New vectors `spectator-not-targeted`, `spectator-threat-dropped`,
+  `spectator-hit-ignored`, `spectator-use-skill-unknown`,
+  `spectator-ship-change-bad-ship`, `spectator-ship-change-no-ship` and
+  `spectator-starting-ship-nine` in `run-host.json`, and
+  `dialogue-ship-change` in `run-dialogue.json`.
+  Every npc vector file moves to 0.35.0.
 
 - **0.34.0**: `run_quest`'s `record` event names the quest whose action kept
   the time (`quest`), as `xp`, `credits` and `loot` do. Boards stay shared,
