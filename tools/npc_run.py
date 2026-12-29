@@ -176,7 +176,9 @@ SCRIPT_NEEDS = {
     # since 0.30.0; use_skill's pid is optional
     "use_skill": ("npc", "skill"), "move_to": ("npc", "x", "y"),
     # since 0.31.0: a module's spawners; group_size and params are optional
-    "spawner_add": ("number", "id", "region", "max_alive", "respawn_s"), "spawner_stop": ("number",)}
+    "spawner_add": ("number", "id", "region", "max_alive", "respawn_s"), "spawner_stop": ("number",),
+    # since 0.35.0: a player changes ship, 9 into spectator mode
+    "ship_change": ("pid", "ship")}
 QUEST_SCRIPT_NEEDS = {
     "talk": ("pid", "npc", "node"), "choice": ("pid", "npc", "node", "option"), "start_quest": ("pid", "quest"),
     "prize": ("pid", "kind"), "attach": ("pid",), "hit_taken": ("pid",), "death": ("pid",), "respawn": ("pid",),
@@ -238,6 +240,8 @@ SCRIPT_FORMS = {
     "number": lambda v: _count(v) and v <= MAX_SPAWNER_NUMBER, "id": _text, "region": _text,
     "max_alive": lambda v: _whole(v) and 1 <= v <= 64, "respawn_s": lambda v: _whole(v) and 0 <= v <= 86400,
     "group_size": lambda v: _whole(v) and 1 <= v <= 16,
+    # since 0.35.0: a ship_change's ship, 9 the spectator ship
+    "ship": lambda v: _whole(v) and 1 <= v <= 9,
     "params": lambda v: _object_of(_text)(v) and all(1 <= len(s.encode("utf-8")) <= 64 for s in v.values())}
 QUEST_SCRIPT_FORMS = {
     "npc": lambda v: _count(v) or _text(v), "node": _text, "option": _count, "quest": _text, "kind": _text,
@@ -563,8 +567,19 @@ class Player:
         self.quests = dict(d.get("quests", {}))
         self.track = sorted(({"tick": k["tick"], "x": on_map(k["x"]), "y": on_map(k["y"])}
                              for k in d.get("track", [{"tick": 0, "x": 0, "y": 0}])), key=lambda k: k["tick"])
-        self.alive = True
+        self._alive = True  # death and respawn change it
         self.present = True  # leave and enter change it
+        # since 0.35.0, run_npc: spectating from a ship_change to 9 until one to a ship (1-8)
+        self.spectating = False
+
+    @property
+    def alive(self):
+        """Living: not dead, and (run_npc, since 0.35.0) not spectating, so a spectator is as a dead player."""
+        return self._alive and not self.spectating
+
+    @alive.setter
+    def alive(self, v):
+        self._alive = v
 
     def pos(self, t):
         tr = self.track
@@ -1370,6 +1385,16 @@ def script_entry(w, s):
             n.threat.pop(p.pid, None)
     elif do == "respawn":
         w.players[s["pid"]].alive = True
+    elif do == "ship_change":
+        # since 0.35.0: ship 9 is spectator mode, in which the player is not living (as after a death) until a
+        # change to a ship; like a death it drops them from every NPC's threat at once, before any NPC's aggro
+        # or encounter trigger reads it this tick
+        p = w.players[s["pid"]]
+        p.ship = s["ship"]
+        p.spectating = s["ship"] == 9
+        if p.spectating:
+            for n in w.npcs:
+                n.threat.pop(p.pid, None)
     elif do == "leave":
         p = w.players[s["pid"]]
         p.present = False

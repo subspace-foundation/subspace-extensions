@@ -22,7 +22,7 @@ import genargs  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
 OUT = REPO / "conformance" / "vectors" / "npc"
-SPEC_VERSION = "0.34.0"
+SPEC_VERSION = "0.35.0"
 
 # ---------------------------------------------------------------- example packs
 
@@ -1502,6 +1502,31 @@ def build_run():
                    {"tick": 3, "do": "close", "pid": 2, "npc": 0, "node": 0},
                    {"tick": 4, "do": "pick", "pid": 2, "npc": 0, "node": 0, "option": 0}], "ticks": 5},
         lambda o: len(evs(o, "dialog")) == 1)
+    ferry = npc("ferry", '[behaviour]\ninitial = "f"\nstates = [ { id = "f", kind = "idle" } ]\n'
+                '[dialogue]\ntalk_range = 200\nstart = "dock"\n\n'
+                '[[dialogue.node]]\nid = "dock"\ntext = "All aboard."\noptions = [\n'
+                '  { text = "Board.", go = "deck", if = "ship = 5", else_text = "[Javelins only]" },\n'
+                '  { text = "Bye.", do = "end" },\n]\n\n'
+                '[[dialogue.node]]\nid = "deck"\ntext = "Mind the rail."\noptions = [\n'
+                '  { text = "Watch from the rail.", do = "end", if = "ship >= 9", else_text = "[Spectators]" },\n'
+                '  { text = "Fly on.", do = "end" },\n]\n', hostile=False)
+    run_case(D, "dialogue-ship-change", "A ship_change sets the ship a dialogue condition reads: Board is "
+             "disabled on ship 1 and enabled after a change to 5; the player then goes into spectator mode (9) "
+             "with the node held, and the pick still counts, as one from a dead player does, so the next node's "
+             "ship >= 9 option is enabled; a spectator then opens nothing (since 0.35.0).",
+             "spectators-at-run-time", {
+        "files": {"server/npcs/ferry.npc.toml": ferry},
+        "players": [pl(1, 1100, 1000)], "spawns": [{"npc": "ferry", "at": [1000, 1000]}],
+        "script": [{"tick": 1, "do": "open", "pid": 1, "npc": 0},
+                   {"tick": 2, "do": "close", "pid": 1, "npc": 0, "node": 0},
+                   {"tick": 3, "do": "ship_change", "pid": 1, "ship": 5},
+                   {"tick": 4, "do": "open", "pid": 1, "npc": 0},
+                   {"tick": 5, "do": "ship_change", "pid": 1, "ship": 9},
+                   {"tick": 6, "do": "pick", "pid": 1, "npc": 0, "node": 0, "option": 0},
+                   {"tick": 7, "do": "close", "pid": 1, "npc": 0, "node": 1},
+                   {"tick": 8, "do": "open", "pid": 1, "npc": 0}], "ticks": 10},
+        lambda o: [(e["tick"], e["node"], [x["enabled"] for x in e["options"]]) for e in evs(o, "dialog")]
+        == [(1, 0, [False, True]), (4, 0, [True, True]), (6, 1, [True, True])])
 
     R = "run-rewards"
     lootnpc = ('[behaviour]\ninitial = "f"\nstates = [ { id = "f", kind = "idle" } ]\n'
@@ -2711,6 +2736,79 @@ def build_host():
         "players": [pl(1, -300, 100), pl(2, 8000, 17000)],
         "spawns": [{"npc": "a", "at": [100, 100]}, {"npc": "a", "at": [8000, 16300]}], "ticks": 5},
         lambda o: evs(o, "aggro", npc=0, pid=1) and evs(o, "aggro", npc=1, pid=2))
+
+    # since 0.35.0: a spectator, from a ship_change to 9 until one to a ship, is not a living player
+    SP = "spectators-at-run-time"
+    watcher = ('[behaviour]\ninitial = "f"\naggro_radius = 400\nstates = [ { id = "f", kind = "idle" } ]\n')
+    run_case(H, "spectator-not-targeted", "A ship_change to 9 makes the player a spectator: the NPC drops them from "
+             "its threat and does not aggro on them while they spectate, though they stay in range; a ship_change "
+             "to a ship makes them living again, and the NPC aggroes on them (since 0.35.0).", SP, {
+        "files": {"server/npcs/a.npc.toml": npc("a", watcher)},
+        "players": [pl(1, 1200, 1000)], "spawns": [{"npc": "a", "at": [1000, 1000]}],
+        "script": [{"tick": 10, "do": "ship_change", "pid": 1, "ship": 9},
+                   {"tick": 30, "do": "ship_change", "pid": 1, "ship": 4}], "ticks": 40},
+        lambda o: [e["tick"] for e in evs(o, "aggro", npc=0, pid=1)] == [0, 30]
+        and [(e["tick"], e["pid"]) for e in evs(o, "target", npc=0)] == [(10, None)])
+    run_case(H, "spectator-threat-dropped", "The change to 9 drops the player's threat for good, as a death does: "
+             "they hit the NPC, spectate, move out of its aggro radius and come back on a ship there, and the NPC "
+             "has no target, though they hurt it (since 0.35.0).", SP, {
+        "files": {"server/npcs/a.npc.toml": npc("a", watcher)},
+        "players": [{"pid": 1, "name": "Pilot1", "track": [{"tick": 0, "x": 1200, "y": 1000},
+                                                           {"tick": 20, "x": 2000, "y": 1000}]}],
+        "spawns": [{"npc": "a", "at": [1000, 1000]}],
+        "script": [{"tick": 2, "do": "hit", "pid": 1, "npc": 0, "damage": 100},
+                   {"tick": 10, "do": "ship_change", "pid": 1, "ship": 9},
+                   {"tick": 30, "do": "ship_change", "pid": 1, "ship": 4}], "ticks": 40},
+        lambda o: o["npcs"][0]["target"] is None and o["npcs"][0]["hp"] == 900)
+    run_case(H, "spectator-retarget-same-tick", "Two players in the aggro radius; the target goes into "
+             "spectator mode, and the NPC aggroes on the other in the same tick, as after a death, with no tick "
+             "without a target (since 0.35.0).", SP, {
+        "files": {"server/npcs/a.npc.toml": npc("a", watcher)},
+        "players": [pl(1, 1100, 1000), pl(2, 1300, 1000)], "spawns": [{"npc": "a", "at": [1000, 1000]}],
+        "script": [{"tick": 10, "do": "ship_change", "pid": 1, "ship": 9}], "ticks": 15},
+        lambda o: [(e["tick"], e["pid"]) for e in evs(o, "aggro", npc=0)] == [(0, 1)]
+        and [(e["tick"], e["pid"]) for e in evs(o, "target", npc=0)] == [(10, 2)] and o["npcs"][0]["target"] == 2)
+    gate = ('[behaviour]\ninitial = "wait"\nstates = [ { id = "wait", kind = "idle" } ]\n'
+            '[encounter]\ntrigger = "post"\nreset_after = 30\n')
+    run_case(H, "spectator-encounter-not-engaged", "A player outside an idle encounter's trigger hits it and goes "
+             "into spectator mode in the same tick: the change drops their threat at once, as a death does, so the "
+             "encounter does not engage on them that tick; a host engage later neither lists nor counts them "
+             "(since 0.35.0).", SP, {
+        "files": {"server/npcs/k.npc.toml": npc("k", gate, hp=100000)}, "regions": YARD,
+        "players": [pl(1, 1100, 1100), pl(2, 1900, 1900)], "spawns": [{"npc": "k", "at": [1000, 1000]}],
+        "script": [{"tick": 5, "do": "hit", "pid": 1, "npc": 0, "damage": 10},
+                   {"tick": 5, "do": "ship_change", "pid": 1, "ship": 9},
+                   {"tick": 10, "do": "engage", "npc": 0}], "ticks": 12},
+        lambda o: [(e["tick"], e["kind"]) for e in evs(o, "hit")] == [(5, "hit")]
+        and [(e["tick"], e["state"], e.get("players")) for e in evs(o, "encounter", npc=0)] == [(10, "engaged", [])])
+    run_case(H, "spectator-hit-ignored", "A hit from a spectating player does nothing and reports nothing, as one "
+             "from a dead player; after a ship_change back to a ship it lands (since 0.35.0).", SP, {
+        "files": {"server/npcs/m.npc.toml": npc("m", idle, hp=1000)},
+        "players": [pl(1, 1100, 1000)], "spawns": [{"npc": "m", "at": [1000, 1000]}],
+        "script": [{"tick": 5, "do": "ship_change", "pid": 1, "ship": 9},
+                   {"tick": 6, "do": "hit", "pid": 1, "npc": 0, "damage": 100},
+                   {"tick": 7, "do": "ship_change", "pid": 1, "ship": 2},
+                   {"tick": 8, "do": "hit", "pid": 1, "npc": 0, "damage": 100}], "ticks": 10},
+        lambda o: [(e["tick"], e["kind"]) for e in evs(o, "hit")] == [(8, "hit")] and o["npcs"][0]["hp"] == 900)
+    run_case(H, "spectator-use-skill-unknown", "use_skill naming a spectating player is refused as unknown, as one "
+             "naming a player who is not alive (since 0.35.0).", SP, {
+        "files": {"server/npcs/c.npc.toml": npc("c", caster, hp=1000)},
+        "players": [pl(1, 1500, 1000), pl(2, 1000, 1500)], "spawns": [{"npc": "c", "at": [1000, 1000]}],
+        "script": [{"tick": 11, "do": "ship_change", "pid": 2, "ship": 9},
+                   {"tick": 12, "do": "use_skill", "npc": 0, "skill": "alt", "pid": 2}], "ticks": 13},
+        lambda o: [(e["tick"], e["do"], e["why"]) for e in evs(o, "call_refused")] == [(12, "use_skill", "unknown")])
+    for cid, desc, entry in (
+            ("spectator-ship-change-bad-ship", "A ship_change's ship is a whole number from 1 to 9: 10 is refused "
+             "(since 0.35.0).", {"tick": 1, "do": "ship_change", "pid": 1, "ship": 10}),
+            ("spectator-ship-change-no-ship", "A ship_change needs its ship (since 0.35.0).",
+             {"tick": 1, "do": "ship_change", "pid": 1})):
+        bad_run_case(H, cid, desc, SP, {"files": {"server/npcs/m.npc.toml": npc("m", idle)},
+                                        "players": [pl(1, 1100, 1000)], "spawns": [{"npc": "m", "at": [1000, 1000]}],
+                                        "script": [entry], "ticks": 2})
+    bad_run_case(H, "spectator-starting-ship-nine", "A starting ship is never 9: a player already spectating is "
+                 "given on a ship, with a ship_change to 9 (since 0.35.0 in run_npc too).", SP, {
+        "files": {"server/npcs/m.npc.toml": npc("m", idle)},
+        "players": [pl(1, 1100, 1000, ship=9)], "spawns": [{"npc": "m", "at": [1000, 1000]}], "ticks": 2})
 
 
 RIFT_MAP = {"rift": {"x": 2000, "y": 2000, "w": 2000, "h": 2000},
