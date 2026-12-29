@@ -8652,6 +8652,226 @@
       }
     },
     {
+      "id": "spectator-retarget-same-tick",
+      "description": "Two players in the aggro radius; the target goes into spectator mode, and the NPC aggroes on the other in the same tick, as after a death, with no tick without a target (since 0.35.0).",
+      "section": "spectators-at-run-time",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/a.npc.toml": "format = 1\nid = \"a\"\nname = \"A\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 1000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"f\"\naggro_radius = 400\nstates = [ { id = \"f\", kind = \"idle\" } ]\n"
+        },
+        "players": [
+          {
+            "pid": 1,
+            "name": "Pilot1",
+            "track": [
+              {
+                "tick": 0,
+                "x": 1100,
+                "y": 1000
+              }
+            ]
+          },
+          {
+            "pid": 2,
+            "name": "Pilot2",
+            "track": [
+              {
+                "tick": 0,
+                "x": 1300,
+                "y": 1000
+              }
+            ]
+          }
+        ],
+        "spawns": [
+          {
+            "npc": "a",
+            "at": [
+              1000,
+              1000
+            ]
+          }
+        ],
+        "script": [
+          {
+            "tick": 10,
+            "do": "ship_change",
+            "pid": 1,
+            "ship": 9
+          }
+        ],
+        "ticks": 15
+      },
+      "expect": {
+        "ok": {
+          "events": [
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 0,
+              "id": "a",
+              "x": 1000,
+              "y": 1000,
+              "hp": 1000
+            },
+            {
+              "tick": 0,
+              "ev": "aggro",
+              "npc": 0,
+              "pid": 1
+            },
+            {
+              "tick": 10,
+              "ev": "target",
+              "npc": 0,
+              "pid": 2
+            }
+          ],
+          "npcs": [
+            {
+              "npc": 0,
+              "id": "a",
+              "alive": true,
+              "x": 1000,
+              "y": 1000,
+              "hp": 1000,
+              "hp_max": 1000,
+              "state": "f",
+              "phase": 0,
+              "target": 2
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "spectator-encounter-not-engaged",
+      "description": "A player outside an idle encounter's trigger hits it and goes into spectator mode in the same tick: the change drops their threat at once, as a death does, so the encounter does not engage on them that tick; a host engage later neither lists nor counts them (since 0.35.0).",
+      "section": "spectators-at-run-time",
+      "op": "run_npc",
+      "input": {
+        "files": {
+          "server/npcs/k.npc.toml": "format = 1\nid = \"k\"\nname = \"K\"\nattitude = \"hostile\"\nflight = \"drone\"\n\n[stats]\nhp = 100000\nship = 3\nspeed = 200\n[behaviour]\ninitial = \"wait\"\nstates = [ { id = \"wait\", kind = \"idle\" } ]\n[encounter]\ntrigger = \"post\"\nreset_after = 30\n"
+        },
+        "regions": {
+          "yard": {
+            "x": 1000,
+            "y": 1000,
+            "w": 1000,
+            "h": 1000
+          },
+          "post": {
+            "x": 1400,
+            "y": 1400,
+            "w": 200,
+            "h": 200
+          }
+        },
+        "players": [
+          {
+            "pid": 1,
+            "name": "Pilot1",
+            "track": [
+              {
+                "tick": 0,
+                "x": 1100,
+                "y": 1100
+              }
+            ]
+          },
+          {
+            "pid": 2,
+            "name": "Pilot2",
+            "track": [
+              {
+                "tick": 0,
+                "x": 1900,
+                "y": 1900
+              }
+            ]
+          }
+        ],
+        "spawns": [
+          {
+            "npc": "k",
+            "at": [
+              1000,
+              1000
+            ]
+          }
+        ],
+        "script": [
+          {
+            "tick": 5,
+            "do": "hit",
+            "pid": 1,
+            "npc": 0,
+            "damage": 10
+          },
+          {
+            "tick": 5,
+            "do": "ship_change",
+            "pid": 1,
+            "ship": 9
+          },
+          {
+            "tick": 10,
+            "do": "engage",
+            "npc": 0
+          }
+        ],
+        "ticks": 12
+      },
+      "expect": {
+        "ok": {
+          "events": [
+            {
+              "tick": 0,
+              "ev": "spawn",
+              "npc": 0,
+              "id": "k",
+              "x": 1000,
+              "y": 1000,
+              "hp": 100000
+            },
+            {
+              "tick": 5,
+              "ev": "hit",
+              "npc": 0,
+              "pid": 1,
+              "part": null,
+              "amount": 10,
+              "kind": "hit"
+            },
+            {
+              "tick": 10,
+              "ev": "encounter",
+              "npc": 0,
+              "state": "engaged",
+              "players": [],
+              "lock": [],
+              "announce": ""
+            }
+          ],
+          "npcs": [
+            {
+              "npc": 0,
+              "id": "k",
+              "alive": true,
+              "x": 1000,
+              "y": 1000,
+              "hp": 99990,
+              "hp_max": 100000,
+              "state": "wait",
+              "phase": 0,
+              "target": null
+            }
+          ]
+        }
+      }
+    },
+    {
       "id": "spectator-hit-ignored",
       "description": "A hit from a spectating player does nothing and reports nothing, as one from a dead player; after a ship_change back to a ship it lands (since 0.35.0).",
       "section": "spectators-at-run-time",

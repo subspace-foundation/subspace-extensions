@@ -2760,6 +2760,27 @@ def build_host():
                    {"tick": 10, "do": "ship_change", "pid": 1, "ship": 9},
                    {"tick": 30, "do": "ship_change", "pid": 1, "ship": 4}], "ticks": 40},
         lambda o: o["npcs"][0]["target"] is None and o["npcs"][0]["hp"] == 900)
+    run_case(H, "spectator-retarget-same-tick", "Two players in the aggro radius; the target goes into "
+             "spectator mode, and the NPC aggroes on the other in the same tick, as after a death, with no tick "
+             "without a target (since 0.35.0).", SP, {
+        "files": {"server/npcs/a.npc.toml": npc("a", watcher)},
+        "players": [pl(1, 1100, 1000), pl(2, 1300, 1000)], "spawns": [{"npc": "a", "at": [1000, 1000]}],
+        "script": [{"tick": 10, "do": "ship_change", "pid": 1, "ship": 9}], "ticks": 15},
+        lambda o: [(e["tick"], e["pid"]) for e in evs(o, "aggro", npc=0)] == [(0, 1)]
+        and [(e["tick"], e["pid"]) for e in evs(o, "target", npc=0)] == [(10, 2)] and o["npcs"][0]["target"] == 2)
+    gate = ('[behaviour]\ninitial = "wait"\nstates = [ { id = "wait", kind = "idle" } ]\n'
+            '[encounter]\ntrigger = "post"\nreset_after = 30\n')
+    run_case(H, "spectator-encounter-not-engaged", "A player outside an idle encounter's trigger hits it and goes "
+             "into spectator mode in the same tick: the change drops their threat at once, as a death does, so the "
+             "encounter does not engage on them that tick; a host engage later neither lists nor counts them "
+             "(since 0.35.0).", SP, {
+        "files": {"server/npcs/k.npc.toml": npc("k", gate, hp=100000)}, "regions": YARD,
+        "players": [pl(1, 1100, 1100), pl(2, 1900, 1900)], "spawns": [{"npc": "k", "at": [1000, 1000]}],
+        "script": [{"tick": 5, "do": "hit", "pid": 1, "npc": 0, "damage": 10},
+                   {"tick": 5, "do": "ship_change", "pid": 1, "ship": 9},
+                   {"tick": 10, "do": "engage", "npc": 0}], "ticks": 12},
+        lambda o: [(e["tick"], e["kind"]) for e in evs(o, "hit")] == [(5, "hit")]
+        and [(e["tick"], e["state"], e.get("players")) for e in evs(o, "encounter", npc=0)] == [(10, "engaged", [])])
     run_case(H, "spectator-hit-ignored", "A hit from a spectating player does nothing and reports nothing, as one "
              "from a dead player; after a ship_change back to a ship it lands (since 0.35.0).", SP, {
         "files": {"server/npcs/m.npc.toml": npc("m", idle, hp=1000)},

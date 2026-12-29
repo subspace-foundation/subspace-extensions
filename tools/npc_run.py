@@ -1387,10 +1387,14 @@ def script_entry(w, s):
         w.players[s["pid"]].alive = True
     elif do == "ship_change":
         # since 0.35.0: ship 9 is spectator mode, in which the player is not living (as after a death) until a
-        # change to a ship; each NPC's update keeps only living players in its threat, so it drops them there
+        # change to a ship; like a death it drops them from every NPC's threat at once, before any NPC's aggro
+        # or encounter trigger reads it this tick
         p = w.players[s["pid"]]
         p.ship = s["ship"]
         p.spectating = s["ship"] == 9
+        if p.spectating:
+            for n in w.npcs:
+                n.threat.pop(p.pid, None)
     elif do == "leave":
         p = w.players[s["pid"]]
         p.present = False

@@ -1398,8 +1398,9 @@ each edge that crosses the point's row.
 Each tick, in order:
 
 1. The script's entries for this tick, in input order: hits, deaths and
-   respawns of players, players leaving and entering, signals, dialogue
-   opens, picks and closes, and encounter starts by command.
+   respawns of players, players leaving and entering, ship changes (since
+   0.35.0), signals, dialogue opens, picks and closes, and encounter starts
+   by command.
 2. Spawns due this tick, in input order, each followed by its host calls
    (since 0.32.0); then spawners, in order (since
    0.31.0 the pack's, then the module's in the order added); then
@@ -1984,8 +1985,9 @@ last change's, so `ship >= 9` holds for a spectator.
 A spectator is not in the world, so the engine treats them as it treats a
 dead player, from the change to 9 until a change to a ship:
 
-- **No NPC targets them.** The change drops them from every NPC's threat,
-  as a death does, and no NPC aggroes on them, engages on them or counts
+- **No NPC targets them.** The change drops them from every NPC's threat
+  at once, as a death does, before any NPC's aggro or encounter trigger
+  that tick, and no NPC aggroes on them, engages on them or counts
   them as a living player (`player_near`, a `return` or `flee` state's
   nearest player, `target:<i>`, an encounter's engage), wherever they are.
 - **They do nothing to an NPC.** A `hit` from them does nothing, and an
@@ -2851,6 +2853,7 @@ server's Lua sandbox, under its budgets.
   never targeted; a `hit` or `open` from them does nothing, unreported; a
   `use_skill` naming them is `unknown`; a conversation already held goes
   on. New vectors `spectator-not-targeted`, `spectator-threat-dropped`,
+  `spectator-retarget-same-tick`, `spectator-encounter-not-engaged`,
   `spectator-hit-ignored`, `spectator-use-skill-unknown`,
   `spectator-ship-change-bad-ship`, `spectator-ship-change-no-ship` and
   `spectator-starting-ship-nine` in `run-host.json`, and
