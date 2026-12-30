@@ -1,7 +1,7 @@
 ---
 id: lua-server-api
 title: Lua server module API
-version: 0.17.1
+version: 0.18.0
 status: draft
 ops: [run, parse_settings]
 errors: [bad_manifest, unbound]
@@ -1090,7 +1090,7 @@ flags and factions are named the same way.
 | Name | Allows |
 |---|---|
 | `spawn` | `npc.spawn`, `npc.spawn_group`, `npc.spawner` and the handle actions |
-| `rewards` | `npc.roll_loot`, `rpg.grant`, `rpg.set_flag`, and changing standing with `quest.standing`: everything that pays a player |
+| `rewards` | `npc.roll_loot`, `rpg.grant`, `rpg.set_flag`, changing standing with `quest.standing`, and since 0.18.0 `h:damage` with a `pid`: everything that pays a player |
 | `quests` | `quest.start`, `quest.fire`, and setting world flags with `quest.world_flag` |
 
 The default is `["spawn"]`. Reading needs no access: `npc.find`, a
@@ -1107,7 +1107,7 @@ A call that is refused answers `nil` and a code, and changes nothing:
 | Code | Meaning |
 |---|---|
 | `not_allowed` | No access for it, or a pack the module may not use. |
-| `unknown` | No such NPC, group, loot table, quest, state, skill or place; since 0.16.0, for `rpg.grant` and `rpg.set_flag`, no such player in the module's arena. |
+| `unknown` | No such NPC, group, loot table, quest, state, skill or place; since 0.16.0, for `rpg.grant` and `rpg.set_flag`, no such player in the module's arena; since 0.18.0 so for `npc.roll_loot`, and for `h:damage` a `pid` that is not a living player in the arena. |
 | `missing_param` | A spawn (since 0.17.0, or a spawner) leaves out one of the NPC's [spawn parameters](npc.md#spawn-parameters). |
 | `full` | The arena or zone is at its [NPC limit](npc.md#limits). |
 | `limit` | Since 0.17.0: the arena already runs 32 [module spawners](npc.md#host-calls-at-run-time), of all its modules. |
@@ -1159,7 +1159,11 @@ or `{ x, y }` in pixels, each 0–16383.
   what is won through the ledger as the engine does. It returns the rows,
   each `{ kind, amount, item, won, roll, need }` as `run_npc`'s `loot`
   event has them. It needs `rewards`, as it pays the player. A bot is
-  `nil, "bot"`.
+  `nil, "bot"`. Since 0.18.0 it is the NPC engine's `roll_loot`
+  [host call](npc.md#host-calls-at-run-time) (npc 0.37.0), with the loot
+  table's id within its pack, answered at once, and a player not in the
+  module's arena when called is `nil, "unknown"`, as for `rpg.grant`. A
+  dead or spectating player in the arena may be paid.
 
 A handle has reads, which work while its NPC lives and answer `nil` after:
 
@@ -1194,6 +1198,30 @@ of a skill that a phase lists in `background`, and a `set_encounter_open`
 on an NPC with no `[encounter]`. Since 0.17.0, every action on a pending
 handle answers `nil, "pending"` and does nothing: it is not kept for when
 the NPC spawns.
+
+Since 0.18.0, `h:damage(amount, pid)` is the NPC engine's `damage`
+[host call](npc.md#host-calls-at-run-time) (npc 0.37.0): `amount` is an
+integer, 1 or more, which the engine takes as at most 1,000,000. An
+`amount` that is not an integer, or is below 1, is a runtime error and does
+nothing. An `amount` over 1,000,000 is passed on, and recorded, as given:
+the engine applies the cap.
+
+- **With a `pid`** it is that player's hit: it counts toward their share,
+  and so their XP and loot when the NPC dies. That pays the player, so it
+  needs `rewards` as well as `spawn`; without `rewards` it answers `nil,
+  "not_allowed"`. A `pid` that is not a living player in the arena, as
+  the zone knows it when called (dead, spectating or gone), is `nil,
+  "unknown"`, as for `h:use_skill`. A bot's `pid`, an NPC's included, is
+  `nil, "bot"`, as for `rpg.grant`: a bot is never paid.
+- **With no `pid`** it needs only `spawn`. It gives no one threat or a
+  share, and a kill it makes is credited to no one.
+
+A damage the engine blocks (a shield, an invulnerable or friendly NPC, an
+encounter locked against the `pid`) still answers `true`: it is not a
+refusal, as a `use_skill`'s later `busy` is not. Nor is a refusal the engine
+makes when the call takes effect, such as `unknown` for a `pid` who died or
+left between the call and the next step: as for the 0.17.0 calls below, it
+is not answered or reported to the module.
 
 Since 0.17.0, `h:set_state`, `h:say`, `h:use_skill`, `h:move_to` and
 `h:set_encounter_open` are the NPC engine's
@@ -1230,7 +1258,7 @@ same id and event replaces `fn`.
 | `spawned` | `h` | A pending NPC has spawned. |
 | `aggro` | `h`, `pid` | |
 | `phase` | `h`, `phase` | |
-| `damaged` | `h`, `pid`, `amount`, `part` | Summed per NPC and player and called at most 10 times a second per NPC. `part` is `nil` for the body. |
+| `damaged` | `h`, `pid`, `amount`, `part` | Summed per NPC and player and called at most 10 times a second per NPC. `part` is `nil` for the body. Since 0.18.0, a host `h:damage` with no `pid` is summed apart, under no player, and called with `pid` `nil` and `part` `nil`; one with a `pid` is summed with that player's hits on the body, with `part` `nil`, never with their hits on a part. |
 | `death` | `h`, `contributors` | `contributors` is a list of `{ pid, share }`, `share` in millionths, in pid order. |
 | `despawn` | `h` | |
 | `talk` | `h`, `pid`, `node` | May return another node's id to send it instead; anything else keeps `node`. |
@@ -2108,6 +2136,22 @@ implement, by the rule in [Module manifest](#module-manifest), is
 
 ## Changes
 
+- **0.18.0**: `h:damage` and `npc.roll_loot` are the NPC engine's
+  `damage` and `roll_loot` [host calls](npc.md#host-calls-at-run-time)
+  (npc 0.37.0).
+  - `h:damage`'s `amount` is an integer, 1 or more (else a runtime
+    error); one over 1,000,000 is passed on as given, for the engine to
+    cap.
+  - `h:damage` with a `pid` credits that player's share, XP and loot, so
+    it needs `rewards` as well as `spawn` (`nil, "not_allowed"` without).
+    A `pid` not a living player in the arena (dead, spectating or gone)
+    is `nil, "unknown"`, and a bot's is `nil, "bot"`. With no `pid` it needs only `spawn`, gives no
+    threat or share, and its kill is credited to no one; `damaged` then
+    gets `pid` `nil`. A blocked damage still answers `true`.
+  - `npc.roll_loot` answers `nil, "unknown"` for a player not in the
+    module's arena, as `rpg.grant` does; a dead or spectating player there
+    may be paid.
+  - The `rewards` and `unknown` rows say so.
 - **0.17.1**: Vectors for two of 0.17.0's call-time `unknown` answers: a
   `use_skill` of a background skill and a `set_encounter_open` on an NPC
   with no `[encounter]`. The test host's NPCs gain `background` and
