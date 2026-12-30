@@ -1,7 +1,7 @@
 ---
 id: lua-server-api
 title: Lua server module API
-version: 0.18.0
+version: 0.18.1
 status: draft
 ops: [run, parse_settings]
 errors: [bad_manifest, unbound]
@@ -1212,7 +1212,8 @@ the engine applies the cap.
   "not_allowed"`. A `pid` that is not a living player in the arena, as
   the zone knows it when called (dead, spectating or gone), is `nil,
   "unknown"`, as for `h:use_skill`. A bot's `pid`, an NPC's included, is
-  `nil, "bot"`, as for `rpg.grant`: a bot is never paid.
+  `nil, "bot"`, as for `rpg.grant`: a bot is never paid. A bot is checked
+  first, so a dead or spectating bot's `pid` is `bot`, not `unknown`.
 - **With no `pid`** it needs only `spawn`. It gives no one threat or a
   share, and a kill it makes is credited to no one.
 
@@ -1258,7 +1259,7 @@ same id and event replaces `fn`.
 | `spawned` | `h` | A pending NPC has spawned. |
 | `aggro` | `h`, `pid` | |
 | `phase` | `h`, `phase` | |
-| `damaged` | `h`, `pid`, `amount`, `part` | Summed per NPC and player and called at most 10 times a second per NPC. `part` is `nil` for the body. Since 0.18.0, a host `h:damage` with no `pid` is summed apart, under no player, and called with `pid` `nil` and `part` `nil`; one with a `pid` is summed with that player's hits on the body, with `part` `nil`, never with their hits on a part. |
+| `damaged` | `h`, `pid`, `amount`, `part` | Summed per NPC, player and part, and called at most 10 times a second per NPC. `part` is `nil` for the body. Since 0.18.0, a host `h:damage` with no `pid` is summed apart, under no player, and called with `pid` `nil` and `part` `nil`; one with a `pid` is summed with that player's hits on the body, with `part` `nil`, never with their hits on a part. |
 | `death` | `h`, `contributors` | `contributors` is a list of `{ pid, share }`, `share` in millionths, in pid order. |
 | `despawn` | `h` | |
 | `talk` | `h`, `pid`, `node` | May return another node's id to send it instead; anything else keeps `node`. |
@@ -2136,6 +2137,9 @@ implement, by the rule in [Module manifest](#module-manifest), is
 
 ## Changes
 
+- **0.18.1**: wording: `damaged` is summed per NPC, player and part, and
+  `h:damage` checks a bot before an `unknown` player, so a dead or
+  spectating bot's `pid` is `bot`.
 - **0.18.0**: `h:damage` and `npc.roll_loot` are the NPC engine's
   `damage` and `roll_loot` [host calls](npc.md#host-calls-at-run-time)
   (npc 0.37.0).
