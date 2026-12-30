@@ -22,7 +22,7 @@ import genargs  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
 OUT = REPO / "conformance" / "vectors" / "npc"
-SPEC_VERSION = "0.37.0"
+SPEC_VERSION = "0.37.1"
 
 # ---------------------------------------------------------------- example packs
 
@@ -2276,6 +2276,29 @@ def build_host():
         and [(e["tick"], e.get("late_join")) for e in evs(o, "encounter") if "late_join" in e]
         == [(20, "open"), (30, "locked"), (40, "open")]
         and [(e["tick"], e["why"]) for e in evs(o, "call_refused")] == [(4, "unknown")])
+    # since 0.37.1: a host's close locks an open file's encounter too
+    opened = locked.replace('late_join = "locked"', 'late_join = "open"')
+    run_case(H, "host-encounter-close-open-file", "set_encounter_open false locks an encounter whose file says "
+             "late_join = \"open\": a player not engaged hits it until the close, then that player's hit and a "
+             "damage naming them are blocked, as are those of a player who comes back after the close, and a "
+             "damage naming no player lands (since 0.37.1).", "host-calls-at-run-time", {
+        "files": {"server/npcs/k.npc.toml": npc("k", opened, hp=100000)},
+        "players": [pl(1, 1500, 1500), pl(2, 1600, 1500), pl(3, 1400, 1500)],
+        "spawns": [{"npc": "k", "at": [1500, 1500]}],
+        "script": [{"tick": 4, "do": "death", "pid": 2}, {"tick": 4, "do": "death", "pid": 3},
+                   {"tick": 5, "do": "engage", "npc": 0}, {"tick": 6, "do": "respawn", "pid": 2},
+                   {"tick": 10, "do": "hit", "pid": 2, "npc": 0, "damage": 10},
+                   {"tick": 20, "do": "set_encounter_open", "npc": 0, "open": False},
+                   {"tick": 21, "do": "hit", "pid": 2, "npc": 0, "damage": 10},
+                   {"tick": 22, "do": "damage", "npc": 0, "amount": 10, "pid": 2},
+                   {"tick": 25, "do": "respawn", "pid": 3},
+                   {"tick": 26, "do": "hit", "pid": 3, "npc": 0, "damage": 10},
+                   {"tick": 27, "do": "damage", "npc": 0, "amount": 10, "pid": 3},
+                   {"tick": 28, "do": "damage", "npc": 0, "amount": 10}], "ticks": 29},
+        lambda o: [(e["tick"], e["pid"], e["kind"], e["amount"], e.get("by")) for e in evs(o, "hit")]
+        == [(10, 2, "hit", 10, None), (21, 2, "blocked", 0, None), (22, 2, "blocked", 0, "host"),
+            (26, 3, "blocked", 0, None), (27, 3, "blocked", 0, "host"), (28, None, "hit", 10, "host")]
+        and [(e["tick"], e.get("late_join")) for e in evs(o, "encounter") if "late_join" in e] == [(20, "locked")])
     run_case(H, "host-encounter-open-idle", "set_encounter_open on an idle encounter is kept, reported with state "
              "idle, and holds once it engages: a player not engaged then hits it (since 0.29.0).",
              "host-calls-at-run-time", {

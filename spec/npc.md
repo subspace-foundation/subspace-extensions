@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.37.0
+version: 0.37.1
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: [bad_input]
@@ -1889,7 +1889,10 @@ Otherwise:
 - `set_encounter_open` (`open`, true or false) sets who may join the NPC's
   [encounter](#encounters-at-run-time) under way: true as `late_join =
   "open"`, false as `"locked"`, in place of its `late_join` until the
-  encounter resets or is defeated. It is reported as an `encounter` event
+  encounter resets or is defeated. False locks an encounter whose file
+  says `late_join = "open"` too: from then on a player not engaged is
+  blocked, by a `hit` or a `damage` naming them, until it resets or is
+  defeated. It is reported as an `encounter` event
   with the encounter's `state` and `late_join` (`open` or `locked`). On an
   encounter not under way (`idle`) the setting is kept, reported with
   state `idle`, and holds once the encounter engages, until it resets or is
@@ -2915,6 +2918,11 @@ server's Lua sandbox, under its budgets.
 
 ## Changes
 
+- **0.37.1**: a clarification, and a vector for it: a host's
+  `set_encounter_open` false locks an encounter whose file says
+  `late_join = "open"` too, against a `hit` and a `damage` naming a player
+  not engaged (`host-encounter-close-open-file`). Nothing changes for an
+  engine that reads whether the encounter is open now.
 - **0.37.0**: two [host calls](#host-calls-at-run-time) for a server
   module's `h:damage` and `npc.roll_loot` (lua-server-api).
   - `damage` (`npc`, `amount` 1 or more, `pid` optional) deals its amount

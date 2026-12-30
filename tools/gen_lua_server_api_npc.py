@@ -1,4 +1,4 @@
-"""Vectors for lua-server-api 0.10.0 to 0.17.1: the npc, rpg and quest globals.
+"""Vectors for lua-server-api 0.10.0 to 0.18.0: the npc, rpg and quest globals.
 
 The expectations are written by hand from the page, as the page's other vectors are; this file only keeps
 them in one place and writes conformance/vectors/lua-server-api/npc.json. Every name and number is invented.
@@ -257,6 +257,28 @@ def build():
              {"npc_action": {"handle": 1, "do": "say", "text": "Intruder."}},
              {"npc_action": {"handle": 1, "do": "move_to", "x": 10, "y": 20}},
              {"npc_action": {"handle": 1, "do": "use_skill", "skill": "zap", "pid": 2}}]))
+    # since 0.18.0: h:damage is the engine's damage host call (npc 0.37.0)
+    case("handle-damage", "Since 0.18.0: h:damage with a pid credits that player and needs rewards as well as "
+         "spawn; with no pid it records pid null.", HA,
+         {"host": host(manifest(access=["spawn", "rewards"])),
+          "source": "local h = npc.spawn('drone', { at = { 1, 1 } })\nreturn h:damage(50, 1), h:damage(70)"},
+         ok([True, True],
+            [spawn_fx(1, "drone", 1, 1),
+             {"npc_action": {"handle": 1, "do": "damage", "amount": 50, "pid": 1}},
+             {"npc_action": {"handle": 1, "do": "damage", "amount": 70, "pid": None}}]))
+    case("handle-damage-pid-needs-rewards", "Since 0.18.0: without rewards, h:damage with a pid is not allowed "
+         "and records nothing; with no pid it needs only spawn.", HA,
+         {"host": host(), "source": "local h = npc.spawn('drone', { at = { 1, 1 } })\n"
+                                    "local a, b = h:damage(50, 1)\nreturn a, b, h:damage(70)"},
+         ok([None, "not_allowed", True],
+            [spawn_fx(1, "drone", 1, 1),
+             {"npc_action": {"handle": 1, "do": "damage", "amount": 70, "pid": None}}]), ["negative"])
+    case("handle-damage-pid-unknown", "Since 0.18.0: h:damage whose pid is not a living player in the arena, one "
+         "not there or a spectator, is unknown, at call time, and records nothing.", HA,
+         {"host": host(manifest(access=["spawn", "rewards"])),
+          "source": "local h = npc.spawn('drone', { at = { 1, 1 } })\n"
+                    "local a, b = h:damage(50, 9)\nreturn a, b, h:damage(50, 3)"},
+         ok([None, "unknown", None, "unknown"], [spawn_fx(1, "drone", 1, 1)]), ["negative"])
     case("handle-reads-late", "Since 0.16.0: where the zone makes a spawn when the run that asked for it ends, "
          "that run reads id, alive, pending and the asked point, and nil for pid, health, state and phase; once "
          "the spawn is made, the next step reads them all.", HA,
@@ -339,6 +361,14 @@ def build():
                                     "npc.spawn('drone', { at = { 1, 1 } })",
           "steps": [{"game": "npc", "data": {"event": "damaged", "handle": 1, "pid": 2, "amount": 45, "part": None}}]},
          ok([], [spawn_fx(1, "drone", 1, 1)], [st([], [{"print": "2 45 nil"}])]))
+    case("hook-damaged-host", "Since 0.18.0: a host damage that names no player gets nil for the player and "
+         "the body.", H,
+         {"host": host(), "source": "npc.on('drone', 'damaged', function(h, pid, amount, part) "
+                                    "print(tostring(pid) .. ' ' .. amount .. ' ' .. tostring(part)) end)\n"
+                                    "npc.spawn('drone', { at = { 1, 1 } })",
+          "steps": [{"game": "npc", "data": {"event": "damaged", "handle": 1, "pid": None, "amount": 70,
+                                             "part": None}}]},
+         ok([], [spawn_fx(1, "drone", 1, 1)], [st([], [{"print": "nil 70 nil"}])]))
     case("hook-talk-redirect", "talk may send another node; returning nothing keeps the node.", H,
          {"host": host(), "source": "npc.on('drone', 'talk', function(h, pid, node) if node == 'root' then "
                                     "return 'offer' end end)\nnpc.spawn('drone', { at = { 1, 1 } })",
@@ -508,6 +538,16 @@ def build():
          "alone, is not allowed.", L,
          {"host": host(rolls=[40, 26]), "source": "return npc.roll_loot('cache', { pid = 1 })"},
          ok([None, "not_allowed"]), ["negative"])
+    case("roll-loot-unknown-player", "Since 0.18.0: roll_loot for a player not in the module's arena is unknown "
+         "and draws nothing; a spectator there is paid.", L,
+         {"host": host(manifest(access=["rewards"]), rolls=[40, 26]),
+          "source": "local a, b = npc.roll_loot('cache', { pid = 9 })\n"
+                    "local rows = npc.roll_loot('cache', { pid = 3 })\nreturn a, b, #rows"},
+         ok([None, "unknown", 2],
+            [{"loot": {"pid": 3, "table": f"{RIFT}/cache", "kind": "credits", "amount": 30, "item": None,
+                       "roll": 40, "need": 50, "won": True}},
+             {"loot": {"pid": 3, "table": f"{RIFT}/cache", "kind": "item", "amount": 2, "item": "gem",
+                       "roll": 26, "need": 25, "won": False}}]), ["negative"])
 
     QU = "costs"
     src = "local n = 0\nfor i = 1, 101 do if quest.fire('s' .. i) then n = n + 1 end end\n" \
@@ -527,7 +567,7 @@ def build():
 def render():
     CASES.clear()
     build()
-    doc = {"$schema": "../../schema/vectors.schema.json", "spec": "lua-server-api", "spec_version": "0.17.1",
+    doc = {"$schema": "../../schema/vectors.schema.json", "spec": "lua-server-api", "spec_version": "0.18.0",
            "description": "NPCs, RPG and quests (0.10.0 to 0.17.1): access, spawning, handles, hooks, script callbacks, rpg, "
                           "quest and costs, against the test host's npc member.",
            "cases": CASES}
