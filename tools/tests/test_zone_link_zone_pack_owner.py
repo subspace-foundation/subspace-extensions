@@ -77,6 +77,8 @@ class ZonePackOwner(unittest.TestCase):
                 "zone-packs-owner-zone-arena-read-arenas-staff": "forbidden",
                 "zone-packs-owner-zone-arena-set-arenas-staff": "forbidden",
                 "zone-packs-owner-zone-arena-set-player": "forbidden",
+                "zone-packs-owner-zone-arena-declined-read-arenas-staff": "forbidden",
+                "zone-packs-owner-zone-arena-declined-set-arenas-staff": "forbidden",
                 "zone-packs-owner-numbered-arena": "name_refused",
                 "zone-packs-owner-look-text-refused": "bad_settings", "zone-packs-owner-look-text-order": "bad_settings"}
         for cid, code in want.items():
@@ -117,6 +119,22 @@ class ZonePackOwner(unittest.TestCase):
         self.assertEqual(e["frames"][0]["ok"]["pack"]["arena"], gen.ZA_SETTINGS)
         mod = self.cases["zone-packs-owner-zone-arena-set-arenas-staff"]["input"]
         self.assertEqual(mod["groups"]["zone mod"]["global"], ["zonelink_arenas"])
+
+    def test_declined_record_leaves_a_zone_arena(self):
+        # pub with only a declined record is still a zone arena: zonelink_features reads as with no record, and
+        # zonelink_arenas alone is refused, as on pub with no record.
+        for cid in ("zone-packs-owner-zone-arena-declined-read", "zone-packs-owner-zone-arena-declined-read-arenas-staff",
+                    "zone-packs-owner-zone-arena-declined-set-arenas-staff"):
+            recs = [r for r in self.cases[cid]["input"]["records"] if r["name"] == gen.ZA]
+            self.assertEqual([r["state"] for r in recs], ["declined"], cid)
+            self.assertEqual(self.cases[cid]["expect"]["ok"]["after"]["records"], self.cases[cid]["input"]["records"])
+        self.assertEqual(self.frame("zone-packs-owner-zone-arena-declined-read"),
+                         self.frame("zone-packs-owner-zone-arena-read"))
+        for a, b in (("zone-packs-owner-zone-arena-declined-read-arenas-staff",
+                      "zone-packs-owner-zone-arena-read-arenas-staff"),
+                     ("zone-packs-owner-zone-arena-declined-set-arenas-staff",
+                      "zone-packs-owner-zone-arena-set-arenas-staff")):
+            self.assertEqual(self.frame(a), self.frame(b))
 
     def test_look_text(self):
         # OwnerLookText off: not_owner between unknown and invalid, for owners and co-mods only.

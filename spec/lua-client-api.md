@@ -1,7 +1,7 @@
 ---
 id: lua-client-api
 title: Lua client pack API
-version: 0.24.0
+version: 0.24.1
 status: draft
 ops: [run, hud_slots, item_rows]
 errors: []
@@ -1059,6 +1059,9 @@ by the sandbox's [instruction budget](lua-sandbox.md#instruction-budget).
 - The 8 sounds a second of [Sound](#sound) count every start, keyed or not.
 - At most 16 of a pack's sounds play at once. Starting a 17th stops the
   pack's sound that started longest ago.
+- A server's [pack cues](pack-cues.md#playing-a-cue) for the pack count
+  toward these limits and the music limit below, together with the pack's
+  own calls.
 
 Any of the pack's sounds may be played: `wav`, `wa2` or `ogg`
 ([pack format](pack-format.md#file-types)). A sound the client cannot decode,
@@ -1360,7 +1363,7 @@ than a look-alike.
   | Option | Values |
   |---|---|
   | `count` | A whole number from 0 to 9999, shown in the frame's count tab as the client shows its own items' counts. Absent, the tab shows no count. |
-  | `cooldown` | A number of seconds greater than 0, counted down from the hook run that asked, as `spin` counts from the run that drew: while time is left the row is drawn dimmed, as the client draws an item it cannot use yet, and the count tab shows the seconds left rounded up to a whole number, in place of `count`. At 0 the row is drawn undimmed, with its `count`, or with no count if it was given none, without the hook running again. |
+  | `cooldown` | A number of seconds greater than 0, counted down from the hook run that asked, as `spin` counts from the run that drew: while time is left the row is drawn dimmed, as the client draws an item it cannot use yet, and the count tab shows the seconds left rounded up to a whole number, in place of `count`. At 0 the row is drawn undimmed, with its `count`, or with no count if it was given none, without the hook running again. Every run of the hook that passes `cooldown` restarts the countdown from the value passed, so a pack passes the time remaining, not the full duration, on each run. |
   | `id` | A string of 1 to 64 bytes: a click on the row sends `on_ui_event({ kind = "click", id = id })`, as a click on a button does, and selects no ship. Absent, the row takes no clicks. |
 
   An `icon` that is not a string, or not one of the pack's images, an `opts`
@@ -2392,6 +2395,9 @@ never an error.
 
 ## Changes
 
+- **0.24.1**: wording: pack cues share a pack's sound and music limits, and
+  an item row's `cooldown` restarts from the value each hook run passes, so
+  a pack passes the time remaining.
 - **0.24.0**: [The game clock](#the-game-clock): `oss.game_clock()` gives
   the game mode's clock (`seconds`, `up`, `running`) and
   `oss.arena_timers()` the arena's named timers, read by the client from the
