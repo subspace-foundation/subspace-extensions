@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.47.2
+version: 0.47.3
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link, chat_token, check_chat_token, owner_script, rights, may, shown_level, trusted_login, live_swaps]
 errors: [malformed, oversize, unknown_type, bad_token, bad_mac, not_bound, expired, too_far, before_start, replayed]
@@ -5555,6 +5555,12 @@ it can check for itself.
 
 ## Changes
 
+- **0.47.3** — Vectors only, no change in behaviour: `zone-packs-owner.json`
+  moves to 0.47.3 with five cases on `pub` holding only a declined record,
+  which is still a zone arena: staff with `zonelink_features` read its zone
+  pack looks, while `zonelink_arenas` alone, and the owner the declined
+  record names, are `forbidden` for `arena_zone_packs` and
+  `set_arena_zone_pack`, with nothing written or audited.
 - **0.47.2** — Vector fixes, no change in behaviour, in `graphics.json`,
   which moves to 0.47.2:
   - `gfx-update`, `gfx-install-file-too-large` and

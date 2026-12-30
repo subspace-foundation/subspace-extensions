@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.37.2
+version: 0.37.3
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: [bad_input]
@@ -1102,7 +1102,8 @@ rules are the host's: the engine reports the action, with its `index` for a
   `music`) on the pack's `pack_idx` to the players `to` names who hold the
   pack and were granted `pack_cues`; others hear nothing. Every id is a
   valid cue name. A host that has no cue message logs it and does nothing
-  else.
+  else. The action always sends `play`, so an NPC's track plays once and
+  never loops; a later minor may add a loop flag if packs want one.
 - `spawn_flag` in an arena with no flag game places nothing, and the host
   warns once. Its `ref` then names no flag: no `flag_pickup` or `flag_drop`
   comes for it, so a trigger naming it never fires.
@@ -2923,6 +2924,8 @@ server's Lua sandbox, under its budgets.
 
 ## Changes
 
+- **0.37.3**: wording: the `music` action always sends `play`, so an NPC's
+  track does not loop.
 - **0.37.2**: a clarification: a `[music]` id and a `music` action's `id`
   name a sound directly in the client half's `sounds/`, and a host sends the
   `music` action as [pack cues](pack-cues.md)' `CUE`, to players granted

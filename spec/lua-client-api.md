@@ -1,7 +1,7 @@
 ---
 id: lua-client-api
 title: Lua client pack API
-version: 0.24.0
+version: 0.24.1
 status: draft
 ops: [run, hud_slots, item_rows]
 errors: []
@@ -750,8 +750,10 @@ It is `nil` when no `HUD_STATE` has arrived, when the latest one shows no
 clock (its `timer` flag clear), once 15 seconds of host time have passed
 since the latest one arrived (three refreshes missed, as in [game-hud
 Client behaviour](game-hud.md#client-behaviour)), after the player leaves
-the arena, and when the pack the latest one came for stops. A new
-`HUD_STATE` brings it back.
+the arena, and when the pack the latest one came for stops: it is disabled
+or unloaded (a reload of that pack is not a stop). A new `HUD_STATE` brings
+it back, and a later `HUD_STATE` or `HUD_TIMER` for a pack that stopped means
+that pack runs again.
 
 **`oss.arena_timers()`** returns a list of
 `{ id, label, seconds, total, running, freq }`, one for each arena timer the
@@ -775,13 +777,14 @@ it. A timer at 0 stays in the list, at 0, until a `clear` for it or the next
 because the zone sent it to this player.
 
 Timers do not expire as the clock does. A server sends `HUD_STATE` again at
-least every 5 seconds, so a clock not heard of for 15 is stale; it sends
+least every 5 seconds while the mode is running, so a running clock not heard
+of for 15 is stale; it sends
 `HUD_TIMER` only when a timer changes, never to refresh one, so a timer
 nothing has changed for is as current as when it came.
 
 The client drops all the timers when the player leaves the arena. When a
-pack they came for stops, it drops the timers that pack set last, and keeps
-those another pack set since.
+pack they came for stops (disabled or unloaded, not reloaded), it drops the
+timers that pack set last, and keeps those another pack set since.
 
 The client holds all of this, not the pack reading it: a pack that is
 [reloaded](lua-sandbox.md#reload), or starts, reads what the client holds
@@ -1059,6 +1062,9 @@ by the sandbox's [instruction budget](lua-sandbox.md#instruction-budget).
 - The 8 sounds a second of [Sound](#sound) count every start, keyed or not.
 - At most 16 of a pack's sounds play at once. Starting a 17th stops the
   pack's sound that started longest ago.
+- A server's [pack cues](pack-cues.md#playing-a-cue) for the pack count
+  toward these limits and the music limit below, together with the pack's
+  own calls.
 
 Any of the pack's sounds may be played: `wav`, `wa2` or `ogg`
 ([pack format](pack-format.md#file-types)). A sound the client cannot decode,
@@ -1360,7 +1366,7 @@ than a look-alike.
   | Option | Values |
   |---|---|
   | `count` | A whole number from 0 to 9999, shown in the frame's count tab as the client shows its own items' counts. Absent, the tab shows no count. |
-  | `cooldown` | A number of seconds greater than 0, counted down from the hook run that asked, as `spin` counts from the run that drew: while time is left the row is drawn dimmed, as the client draws an item it cannot use yet, and the count tab shows the seconds left rounded up to a whole number, in place of `count`. At 0 the row is drawn undimmed, with its `count`, or with no count if it was given none, without the hook running again. |
+  | `cooldown` | A number of seconds greater than 0, counted down from the hook run that asked, as `spin` counts from the run that drew: while time is left the row is drawn dimmed, as the client draws an item it cannot use yet, and the count tab shows the seconds left rounded up to a whole number, in place of `count`. At 0 the row is drawn undimmed, with its `count`, or with no count if it was given none, without the hook running again. Every run of the hook that passes `cooldown` restarts the countdown from the value passed, so a pack passes the time remaining, not the full duration, on each run. |
   | `id` | A string of 1 to 64 bytes: a click on the row sends `on_ui_event({ kind = "click", id = id })`, as a click on a button does, and selects no ship. Absent, the row takes no clicks. |
 
   An `icon` that is not a string, or not one of the pack's images, an `opts`
@@ -2204,8 +2210,11 @@ effects.
   delivered.
 - `{ "game": "hud_drop", "data": { "reason", "pack" } }` (since 0.24.0,
   API 2): `reason` `"arena"`, the player left the arena; or `"stopped"`, the
-  game HUD pack `pack` (absent, `"game"`) stopped. The host drops what
-  [The game clock](#the-game-clock) says each drops. Nothing is delivered.
+  game HUD pack `pack` (absent, `"game"`) stopped. `pack` is ignored when
+  `reason` is `"arena"`. The host drops what [The game
+  clock](#the-game-clock) says each drops. A later `hud_state` or
+  `hud_timer` for a pack that stopped means that pack runs again. Nothing is
+  delivered.
 - `{ "game": "chat", "data": { "kind", "from", "text" } }`. `kind` is any of
   the client's message kinds: `"public"`, `"team"`, `"freq"`, `"arena"`,
   `"private"`, `"remote"`, `"channel"` or `"moderator"`. `from` is a player
@@ -2392,6 +2401,14 @@ never an error.
 
 ## Changes
 
+- **0.24.1**: wording: pack cues share a pack's sound and music limits, and
+  an item row's `cooldown` restarts from the value each hook run passes, so
+  a pack passes the time remaining. The game clock: a game HUD pack stops
+  when it is disabled or unloaded, not when it is reloaded, and a later
+  `HUD_STATE` or `HUD_TIMER` (`hud_state` or `hud_timer`) for a stopped pack
+  means it runs again; a server refreshes `HUD_STATE` every 5 seconds while
+  the mode is running; `hud_drop`'s `pack` is ignored when `reason` is
+  `"arena"`.
 - **0.24.0**: [The game clock](#the-game-clock): `oss.game_clock()` gives
   the game mode's clock (`seconds`, `up`, `running`) and
   `oss.arena_timers()` the arena's named timers, read by the client from the
