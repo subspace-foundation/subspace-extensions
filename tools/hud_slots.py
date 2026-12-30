@@ -1,4 +1,4 @@
-"""Reference resolver for the `hud_slots` operation (lua-client-api 0.21.0).
+"""Reference resolver for the `hud_slots` operation (lua-client-api 0.23.0).
 
 Given the classic places of the client's HUD parts, the player's pins, the
 zone's HUD_POLICY, the packs' claims and the packs' panels, it works out where
@@ -307,7 +307,7 @@ def nearest_free(start: Rect, taken: list[Rect], sw: int, sh: int) -> Rect | Non
 
 
 def stack_corner(anchor: str) -> str:
-    """The screen corner a panel with no free place stacks into."""
+    """The screen corner a panel with no free candidate stacks into."""
     row, col = anchor[0], anchor[1]
     return ("b" if row == "b" else "t") + ("l" if col == "l" else "r")
 

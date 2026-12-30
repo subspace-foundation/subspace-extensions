@@ -161,8 +161,9 @@ class Panels(unittest.TestCase):
         r = run(panels=[gen.panel("example.a", "p", 1280, 40, gen.at("bc")), gen.panel("example.b", "p", 1280, 40, gen.at("bc"))])
         self.assertEqual(rect(r["slots"]["example.a:p"]), (0, 538, 1280, 40))
         self.assertEqual(rect(r["slots"]["example.b:p"]), (0, 293, 1280, 40))
-        # Only a HUD with no free place anywhere stacks, overlapping: two
-        # top-right panels down from the corner, 4 apart, and a bottom one.
+        # A panel stacks, overlapping, only when no candidate pairing is free,
+        # as on a HUD the player list fills: two top-right panels down from
+        # the corner, 4 apart, and a bottom one.
         full = {**gen.FULL}
         r = run(screen=gen.STAGE_SCREEN, classic=full, panels=[
             gen.panel("example.a", "p", 62, 26, gen.at("tr", -8, 8)),
@@ -189,6 +190,17 @@ class Panels(unittest.TestCase):
         r = run(screen={"w": 200, "h": 200}, classic=gen.TIE,
                 panels=[gen.panel("example.a", "p", 40, 40, gen.at("mc"))])
         self.assertEqual(rect(r["slots"]["example.a:p"]), (144, 50, 40, 40))
+        # Same y: (16, 80) and (144, 80), each 64 from (80, 80), 4 either side
+        # of the column at 60..140; the lower x wins.
+        r = run(screen={"w": 200, "h": 200}, classic=gen.TIE_X,
+                panels=[gen.panel("example.a", "p", 40, 40, gen.at("mc"))])
+        self.assertEqual(rect(r["slots"]["example.a:p"]), (16, 80, 40, 40))
+        # The gap of 4 can miss a hole: free only at x 10..52, y 10..52, a
+        # 40 x 40 fits at (10, 10), but every candidate keeps 4 from the
+        # walls, so it stacks at the top right.
+        r = run(screen={"w": 200, "h": 200}, classic=HOLE,
+                panels=[gen.panel("example.a", "p", 40, 40, gen.at("mc"))])
+        self.assertEqual(rect(r["slots"]["example.a:p"]), (160, 0, 40, 40))
         # A candidate past the edge is kept on screen: the column's left one,
         # 42 - 40 - 4 = -2, becomes 0, and (0, 80) is the only free place.
         r = run(screen={"w": 200, "h": 200}, classic=gen.ON_SCREEN,
@@ -238,7 +250,18 @@ class Panels(unittest.TestCase):
         self.assertEqual(r["slots"]["example.a:p"]["by"], "player")
 
 
-# The cases whose panels find no free place and go to a corner stack.
+# A 200 x 200 HUD free only at x 10..52, y 10..52.
+HOLE = {
+    **gen.ZERO,
+    "energy_bar": {"x": 0, "y": 0, "w": 200, "h": 10},
+    "status": {"x": 0, "y": 52, "w": 200, "h": 148},
+    "items": {"x": 0, "y": 0, "w": 10, "h": 200},
+    "weapons": {"x": 52, "y": 0, "w": 148, "h": 200},
+    "radar": gen.ZERO_RADAR,
+    "chat": gen.ZERO_CHAT,
+}
+
+# The cases whose panels find no free candidate and go to a corner stack.
 STACKED = ("panel-bigger-than-screen", "panel-stack-left", "panel-nearest-full-screen")
 
 

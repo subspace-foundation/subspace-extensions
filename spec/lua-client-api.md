@@ -1233,9 +1233,10 @@ rest of the HUD.
     of 4 HUD units between, each kept on screen. The nearest free one wins;
     of two as near, the one with the lower coordinate.
   - **The nearest free place over both axes** (since 0.23.0). When no
-    place along its edge is free, the panel takes the nearest free place
-    anywhere. The candidate `x`s are the default place's `x` and, for each
-    slot and panel already placed, the `x`s just past either of its edges
+    place along its edge is free, the panel takes the nearest free one of
+    these candidates. The candidate `x`s are the default place's `x` and,
+    for each shown slot and panel already placed, the `x`s just past either
+    of its edges
     with the gap of 4 between, each kept on screen (a candidate past an
     edge moves onto it, never dropped); the candidate `y`s are
     made the same way from the default place's `y` and the slots' and
@@ -1246,16 +1247,18 @@ rest of the HUD.
     anchor's edge: a `tc` panel can end up under the energy bar rather than
     along the top, and a corner panel in from its side. It moves only the
     panel: pins and `oss.hud_take` places, already placed, are never moved
-    for it.
-  - **No free place.** Only when no pairing is free does the panel go to a
-    corner stack: the top corner for
+    for it. Every candidate keeps the gap of 4 from what it moved for, so a
+    free hole less than 4 larger than the panel can be missed, and the panel
+    then stacks though it would fit there.
+  - **No free candidate.** Only when none of these candidate pairings is
+    free does the panel go to a corner stack: the top corner for
     a `t` or `m` anchor and the bottom one for `b`, on the left for an `l`
     anchor and the right otherwise. Panels in a stack sit against that left
     or right edge, one under the other from a top corner (one above the
     other from a bottom corner): the first at the corner, and each next one
     4 units past the one before. A stacked panel may overlap other slots: it
-    is the one case where a default does, and only on a HUD with no free
-    place for it.
+    is the one case where a default does, and only when none of the
+    candidates above is free.
 
   This runs again whenever what it depends on changes, so a panel can move
   when, for example, the chat gains lines.
@@ -2297,13 +2300,15 @@ never an error.
   default place with no free place along its anchor's edge takes the
   nearest free place over both axes (every candidate `x` paired with every
   candidate `y`, nearest by `|dx| + |dy|`, then the lower `y`, then the
-  lower `x`) before any corner stack, so a stacked panel overlaps only on a
-  HUD with no free place for it; such a panel can be off its anchor's edge.
+  lower `x`) before any corner stack, so a panel stacks, and may overlap,
+  only when none of those candidate pairings is free; such a panel can be
+  off its anchor's edge.
   Pins and `oss.hud_take` places are still never moved. The reference
   resolver does it. New `hud-slots.json` vectors `panel-nearest-top-right`,
   `panel-nearest-top-centre`, `panel-stage-slides-left`,
   `panel-stage-slides-down` (a 764 × 428 HUD with the gauge drawn),
-  `panel-nearest-tie`, `panel-nearest-on-screen` (a candidate past an
+  `panel-nearest-tie` (the lower `y`), `panel-nearest-tie-x` (the lower
+  `x`), `panel-nearest-on-screen` (a candidate past an
   edge is kept on screen), `panel-nearest-full-screen` and
   `panel-nearest-keeps-pins`; `panel-corner-stack`, `panel-bottom-stack` and
   `panel-stack-right` now find free places instead of stacking.
