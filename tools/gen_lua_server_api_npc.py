@@ -1,4 +1,4 @@
-"""Vectors for lua-server-api 0.10.0 to 0.18.0: the npc, rpg and quest globals.
+"""Vectors for lua-server-api 0.10.0 to 0.18.1: the npc, rpg and quest globals.
 
 The expectations are written by hand from the page, as the page's other vectors are; this file only keeps
 them in one place and writes conformance/vectors/lua-server-api/npc.json. Every name and number is invented.
@@ -295,6 +295,13 @@ def build():
          {"host": host(manifest(access=["spawn", "rewards"])),
           "source": "local h = npc.spawn('drone', { at = { 1, 1 } })\nreturn h:damage(50, h:pid())"},
          ok([None, "bot"], [spawn_fx(1, "drone", 1, 1)]), ["negative"])
+    case("handle-damage-pid-bot-spectating", "Since 0.18.1: a bot is checked before unknown, so a spectating "
+         "bot's pid is bot, not unknown, and records nothing.", HA,
+         {"host": dict(host(manifest(access=["spawn", "rewards"])),
+                       players=PLAYERS + [{"pid": 7, "name": "Practice Bot", "ship": 8, "freq": 8025,
+                                           "bot": True}]),
+          "source": "local h = npc.spawn('drone', { at = { 1, 1 } })\nreturn h:damage(50, 7)"},
+         ok([None, "bot"], [spawn_fx(1, "drone", 1, 1)]), ["negative"])
     case("handle-reads-late", "Since 0.16.0: where the zone makes a spawn when the run that asked for it ends, "
          "that run reads id, alive, pending and the asked point, and nil for pid, health, state and phase; once "
          "the spawn is made, the next step reads them all.", HA,
@@ -583,7 +590,7 @@ def build():
 def render():
     CASES.clear()
     build()
-    doc = {"$schema": "../../schema/vectors.schema.json", "spec": "lua-server-api", "spec_version": "0.18.0",
+    doc = {"$schema": "../../schema/vectors.schema.json", "spec": "lua-server-api", "spec_version": "0.18.1",
            "description": "NPCs, RPG and quests (0.10.0 to 0.18.0): access, spawning, handles, hooks, script callbacks, rpg, "
                           "quest and costs, against the test host's npc member.",
            "cases": CASES}

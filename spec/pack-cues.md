@@ -27,7 +27,12 @@ a client plays a cue. Servers and clients both implement it.
   ([extension-packet](extension-packet.md#messages) type `0x21`) only to a
   client it granted [`pack_cues`](extension-packet.md#capabilities)
   (`0x13`), and only on the `pack_idx` of a pack that client holds. A client
-  without the grant never receives one.
+  that was not granted `pack_cues` ignores a `CUE`. A client drops a `CUE`
+  whose `pack_idx` was not assigned in this session, or names a pack it has
+  not loaded (still downloading, or failed): it is not kept for later.
+- **No manifest field.** A pack does not declare that it can be cued: the
+  `pack_idx` names the pack, and the server half of a pack chooses whether
+  to send cues. Capability `0x13` is the whole gate.
 - **A pack plays only its own audio.** A cue names a sound of the pack on
   whose `pack_idx` it comes, never another pack's, as lua-client-api's
   [sound and music](lua-client-api.md#sound-and-music-api-2) keeps each
@@ -44,7 +49,7 @@ the frame limit, never in a sized transfer.
 | 1 | u8 | `op` | 0 `play`, 1 `loop`, 2 `stop`. Above 2 is `malformed`. |
 | 1 | u8 | `kind` | 0 `sound`, 1 `music`. Above 1 is `malformed`. |
 | 1 | u8 | `name_len` | 0–64. |
-| `name_len` | | `name` | A sound of the pack: the path of a file in its `sounds/` folder, without `sounds/` and without its extension, in `a`–`z`, `0`–`9`, `_` and `-`. |
+| `name_len` | | `name` | A sound of the pack: the stem of a file directly in its `sounds/` folder (no subfolder), without its extension, in `a`–`z`, `0`–`9`, `_` and `-`. |
 
 A `name` that is empty is `malformed`, except in a music `stop`, where it
 may be empty (a pack has one track). A `name` with another character is
@@ -61,24 +66,41 @@ bodies](extension-packet.md#message-bodies).
 
 ## Playing a cue
 
-The client finds `sounds/<name>` with the extension `ogg`, `wav` or `wa2`, in
-that order, in the pack, and plays it under lua-client-api's [sound and
-music (API 2)](lua-client-api.md#sound-and-music-api-2) rules, whatever the
-pack's own `api_version`:
+The client finds `sounds/<name>` with the extension `ogg`, `wav` or `wa2`
+([pack format](pack-format.md#file-types)), in that order, in the pack. The
+first that exists is the cue's file: if it cannot be decoded, or is outside
+the [sound limits](pack-format.md#sound-limits), the cue plays nothing, and
+the client does not try the next extension. Only a file directly in
+`sounds/` whose stem fits `name`'s characters can be cued; others can still
+be played by the pack's own script.
+
+The client plays it under lua-client-api's [sound and music (API
+2)](lua-client-api.md#sound-and-music-api-2) rules, whatever the pack's own
+`api_version`:
 
 - **`sound`:** `play` plays it once and `loop` plays it again and again, as
   the pack's sound with the key `name`, so a later cue with the same name
   replaces it; `stop` stops the pack's sound with that key. It plays at the
-  "Pack sounds" level.
+  "Pack sounds" level. The 10-second cap on a pack's sounds applies to each
+  pass of a loop, not to the loop as a whole.
 - **`music`:** `play` makes it the pack's track, played once, and `loop` the
   pack's track, repeated, with lua-client-api's default `fade` and
   `crossfade`; `stop` stops the pack's track, falling to silence over the
   default `fade`, whatever `name` says. It plays at the "Pack music" level.
   With "Allow pack music" off, a music cue is dropped: it is not kept for
   when the player allows music again.
-- **Limits.** A cue counts toward the pack's limits as the pack's own calls
-  do: at most 16 of its sounds at once, and 2 music changes a second. A cue
-  past them is dropped.
+- **Loops** (sound or music) run until a `stop` cue, a replacement (a cue
+  or a script call with the same key, or a new track), eviction by the
+  limits below, or the pack stopping. For a pack with no code, stopping
+  includes the player leaving the arena.
+- **Limits.** Cues share lua-client-api's limits with the pack's own script
+  calls, counted together:
+  - 8 sound starts a second (a `play` or `loop` of a `sound`); a start past
+    them is dropped;
+  - 16 of the pack's sounds playing at once; a 17th stops the one that
+    started longest ago;
+  - 2 music changes a second (`play`, `loop` or `stop` of `music`), counted
+    as `oss.music` counts them; a change past them is dropped.
 - **A name the pack doesn't have** is ignored. The client logs it once for
   each pack and name.
 - A cue never changes the game, and the pack's script, if any, is not told

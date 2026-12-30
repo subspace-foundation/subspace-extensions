@@ -3463,6 +3463,71 @@
       "tags": [
         "negative"
       ]
+    },
+    {
+      "id": "decode-caps-pack-cues",
+      "description": "Since 0.20.0: CAPS offering pack_cues (0x13), which takes no value.",
+      "section": "capabilities",
+      "op": "decode",
+      "input": {
+        "bytes_hex": "40010100ffff0600010101130000",
+        "via": "datagram"
+      },
+      "expect": {
+        "ok": {
+          "msg": "caps",
+          "pack_idx": 65535,
+          "long": false,
+          "body": {
+            "ext_protocol": 1,
+            "api_version": 1,
+            "caps": {
+              "pack_cues": true
+            },
+            "packs": []
+          }
+        }
+      }
+    },
+    {
+      "id": "decode-caps-pack-cues-with-value",
+      "description": "Since 0.20.0: pack_cues with a value is malformed.",
+      "section": "capabilities",
+      "op": "decode",
+      "input": {
+        "bytes_hex": "40010100ffff070001010113010000",
+        "via": "datagram"
+      },
+      "expect": {
+        "error": "malformed"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "decode-caps-ack-pack-cues",
+      "description": "Since 0.20.0: CAPS_ACK granting pack_cues.",
+      "section": "capabilities",
+      "op": "decode",
+      "input": {
+        "bytes_hex": "40010200ffff05000101130000",
+        "via": "datagram"
+      },
+      "expect": {
+        "ok": {
+          "msg": "caps_ack",
+          "pack_idx": 65535,
+          "long": false,
+          "body": {
+            "ext_protocol": 1,
+            "caps": {
+              "pack_cues": true
+            },
+            "packs": []
+          }
+        }
+      }
     }
   ]
 }
