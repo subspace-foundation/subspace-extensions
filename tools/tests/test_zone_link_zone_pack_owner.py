@@ -79,6 +79,8 @@ class ZonePackOwner(unittest.TestCase):
                 "zone-packs-owner-zone-arena-set-player": "forbidden",
                 "zone-packs-owner-zone-arena-declined-read-arenas-staff": "forbidden",
                 "zone-packs-owner-zone-arena-declined-set-arenas-staff": "forbidden",
+                "zone-packs-owner-zone-arena-declined-read-owner": "forbidden",
+                "zone-packs-owner-zone-arena-declined-set-owner": "forbidden",
                 "zone-packs-owner-numbered-arena": "name_refused",
                 "zone-packs-owner-look-text-refused": "bad_settings", "zone-packs-owner-look-text-order": "bad_settings"}
         for cid, code in want.items():
@@ -124,7 +126,8 @@ class ZonePackOwner(unittest.TestCase):
         # pub with only a declined record is still a zone arena: zonelink_features reads as with no record, and
         # zonelink_arenas alone is refused, as on pub with no record.
         for cid in ("zone-packs-owner-zone-arena-declined-read", "zone-packs-owner-zone-arena-declined-read-arenas-staff",
-                    "zone-packs-owner-zone-arena-declined-set-arenas-staff"):
+                    "zone-packs-owner-zone-arena-declined-set-arenas-staff",
+                    "zone-packs-owner-zone-arena-declined-read-owner", "zone-packs-owner-zone-arena-declined-set-owner"):
             recs = [r for r in self.cases[cid]["input"]["records"] if r["name"] == gen.ZA]
             self.assertEqual([r["state"] for r in recs], ["declined"], cid)
             self.assertEqual(self.cases[cid]["expect"]["ok"]["after"]["records"], self.cases[cid]["input"]["records"])
@@ -135,6 +138,14 @@ class ZonePackOwner(unittest.TestCase):
                      ("zone-packs-owner-zone-arena-declined-set-arenas-staff",
                       "zone-packs-owner-zone-arena-set-arenas-staff")):
             self.assertEqual(self.frame(a), self.frame(b))
+        # the declined record's own owner is refused both ways
+        for cid in ("zone-packs-owner-zone-arena-declined-read-owner", "zone-packs-owner-zone-arena-declined-set-owner"):
+            inp = self.cases[cid]["input"]
+            owner = next(r["owner"] for r in inp["records"] if r["name"] == gen.ZA)
+            self.assertEqual(inp["bindings"][inp["request"]["binding"]].lower(), owner, cid)
+            e = self.cases[cid]["expect"]["ok"]
+            self.assertEqual(e["after"]["audit"], [], cid)
+            self.assertEqual(e["after"]["events"], [], cid)
 
     def test_look_text(self):
         # OwnerLookText off: not_owner between unknown and invalid, for owners and co-mods only.

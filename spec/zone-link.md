@@ -5556,10 +5556,11 @@ it can check for itself.
 ## Changes
 
 - **0.47.3** — Vectors only, no change in behaviour: `zone-packs-owner.json`
-  moves to 0.47.3 with three cases on `pub` holding only a declined record,
+  moves to 0.47.3 with five cases on `pub` holding only a declined record,
   which is still a zone arena: staff with `zonelink_features` read its zone
-  pack looks, and `zonelink_arenas` alone is `forbidden` for
-  `arena_zone_packs` and `set_arena_zone_pack`.
+  pack looks, while `zonelink_arenas` alone, and the owner the declined
+  record names, are `forbidden` for `arena_zone_packs` and
+  `set_arena_zone_pack`, with nothing written or audited.
 - **0.47.2** — Vector fixes, no change in behaviour, in `graphics.json`,
   which moves to 0.47.2:
   - `gfx-update`, `gfx-install-file-too-large` and

@@ -750,8 +750,10 @@ It is `nil` when no `HUD_STATE` has arrived, when the latest one shows no
 clock (its `timer` flag clear), once 15 seconds of host time have passed
 since the latest one arrived (three refreshes missed, as in [game-hud
 Client behaviour](game-hud.md#client-behaviour)), after the player leaves
-the arena, and when the pack the latest one came for stops. A new
-`HUD_STATE` brings it back.
+the arena, and when the pack the latest one came for stops: it is disabled
+or unloaded (a reload of that pack is not a stop). A new `HUD_STATE` brings
+it back, and a later `HUD_STATE` or `HUD_TIMER` for a pack that stopped means
+that pack runs again.
 
 **`oss.arena_timers()`** returns a list of
 `{ id, label, seconds, total, running, freq }`, one for each arena timer the
@@ -775,13 +777,14 @@ it. A timer at 0 stays in the list, at 0, until a `clear` for it or the next
 because the zone sent it to this player.
 
 Timers do not expire as the clock does. A server sends `HUD_STATE` again at
-least every 5 seconds, so a clock not heard of for 15 is stale; it sends
+least every 5 seconds while the mode is running, so a running clock not heard
+of for 15 is stale; it sends
 `HUD_TIMER` only when a timer changes, never to refresh one, so a timer
 nothing has changed for is as current as when it came.
 
 The client drops all the timers when the player leaves the arena. When a
-pack they came for stops, it drops the timers that pack set last, and keeps
-those another pack set since.
+pack they came for stops (disabled or unloaded, not reloaded), it drops the
+timers that pack set last, and keeps those another pack set since.
 
 The client holds all of this, not the pack reading it: a pack that is
 [reloaded](lua-sandbox.md#reload), or starts, reads what the client holds
@@ -2207,8 +2210,11 @@ effects.
   delivered.
 - `{ "game": "hud_drop", "data": { "reason", "pack" } }` (since 0.24.0,
   API 2): `reason` `"arena"`, the player left the arena; or `"stopped"`, the
-  game HUD pack `pack` (absent, `"game"`) stopped. The host drops what
-  [The game clock](#the-game-clock) says each drops. Nothing is delivered.
+  game HUD pack `pack` (absent, `"game"`) stopped. `pack` is ignored when
+  `reason` is `"arena"`. The host drops what [The game
+  clock](#the-game-clock) says each drops. A later `hud_state` or
+  `hud_timer` for a pack that stopped means that pack runs again. Nothing is
+  delivered.
 - `{ "game": "chat", "data": { "kind", "from", "text" } }`. `kind` is any of
   the client's message kinds: `"public"`, `"team"`, `"freq"`, `"arena"`,
   `"private"`, `"remote"`, `"channel"` or `"moderator"`. `from` is a player
@@ -2397,7 +2403,12 @@ never an error.
 
 - **0.24.1**: wording: pack cues share a pack's sound and music limits, and
   an item row's `cooldown` restarts from the value each hook run passes, so
-  a pack passes the time remaining.
+  a pack passes the time remaining. The game clock: a game HUD pack stops
+  when it is disabled or unloaded, not when it is reloaded, and a later
+  `HUD_STATE` or `HUD_TIMER` (`hud_state` or `hud_timer`) for a stopped pack
+  means it runs again; a server refreshes `HUD_STATE` every 5 seconds while
+  the mode is running; `hud_drop`'s `pack` is ignored when `reason` is
+  `"arena"`.
 - **0.24.0**: [The game clock](#the-game-clock): `oss.game_clock()` gives
   the game mode's clock (`seconds`, `up`, `running`) and
   `oss.arena_timers()` the arena's named timers, read by the client from the

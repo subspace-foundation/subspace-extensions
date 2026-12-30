@@ -341,6 +341,16 @@ def cases() -> list[dict]:
          "whose only record was declined, zonelink_arenas is not enough: the write is forbidden, nothing written "
          "or audited.", base(S, "b_mod", {"name": ZA, "pack_id": HUD, "settings": ZA_SETTINGS}, records=DECLINED),
          refused(feature_error("forbidden"), records=DECLINED), ["negative"]),
+        ("zone-packs-owner-zone-arena-declined-read-owner", R, "Since 0.47.3 vectors: the owner named on pub's "
+         "declined record has no rights in it: a declined record is not an owner's, so the read is forbidden.",
+         base(R, "b_pub", {"name": ZA}, records=DECLINED, bindings=dict(BINDINGS, b_pub="Pub Pilot")),
+         {"ok": {"frames": res_error({"code": "forbidden", "message": ""}), "after": after(records=DECLINED)}},
+         ["negative"]),
+        ("zone-packs-owner-zone-arena-declined-set-owner", S, "Since 0.47.3 vectors: the owner named on pub's "
+         "declined record may not set its zone pack looks: forbidden, nothing written or audited.",
+         base(S, "b_pub", {"name": ZA, "pack_id": HUD, "settings": ZA_SETTINGS}, records=DECLINED,
+              bindings=dict(BINDINGS, b_pub="Pub Pilot")),
+         refused(feature_error("forbidden"), records=DECLINED), ["negative"]),
         ("zone-packs-owner-zone-arena-set-player", S, "An arena's owner has no rights in a zone arena: forbidden.",
          base(S, "b_owner", {"name": ZA, "pack_id": HUD, "settings": ZA_SETTINGS}),
          refused(feature_error("forbidden")), ["negative"]),
