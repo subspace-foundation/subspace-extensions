@@ -1,7 +1,7 @@
 ---
 id: lua-client-api
 title: Lua client pack API
-version: 0.23.0
+version: 0.24.0
 status: draft
 ops: [run, hud_slots, item_rows]
 errors: []
@@ -109,6 +109,8 @@ its listed values, is a runtime error.
 | `oss.flags()` | API 2: the [flags the client draws](#what-a-pack-can-see). |
 | `oss.balls()` | API 2: the [balls the client draws](#what-a-pack-can-see). |
 | `oss.scores()` | API 2: the [scores the client shows](#what-a-pack-can-see). |
+| `oss.game_clock()` | API 2, since 0.24.0: the game mode's [clock](#the-game-clock), or `nil`. |
+| `oss.arena_timers()` | API 2, since 0.24.0: the arena's [named timers](#the-game-clock). |
 | `oss.stop_sound(key)` | API 2: nothing; stops the pack's [keyed sound](#sound-options). |
 | `oss.music(asset, opts?)` | API 2: `true` if the pack's [music](#music) changed, `false` otherwise. |
 | `oss.hud_take(name, how)` | API 2: `true` if the pack [has the HUD slot](#reading-and-taking-a-slot) now, or `false` and a reason. |
@@ -573,6 +575,7 @@ every frame, and runs it again:
 - on every tick while the hook's last run read something the client may
   change without any of the above: `oss.me()`, `oss.visible_players()`,
   `oss.players()`, `oss.flags()`, `oss.balls()`, `oss.scores()`,
+  `oss.game_clock()`, `oss.arena_timers()` (since 0.24.0),
   `oss.selected()`, `oss.arena_name()`, or, in the HUD context,
   `ui.from_world`;
 - on every tick while the hook's last run failed;
@@ -669,6 +672,7 @@ empty, the field `nil`.
 | `oss.flags()` | Flags drawn on screen or on the radar, in their owner's colour. |
 | `oss.balls()` | Balls drawn on screen or on the radar, and the ship drawn carrying one. |
 | `oss.scores()` | The scoreboard and timer the client draws for the arena. |
+| `oss.game_clock()`, `oss.arena_timers()` | The game mode's clock and the arena's timers, which the zone's game HUD pack draws from the [game-hud](game-hud.md) messages it is sent (since 0.24.0). |
 | `oss.me().flags` | The carried-flags count on the HUD. |
 | `on_goal`, `on_flag_victory` | The arena message the client writes for them. |
 
@@ -708,7 +712,65 @@ with the team scores the client's scoreboard shows (an empty `teams` when it
 shows none) and the arena timer's remaining seconds when the client shows a
 timer, else `nil`.
 
+**`oss.game_clock()`** and **`oss.arena_timers()`** (since 0.24.0) are
+described in [The game clock](#the-game-clock).
+
 Every list holds at most 255 entries. All of these return copies.
+
+### The game clock
+
+A game mode the zone runs sends its state as [game-hud](game-hud.md)
+messages to one pack, the zone's game HUD pack, which parses them itself.
+Since 0.24.0 the client also reads the clock and the arena timers out of
+those messages, so any API 2 pack can show them without parsing anything:
+a pack's own timer, say, can offer "the game mode's clock".
+
+The client reads them from the `DATA` it receives for a running pack whose
+manifest has a valid `game_hud` field ([game-hud
+Compatibility](game-hud.md#compatibility)): each `HUD_STATE` and, for a
+`game_hud` of 0.4.0 or later, each `HUD_TIMER`. The zone sends them to one
+such pack; should more than one receive them, the latest message holds,
+whichever pack it came for. A message that is `malformed` or not decoded
+changes nothing. The `DATA` still goes to that pack as before. No new message
+is sent.
+
+**`oss.game_clock()`** returns `{ seconds, up, running }` for the clock of
+the latest `HUD_STATE`, or `nil`:
+
+| Field | Value |
+|---|---|
+| `seconds` | The clock now, in seconds: `timer_ms / 1000` moved on by the host time since the message arrived, while `running`. Down, it stops at 0; up, it keeps counting. Stopped, it is `timer_ms / 1000`. |
+| `up` | `true` if it counts up (time played), `false` if down (time left). |
+| `running` | Whether the clock is moving. |
+
+It is `nil` when no `HUD_STATE` has arrived, when the latest one shows no
+clock (its `timer` flag clear), once 15 seconds of host time have passed
+since the latest one arrived (three refreshes missed, as in [game-hud
+Client behaviour](game-hud.md#client-behaviour)), after the player leaves
+the arena, and when the pack the messages came for stops.
+
+**`oss.arena_timers()`** returns a list of
+`{ id, label, seconds, total, running, freq }`, one for each arena timer the
+client holds, in order of `id` (by bytes, lowest first), as the timer panel
+stacks them:
+
+| Field | Value |
+|---|---|
+| `id`, `label` | As the `HUD_TIMER` gave them. |
+| `seconds` | The time left now, in seconds: `ms / 1000` counted down by the host time since the message arrived, while `running`, and stopping at 0. |
+| `total` | `total_ms / 1000`. |
+| `running` | Whether the timer is counting down. |
+| `freq` | The team it is for, or `nil` for everyone. |
+
+A `set` adds a timer or replaces the one with its `id`; a `clear` takes it
+away. A timer at 0 stays in the list, at 0, until a `clear` for it or the
+next `set`. The client drops them all when the player leaves the arena and when
+the pack they came for stops. With none, the list is empty. A timer for a
+team is in the list only because the zone sent it to this player.
+
+Both are API 2 only: in an API 1 pack they are `nil`. A
+[HUD style](#hud-styles) has them. A draw hook that reads a running clock or
+timer runs again on every tick ([When draw hooks run](#when-draw-hooks-run)).
 
 ### Events (API 2)
 
@@ -2110,6 +2172,15 @@ effects.
   have from then on. If one of the pack's actions held it, that action
   becomes unbound, saved as unbound, and the host calls `on_ui_event` with
   `{ kind = "rebind", id }`; otherwise nothing is delivered.
+- `{ "game": "hud_state", "data": { "timer_ms", "timer", "running", "up" } }`
+  (since 0.24.0, API 2): a `HUD_STATE` arrived for the zone's game HUD pack,
+  at the step's host time, with that clock and those flags. The host holds
+  it for [`oss.game_clock()`](#the-game-clock). Nothing is delivered.
+- `{ "game": "hud_timer", "data": { "op", "id", ... } }` (since 0.24.0,
+  API 2): a `HUD_TIMER` arrived for that pack at the step's host time:
+  `op` `"set"` with `ms`, `total_ms`, `running`, `label` and `freq`
+  (`null` for everyone), or `"clear"`. The host holds it for
+  [`oss.arena_timers()`](#the-game-clock). Nothing is delivered.
 - `{ "game": "chat", "data": { "kind", "from", "text" } }`. `kind` is any of
   the client's message kinds: `"public"`, `"team"`, `"freq"`, `"arena"`,
   `"private"`, `"remote"`, `"channel"` or `"moderator"`. `from` is a player
@@ -2296,6 +2367,15 @@ never an error.
 
 ## Changes
 
+- **0.24.0**: [The game clock](#the-game-clock): `oss.game_clock()` gives
+  the game mode's clock (`seconds`, `up`, `running`) and
+  `oss.arena_timers()` the arena's named timers, read by the client from the
+  [game-hud](game-hud.md) `HUD_STATE` and `HUD_TIMER` messages its game HUD
+  pack is sent, for every API 2 pack. The clock is `nil` with no clock shown,
+  after 15 seconds with no `HUD_STATE`, after leaving the arena and when that
+  pack stops. A draw hook reading either runs on every tick. The test host
+  gains the `hud_state` and `hud_timer` game steps. Vectors
+  `game-clock.json`.
 - **0.23.0**: [Where slots go](#where-slots-go): a pack panel at its
   default place with no free place along its anchor's edge takes the
   nearest free place over both axes (every candidate `x` paired with every

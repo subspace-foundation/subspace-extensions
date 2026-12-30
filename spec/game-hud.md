@@ -1,7 +1,7 @@
 ---
 id: game-hud
 title: Game HUD DATA messages
-version: 0.4.1
+version: 0.4.2
 status: draft
 ops: [decode, encode]
 errors: [truncated, unknown_msg, malformed]
@@ -804,6 +804,12 @@ its own for the arena's game, and MAY go back to its own display when no
 `HUD_STATE` has arrived for 15 seconds (three missed refreshes), or when the
 player leaves the arena.
 
+Since 0.4.2: a client MAY also read the clock of each `HUD_STATE` and the
+`HUD_TIMER`s out of the messages it receives for such a pack, and give them
+to every pack: lua-client-api's [game clock](lua-client-api.md#the-game-clock)
+(0.24.0). The messages still go to that pack unchanged, and nothing here
+changes for the server.
+
 Units, telegraphs, the dialogue, the quest tracker and, since 0.4.0, timers
 belong to the arena: a client drops them when the player leaves it. A client
 closes the dialogue on its own when the player flies away or the unit is
@@ -912,6 +918,9 @@ so the player can move them and they keep clear of the rest of the HUD.
 
 ## Changes
 
+- **0.4.2**: [Client behaviour](#client-behaviour): a client may give the
+  clock and the arena timers it reads from these messages to every pack,
+  as lua-client-api's game clock (0.24.0). Nothing changes on the wire.
 - **0.4.1**: A server sends held `clear`s before held `set`s for new ids,
   and a server whose arenas have at most 16 timers (zone-link's `TimersMax`)
   never chooses which timers a player gets. Wording only; no new vectors.

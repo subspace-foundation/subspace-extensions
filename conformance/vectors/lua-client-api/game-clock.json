@@ -1,0 +1,669 @@
+{
+  "$schema": "../../schema/vectors.schema.json",
+  "spec": "lua-client-api",
+  "spec_version": "0.24.0",
+  "description": "The game clock (API 2): oss.game_clock() and oss.arena_timers() from the game-hud HUD_STATE and HUD_TIMER messages the client receives for its game HUD pack, with the test host's hud_state and hud_timer game steps.",
+  "cases": [
+    {
+      "id": "clock-none",
+      "description": "No clock: before any HUD_STATE, and after one whose timer flag is clear, oss.game_clock() is nil and oss.arena_timers() is empty. A HUD_STATE with no clock takes away the clock an earlier one showed, at once.",
+      "section": "the-game-clock",
+      "op": "run",
+      "input": {
+        "profile": "client",
+        "source": "function show()\n  local c = oss.game_clock()\n  if c == nil then print('none') else print(c.seconds, tostring(c.up), tostring(c.running)) end\nend\nfunction timers()\n  local list = oss.arena_timers()\n  print('#' .. #list)\n  for _, t in ipairs(list) do\n    print(t.id, t.label, t.seconds, t.total, tostring(t.running), tostring(t.freq))\n  end\nend",
+        "steps": [
+          {
+            "call": "show",
+            "args": []
+          },
+          {
+            "call": "timers",
+            "args": []
+          },
+          {
+            "game": "hud_state",
+            "data": {
+              "timer_ms": 0,
+              "timer": false,
+              "running": false,
+              "up": false
+            }
+          },
+          {
+            "call": "show",
+            "args": []
+          },
+          {
+            "game": "hud_state",
+            "data": {
+              "timer_ms": 120000,
+              "timer": true,
+              "running": true,
+              "up": false
+            },
+            "at_ms": 1000
+          },
+          {
+            "call": "show",
+            "args": [],
+            "at_ms": 2000
+          },
+          {
+            "game": "hud_state",
+            "data": {
+              "timer_ms": 0,
+              "timer": false,
+              "running": false,
+              "up": false
+            },
+            "at_ms": 3000
+          },
+          {
+            "call": "show",
+            "args": [],
+            "at_ms": 3000
+          }
+        ],
+        "host": {
+          "api_version": 2
+        }
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [],
+            "effects": []
+          },
+          "steps": [
+            {
+              "values": [],
+              "effects": [
+                {
+                  "print": "none"
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "print": "#0"
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": []
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "print": "none"
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": []
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "print": "119\tfalse\ttrue"
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": []
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "print": "none"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "clock-counting-down",
+      "description": "A running clock that counts down moves from timer_ms by the host time since the HUD_STATE arrived, and stops at 0.",
+      "section": "the-game-clock",
+      "op": "run",
+      "input": {
+        "profile": "client",
+        "source": "function show()\n  local c = oss.game_clock()\n  if c == nil then print('none') else print(c.seconds, tostring(c.up), tostring(c.running)) end\nend",
+        "steps": [
+          {
+            "game": "hud_state",
+            "data": {
+              "timer_ms": 360000,
+              "timer": true,
+              "running": true,
+              "up": false
+            },
+            "at_ms": 1000
+          },
+          {
+            "call": "show",
+            "args": [],
+            "at_ms": 1000
+          },
+          {
+            "call": "show",
+            "args": [],
+            "at_ms": 3500
+          },
+          {
+            "call": "show",
+            "args": [],
+            "at_ms": 14000
+          },
+          {
+            "game": "hud_state",
+            "data": {
+              "timer_ms": 5000,
+              "timer": true,
+              "running": true,
+              "up": false
+            },
+            "at_ms": 20000
+          },
+          {
+            "call": "show",
+            "args": [],
+            "at_ms": 26000
+          }
+        ],
+        "host": {
+          "api_version": 2
+        }
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [],
+            "effects": []
+          },
+          "steps": [
+            {
+              "values": [],
+              "effects": []
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "print": "360\tfalse\ttrue"
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "print": "357.5\tfalse\ttrue"
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "print": "347\tfalse\ttrue"
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": []
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "print": "0\tfalse\ttrue"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "clock-counting-up",
+      "description": "A running clock that counts up moves on from timer_ms without stopping.",
+      "section": "the-game-clock",
+      "op": "run",
+      "input": {
+        "profile": "client",
+        "source": "function show()\n  local c = oss.game_clock()\n  if c == nil then print('none') else print(c.seconds, tostring(c.up), tostring(c.running)) end\nend",
+        "steps": [
+          {
+            "game": "hud_state",
+            "data": {
+              "timer_ms": 5000,
+              "timer": true,
+              "running": true,
+              "up": true
+            }
+          },
+          {
+            "call": "show",
+            "args": [],
+            "at_ms": 2000
+          },
+          {
+            "call": "show",
+            "args": [],
+            "at_ms": 12250
+          }
+        ],
+        "host": {
+          "api_version": 2
+        }
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [],
+            "effects": []
+          },
+          "steps": [
+            {
+              "values": [],
+              "effects": []
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "print": "7\ttrue\ttrue"
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "print": "17.25\ttrue\ttrue"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "clock-stopped",
+      "description": "A stopped clock shows timer_ms however much host time passes, until the next HUD_STATE.",
+      "section": "the-game-clock",
+      "op": "run",
+      "input": {
+        "profile": "client",
+        "source": "function show()\n  local c = oss.game_clock()\n  if c == nil then print('none') else print(c.seconds, tostring(c.up), tostring(c.running)) end\nend",
+        "steps": [
+          {
+            "game": "hud_state",
+            "data": {
+              "timer_ms": 90000,
+              "timer": true,
+              "running": false,
+              "up": false
+            }
+          },
+          {
+            "call": "show",
+            "args": [],
+            "at_ms": 10000
+          },
+          {
+            "game": "hud_state",
+            "data": {
+              "timer_ms": 90000,
+              "timer": true,
+              "running": true,
+              "up": false
+            },
+            "at_ms": 12000
+          },
+          {
+            "call": "show",
+            "args": [],
+            "at_ms": 13000
+          }
+        ],
+        "host": {
+          "api_version": 2
+        }
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [],
+            "effects": []
+          },
+          "steps": [
+            {
+              "values": [],
+              "effects": []
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "print": "90\tfalse\tfalse"
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": []
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "print": "89\tfalse\ttrue"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "clock-expires",
+      "description": "The clock is nil once 15 seconds of host time have passed since the latest HUD_STATE, and comes back with the next one.",
+      "section": "the-game-clock",
+      "op": "run",
+      "input": {
+        "profile": "client",
+        "source": "function show()\n  local c = oss.game_clock()\n  if c == nil then print('none') else print(c.seconds, tostring(c.up), tostring(c.running)) end\nend",
+        "steps": [
+          {
+            "game": "hud_state",
+            "data": {
+              "timer_ms": 600000,
+              "timer": true,
+              "running": false,
+              "up": false
+            }
+          },
+          {
+            "call": "show",
+            "args": [],
+            "at_ms": 14999
+          },
+          {
+            "call": "show",
+            "args": [],
+            "at_ms": 15000
+          },
+          {
+            "game": "hud_state",
+            "data": {
+              "timer_ms": 600000,
+              "timer": true,
+              "running": false,
+              "up": false
+            },
+            "at_ms": 16000
+          },
+          {
+            "call": "show",
+            "args": [],
+            "at_ms": 16000
+          }
+        ],
+        "host": {
+          "api_version": 2
+        }
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [],
+            "effects": []
+          },
+          "steps": [
+            {
+              "values": [],
+              "effects": []
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "print": "600\tfalse\tfalse"
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "print": "none"
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": []
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "print": "600\tfalse\tfalse"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "arena-timers",
+      "description": "The arena timers, in order of id: a set adds or replaces one, a clear takes it away. A running timer counts down and stops at 0; a stopped one keeps its time. A team's timer gives its freq, a timer for everyone nil.",
+      "section": "the-game-clock",
+      "op": "run",
+      "input": {
+        "profile": "client",
+        "source": "function timers()\n  local list = oss.arena_timers()\n  print('#' .. #list)\n  for _, t in ipairs(list) do\n    print(t.id, t.label, t.seconds, t.total, tostring(t.running), tostring(t.freq))\n  end\nend",
+        "steps": [
+          {
+            "game": "hud_timer",
+            "data": {
+              "op": "set",
+              "id": "wave",
+              "ms": 300000,
+              "total_ms": 300000,
+              "running": true,
+              "label": "Next wave",
+              "freq": null
+            }
+          },
+          {
+            "game": "hud_timer",
+            "data": {
+              "op": "set",
+              "id": "base",
+              "ms": 60000,
+              "total_ms": 120000,
+              "running": false,
+              "label": "Base",
+              "freq": 1
+            }
+          },
+          {
+            "call": "timers",
+            "args": [],
+            "at_ms": 10000
+          },
+          {
+            "game": "hud_timer",
+            "data": {
+              "op": "set",
+              "id": "wave",
+              "ms": 2000,
+              "total_ms": 300000,
+              "running": true,
+              "label": "Last wave",
+              "freq": null
+            },
+            "at_ms": 10000
+          },
+          {
+            "call": "timers",
+            "args": [],
+            "at_ms": 15000
+          },
+          {
+            "game": "hud_timer",
+            "data": {
+              "op": "clear",
+              "id": "base"
+            },
+            "at_ms": 15000
+          },
+          {
+            "call": "timers",
+            "args": [],
+            "at_ms": 15000
+          }
+        ],
+        "host": {
+          "api_version": 2
+        }
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [],
+            "effects": []
+          },
+          "steps": [
+            {
+              "values": [],
+              "effects": []
+            },
+            {
+              "values": [],
+              "effects": []
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "print": "#2"
+                },
+                {
+                  "print": "base\tBase\t60\t120\tfalse\t1"
+                },
+                {
+                  "print": "wave\tNext wave\t290\t300\ttrue\tnil"
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": []
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "print": "#2"
+                },
+                {
+                  "print": "base\tBase\t60\t120\tfalse\t1"
+                },
+                {
+                  "print": "wave\tLast wave\t0\t300\ttrue\tnil"
+                }
+              ]
+            },
+            {
+              "values": [],
+              "effects": []
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "print": "#1"
+                },
+                {
+                  "print": "wave\tLast wave\t0\t300\ttrue\tnil"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "clock-api-1",
+      "description": "An API 1 pack has neither function.",
+      "section": "the-game-clock",
+      "op": "run",
+      "input": {
+        "profile": "client",
+        "source": "function on_load()\n  print(type(oss.game_clock), type(oss.arena_timers))\nend",
+        "steps": [],
+        "host": {
+          "api_version": 1
+        }
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [],
+            "effects": [
+              {
+                "print": "nil\tnil"
+              }
+            ]
+          },
+          "steps": []
+        }
+      }
+    },
+    {
+      "id": "clock-hud-style",
+      "description": "A HUD style has both functions.",
+      "section": "the-game-clock",
+      "op": "run",
+      "input": {
+        "profile": "client",
+        "source": "function on_load()\n  print(type(oss.game_clock), type(oss.arena_timers))\nend",
+        "steps": [],
+        "host": {
+          "api_version": 2,
+          "hud_style": true
+        }
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [],
+            "effects": [
+              {
+                "print": "function\tfunction"
+              }
+            ]
+          },
+          "steps": []
+        }
+      }
+    }
+  ]
+}
