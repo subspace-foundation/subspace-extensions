@@ -279,6 +279,22 @@ def build():
           "source": "local h = npc.spawn('drone', { at = { 1, 1 } })\n"
                     "local a, b = h:damage(50, 9)\nreturn a, b, h:damage(50, 3)"},
          ok([None, "unknown", None, "unknown"], [spawn_fx(1, "drone", 1, 1)]), ["negative"])
+    case("handle-damage-amount", "Since 0.18.0: h:damage's amount is an integer, 1 or more: 0 or 1.5 is a "
+         "runtime error and records nothing, and one over 1,000,000 is recorded as given.", HA,
+         {"host": host(), "source": "h = npc.spawn('drone', { at = { 1, 1 } })\n"
+                                    "function zero() return h:damage(0) end\n"
+                                    "function half() return h:damage(1.5) end\n"
+                                    "function huge() return h:damage(5000000) end",
+          "steps": [{"call": "zero"}, {"call": "half"}, {"call": "huge"}]},
+         ok([], [spawn_fx(1, "drone", 1, 1)],
+            [{"error": "runtime"}, {"error": "runtime"},
+             st([True], [{"npc_action": {"handle": 1, "do": "damage", "amount": 5000000, "pid": None}}])]),
+         ["negative"])
+    case("handle-damage-pid-bot", "Since 0.18.0: h:damage whose pid is a bot's, an NPC's included, is bot and "
+         "records nothing: a bot is never paid.", HA,
+         {"host": host(manifest(access=["spawn", "rewards"])),
+          "source": "local h = npc.spawn('drone', { at = { 1, 1 } })\nreturn h:damage(50, h:pid())"},
+         ok([None, "bot"], [spawn_fx(1, "drone", 1, 1)]), ["negative"])
     case("handle-reads-late", "Since 0.16.0: where the zone makes a spawn when the run that asked for it ends, "
          "that run reads id, alive, pending and the asked point, and nil for pid, health, state and phase; once "
          "the spawn is made, the next step reads them all.", HA,
@@ -568,7 +584,7 @@ def render():
     CASES.clear()
     build()
     doc = {"$schema": "../../schema/vectors.schema.json", "spec": "lua-server-api", "spec_version": "0.18.0",
-           "description": "NPCs, RPG and quests (0.10.0 to 0.17.1): access, spawning, handles, hooks, script callbacks, rpg, "
+           "description": "NPCs, RPG and quests (0.10.0 to 0.18.0): access, spawning, handles, hooks, script callbacks, rpg, "
                           "quest and costs, against the test host's npc member.",
            "cases": CASES}
     return json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
