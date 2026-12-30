@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.37.1
+version: 0.37.2
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: [bad_input]
@@ -565,7 +565,9 @@ both times, `soft_at` must be below `hard_at` (`not_below`).
 ### Music
 
 `[music]`, optional: `engage`, `enrage` and `victory` (ids), and `phase`
-(0–8 ids): names of tracks in the client half of the pack.
+(0–8 ids): names of tracks in the client half of the pack. Since 0.37.2, a
+track's id is the name of a sound directly in the client half's `sounds/`,
+without its extension, as [pack cues](pack-cues.md#cue-s2c-0x21) names it.
 
 ### Dialogue
 
@@ -1096,7 +1098,10 @@ rules are the host's: the engine reports the action, with its `index` for a
   chat message, to the players `to` names. Sounds are not named in this
   version.
 - `music` names a track of the pack's client half, as [`[music]`](#music)
-  does. A host that has no message to send a cue logs it and does nothing
+  does. Since 0.37.2, a host sends it as a [`CUE`](pack-cues.md) (`play`,
+  `music`) on the pack's `pack_idx` to the players `to` names who hold the
+  pack and were granted `pack_cues`; others hear nothing. Every id is a
+  valid cue name. A host that has no cue message logs it and does nothing
   else.
 - `spawn_flag` in an arena with no flag game places nothing, and the host
   warns once. Its `ref` then names no flag: no `flag_pickup` or `flag_drop`
@@ -2918,6 +2923,10 @@ server's Lua sandbox, under its budgets.
 
 ## Changes
 
+- **0.37.2**: a clarification: a `[music]` id and a `music` action's `id`
+  name a sound directly in the client half's `sounds/`, and a host sends the
+  `music` action as [pack cues](pack-cues.md)' `CUE`, to players granted
+  `pack_cues`. Nothing else changes.
 - **0.37.1**: a clarification, and a vector for it: a host's
   `set_encounter_open` false locks an encounter whose file says
   `late_join = "open"` too, against a `hit` and a `damage` naming a player

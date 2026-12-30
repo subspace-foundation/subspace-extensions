@@ -1,7 +1,7 @@
 ---
 id: extension-packet
 title: Extension packet and capability handshake
-version: 0.19.2
+version: 0.20.0
 status: draft
 ops: [decode, encode, check_ack, transport_limits, assemble_pack_list, hud_policy, staff_levels, level_files]
 errors: [truncated, wrong_type, unknown_proto, unknown_msg, length_mismatch, oversize, bad_pack_idx, malformed, not_offered]
@@ -120,9 +120,10 @@ catalogue, goes in a sized transfer.
 
 ### `pack_idx`
 
-`DATA` frames MUST carry the `pack_idx` assigned to their pack in `CAPS_ACK`
-and MUST NOT use `0xFFFF`. Every other message is a control message and MUST
-use `0xFFFF`. A frame that breaks either rule is `bad_pack_idx`.
+`DATA` frames, and since 0.20.0 [`CUE`](pack-cues.md) frames, MUST carry
+the `pack_idx` assigned to their pack in `CAPS_ACK` and MUST NOT use
+`0xFFFF`. Every other message is a control message and MUST use `0xFFFF`. A
+frame that breaks either rule is `bad_pack_idx`.
 
 A receiver drops `DATA` whose `pack_idx` was not assigned in this session.
 `pack_idx` values are per session: the same pack may have different indexes
@@ -166,6 +167,7 @@ page.
 | `0x1E` | `HUD_POLICY` | S2C | yes | [HUD_POLICY](#hud_policy-s2c-0x1e) |
 | `0x1F` | `STAFF_LEVELS` | S2C | yes | [STAFF_LEVELS](#staff_levels-s2c-0x1f) |
 | `0x20` | `LEVEL_FILE` | S2C | yes | [LEVEL_FILE](#level_file-s2c-0x20) |
+| `0x21` | `CUE` | S2C | no | body and rules in [pack cues](pack-cues.md) (draft), since 0.20.0 |
 
 A message sent in the wrong direction is ignored.
 
@@ -718,9 +720,10 @@ Capabilities are a list of entries, each:
 | `0x10` | `pack_signatures` | none | Pack entries may carry the pack's [signature](pack-format.md#signatures) ([signed pack entries](#signed-pack-entries)). | No entry carries a signature. |
 | `0x11` | `staff_levels` | none | The zone may send [`STAFF_LEVELS`](#staff_levels-s2c-0x1f): the staff levels of players in the arena, for the client's player list. | No player is marked as staff. |
 | `0x12` | `level_file_swap` | none | Since 0.19.0. The zone may send [`LEVEL_FILE`](#level_file-s2c-0x20): a rebuilt or removed graphics file of the client's arena, which the client wears at once. | The client wears an arena's level files as they were on entry, until it enters again. |
+| `0x13` | `pack_cues` | none | Since 0.20.0. The zone may send [`CUE`](pack-cues.md): one of a pack's own sounds or its music, which the client plays. | No cue is sent; a pack's audio plays only from its own script. |
 
 `ext_protocol` is a field of `CAPS` and `CAPS_ACK` rather than a capability
-entry. Ids `0x13`–`0xFF` are reserved for later versions; `0x00` is never
+entry. Ids `0x14`–`0xFF` are reserved for later versions; `0x00` is never
 used. Encoders SHOULD write entries in ascending `cap_id` order; decoders MUST
 accept any order. How each feature behaves is defined by its own page; this
 page only negotiates it.
@@ -906,7 +909,7 @@ Vectors use these operations. Bytes are hex, as in
   `"compressed"`, `"data"`, `"tile_layer"`, `"ship_visual"`, `"cmd_list_req"`,
   `"cmd_list"`, `"cmd_list_changed"`, `"pack_list"`, `"settings"`,
   `"settings_set"`, `"settings_result"`, `"pack_list_add"`, `"banner_seq"`,
-  `"banner_seq_set"`, `"staff_levels"`, `"level_file"`) and `body` is:
+  `"banner_seq_set"`, `"staff_levels"`, `"level_file"`, `"cue"`) and `body` is:
   - `caps`: `{ "ext_protocol", "api_version", "caps", "packs" }`
   - `caps_ack`: `{ "ext_protocol", "caps", "packs" }`, each pack also with
     `"required"` (boolean) and `"pack_idx"`, and a signed pack with
@@ -921,6 +924,7 @@ Vectors use these operations. Bytes are hex, as in
   - `cmd_list_req`, `cmd_list`, `cmd_list_changed`: `{ "body_hex" }`
   - `settings`, `settings_set`, `settings_result`: `{ "body_hex" }`
   - `banner_seq`, `banner_seq_set`: `{ "body_hex" }`
+  - `cue`: `{ "body_hex" }`, read with [pack cues](pack-cues.md#operations)
   - `pack_list`: `{ "total", "packs" }`, each pack as in `caps_ack`
   - `pack_list_add`: `{ "packs" }`, each pack as in `caps_ack`
   - `staff_levels`: `{ "version", "full", "entries" }`, each entry
@@ -1038,6 +1042,10 @@ Vectors use these operations. Bytes are hex, as in
 
 ## Changes
 
+- **0.20.0** — Assigns message `0x21` to `CUE` and capability `0x13` to
+  `pack_cues`, both defined in [pack cues](pack-cues.md). `CUE` travels on
+  its pack's `pack_idx`, as `DATA` does. The vector for an unknown `msg` moves
+  from `0x21` to `0x22`.
 - **0.19.2** — A removal applied while the client is still downloading
   that file from entry wins over that download, as a swap does: the copy is
   not worn when it ends. A level file held under the full `name` is the
