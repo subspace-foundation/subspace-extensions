@@ -18,11 +18,11 @@ import gen_hud_slots_vectors as gen  # noqa: E402
 from hud_slots import SLOTS, Rect, resolve  # noqa: E402
 
 
-def run(**state) -> dict:
-    """One state on the generator's 1280 x 800 classic HUD."""
+def run(screen=None, classic=None, **state) -> dict:
+    """One state on the generator's 1280 x 800 classic HUD, or on `screen` and `classic`."""
     full = {"pack_slots": None, "packs_on": True, "pins": {}, "claims": [], "panels": []}
     full.update(state)
-    inp = {"screen": gen.SCREEN, "classic": gen.CLASSIC, "refs": gen.REFS, "states": [full]}
+    inp = {"screen": screen or gen.SCREEN, "classic": classic or gen.CLASSIC, "refs": gen.REFS, "states": [full]}
     return resolve(copy.deepcopy(inp))["results"][0]
 
 
@@ -150,22 +150,66 @@ class Panels(unittest.TestCase):
         self.assertEqual(rect(r["slots"]["example.a:p"]), (1160, 148, 120, 40))  # effects end at 144, plus 4
 
     def test_corner_stack(self):
+        # 0.23.0: no place along the top, so the nearest free place over both
+        # axes. A row the full width must clear the player list (to 120) and
+        # the effects (64-144): 148, 4 under the effects. The next is 4 under it.
         r = run(panels=[gen.panel("example.a", "p", 1280, 30, gen.at("tc")), gen.panel("example.b", "p", 1280, 30, gen.at("tc"))])
-        self.assertEqual(rect(r["slots"]["example.a:p"]), (0, 0, 1280, 30))
-        self.assertEqual(rect(r["slots"]["example.b:p"]), (0, 34, 1280, 30))
+        self.assertEqual(rect(r["slots"]["example.a:p"]), (0, 148, 1280, 30))
+        self.assertEqual(rect(r["slots"]["example.b:p"]), (0, 182, 1280, 30))
+        # From the bottom: the nearest free row up from 760 is 538, 4 over the
+        # radar (582); the next must clear the item column (337-512), so 293.
+        r = run(panels=[gen.panel("example.a", "p", 1280, 40, gen.at("bc")), gen.panel("example.b", "p", 1280, 40, gen.at("bc"))])
+        self.assertEqual(rect(r["slots"]["example.a:p"]), (0, 538, 1280, 40))
+        self.assertEqual(rect(r["slots"]["example.b:p"]), (0, 293, 1280, 40))
+        # Only a HUD with no free place anywhere stacks, overlapping: two
+        # top-right panels down from the corner, 4 apart, and a bottom one.
+        full = {**gen.FULL}
+        r = run(screen=gen.STAGE_SCREEN, classic=full, panels=[
+            gen.panel("example.a", "p", 62, 26, gen.at("tr", -8, 8)),
+            gen.panel("example.b", "p", 62, 26, gen.at("tr")),
+            gen.panel("example.c", "p", 62, 26, gen.at("bc"))])
+        self.assertEqual(rect(r["slots"]["example.a:p"]), (702, 0, 62, 26))
+        self.assertEqual(rect(r["slots"]["example.b:p"]), (702, 30, 62, 26))
+        self.assertEqual(rect(r["slots"]["example.c:p"]), (702, 402, 62, 26))
+
+    def test_nearest_free_place(self):
+        # The 764 x 428 stage. tr -8,8 starts at (694, 8): down the right edge
+        # every place meets the energy number, status, effects, weapons or
+        # radar, and along the top the stat box, the bar or status. Nearest
+        # over both axes: (634, 0), 4 left of the energy number (700), above
+        # the status lines (29): 60 + 8 away.
+        stage = {"screen": gen.STAGE_SCREEN, "classic": gen.STAGE}
+        r = run(**stage, panels=[gen.panel("example.a", "p", 62, 26, gen.at("tr", -8, 8))])
+        self.assertEqual(rect(r["slots"]["example.a:p"]), (634, 0, 62, 26))
+        # tc 0,8 starts at (351, 8) on the bar: under the energy number's
+        # bottom (24) plus 4 the bar (to 28) is only touched: (351, 28), 20 away.
+        r = run(**stage, panels=[gen.panel("example.a", "p", 62, 26, gen.at("tc", 0, 8))])
+        self.assertEqual(rect(r["slots"]["example.a:p"]), (351, 28, 62, 26))
+        # A tie at 94: (144, 50) and (16, 110); the lower y wins.
+        r = run(screen={"w": 200, "h": 200}, classic=gen.TIE,
+                panels=[gen.panel("example.a", "p", 40, 40, gen.at("mc"))])
+        self.assertEqual(rect(r["slots"]["example.a:p"]), (144, 50, 40, 40))
+        # A candidate past the edge is kept on screen: the column's left one,
+        # 42 - 40 - 4 = -2, becomes 0, and (0, 80) is the only free place.
+        r = run(screen={"w": 200, "h": 200}, classic=gen.ON_SCREEN,
+                panels=[gen.panel("example.a", "p", 40, 40, gen.at("mc"))])
+        self.assertEqual(rect(r["slots"]["example.a:p"]), (0, 80, 40, 40))
 
     def test_stack_sides(self):
         # 200 x 800 at tl covers the whole height: no place along y, and along x the
         # only gap (880-1062) is 182 wide, so it stacks at the top left.
         r = run(panels=[gen.panel("example.a", "p", 200, 800, gen.at("tl", 50, 0))])
         self.assertEqual(rect(r["slots"]["example.a:p"]), (0, 0, 200, 800))
-        # At mr, 500 tall always meets the effects (64-144) or the radar (582-794):
-        # it stacks top right, and the next 200-tall one 4 past it, at 504.
+        # At mr, 500 tall always meets the effects (64-144) or the radar
+        # (582-794) down the right edge. 0.23.0: the nearest free place over
+        # both axes is (1056, 78): 4 left of the status lines (1180), touching
+        # the effects, and ending 4 over the radar; 104 + 72 away. The next,
+        # 200 tall, can't clear the first along y: 4 left of it, (932, 300).
         r = run(pins={"weapons": {"hidden": True}}, panels=[
             gen.panel("example.a", "p", 120, 500, gen.at("mr")),
             gen.panel("example.b", "p", 120, 200, gen.at("mr"))])
-        self.assertEqual(rect(r["slots"]["example.a:p"]), (1160, 0, 120, 500))
-        self.assertEqual(rect(r["slots"]["example.b:p"]), (1160, 504, 120, 200))
+        self.assertEqual(rect(r["slots"]["example.a:p"]), (1056, 78, 120, 500))
+        self.assertEqual(rect(r["slots"]["example.b:p"]), (932, 300, 120, 200))
 
     def test_corner_falls_back_to_x(self):
         # 300 x 560 at bl always meets the items column (337-512) along y; along x
@@ -195,7 +239,7 @@ class Panels(unittest.TestCase):
 
 
 # The cases whose panels find no free place and go to a corner stack.
-STACKED = ("panel-corner-stack", "panel-bottom-stack", "panel-bigger-than-screen", "panel-stack-left", "panel-stack-right")
+STACKED = ("panel-bigger-than-screen", "panel-stack-left", "panel-nearest-full-screen")
 
 
 class Invariants(unittest.TestCase):

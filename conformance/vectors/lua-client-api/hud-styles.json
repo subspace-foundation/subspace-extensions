@@ -1,7 +1,7 @@
 {
   "$schema": "../../schema/vectors.schema.json",
   "spec": "lua-client-api",
-  "spec_version": "0.22.0",
+  "spec_version": "0.23.0",
   "description": "HUD styles in the test host (host.hud_style): bursts stay on the HUD, a refused burst does not count toward the limit, only the nine hooks are called, and the functions a style lacks are nil.",
   "cases": [
     {
@@ -758,12 +758,12 @@
     },
     {
       "id": "style-functions-nil",
-      "description": "In a HUD style the functions a style lacks are nil: oss.send, oss.configure, oss.chat_input, oss.bind_key and oss.capture_keys; oss.burst is there.",
+      "description": "In a HUD style the functions a style lacks are nil: oss.send, oss.configure, oss.chat_input, the key binding oss.bind_key and the actions oss.action, oss.remove_action and oss.action_key, the key capture oss.capture_keys and oss.release_keys, and the menu key oss.bind_menu_key; oss.burst is there.",
       "section": "hud-styles",
       "op": "run",
       "input": {
         "profile": "client",
-        "source": "function on_load()\n  print(type(oss.send), type(oss.configure), type(oss.chat_input), type(oss.bind_key), type(oss.capture_keys), type(oss.burst))\nend",
+        "source": "function on_load()\n  print(type(oss.send), type(oss.configure), type(oss.chat_input), type(oss.bind_key), type(oss.bind_menu_key), type(oss.capture_keys), type(oss.release_keys), type(oss.action), type(oss.remove_action), type(oss.action_key), type(oss.burst))\nend",
         "steps": [],
         "host": {
           "api_version": 2,
@@ -776,11 +776,70 @@
             "values": [],
             "effects": [
               {
-                "print": "nil\tnil\tnil\tnil\tnil\tfunction"
+                "print": "nil\tnil\tnil\tnil\tnil\tnil\tnil\tnil\tnil\tnil\tfunction"
               }
             ]
           },
           "steps": []
+        }
+      }
+    },
+    {
+      "id": "style-other-hook-call",
+      "description": "A call step to a hook outside a style's nine, which the style defines, is not run: on_draw_world and on_ui_event each give empty values with no effects, while on_tick, one of the nine, runs.",
+      "section": "hud-styles",
+      "op": "run",
+      "input": {
+        "profile": "client",
+        "source": "function on_draw_world(ctx)\n  print('world')\n  return 1\nend\nfunction on_ui_event(e)\n  print('ui')\n  return 2\nend\nfunction on_tick()\n  print('tick')\nend",
+        "steps": [
+          {
+            "call": "on_draw_world",
+            "args": []
+          },
+          {
+            "call": "on_ui_event",
+            "args": [
+              {
+                "kind": "action",
+                "id": "x"
+              }
+            ]
+          },
+          {
+            "call": "on_tick",
+            "args": []
+          }
+        ],
+        "host": {
+          "api_version": 2,
+          "hud_style": true
+        }
+      },
+      "expect": {
+        "ok": {
+          "load": {
+            "values": [],
+            "effects": []
+          },
+          "steps": [
+            {
+              "values": [],
+              "effects": []
+            },
+            {
+              "values": [],
+              "effects": []
+            },
+            {
+              "values": [],
+              "effects": [
+                {
+                  "print": "tick"
+                }
+              ]
+            }
+          ]
         }
       }
     }
