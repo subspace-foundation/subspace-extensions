@@ -21,7 +21,7 @@ import genargs  # noqa: E402
 REPO = Path(__file__).resolve().parents[1]
 OUT = REPO / "conformance" / "vectors" / "lua-client-api"
 NAME = "hud-slots.json"
-SPEC_VERSION = "0.21.0"
+SPEC_VERSION = "0.23.0"
 
 # A 1280 x 800 HUD laid out as the classic HUD lays it out (a 1920 x 1200
 # window at UI scale 1.5): the energy bar 480 across at the top centre, the
@@ -55,6 +55,56 @@ REFS = [
     "weapons_top",
     "weapons_bottom",
 ]
+# A 764 x 428 HUD (a 1528 x 857 canvas at UI scale 2) as the classic HUD lays
+# it out with its gauge art drawn and the player list open at the top left:
+# the energy bar 448 across, centred clear of the list, the status lines from
+# 29 under the energy number, the weapon column from 125 and a 124-unit
+# radar. Between them no 62 x 26 panel fits along the top row or down the
+# right edge.
+STAGE_SCREEN = {"w": 764, "h": 428}
+STAGE = {
+    "energy_bar": {"x": 158, "y": 0, "w": 448, "h": 28},
+    "energy_number": {"x": 700, "y": 0, "w": 64, "h": 24},
+    "effects": {"x": 610, "y": 77, "w": 154, "h": 92},
+    "status": {"x": 548, "y": 29, "w": 216, "h": 44},
+    "items": {"x": 0, "y": 125, "w": 26, "h": 175},
+    "weapons": {"x": 738, "y": 125, "w": 26, "h": 150},
+    "radar": {"x": 634, "y": 298, "w": 124, "h": 124, "text": [-112, -16]},
+    "stat_box": {"x": 0, "y": 0, "w": 150, "h": 60},
+    "chat": {"x": 0, "y": 340, "w": 400, "h": 84, "line": 12},
+    "centre_note": {"x": 190, "y": 154, "w": 384, "h": 12},
+}
+ZERO = {name: {"x": 0, "y": 0, "w": 0, "h": 0} for name in (
+    "energy_bar", "energy_number", "effects", "status", "items", "weapons", "stat_box", "centre_note")}
+ZERO_RADAR = {"x": 0, "y": 0, "w": 0, "h": 0, "text": [0, 0]}
+ZERO_CHAT = {"x": 0, "y": 0, "w": 0, "h": 0, "line": 12}
+# A 200 x 200 HUD for a tie: a column at x 60..140 the full height, so a
+# 40 x 40 panel at mc (80,80) can't slide along y; a block at the left and
+# one at the right leave two free places 94 away, (144, 50) and (16, 110).
+TIE = {
+    **ZERO,
+    "effects": {"x": 60, "y": 0, "w": 80, "h": 200},
+    "items": {"x": 0, "y": 40, "w": 56, "h": 66},
+    "weapons": {"x": 144, "y": 94, "w": 56, "h": 66},
+    "radar": ZERO_RADAR,
+    "chat": ZERO_CHAT,
+}
+# A 200 x 200 HUD where a candidate kept on screen is the only free one: a
+# column at x 42..158 and a strip at 160..200, both the full height. A 40 x 40
+# panel at mc (80, 80) meets the column at every y; the column's left
+# candidate, 42 - 40 - 4 = -2, kept on screen is 0, and (0, 80) is free.
+ON_SCREEN = {
+    **ZERO,
+    "effects": {"x": 42, "y": 0, "w": 116, "h": 200},
+    "weapons": {"x": 160, "y": 0, "w": 40, "h": 200},
+    "radar": ZERO_RADAR,
+    "chat": ZERO_CHAT,
+}
+# A 200 x 200 HUD for the last tie-break: only the column at x 60..140, so a
+# 40 x 40 panel at mc (80, 80) has (16, 80) and (144, 80), both 64 away.
+TIE_X = {**ZERO, "effects": {"x": 60, "y": 0, "w": 80, "h": 200}, "radar": ZERO_RADAR, "chat": ZERO_CHAT}
+# A 764 x 428 HUD with no room anywhere: the player list fills it.
+FULL = {**ZERO, "stat_box": {"x": 0, "y": 0, "w": 764, "h": 428}, "radar": ZERO_RADAR, "chat": ZERO_CHAT}
 SECTION = "hud-slots-api-2"
 PANELS = "pack-panels"
 OP_SECTION = "the-hud_slots-operation"
@@ -179,8 +229,8 @@ def cases() -> list[dict]:
             panel("example.escort-hud", "progress", 140, 36, at("tr"), "box"),
             panel("example.hold-hud", "bases", 140, 36, at("tr"), "box"),
         ])], section=PANELS),
-        case("panel-corner-stack", "A panel as wide as the screen has no free place along the top edge: it stacks in the top-right corner, and the next below it.", [st(panels=[panel(A, "bar", 1280, 30, at("tc")), panel(B, "bar", 1280, 30, at("tc"))])], section=PANELS),
-        case("panel-bottom-stack", "Bottom-centre panels as wide as the screen stack up from the bottom-right corner.", [st(panels=[panel(A, "wide", 1280, 40, at("bc")), panel(B, "wide", 1280, 40, at("bc"))])], section=PANELS),
+        case("panel-corner-stack", "A panel as wide as the screen has no free place along the top edge: since 0.23.0 it takes the nearest free place over both axes, the first row clear of the parts down both sides, and the next the row under it.", [st(panels=[panel(A, "bar", 1280, 30, at("tc")), panel(B, "bar", 1280, 30, at("tc"))])], section=PANELS),
+        case("panel-bottom-stack", "Bottom-centre panels as wide as the screen have no free place along the bottom edge: since 0.23.0 each takes the nearest free row up the screen, clear of the parts down both sides and of each other.", [st(panels=[panel(A, "wide", 1280, 40, at("bc")), panel(B, "wide", 1280, 40, at("bc"))])], section=PANELS),
         case("panel-pin-beats-panel", "The player's pin on a panel is never moved, even over a classic slot, and another panel's default gives way to it.", [st(pins={f"{A}:flags": {"place": at("tc")}}, panels=[panel(A, "flags", 120, 40, at("tl", 0, 140), "box"), panel(B, "score", 120, 40, at("tc"))])], section=PANELS),
         case("panel-pin-hidden", "A panel the player hides takes no room: another panel's default there stays.", [st(pins={f"{A}:flags": {"hidden": True}}, panels=[panel(A, "flags", 120, 40, at("tl", 0, 140)), panel(B, "flags", 120, 40, at("tl", 0, 140))])], section=PANELS),
         case("panel-size-clamp", "The player's size for a panel is kept within its min and max.", [
@@ -197,7 +247,16 @@ def cases() -> list[dict]:
         case("panel-clamped-default", "A default place off screen is first kept on screen, then cleared of other slots.", [st(panels=[panel(A, "flags", 120, 40, at("br", 300, 300))])], section=PANELS),
         case("panel-bigger-than-screen", "A panel taller than the screen is cut to its height, and with no free place it stacks at the top right.", [st(panels=[panel(A, "map", 1000, 1000, at("mc"))])], section=PANELS),
         case("panel-stack-left", "A panel as tall as the screen at the left, 50 in, finds no gap 200 wide along either edge: it stacks in the top-left corner, against the left edge.", [st(panels=[panel(A, "tall", 200, 800, at("tl", 50, 0))])], section=PANELS),
-        case("panel-stack-right", "A tall panel at the middle right stacks in the top-right corner, against the right edge, and the next under it.", [st(pins={"weapons": {"hidden": True}}, panels=[panel(A, "tall", 120, 500, at("mr")), panel(B, "tall", 120, 200, at("mr"))])], section=PANELS),
+        case("panel-stack-right", "Tall panels at the middle right have no free place down the right edge: since 0.23.0 each takes the nearest free place over both axes, in from the right edge, clear of the parts there and of each other.", [st(pins={"weapons": {"hidden": True}}, panels=[panel(A, "tall", 120, 500, at("mr")), panel(B, "tall", 120, 200, at("mr"))])], section=PANELS),
+        case("panel-nearest-top-right", "On a 764 x 428 HUD with the gauge drawn, a 62 x 26 panel at tr -8,8 finds no free place down the right edge or along the top: it takes the nearest free place over both axes, just left of the energy number, not the corner stack over it.", [st(panels=[panel(A, "clock", 62, 26, at("tr", -8, 8))])], section=PANELS, screen=STAGE_SCREEN, classic=STAGE),
+        case("panel-nearest-top-centre", "On the same HUD a panel at tc 0,8 over the energy bar finds no free place along the top: it takes the nearest free place, under the energy bar and off its edge, not the top-right corner.", [st(panels=[panel(A, "clock", 62, 26, at("tc", 0, 8))])], section=PANELS, screen=STAGE_SCREEN, classic=STAGE),
+        case("panel-stage-slides-left", "On the same HUD a panel at tr -8,48 slides along the top edge, clear of the status lines: the slide finds it a place, so the nearest free place is not looked for.", [st(panels=[panel(A, "clock", 62, 26, at("tr", -8, 48))])], section=PANELS, screen=STAGE_SCREEN, classic=STAGE),
+        case("panel-stage-slides-down", "On the same HUD a panel at tl 0,8 slides down the left edge, under the player list.", [st(panels=[panel(A, "clock", 62, 26, at("tl", 0, 8))])], section=PANELS, screen=STAGE_SCREEN, classic=STAGE),
+        case("panel-nearest-tie", "Two free places as near over both axes: the lower y wins, though the other has the lower x. A 40 x 40 panel at mc in a 200 x 200 HUD can't slide along y past the column through the middle; (144, 50) and (16, 110) are both 94 away, and (144, 50) wins.", [st(panels=[panel(A, "tie", 40, 40, at("mc"))])], section=PANELS, screen={"w": 200, "h": 200}, classic=TIE),
+        case("panel-nearest-tie-x", "Two free places as near with the same y: the lower x wins. A 40 x 40 panel at mc in a 200 x 200 HUD can't slide along y past the column through the middle (x 60..140); (16, 80) and (144, 80) are both 64 away, and (16, 80) wins.", [st(panels=[panel(A, "tie", 40, 40, at("mc"))])], section=PANELS, screen={"w": 200, "h": 200}, classic=TIE_X),
+        case("panel-nearest-on-screen", "A candidate past the screen's edge is kept on screen, not dropped: a 40 x 40 panel at mc in a 200 x 200 HUD meets the column through the middle at every y, and every candidate x but one meets the column or the strip at the right. The column's left candidate, 42 - 40 - 4 = -2, kept on screen is 0, and (0, 80) is free, 2 from the column.", [st(panels=[panel(A, "edge", 40, 40, at("mc"))])], section=PANELS, screen={"w": 200, "h": 200}, classic=ON_SCREEN),
+        case("panel-nearest-full-screen", "A HUD with no free place for a panel anywhere: each falls back to its corner stack and overlaps, the one case where a default does. Two top-right panels stack down from the top-right corner, the second 4 under the first; a bottom-centre one starts the bottom-right stack.", [st(panels=[panel(A, "box", 62, 26, at("tr", -8, 8)), panel(B, "box", 62, 26, at("tr")), panel(C, "box", 62, 26, at("bc"))])], section=PANELS, screen=STAGE_SCREEN, classic=FULL),
+        case("panel-nearest-keeps-pins", "A part the player placed is never moved by the nearest free place: the pinned panel stays over the energy bar, at the pack panel's own default place, and the pack's panel goes clear of it, 4 under.", [st(pins={"example.hud-b:pin": {"place": at("tc", 0, 8)}}, panels=[panel(B, "pin", 62, 26, at("bl")), panel(A, "clock", 62, 26, at("tc", 0, 8))])], section=PANELS, screen=STAGE_SCREEN, classic=STAGE),
         case("panel-corner-falls-back-to-x", "A bottom-left panel with no free place up the left edge slides along the bottom edge instead.", [st(panels=[panel(A, "wide", 300, 560, at("bl"))])], section=PANELS),
         case("panel-odd-centre", "An odd width at the top centre: x is (1280 - 201) // 2 = 539 before it slides off the energy bar.", [st(pins={"energy_bar": {"hidden": True}}, panels=[panel(A, "odd", 201, 31, at("tc"))]), st(panels=[panel(A, "odd", 201, 31, at("tc"))])], section=PANELS),
         case("panel-pin-size-only", "A panel pinned with a size and no place stays at its default place, over another slot, and is not moved.", [st(pins={f"{A}:flags": {"size": {"w": 200, "h": 40}}}, panels=[panel(A, "flags", 120, 40, at("tc"), hi=(240, 80))])], section=PANELS),

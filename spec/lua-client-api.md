@@ -1,7 +1,7 @@
 ---
 id: lua-client-api
 title: Lua client pack API
-version: 0.22.0
+version: 0.23.0
 status: draft
 ops: [run, hud_slots, item_rows]
 errors: []
@@ -1220,7 +1220,8 @@ rest of the HUD.
   3. the other panels, in the order their packs load and then the order they
      were added. Each starts at its default place, and if that overlaps a
      shown slot already placed, it moves to the nearest free place along its
-     anchor's edge.
+     anchor's edge or, failing that (since 0.23.0), the nearest free place
+     over both axes.
 
   A hidden slot takes no room. Two rects overlap when they share any area;
   rects that only touch do not. Moving a panel goes like this:
@@ -1231,13 +1232,33 @@ rest of the HUD.
     slot already placed, the places just past either of its edges with a gap
     of 4 HUD units between, each kept on screen. The nearest free one wins;
     of two as near, the one with the lower coordinate.
-  - **No free place.** The panel goes to a corner stack: the top corner for
+  - **The nearest free place over both axes** (since 0.23.0). When no
+    place along its edge is free, the panel takes the nearest free one of
+    these candidates. The candidate `x`s are the default place's `x` and,
+    for each shown slot and panel already placed, the `x`s just past either
+    of its edges
+    with the gap of 4 between, each kept on screen (a candidate past an
+    edge moves onto it, never dropped); the candidate `y`s are
+    made the same way from the default place's `y` and the slots' and
+    panels' top and bottom edges. Every candidate `x` is paired with every
+    candidate `y`. The free pairing nearest the default place by
+    `|dx| + |dy|` wins; of two as near, the one with the lower `y`, and of
+    those the one with the lower `x`. A panel placed this way can be off its
+    anchor's edge: a `tc` panel can end up under the energy bar rather than
+    along the top, and a corner panel in from its side. It moves only the
+    panel: pins and `oss.hud_take` places, already placed, are never moved
+    for it. Every candidate keeps the gap of 4 from what it moved for, so a
+    free hole less than 4 larger than the panel can be missed, and the panel
+    then stacks though it would fit there.
+  - **No free candidate.** Only when none of these candidate pairings is
+    free does the panel go to a corner stack: the top corner for
     a `t` or `m` anchor and the bottom one for `b`, on the left for an `l`
     anchor and the right otherwise. Panels in a stack sit against that left
     or right edge, one under the other from a top corner (one above the
     other from a bottom corner): the first at the corner, and each next one
     4 units past the one before. A stacked panel may overlap other slots: it
-    is the one case where a default does.
+    is the one case where a default does, and only when none of the
+    candidates above is free.
 
   This runs again whenever what it depends on changes, so a panel can move
   when, for example, the chat gains lines.
@@ -1318,8 +1339,12 @@ saved for each zone, and the style ranks third in the
   defines: not `on_draw_world`, `on_draw_under`, `on_ext` or `on_ui_event`,
   nor `on_kill`, `on_chat`, `on_commands`, `on_configured`, `on_goal`,
   `on_flag_victory` or a hook a later version adds;
-- it has no `oss.send`, `oss.configure`, `oss.chat_input`, key binding, key
-  capture, menu key or widgets. These functions are `nil` in a style;
+- it has no `oss.send`, `oss.configure` or `oss.chat_input`, no key binding
+  (`oss.bind_key`, and the [actions](#actions) `oss.action`,
+  `oss.remove_action` and `oss.action_key`, which bind keys too), no key
+  capture (`oss.capture_keys`, `oss.release_keys`), no menu key
+  (`oss.bind_menu_key`) and no widgets. These functions are `nil` in a
+  style;
 - since 0.22.0, its [particles](#particles) stay on the HUD: `oss.burst`
   with `layer` `"world"` or `"under"` returns `false` without error, from any
   hook, as for an image the pack does not have. A `"hud"` burst works as in
@@ -2271,6 +2296,27 @@ never an error.
 
 ## Changes
 
+- **0.23.0**: [Where slots go](#where-slots-go): a pack panel at its
+  default place with no free place along its anchor's edge takes the
+  nearest free place over both axes (every candidate `x` paired with every
+  candidate `y`, nearest by `|dx| + |dy|`, then the lower `y`, then the
+  lower `x`) before any corner stack, so a panel stacks, and may overlap,
+  only when none of those candidate pairings is free; such a panel can be
+  off its anchor's edge.
+  Pins and `oss.hud_take` places are still never moved. The reference
+  resolver does it. New `hud-slots.json` vectors `panel-nearest-top-right`,
+  `panel-nearest-top-centre`, `panel-stage-slides-left`,
+  `panel-stage-slides-down` (a 764 × 428 HUD with the gauge drawn),
+  `panel-nearest-tie` (the lower `y`), `panel-nearest-tie-x` (the lower
+  `x`), `panel-nearest-on-screen` (a candidate past an
+  edge is kept on screen), `panel-nearest-full-screen` and
+  `panel-nearest-keeps-pins`; `panel-corner-stack`, `panel-bottom-stack` and
+  `panel-stack-right` now find free places instead of stacking.
+  [HUD styles](#hud-styles) now names the functions that are `nil` in a
+  style, the actions (`oss.action`, `oss.remove_action`, `oss.action_key`)
+  among the key binding, as clients already do; `style-functions-nil` checks
+  them. New `hud-styles.json` vector `style-other-hook-call`: a `call` step
+  to a hook outside the nine gives empty values with no effects.
 - **0.22.0**: [HUD styles](#hud-styles). A style's nine hooks are its
   only ones: no other hook is ever called in a style, those a later version
   adds included. In a style, `oss.burst` with `layer` `"world"` or

@@ -1,4 +1,4 @@
-"""Reference resolver for the `hud_slots` operation (lua-client-api 0.21.0).
+"""Reference resolver for the `hud_slots` operation (lua-client-api 0.23.0).
 
 Given the classic places of the client's HUD parts, the player's pins, the
 zone's HUD_POLICY, the packs' claims and the packs' panels, it works out where
@@ -279,8 +279,35 @@ def slide(start: Rect, axis: str, taken: list[Rect], sw: int, sh: int) -> Rect |
     return None
 
 
+def nearest_free(start: Rect, taken: list[Rect], sw: int, sh: int) -> Rect | None:
+    """The free place nearest `start` over both axes (0.23.0), or None.
+
+    The candidate xs are start's and, for each place already taken, the
+    places just past either of its edges with GAP between; the candidate ys
+    likewise; each kept on screen. Every x is paired with every y. The
+    nearest free pairing by |dx| + |dy| wins; of two as near, the lower y,
+    then the lower x.
+    """
+    xs = {start.x}
+    ys = {start.y}
+    for t in taken:
+        xs |= {t.x + t.w + GAP, t.x - start.w - GAP}
+        ys |= {t.y + t.h + GAP, t.y - start.h - GAP}
+    xs = {clamp(x, 0, sw - start.w) for x in xs}
+    ys = {clamp(y, 0, sh - start.h) for y in ys}
+    order = sorted(
+        ((x, y) for x in xs for y in ys),
+        key=lambda c: (abs(c[0] - start.x) + abs(c[1] - start.y), c[1], c[0]),
+    )
+    for x, y in order:
+        r = Rect(x, y, start.w, start.h)
+        if free(r, taken):
+            return r
+    return None
+
+
 def stack_corner(anchor: str) -> str:
-    """The screen corner a panel with no free place stacks into."""
+    """The screen corner a panel with no free candidate stacks into."""
     row, col = anchor[0], anchor[1]
     return ("b" if row == "b" else "t") + ("l" if col == "l" else "r")
 
@@ -319,6 +346,8 @@ def resolve_panels(state: dict, step: dict, classic: dict[str, dict]):
             rect = slide(start, axis, taken, sw, sh)
             if rect is not None:
                 break
+        if rect is None:
+            rect = nearest_free(start, taken, sw, sh)
         if rect is None:
             corner = stack_corner(p["place"]["anchor"])
             depth = stacks.get(corner, 0)
