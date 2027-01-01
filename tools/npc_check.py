@@ -138,6 +138,9 @@ class Pack:
         self.titles = None  # title ids, when rewards.toml is valid
         self.looks = None  # look ids, when rewards.toml is valid
         self.uses_banners = None  # banner pack ids, when rewards.toml is valid
+        # since 0.39.0, run_quest only: quest files of another pack than pack_id, by file_packs, whose bare banner
+        # keys are not resolved against this (merged) pack's uses_banners
+        self.foreign = frozenset()
         bp = inp.get("banner_packs")
         self.banner_packs = None if bp is None else {k: set(v) for k, v in bp.items()}
         self.quests = sorted(
@@ -1777,11 +1780,13 @@ def check_pack_inputs(inp):
     return problems, use
 
 
-def check_pack(inp: dict):
-    """The check's result, and the Pack with the valid files' contents."""
+def check_pack(inp: dict, foreign=frozenset()):
+    """The check's result, and the Pack with the valid files' contents. `foreign` (run_quest, since 0.39.0): the
+    quest files of another pack than pack_id, whose bare banner keys have only their form checked."""
     problems, settings = check_settings(inp.get("settings", []))
     more, use = check_pack_inputs(inp)
     pack = Pack(inp | use | {"settings": settings})
+    pack.foreign = frozenset(foreign)
     standard = {s["key"].lower() for s in STANDARD_SETTINGS}
     for s in settings:
         k = s["key"].lower()

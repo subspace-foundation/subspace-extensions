@@ -432,8 +432,8 @@ def banner_ref(fl, v, f):
             if known is not None and key not in known[pack_part]:
                 fl.err("unknown_banner_key", f=f, v=v, p=pack_part, k=key)
             return
-        if known is None:
-            return
+        if known is None or fl.path in fl.pack.foreign:
+            return  # since 0.39.0: another pack's bare key is that pack's, resolved by the host
         having = [p for p in uses if key in known.get(p, ())]
         if not having:
             searched = ", ".join(p for p in uses if p in known) or "none"
