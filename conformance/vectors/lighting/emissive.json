@@ -225,6 +225,43 @@
           ]
         }
       }
+    },
+    {
+      "id": "personal-only-exact-black-or-clear",
+      "description": "Only exactly black (red, green and blue all 0) or fully transparent (alpha 0) art is protected: alpha 0 with colour gives no glow, while blue 1 or alpha 1 still glows.",
+      "section": "emissive-masks",
+      "op": "emissive_glow",
+      "input": {
+        "from": "personal",
+        "mask": [
+          [
+            "ff8000ff",
+            "ff8000ff",
+            "ff8000ff"
+          ]
+        ],
+        "sheet": [
+          [
+            "40c04000",
+            "000001ff",
+            "40c04001"
+          ]
+        ]
+      },
+      "expect": {
+        "ok": {
+          "glow": [
+            [
+              false,
+              true,
+              true
+            ]
+          ]
+        }
+      },
+      "tags": [
+        "security"
+      ]
     }
   ]
 }

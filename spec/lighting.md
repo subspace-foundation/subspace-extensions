@@ -172,13 +172,19 @@ on a station glow.
 
 **A personal pack's mask** (since 0.2.0). A mask from a
 [personal pack](pack-format.md#personal-packs) MUST NOT add glow at a pixel
-where the sheet, as the client draws it, is black or transparent, whoever's
-art that is: the zone's tileset, a replacement or the stock sheet. Otherwise
-a personal mask could light up a solid tile that the zone drew to look empty,
-or any other dark art, and show the player what the zone's art hides. A zone
-pack's mask has no such limit: the zone already knows what its own art hides.
-Here a pixel is black when its red, green and blue are all 0, and transparent
-when its alpha is 0 ([`emissive_glow`](#operations)).
+where the sheet, as the client draws it, is exactly black or fully
+transparent, whoever's art that is: the zone's tileset, a replacement or the
+stock sheet. Otherwise a personal mask could light up a solid tile that the
+zone drew to look empty. A pixel is exactly black when its red, green and
+blue are all 0, and fully transparent when its alpha is 0
+([`emissive_glow`](#operations)). Only those pixels are protected: a dark
+pixel that is not exactly black may glow. So a zone that wants art hidden
+from personal masks draws it exactly black or fully transparent. A zone
+pack's mask has no such limit: the zone chose both the art and the mask.
+
+"The sheet as the client draws it" means its pixels after colour keying (a
+keyed pixel is fully transparent), and before ambient light, the light of
+[What is lit](#what-is-lit) and any filtering or scaling.
 
 ### Sheets
 
@@ -244,7 +250,8 @@ reports frame statistics SHOULD report the lights drawn in a frame.
   `from` is `zone_pack` or `personal`: the kind of pack the mask comes from.
   `mask` and `sheet` are the same size, as lists of rows. Each pixel is eight
   lower-case hex digits, `rrggbbaa`: `mask` holds the mask's pixels, and
-  `sheet` the pixels of the sheet as the client draws it, at the same places.
+  `sheet` the pixels of the sheet as the client draws it (after colour
+  keying, before light and filtering), at the same places.
   The result is `{ "glow" }`, rows of booleans the same size. A pixel glows
   when its mask pixel is neither black nor transparent, and, for a
   `personal` mask, its sheet pixel is neither black nor transparent too.
@@ -269,9 +276,11 @@ reports frame statistics SHOULD report the lights drawn in a frame.
   it doesn't draw, such as one just beyond the screen's edge: with a large
   radius, that light would give away a ship the player can't see.
 - A personal pack's emissive mask adds no glow where the art beneath it is
-  black or transparent, so it can't light up what the zone's art hides, such
-  as a solid tile drawn to look empty. A zone pack's mask can, because the
-  zone chose both.
+  exactly black or fully transparent, so it can't light up a solid tile the
+  zone drew that way to look empty. Other dark pixels aren't protected: a
+  zone that wants art hidden from personal masks draws it exactly black or
+  fully transparent. A zone pack's mask can glow anywhere, because the zone
+  chose both.
 
 ## Changes
 
@@ -282,7 +291,8 @@ reports frame statistics SHOULD report the lights drawn in a frame.
   `hud_style` only, or nothing. A light comes only from a sprite the client
   draws, meaning at least partly visible on the screen, never one beyond the
   screen's edge. A personal pack's emissive mask adds no glow where the
-  sheet beneath it is black or transparent. Adds the `choose_lighting`
+  sheet beneath it is exactly black or fully transparent (after colour
+  keying, before light and filtering). Adds the `choose_lighting`
   operation, with vectors in `choose.json`, and the `emissive_glow`
   operation, with vectors in `emissive.json`.
 - **0.1.0**: first draft, from an existing client's lighting.

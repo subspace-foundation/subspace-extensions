@@ -1473,9 +1473,9 @@ result that says it is invalid. So this page defines no error codes.
 - A personal pack's [lighting](lighting.md#security-considerations) is drawn
   for its player only. It lights only sprites drawn on that player's screen,
   never one beyond its edge. Its emissive masks add no glow where the art
-  beneath is black or transparent, so it can't reveal what the zone's art
-  hides. An operator who wants their own lighting kept grants `hud_style`
-  only, or nothing.
+  beneath is exactly black or fully transparent, so a zone that wants art
+  hidden from them draws it that way. An operator who wants their own
+  lighting kept grants `hud_style` only, or nothing.
 - A banner the player takes from a personal pack becomes their own sequence,
   which every player sees, as the classic banner always was. It passes the
   banner art rules and this page's checks first, and then the zone's limits
