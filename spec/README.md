@@ -33,7 +33,7 @@ directory of conformance vectors, `conformance/vectors/<page id>/`.
 | [Feature bundles](feature-bundle.md) | 0.13.3 | draft | [feature-bundle](../conformance/vectors/feature-bundle/) |
 | [A pilot's own graphics](own-graphics.md) | 0.1.0 | draft | [own-graphics](../conformance/vectors/own-graphics/) |
 | [NPC packs](npc.md) | 0.41.0 | draft | [npc](../conformance/vectors/npc/) |
-| [Animated banners](banners.md) | 0.1.1 | draft | [banners](../conformance/vectors/banners/) |
+| [Animated banners](banners.md) | 0.2.0 | draft | [banners](../conformance/vectors/banners/) |
 | [Pack sound and music cues](pack-cues.md) | 0.1.0 | draft | [pack-cues](../conformance/vectors/pack-cues/) |
 <!-- /spec-index -->
 

@@ -1,7 +1,7 @@
 ---
 id: banners
 title: Animated banners
-version: 0.1.1
+version: 0.2.0
 status: draft
 ops: [decode, encode, assemble, frame_at, check_banner_pack]
 errors: [truncated, unknown_form, malformed]
@@ -173,9 +173,10 @@ they survive reconnects.
 
 A **banner pack** is a [cosmetic pack](pack-format.md#cosmetic-packs) (`cosmetic = true`)
 that declares banners in `[[banner]]` tables. It needs no script. `[[banner]]` tables in a pack
-that is not cosmetic are not used, nor are those of a
-[personal pack](pack-format.md#personal-packs), as pack-format "Personal packs" says. An
-invalid banner does not make the pack invalid.
+that is not cosmetic are not used. A [personal pack](pack-format.md#personal-packs)'s banners
+are never ready-made banners, but the player may take one as their own sequence
+([below](#a-players-own-sequence-from-a-personal-pack)). An invalid banner does not make the
+pack invalid.
 
 ```toml
 cosmetic = true
@@ -290,6 +291,25 @@ When the copy the zone sends back has fewer frames than the client sent, the zon
 first 8 frames of your banner." It keeps the full sequence, so a zone that allows more shows
 all of it.
 
+### A player's own sequence from a personal pack
+
+Since 0.2.0. A client MAY let the player take a banner from a cosmetic
+[personal pack](pack-format.md#personal-packs) of their own as their own sequence. The client
+reads the banner's frames from the pack, and uses its `hold` and the frame count. The banner
+MUST pass the [art rules](#banner-packs) (`check_banner_pack`) first. The frames then become
+the player's own sequence: the client keeps it and sends it with `BANNER_SEQ_SET` form 1, exactly
+as a sequence drawn in its editor.
+
+From then on it is an own sequence in every way:
+- every player in the arena sees it;
+- frame 0 is their classic banner;
+- the zone's `MaxFrames` and `MinChangeSeconds`, and the size, count and hold checks of any
+  sequence, apply to it;
+- nothing about the pack is sent, only the frames. A zone can't tell it came from a pack.
+
+The pack need not be running. Taking its banner is the player's choice of their own art, so
+it doesn't depend on a zone's `personal_packs` grant.
+
 ## Operations
 
 - **`decode`** — input `{ "msg", "body_hex" }`, where `msg` is `"seq"` (`BANNER_SEQ`) or
@@ -371,8 +391,9 @@ A decoder checks in this order and reports the first that fails:
 - **Bounded traffic.** Sequences are sent on change and on entry only, never per frame. The
   change limit stops a player flooding an arena, and the entry pacing keeps a crowded arena
   from crowding out game traffic.
-- **Flashing.** Players' own sequences are checked by their client's editor. A server cannot
-  check them without the palette, so it checks only size, count and hold. Every player can turn
+- **Flashing.** Players' own sequences are checked by their client's editor, and one taken
+  from a personal pack by the art rules. A server cannot check them without the palette, so it
+  checks only size, count and hold. Every player can turn
   animation off, and it is off by default for players whose system asks for reduced motion.
 - **Friend or foe.** A banner never changes a name's colour or hides a name. Banners sit
   beside names. The team-colour warning keeps pack art from mimicking the name colours.
@@ -381,8 +402,11 @@ A decoder checks in this order and reports the first that fails:
 
 ## Changes
 
-- **0.1.1** — [Banner packs](#banner-packs) says a personal pack's banners are not used, as
-  pack-format 0.18.0 "Personal packs" requires. No change to a message or the vectors.
+- **0.2.0** — A player may take a banner from a personal pack of their own as their own
+  sequence ([A player's own sequence from a personal
+  pack](#a-players-own-sequence-from-a-personal-pack)), after the art rules, with the limits
+  of any own sequence. A personal pack's banners are never ready-made banners to wear
+  (pack-format 0.18.0). No change to a message or the vectors.
 - **0.1.0** — First version: banner sequences of classic 12×8 frames, `BANNER_SEQ` and
   `BANNER_SEQ_SET`, the `animated_banners` capability, banner packs, the `banner` grant kind,
   where banners are drawn and the options.

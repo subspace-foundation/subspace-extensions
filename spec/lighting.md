@@ -65,8 +65,8 @@ reaches the player's HUD only, never the world. When none has a table, or the
 pack used stops being loaded, enabled or running, the next pack in the order
 is used. When there is none, lighting is off and the next frame is classic.
 
-A personal pack runs offline, and in a zone only under its `CAPS_ACK` grant
-of `personal_packs`. A `hud_style` grant runs styles only, so no personal
+A personal pack runs offline, and in a zone only while that session's
+`CAPS_ACK` grants `personal_packs`. A `hud_style` grant runs styles only, so no personal
 pack lights the world under it. A zone that wants its own lighting kept
 grants `hud_style` only, or nothing. A personal pack's lighting is drawn for
 its player only, and nothing about it is sent.
@@ -236,8 +236,12 @@ reports frame statistics SHOULD report the lights drawn in a frame.
   players are sensitive to flashes, so the `flash` cap is worth offering.
 - The light budget (256 a frame) bounds the work a busy arena can cause.
 - A personal pack's lighting is drawn on its player's screen only and sends
-  nothing. Since lighting never hides the gameplay layer, it gives that
-  player nothing the others lack.
+  nothing. Its look may set any kind's radius and strength, as a zone's may,
+  but a light only ever comes from a sprite the client is drawing on that
+  player's screen ([What is lit](#what-is-lit)), so it shows nothing the
+  game doesn't already show them. A client MUST NOT make a light for a sprite
+  it doesn't draw, such as one just beyond the screen's edge: with a large
+  radius, that light would give away a ship the player can't see.
 
 ## Changes
 
@@ -245,6 +249,7 @@ reports frame statistics SHOULD report the lights drawn in a frame.
   personal pack's `[lighting]` table ahead of the zone's declared packs, for
   its player only (pack-format 0.18.0). It also says a HUD style never
   lights the world, and that a zone keeps its own lighting by granting
-  `hud_style` only. Adds the `choose_lighting` operation, with vectors in
-  `choose.json`.
+  `hud_style` only, or nothing. A light comes only from a sprite the client
+  draws, never one beyond the screen's edge. Adds the `choose_lighting`
+  operation, with vectors in `choose.json`.
 - **0.1.0**: first draft, from the client lighting in Dare's client.
