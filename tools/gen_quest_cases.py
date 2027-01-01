@@ -2073,6 +2073,37 @@ goals = [ {{ id = "dropped", on = "ball_drop", ball = "@b", at = "@spot" }} ]
             inp["file_packs"] = fp
         bad_run_case(R, cid, f"run_quest refuses a pack that does not check valid: a bare banner key {what} "
                      "(since 0.39.0).", "lasting-results", inp)
+    # since 0.39.1: more of 0.39.0's rule. Another pack's banner still has its form checked, and a full id is
+    # checked as before; a file file_packs maps to pack_id itself is pack_id's own
+    for cid, what, key, fp in (
+            ("grant-banner-key-other-pack-malformed", "a bare banner key that is not a key (Bad Key) in another "
+             "pack's quest, by file_packs: its form is still checked (bad_banner)", "Bad Key", by_pack),
+            ("grant-banner-full-id-other-pack-not-used", "a full banner id in another pack's quest, by file_packs, "
+             "whose banner pack the merged uses_banners does not list: a full id is checked as before "
+             "(banner_pack_not_used; the zone has example.banners-reef with coral, so it is that rule that "
+             "refuses it)", "example.banners-reef/coral", by_pack),
+            ("grant-banner-key-file-packs-own-pack", "beacon, which no banner pack the pack uses has, in a quest "
+             "file that file_packs maps to pack_id itself, so it is pack_id's own quest (unknown_banner)", "beacon",
+             {"server/quests/other.quest.toml": "example.npc-dock"})):
+        bad_run_case(R, cid, f"run_quest refuses a pack that does not check valid: {what} (since 0.39.1).",
+                     "lasting-results",
+                     {"files": banner_files("lantern", [key]), "pack_id": "example.npc-dock", "file_packs": fp,
+                      "banner_packs": BANNER_PACKS | ({"example.banners-reef": ["coral"]} if "reef" in key else {}),
+                      "players": [pl(1, 100, 100)], "script": talks[:2], "ticks": 20})
+    run_case(R, "grant-banner-key-other-pack-title", "A title action's banner in another pack's quest, by "
+             "file_packs, is not resolved by the check either: beacon, which no banner pack has, runs and is "
+             "granted as <pack>:<key> beside the title, and worn, as the player wore only the still banner "
+             "(since 0.39.1).", "lasting-results",
+             {"files": quest_only(
+                 own_quest('{ do = "complete" }'),
+                 {"server/quests/other.quest.toml": other_quest(
+                     '{ do = "title", id = "threader", banner = "beacon" }', "party > 0"),
+                  "server/rewards.toml": rewards_both}),
+              "pack_id": "example.npc-dock", "file_packs": by_pack, "banner_packs": BANNER_PACKS,
+              "players": [pl(1, 100, 100)], "script": talks[:2], "ticks": 20},
+             lambda o: [(e["kind"], e["item"], e.get("worn")) for e in evs(o, "grant")] == [
+                 ("title", HARBOUR + ":threader", None), ("banner", HARBOUR + ":beacon", True)]
+             and o["players"][0]["wearing"] == HARBOUR + ":beacon")
     run_case(Z, "file-packs-flags", "A quest of another pack, by file_packs, sets and clears and reads its own "
              "pack's flags, kept as <pack>/<flag>; the bare trusted, pack_id's own, is not touched (since 0.36.0).",
              "lasting-results",

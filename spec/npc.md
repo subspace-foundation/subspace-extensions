@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.39.0
+version: 0.39.1
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: [bad_input]
@@ -1180,8 +1180,8 @@ names by the pack of its own file:
   that pack's own `uses_banners`, as that pack's install did, so a bare
   key gives the granting quest's pack's banner. If none of those banner
   packs has the key, or more than one does, it names no banner and the
-  host grants nothing for that row (since 0.39.0). `run_quest`'s check
-  likewise leaves such a key unresolved, checking only its form
+  host grants nothing for that `grant` event (since 0.39.0). `run_quest`'s
+  check likewise leaves such a key unresolved, checking only its form
   (`bad_banner`), so a key that only that pack's own `uses_banners` cover
   does not make the merged pack invalid (since 0.39.0).
 
@@ -2946,6 +2946,16 @@ server's Lua sandbox, under its budgets.
 
 ## Changes
 
+- **0.39.1**: vectors for [merged packs](#lasting-results)' banner rule,
+  and a wording fix: a host grants nothing for the `grant` event (not
+  "row") of a `<pack_id>:<key>` that names no banner. New vectors in
+  `run-quests.json`: `grant-banner-key-other-pack-title` (a `title`
+  action's banner in another pack's quest), and the refusals
+  `grant-banner-key-other-pack-malformed` (the key's form is still
+  checked), `grant-banner-full-id-other-pack-not-used` (a full id is
+  checked as before) and `grant-banner-key-file-packs-own-pack` (a file
+  `file_packs` maps to `pack_id` is `pack_id`'s own). Every npc vector
+  file moves to 0.39.1.
 - **0.39.0**: [Merged packs](#lasting-results), finishing 0.38.0's banner
   rule. `run_quest`'s pack check no longer resolves a bare banner key in a
   quest file that `file_packs` gives another pack than `pack_id` against
