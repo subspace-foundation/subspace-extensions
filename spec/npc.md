@@ -586,32 +586,58 @@ sent as a [`CUE`](pack-cues.md) of kind `music` on the pack's `pack_idx`:
   with no `enrage` track, the engage or phase track keeps looping through
   the enrage. A defeat with no `victory` track sends `stop`.
 - The fight tracks (`engage`, `phase`, `enrage`) loop until a later cue
-  replaces them, under pack cues' replacement rule; `victory` replaces the loop and plays once. (The quest
-  `music` action still always sends `play`.)
+  replaces them, under pack cues' replacement rule; `victory` replaces the
+  loop and plays once. The quest `music` action is not affected: it always
+  sends `play`.
+- A `stop` is sent only to the encounter's **listeners**: the players it
+  has sent a fight loop that it has not since stopped, and that no later
+  cue has replaced, its own or another encounter's of the same pack. An
+  NPC with no `[music]`, or with no fight track, has no listeners, so it
+  never sends `stop`; its `victory`, if it has one, still plays. A `stop`'s
+  `name` is empty, as pack cues allows for a music `stop`.
 - An `encounter` event that only reports a `set_encounter_open` setting is
   not an engage, a reset or a defeat, and sends nothing.
 - Only an NPC with an `[encounter]` has these events, so the `[music]` of
   an NPC without one is never played.
 
-**To whom.** The encounter's [engaged players](#encounters-at-run-time) who
-hold the pack and were granted `pack_cues`; others hear nothing, and a host
-with no cue message plays nothing. A player who becomes an engaged player
-while the encounter is engaged (a late join) is sent the track looping now,
-if there is one, as a `loop`. A player who stops being one while it is
-engaged is sent a `stop`. `victory` goes to the players engaged at the
-defeat, and a reset's `stop` to those engaged when it resets.
+**To whom.** The encounter's **audience**, among the players who hold the
+pack and were granted `pack_cues`; others hear nothing, and a host with no
+cue message plays nothing. The audience is the players in the `players`
+of the encounter's `encounter` `engaged` event, and each player whose
+accepted hit or damage lands on the NPC while the encounter is engaged: a
+`hit` event naming their `pid` whose `kind` is not `blocked`. This is the host's own list for music. The
+engine's engaged players are unchanged, and the audience may hold players
+they do not.
 
-**One cue a tick.** A host sends each player at most one music cue for an
-encounter in a tick: the last one these rules give. So at the engage of an
-NPC with phases, which enters phase 1 in the same tick, phase 1's track is
-the one sent when the `phase` list gives it, and `engage`'s otherwise. This
-keeps a phase change and an enrage in one tick within pack cues' two music
-changes a second. Pack music is one track per pack, so a player engaged in
-two encounters of one pack hears the later cue.
+- A player who joins the audience while a fight loop plays is sent that
+  loop, as a `loop`.
+- Dying and respawning keep a player in the audience, and the music plays
+  on.
+- A player who leaves the arena, or changes to the spectator ship, hears
+  nothing until they are back: a listener among them is sent `stop` as
+  they go. One who comes back into the arena in a ship while the
+  encounter is still engaged is sent the current fight loop again.
+- The audience ends with the encounter: `victory` goes to those of it in
+  the arena and not spectating at the defeat, and a reset's `stop` to its
+  listeners.
 
-No vector checks this rule, because `run_npc` does not model cues; the
-events it maps are checked there. Implementations test it themselves: each
-key's event, a late join, a drop and one cue a tick.
+**Timing.** A host sends each player at most one music cue for an
+encounter in a tick: the last these rules give, in the engine's event order
+for that tick. So at the engage of an NPC with phases, which enters phase 1
+in the same tick, phase 1's track is the one sent when the `phase` list
+gives it, and `engage`'s otherwise. A host also paces each player's music
+cues for a pack to at most two a second, pack cues' limit of music changes.
+A cue due sooner waits, and when the pace allows, only the latest waiting
+cue is sent. All the encounters of one pack share its one music track: a
+later encounter's cue replaces an earlier's for a player in both
+audiences.
+
+No vector checks these rules, because `run_npc` does not model cues; the
+events they map are checked there. Implementations test them: each key's
+event, a player joining the audience by a hit, a late arrival and a
+return to the arena getting the current loop, a death keeping the music,
+leaving the arena or spectating stopping it, `stop` only to listeners, one
+cue a tick, and the pacing.
 
 ### Dialogue
 
@@ -1146,8 +1172,10 @@ rules are the host's: the engine reports the action, with its `index` for a
   `music`) on the pack's `pack_idx` to the players `to` names who hold the
   pack and were granted `pack_cues`; others hear nothing. Every id is a
   valid cue name. A host that has no cue message logs it and does nothing
-  else. The action always sends `play`, so an NPC's track plays once and
-  never loops; a later minor may add a loop flag if packs want one.
+  else. This action always sends `play`, so the track it names plays once
+  and never loops; a later minor may add a loop flag if packs want one. An
+  NPC's own `[music]` tracks are played as [Music](#music) says, not by
+  this rule.
 - `spawn_flag` in an arena with no flag game places nothing, and the host
   warns once. Its `ref` then names no flag: no `flag_pickup` or `flag_drop`
   comes for it, so a trigger naming it never fires.
@@ -2996,13 +3024,19 @@ server's Lua sandbox, under its budgets.
   and to whom. The host maps the engine's existing encounter events, with
   no new engine event. `engage` loops on the engage, `phase` entry *n* on
   entering phase *n*, and `enrage` on the soft enrage; `victory` plays once
-  on the defeat (a `stop` with no `victory` track); a reset sends `stop`.
-  A key with no track sends nothing. The audience is the encounter's
-  engaged players who hold the pack and were granted `pack_cues`. A late
-  joiner is sent the current loop and a dropped player a `stop`, and each
-  player is sent at most one music cue for an encounter a tick, so phase
-  1's track wins over `engage`'s at the engage. No new vectors, since
-  `run_npc` does not model cues; implementations test the rule. Wording:
+  on the defeat (a `stop` with no `victory` track); a reset sends `stop`. A
+  key with no track sends nothing, and a `stop` (with an empty `name`) goes
+  only to the players the encounter has sent a fight loop it has not
+  stopped or seen replaced. The audience is the players of the engage,
+  plus each player whose accepted hit lands while it is engaged, among
+  those holding the pack with `pack_cues`. A death keeps the music; leaving
+  the arena or spectating stops it; coming back while still engaged gets
+  the current loop again. Each player is sent at most one music cue for an
+  encounter a tick, the last in the engine's event order, and at most two
+  music cues a pack a second, the latest waiting one when the pace allows.
+  The encounters of one pack share its one track. The quest `music`
+  action's text now says it covers only that action. No new vectors, since
+  `run_npc` does not model cues; implementations test the rules. Wording:
   a merged pack's `uses_banners` are those of whichever pack holds its one
   `server/rewards.toml`, not always the arena's pack's, in
   [merged packs](#lasting-results) and the 0.38.0 entry. Every npc vector
