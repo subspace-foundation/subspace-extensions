@@ -2080,14 +2080,16 @@ goals = [ {{ id = "dropped", on = "ball_drop", ball = "@b", at = "@spot" }} ]
              "pack's quest, by file_packs: its form is still checked (bad_banner)", "Bad Key", by_pack),
             ("grant-banner-full-id-other-pack-not-used", "a full banner id in another pack's quest, by file_packs, "
              "whose banner pack the merged uses_banners does not list: a full id is checked as before "
-             "(banner_pack_not_used)", "example.banners-reef/coral", by_pack),
+             "(banner_pack_not_used; the zone has example.banners-reef with coral, so it is that rule that "
+             "refuses it)", "example.banners-reef/coral", by_pack),
             ("grant-banner-key-file-packs-own-pack", "beacon, which no banner pack the pack uses has, in a quest "
              "file that file_packs maps to pack_id itself, so it is pack_id's own quest (unknown_banner)", "beacon",
              {"server/quests/other.quest.toml": "example.npc-dock"})):
         bad_run_case(R, cid, f"run_quest refuses a pack that does not check valid: {what} (since 0.39.1).",
                      "lasting-results",
                      {"files": banner_files("lantern", [key]), "pack_id": "example.npc-dock", "file_packs": fp,
-                      "banner_packs": BANNER_PACKS, "players": [pl(1, 100, 100)], "script": talks[:2], "ticks": 20})
+                      "banner_packs": BANNER_PACKS | ({"example.banners-reef": ["coral"]} if "reef" in key else {}),
+                      "players": [pl(1, 100, 100)], "script": talks[:2], "ticks": 20})
     run_case(R, "grant-banner-key-other-pack-title", "A title action's banner in another pack's quest, by "
              "file_packs, is not resolved by the check either: beacon, which no banner pack has, runs and is "
              "granted as <pack>:<key> beside the title, and worn, as the player wore only the still banner "

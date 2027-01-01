@@ -30365,7 +30365,7 @@
     },
     {
       "id": "grant-banner-full-id-other-pack-not-used",
-      "description": "run_quest refuses a pack that does not check valid: a full banner id in another pack's quest, by file_packs, whose banner pack the merged uses_banners does not list: a full id is checked as before (banner_pack_not_used) (since 0.39.1).",
+      "description": "run_quest refuses a pack that does not check valid: a full banner id in another pack's quest, by file_packs, whose banner pack the merged uses_banners does not list: a full id is checked as before (banner_pack_not_used; the zone has example.banners-reef with coral, so it is that rule that refuses it) (since 0.39.1).",
       "section": "lasting-results",
       "op": "run_quest",
       "input": {
@@ -30395,6 +30395,9 @@
           "example.banners-sea": [
             "anchor",
             "gull"
+          ],
+          "example.banners-reef": [
+            "coral"
           ]
         },
         "players": [
