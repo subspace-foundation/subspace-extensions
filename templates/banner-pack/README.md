@@ -16,8 +16,8 @@ There are two kinds:
 
 | Path | What it is |
 |---|---|
-| `pack/` | The pack: `manifest.toml` and one example banner, a twinkling star |
-| `lantern.py` | The Lanternkeeper banner, drawn in code: a lantern swinging on its hook, a flame flickering inside |
+| `pack/` | The pack: `manifest.toml` and two example banners, a twinkling star and the Lanternkeeper |
+| `lantern.py` | Draws the Lanternkeeper in code: a lantern swinging on its hook, a flame flickering inside. It reads the palette from `--palette` or the `BANNER_PALETTE` environment variable and writes the strip in `pack/` |
 
 ## The rules
 
@@ -51,7 +51,7 @@ ignored, and the kit writes a grey ramp there.
 
    ```toml
    [[banner]]
-   id = 2                                # 1-65535, unique in this pack
+   id = 3                                # 1-65535, unique in this pack
    key = "mine"                          # a-z 0-9 - _, unique in this pack; zones grant by it
    name = "My banner"                    # 1-32 characters, shown to players
    frames = "assets/banners/mine.png"

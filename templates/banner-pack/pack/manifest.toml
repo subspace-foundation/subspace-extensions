@@ -2,7 +2,7 @@ pack_id = "example.banner-template"
 version = "1.0.0"
 api_version = 2
 name = "Banner template"
-description = "A starting point for an animated banner pack: one twinkling star."
+description = "A starting point for an animated banner pack: a twinkling star and the Lanternkeeper."
 authors = ["Your name"]
 license = "MIT"
 cosmetic = true
@@ -14,14 +14,15 @@ name = "Twinkle"
 frames = "assets/banners/star.png"
 hold = 30
 
-# Add one [[banner]] table per banner. To add the Lanternkeeper:
+# One [[banner]] table per banner. The Lanternkeeper's strip is built from the game's
+# palette, which is never part of this pack; only its indices are:
 #
 #   python templates/banner-pack/lantern.py --palette <tiles.bm2> \
 #       -o templates/banner-pack/pack/assets/banners/lanternkeeper.png
-#
-# [[banner]]
-# id = 2
-# key = "lanternkeeper"
-# name = "Lanternkeeper"
-# frames = "assets/banners/lanternkeeper.png"
-# hold = 12
+
+[[banner]]
+id = 2
+key = "lanternkeeper"
+name = "Lanternkeeper"
+frames = "assets/banners/lanternkeeper.png"
+hold = 12
