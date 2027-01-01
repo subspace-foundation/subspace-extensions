@@ -1,7 +1,7 @@
 ---
 id: pack-format
 title: Pack format, zone declaration, download and cache
-version: 0.17.0
+version: 0.18.0
 status: draft
 ops: [check_image, validate_manifest, validate_archive, content_hash, parse_packs_setting, personal_packs, load_layouts, load_hud, load_look, read_look_value, stock_sheets, verify_pack_signature, check_signed_entry]
 errors: []
@@ -1239,6 +1239,29 @@ returns `false` and sends nothing. It receives none either: `on_ext` is never
 called. A client MUST NOT list personal packs in `CAPS`, so a zone never
 learns which ones a player has.
 
+**Their art** (since 0.18.0). A running personal pack's art changes only what
+its player sees, and only where a page says it may:
+
+- **Stock sheets:** its replacements are drawn as [Stock sheets](#stock-sheets)
+  orders them, ahead of the zone's packs.
+- **Lighting:** its `[lighting]` table lights the world for its player, ahead
+  of the zone's packs ([lighting](lighting.md#when-lighting-is-on)). A HUD
+  style never lights the world.
+- **Ship sheets:** not used. A client MUST NOT load a personal pack's
+  `[[ship_sheet]]` tables. A ship sheet is drawn for a player when the zone's
+  [`SHIP_VISUAL`](ship-visual.md#visual-state) names it by the pack's
+  `pack_idx`, which a personal pack does not have, and a skin is how a ship
+  looks to everyone. For their own view of a ship, a personal pack replaces
+  `ship1`…`ship8` as a [stock sheet](#stock-sheets).
+- **Banners:** not used. A client MUST NOT offer a personal pack's
+  `[[banner]]` tables as banners to wear. A worn banner is seen by every
+  player, and comes from a banner pack the zone serves
+  ([banners](banners.md#banner-packs)).
+
+So a personal pack never changes what another player sees. A zone that wants
+its own look kept, its lighting included, grants `hud_style` only, which lets
+a player restyle their own HUD and nothing else, or grants nothing.
+
 **When ids clash.** When the zone's `CAPS_ACK` offers a pack, required or
 optional, with the same `pack_id` as a personal pack, the zone's pack is used
 and the personal pack is not started in that session, whatever the two
@@ -1444,6 +1467,12 @@ result that says it is invalid. So this page defines no error codes.
 
 ## Changes
 
+- **0.18.0** — [Personal packs](#personal-packs) says what their art does:
+  their stock sheets and lighting apply for their player only, ahead of the
+  zone's packs (lighting 0.2.0), and their ship sheets and banners are not
+  used (ship-visual 0.4.2, banners 0.1.1). A zone that wants its look kept
+  grants `hud_style` only. No vectors change here; lighting's
+  `choose_lighting` has the new cases.
 - **0.17.0** — A [`[[hud_slot]]`](#hud-slots-and-panels)'s `size` may give
   `scale` (lua-client-api 0.21.0) for every slot in the table that has no
   other size field: kept as given, like any size field, and kept within

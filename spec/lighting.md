@@ -1,9 +1,9 @@
 ---
 id: lighting
 title: Lighting packs
-version: 0.1.0
+version: 0.2.0
 status: draft
-ops: [parse_look, load_lighting]
+ops: [parse_look, load_lighting, choose_lighting]
 errors: []
 ---
 
@@ -49,12 +49,27 @@ lighting on, in the client's own look.
 
 ### When lighting is on
 
-A client draws lighting only while it is in a zone whose
-[declared packs](pack-format.md#zone-declaration) include one, loaded and
-enabled, with a `[lighting]` table. If several have one, the first in the
-zone's declaration is used, and the others' tables are ignored. When the
-player leaves the zone, or the pack is disabled, lighting is off and the next
-frame is classic.
+A client draws lighting from the first of these packs with a `[lighting]`
+table ([`choose_lighting`](#operations)):
+
+1. a running [personal pack](pack-format.md#personal-packs), the first in the
+   byte order of entry names, as pack-format's `personal_packs` orders them
+   (since 0.2.0);
+2. in a zone, one of the zone's
+   [declared packs](pack-format.md#zone-declaration), loaded and enabled, the
+   first in the zone's declaration.
+
+The other packs' tables are ignored. A pack with `hud_style = true` is
+skipped wherever it comes from: a [HUD style](pack-format.md#hud-styles)
+reaches the player's HUD only, never the world. When none has a table, or the
+pack used stops being loaded, enabled or running, the next pack in the order
+is used. When there is none, lighting is off and the next frame is classic.
+
+A personal pack runs offline, and in a zone only under its `CAPS_ACK` grant
+of `personal_packs`. A `hud_style` grant runs styles only, so no personal
+pack lights the world under it. A zone that wants its own lighting kept
+grants `hud_style` only, or nothing. A personal pack's lighting is drawn for
+its player only, and nothing about it is sent.
 
 The player decides last. A client MUST let the player turn lighting off, and
 MAY offer [caps](#the-players-caps) that lower it. With lighting off, or a
@@ -196,6 +211,17 @@ reports frame statistics SHOULD report the lights drawn in a frame.
   path used or `null`, and a map from sheet name to the mask path used. A
   mask is used only for a sheet named in [Sheets](#sheets) that is also in
   `sheets`, at that sheet's size.
+- **`choose_lighting`** (since 0.2.0): input `{ "zone_packs", "personal" }`.
+  `zone_packs` lists the zone's declared packs that are loaded and enabled, in
+  the zone's declaration order, and is empty offline. `personal` lists the
+  personal packs that run, as pack-format's `personal_packs` decides, in any
+  order. Each pack is `{ "source", "lighting", "hud_style"? }`: `source` is its
+  `pack_id` for a zone pack and its entry name for a personal pack,
+  `lighting` is whether its manifest has a `[lighting]` table, and
+  `hud_style` is the manifest's, default `false`. The result is
+  `{ "from", "source" }`: `from` is `personal`, `zone_pack` or `null`, and
+  `source` is the chosen pack's `source`, or `null` when no pack lights the
+  world.
 
 ## Security considerations
 
@@ -209,7 +235,16 @@ reports frame statistics SHOULD report the lights drawn in a frame.
 - The player can always turn lighting off, and the caps only lower it. Some
   players are sensitive to flashes, so the `flash` cap is worth offering.
 - The light budget (256 a frame) bounds the work a busy arena can cause.
+- A personal pack's lighting is drawn on its player's screen only and sends
+  nothing. Since lighting never hides the gameplay layer, it gives that
+  player nothing the others lack.
 
 ## Changes
 
+- **0.2.0**: [When lighting is on](#when-lighting-is-on) puts a running
+  personal pack's `[lighting]` table ahead of the zone's declared packs, for
+  its player only (pack-format 0.18.0). It also says a HUD style never
+  lights the world, and that a zone keeps its own lighting by granting
+  `hud_style` only. Adds the `choose_lighting` operation, with vectors in
+  `choose.json`.
 - **0.1.0**: first draft, from the client lighting in Dare's client.

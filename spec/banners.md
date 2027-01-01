@@ -1,7 +1,7 @@
 ---
 id: banners
 title: Animated banners
-version: 0.1.0
+version: 0.1.1
 status: draft
 ops: [decode, encode, assemble, frame_at, check_banner_pack]
 errors: [truncated, unknown_form, malformed]
@@ -173,7 +173,9 @@ they survive reconnects.
 
 A **banner pack** is a [cosmetic pack](pack-format.md#cosmetic-packs) (`cosmetic = true`)
 that declares banners in `[[banner]]` tables. It needs no script. `[[banner]]` tables in a pack
-that is not cosmetic are not used. An invalid banner does not make the pack invalid.
+that is not cosmetic are not used, nor are those of a
+[personal pack](pack-format.md#personal-packs), as pack-format "Personal packs" says. An
+invalid banner does not make the pack invalid.
 
 ```toml
 cosmetic = true
@@ -379,6 +381,8 @@ A decoder checks in this order and reports the first that fails:
 
 ## Changes
 
+- **0.1.1** — [Banner packs](#banner-packs) says a personal pack's banners are not used, as
+  pack-format 0.18.0 "Personal packs" requires. No change to a message or the vectors.
 - **0.1.0** — First version: banner sequences of classic 12×8 frames, `BANNER_SEQ` and
   `BANNER_SEQ_SET`, the `animated_banners` capability, banner packs, the `banner` grant kind,
   where banners are drawn and the options.
