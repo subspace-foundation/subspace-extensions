@@ -1996,16 +1996,47 @@ goals = [ {{ id = "dropped", on = "ball_drop", ball = "@b", at = "@spot" }} ]
          "server/rewards.toml": QUEST_REWARDS + 'uses_banners = ["example.banners-dock", "example.banners-sea"]\n'})
     run_case(R, "grant-by-pack", "A quest of another pack than pack_id, by file_packs, names its titles and looks "
              "as <pack>:<id> in its grant rows and in the player's titles and looks, and its title: condition reads "
-             "them so; the pack_id's own quest's title stays bare. A banner is the banner pack's, passed as it "
-             "resolves (since 0.36.0).", "lasting-results",
+             "them so; the pack_id's own quest's title stays bare. A full banner id is passed as it is, and a bare "
+             "banner key is <pack>:<key> too (since 0.36.0; the bare key since 0.38.0).", "lasting-results",
              {"files": grant_files, "pack_id": "example.npc-dock", "file_packs": by_pack,
               "banner_packs": BANNER_PACKS, "players": [pl(1, 100, 100)], "script": talks, "ticks": 20},
              lambda o: [(e["kind"], e["item"]) for e in evs(o, "grant")] == [
                  ("title", "untouched"), ("title", HARBOUR + ":threader"), ("skin", HARBOUR + ":needle"),
-                 ("banner", "example.banners-dock/lantern"), ("banner", "example.banners-sea/gull")]
+                 ("banner", HARBOUR + ":lantern"), ("banner", "example.banners-sea/gull")]
              and o["players"][0]["titles"] == [HARBOUR + ":threader", "untouched"]
              and o["players"][0]["looks"] == [HARBOUR + ":needle"]
              and [e["quest"] for e in evs(o, "complete")] == ["q", "other"])
+    # since 0.38.0: a bare banner key in another pack's quest is <pack>:<key>, never resolved among the merged
+    # pack's uses_banners, which are pack_id's; pack_id's own quest still resolves it
+    bare_files = quest_only(
+        own_quest('{ do = "grant_banner", banner = "lantern" }, { do = "complete" }'),
+        {"server/quests/other.quest.toml": other_quest(
+            '{ do = "title", id = "threader", banner = "lantern" }, { do = "grant_banner", banner = "lanternkeeper" }',
+            "party > 0"),
+         "server/rewards.toml": QUEST_REWARDS + 'uses_banners = ["example.banners-dock", "example.banners-sea"]\n'})
+    run_case(R, "grant-banner-bare-key-by-pack", "A bare banner key resolves among uses_banners in pack_id's own "
+             "quest, to example.banners-dock/lantern, but in another pack's quest, by file_packs, the same key, "
+             "whether a title's banner or grant_banner's, is <pack>:<key> in the grant row and the player's "
+             "banners, for the host to resolve among that pack's uses_banners; it is a new banner, so it is "
+             "granted beside the first (since 0.38.0).", "lasting-results",
+             {"files": bare_files, "pack_id": "example.npc-dock", "file_packs": by_pack,
+              "banner_packs": BANNER_PACKS, "players": [pl(1, 100, 100)], "script": talks[:2], "ticks": 20},
+             lambda o: [(e["kind"], e["item"], e.get("worn")) for e in evs(o, "grant")] == [
+                 ("banner", "example.banners-dock/lantern", True), ("title", HARBOUR + ":threader", None),
+                 ("banner", HARBOUR + ":lantern", None), ("banner", HARBOUR + ":lanternkeeper", None)]
+             and o["players"][0]["banners"] == ["example.banners-dock/lantern", HARBOUR + ":lantern",
+                                                HARBOUR + ":lanternkeeper"]
+             and o["players"][0]["wearing"] == "example.banners-dock/lantern")
+    run_case(R, "grant-banner-bare-key-by-pack-unresolved", "With no banner_packs a bare banner key resolves to "
+             "nothing: pack_id's own quest passes it bare, and another pack's quest, by file_packs, passes it as "
+             "<pack>:<key>, so the host knows whose it is; a player already holding that is granted nothing "
+             "(since 0.38.0).", "lasting-results",
+             {"files": bare_files, "pack_id": "example.npc-dock", "file_packs": by_pack,
+              "players": [pl(1, 100, 100, banners=[HARBOUR + ":lanternkeeper"])], "script": talks[:2],
+              "ticks": 20},
+             lambda o: [(e["kind"], e["item"]) for e in evs(o, "grant")] == [
+                 ("banner", "lantern"), ("title", HARBOUR + ":threader"), ("banner", HARBOUR + ":lantern")]
+             and o["players"][0]["banners"] == [HARBOUR + ":lantern", HARBOUR + ":lanternkeeper", "lantern"])
     run_case(Z, "file-packs-flags", "A quest of another pack, by file_packs, sets and clears and reads its own "
              "pack's flags, kept as <pack>/<flag>; the bare trusted, pack_id's own, is not touched (since 0.36.0).",
              "lasting-results",

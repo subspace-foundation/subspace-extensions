@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.37.3
+version: 0.38.0
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: [bad_input]
@@ -1170,8 +1170,15 @@ names by the pack of its own file:
   kept under `<pack_id>/<faction>` of the quest's pack;
 - a title or look it grants, and a title its `title:` condition reads:
   bare for the arena's pack and `<pack_id>:<id>` for another's, in the
-  `grant` event and in the player's titles and looks. A banner is a banner
-  pack's, so it is passed as it resolves.
+  `grant` event and in the player's titles and looks;
+- a banner it grants (since 0.38.0): a full `<banner pack>/<key>` is a
+  banner pack's, so it is passed as it is. A bare key is resolved as
+  [banner references](#banner-references) say only in the arena's pack's
+  quests. In another pack's it is `<pack_id>:<key>`, in the `grant` event
+  and in the player's banners, whether it would resolve or not: the merged
+  pack's `uses_banners` are not that pack's. The host resolves it among
+  that pack's own `uses_banners`, as that pack's install did, so a bare
+  key gives the granting quest's pack's banner.
 
 `run_quest` models it with `file_packs`.
 
@@ -1234,6 +1241,11 @@ resolves the same way at install, among its own banner packs that the pack
 uses. This narrows banners 0.1.0's rule for a bare key (only one of the
 zone's banner packs has it) to the packs the NPC pack names, so installing
 another banner pack never changes what an NPC pack grants.
+
+In an arena running several packs merged, the engine resolves a bare key
+only in the arena's pack's quests; another pack's quest names it
+`<pack_id>:<key>` for the host to resolve ([merged
+packs](#lasting-results), since 0.38.0).
 
 ### Rewards of a quest
 
@@ -2866,7 +2878,7 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
   | `item` | `pid`, `item`, `count` (negative when taken) |
   | `standing` | `pid`, `faction`, `amount`, `value` |
   | `flag` | `pid`, `flag`, `set` |
-  | `grant` | `pid`, `kind` (`title`, `skin`, `banner`), `item`; `worn` when a banner is worn at once. Since 0.36.0 a title's or look's `item` is `<pack_id>:<id>` when the quest is another pack's than `pack_id` ([merged packs](#lasting-results)) |
+  | `grant` | `pid`, `kind` (`title`, `skin`, `banner`), `item`; `worn` when a banner is worn at once. Since 0.36.0 a title's or look's `item` is `<pack_id>:<id>` when the quest is another pack's than `pack_id` ([merged packs](#lasting-results)), and since 0.38.0 so is a banner's given by a bare key, as `<pack_id>:<key>` |
   | `record` | `pid`, `quest` (since 0.34.0: that quest's id, the quest whose action kept the time), `board`, `ms`, `best` |
 
   `players` gives each player's end state: `{ "pid", "level", "xp", "credits",
@@ -2924,6 +2936,18 @@ server's Lua sandbox, under its budgets.
 
 ## Changes
 
+- **0.38.0**: [Merged packs](#lasting-results): a quest of another pack
+  than the arena's that grants a banner by a bare key (`grant_banner`, or a
+  `title` action's `banner`) names it `<pack_id>:<key>` in the `grant`
+  event and the player's banners, as its titles and looks are named, and
+  the host resolves it among that pack's own `uses_banners`. Before, it was
+  resolved among the merged pack's `uses_banners`, which are the arena's
+  pack's, or passed on bare, so the host could not tell whose banner it
+  was. The arena's own pack's quests, and a full `<banner pack>/<key>`,
+  are unchanged. The `grant-by-pack` vector in `run-quests.json` now
+  expects `<pack_id>:<key>`; new vectors `grant-banner-bare-key-by-pack`
+  and `grant-banner-bare-key-by-pack-unresolved`. Every npc vector file
+  moves to 0.38.0.
 - **0.37.3**: wording: the `music` action always sends `play`, so an NPC's
   track does not loop.
 - **0.37.2**: a clarification: a `[music]` id and a `music` action's `id`
