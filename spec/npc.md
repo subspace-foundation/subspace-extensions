@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.39.1
+version: 0.40.0
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: [bad_input]
@@ -569,6 +569,76 @@ both times, `soft_at` must be below `hard_at` (`not_below`).
 track's id is the name of a sound directly in the client half's `sounds/`,
 without its extension, as [pack cues](pack-cues.md#cue-s2c-0x21) names it.
 
+**When each track plays** (since 0.40.0). The host plays `[music]` from the
+[encounter](#encounters-at-run-time) events the engine already reports, as
+it shows `announce`; the engine has no music event of its own. Each track is
+sent as a [`CUE`](pack-cues.md) of kind `music` on the pack's `pack_idx`:
+
+| Key | Sent on | Op |
+|---|---|---|
+| `engage` | the encounter engaging (`encounter`, `state` `engaged`) | `loop` |
+| `phase`, entry *n* (counted from 1) | the NPC entering phase *n* (`phase`, `phase` *n*) | `loop` |
+| `enrage` | the soft enrage (`enrage`, `stage` `soft`); the hard enrage sends nothing new | `loop` |
+| `victory` | the encounter's defeat (`encounter`, `state` `defeated`) | `play` |
+| (none) | the encounter resetting (`encounter`, `state` `resetting`) | `stop` |
+
+- A key with no track sends nothing, so the track already playing goes on:
+  with no `enrage` track, the engage or phase track keeps looping through
+  the enrage. A defeat with no `victory` track sends `stop`.
+- The fight tracks (`engage`, `phase`, `enrage`) loop until a later cue
+  replaces them, under pack cues' replacement rule; `victory` replaces the
+  loop and plays once. The quest `music` action is not affected: it always
+  sends `play`.
+- A `stop` is sent only to the encounter's **listeners**: the players it
+  has sent a fight loop that it has not since stopped, and that no later
+  cue has replaced, its own or another encounter's of the same pack. An
+  NPC with no `[music]`, or with no fight track, has no listeners, so it
+  never sends `stop`; its `victory`, if it has one, still plays. A `stop`'s
+  `name` is empty, as pack cues allows for a music `stop`.
+- An `encounter` event that only reports a `set_encounter_open` setting is
+  not an engage, a reset or a defeat, and sends nothing.
+- Only an NPC with an `[encounter]` has these events, so the `[music]` of
+  an NPC without one is never played.
+
+**To whom.** The encounter's **audience**, among the players who hold the
+pack and were granted `pack_cues`; others hear nothing, and a host with no
+cue message plays nothing. The audience is the players in the `players`
+of the encounter's `encounter` `engaged` event, and each player whose
+accepted hit or damage lands on the NPC while the encounter is engaged: a
+`hit` event naming their `pid` whose `kind` is not `blocked`. This is the host's own list for music. The
+engine's engaged players are unchanged, and the audience may hold players
+they do not.
+
+- A player who joins the audience while a fight loop plays is sent that
+  loop, as a `loop`.
+- Dying and respawning keep a player in the audience, and the music plays
+  on.
+- A player who leaves the arena, or changes to the spectator ship, hears
+  nothing until they are back: a listener among them is sent `stop` as
+  they go. One who comes back into the arena in a ship while the
+  encounter is still engaged is sent the current fight loop again.
+- The audience ends with the encounter: `victory` goes to those of it in
+  the arena and not spectating at the defeat, and a reset's `stop` to its
+  listeners.
+
+**Timing.** A host sends each player at most one music cue for an
+encounter in a tick: the last these rules give, in the engine's event order
+for that tick. So at the engage of an NPC with phases, which enters phase 1
+in the same tick, phase 1's track is the one sent when the `phase` list
+gives it, and `engage`'s otherwise. A host also paces each player's music
+cues for a pack to at most two a second, pack cues' limit of music changes.
+A cue due sooner waits, and when the pace allows, only the latest waiting
+cue is sent. All the encounters of one pack share its one music track: a
+later encounter's cue replaces an earlier's for a player in both
+audiences.
+
+No vector checks these rules, because `run_npc` does not model cues; the
+events they map are checked there. Implementations test them: each key's
+event, a player joining the audience by a hit, a late arrival and a
+return to the arena getting the current loop, a death keeping the music,
+leaving the arena or spectating stopping it, `stop` only to listeners, one
+cue a tick, and the pacing.
+
 ### Dialogue
 
 `[dialogue]`, optional:
@@ -1102,8 +1172,10 @@ rules are the host's: the engine reports the action, with its `index` for a
   `music`) on the pack's `pack_idx` to the players `to` names who hold the
   pack and were granted `pack_cues`; others hear nothing. Every id is a
   valid cue name. A host that has no cue message logs it and does nothing
-  else. The action always sends `play`, so an NPC's track plays once and
-  never loops; a later minor may add a loop flag if packs want one.
+  else. This action always sends `play`, so the track it names plays once
+  and never loops; a later minor may add a loop flag if packs want one. An
+  NPC's own `[music]` tracks are played as [Music](#music) says, not by
+  this rule.
 - `spawn_flag` in an arena with no flag game places nothing, and the host
   warns once. Its `ref` then names no flag: no `flag_pickup` or `flag_drop`
   comes for it, so a trigger naming it never fires.
@@ -1175,10 +1247,12 @@ names by the pack of its own file:
   banner pack's, so it is passed as it is. A bare key is resolved as
   [banner references](#banner-references) say only in the arena's pack's
   quests. In another pack's it is `<pack_id>:<key>`, in the `grant` event
-  and in the player's banners, whether it would resolve or not: the merged
-  pack's `uses_banners` are not that pack's. The host resolves it among
-  that pack's own `uses_banners`, as that pack's install did, so a bare
-  key gives the granting quest's pack's banner. If none of those banner
+  and in the player's banners, whether it would resolve or not. A merged
+  pack holds each file once, so its `uses_banners` are those of whichever
+  pack holds its one `server/rewards.toml`, not necessarily that pack's.
+  The host resolves it among that pack's own `uses_banners`, as that
+  pack's install did, so a bare key gives the granting quest's pack's
+  banner. If none of those banner
   packs has the key, or more than one does, it names no banner and the
   host grants nothing for that `grant` event (since 0.39.0). `run_quest`'s
   check likewise leaves such a key unresolved, checking only its form
@@ -2946,6 +3020,27 @@ server's Lua sandbox, under its budgets.
 
 ## Changes
 
+- **0.40.0**: [Music](#music): when a host plays an NPC's `[music]` tracks,
+  and to whom. The host maps the engine's existing encounter events, with
+  no new engine event. `engage` loops on the engage, `phase` entry *n* on
+  entering phase *n*, and `enrage` on the soft enrage; `victory` plays once
+  on the defeat (a `stop` with no `victory` track); a reset sends `stop`. A
+  key with no track sends nothing, and a `stop` (with an empty `name`) goes
+  only to the players the encounter has sent a fight loop it has not
+  stopped or seen replaced. The audience is the players of the engage,
+  plus each player whose accepted hit lands while it is engaged, among
+  those holding the pack with `pack_cues`. A death keeps the music; leaving
+  the arena or spectating stops it; coming back while still engaged gets
+  the current loop again. Each player is sent at most one music cue for an
+  encounter a tick, the last in the engine's event order, and at most two
+  music cues a pack a second, the latest waiting one when the pace allows.
+  The encounters of one pack share its one track. The quest `music`
+  action's text now says it covers only that action. No new vectors, since
+  `run_npc` does not model cues; implementations test the rules. Wording:
+  a merged pack's `uses_banners` are those of whichever pack holds its one
+  `server/rewards.toml`, not always the arena's pack's, in
+  [merged packs](#lasting-results) and the 0.38.0 entry. Every npc vector
+  file moves to 0.40.0.
 - **0.39.1**: vectors for [merged packs](#lasting-results)' banner rule,
   and a wording fix: a host grants nothing for the `grant` event (not
   "row") of a `<pack_id>:<key>` that names no banner. New vectors in
@@ -2974,9 +3069,10 @@ server's Lua sandbox, under its budgets.
   `title` action's `banner`) names it `<pack_id>:<key>` in the `grant`
   event and the player's banners, as its titles and looks are named, and
   the host resolves it among that pack's own `uses_banners`. Before, it was
-  resolved among the merged pack's `uses_banners`, which are the arena's
-  pack's, or passed on bare, so the host could not tell whose banner it
-  was. The arena's own pack's quests, and a full `<banner pack>/<key>`,
+  resolved among the merged pack's `uses_banners`, which are those of
+  whichever pack holds its one `server/rewards.toml` (a merged pack holds
+  each file once), or passed on bare, so the host could not tell whose
+  banner it was. The arena's own pack's quests, and a full `<banner pack>/<key>`,
   are unchanged. The `grant-by-pack` vector in `run-quests.json` now
   expects `<pack_id>:<key>`; new vectors `grant-banner-bare-key-by-pack`
   and `grant-banner-bare-key-by-pack-unresolved`. Every npc vector file

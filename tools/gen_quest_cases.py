@@ -2007,7 +2007,8 @@ goals = [ {{ id = "dropped", on = "ball_drop", ball = "@b", at = "@spot" }} ]
              and o["players"][0]["looks"] == [HARBOUR + ":needle"]
              and [e["quest"] for e in evs(o, "complete")] == ["q", "other"])
     # since 0.38.0: a bare banner key in another pack's quest is <pack>:<key>, never resolved among the merged
-    # pack's uses_banners, which are pack_id's; pack_id's own quest still resolves it
+    # pack's uses_banners, which are those of whichever pack holds its one rewards.toml; pack_id's own quest still
+    # resolves it
     bare_files = quest_only(
         own_quest('{ do = "grant_banner", banner = "lantern" }, { do = "complete" }'),
         {"server/quests/other.quest.toml": other_quest(
