@@ -2406,9 +2406,9 @@ never an error.
   a pack passes the time remaining. The game clock: a game HUD pack stops
   when it is disabled or unloaded, not when it is reloaded, and a later
   `HUD_STATE` or `HUD_TIMER` (`hud_state` or `hud_timer`) for a stopped pack
-  means it runs again; a server refreshes `HUD_STATE` every 5 seconds while
-  the mode is running; `hud_drop`'s `pack` is ignored when `reason` is
-  `"arena"`.
+  means it runs again; a server refreshes `HUD_STATE` at least every 5
+  seconds while the mode is running; `hud_drop`'s `pack` is ignored when
+  `reason` is `"arena"`.
 - **0.24.0**: [The game clock](#the-game-clock): `oss.game_clock()` gives
   the game mode's clock (`seconds`, `up`, `running`) and
   `oss.arena_timers()` the arena's named timers, read by the client from the
