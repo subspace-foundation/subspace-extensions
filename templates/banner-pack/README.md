@@ -51,7 +51,7 @@ ignored, and the kit writes a grey ramp there.
 
    ```toml
    [[banner]]
-   id = 2                                # 1-65535, unique in this pack
+   id = 3                                # 1-65535, unique in this pack
    key = "mine"                          # a-z 0-9 - _, unique in this pack; zones grant by it
    name = "My banner"                    # 1-32 characters, shown to players
    frames = "assets/banners/mine.png"

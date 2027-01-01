@@ -42,6 +42,13 @@ PALETTE = [[0, 0, 0]] + [[30 + 3 * i, 15 + 2 * i, 5 + i] for i in range(60)] + [
 ]
 
 
+def strip_frames(png):
+    """The strip's frames, each 96 indices row by row."""
+    w, px = png["width"], png["pixels"]
+    return [bytes(px[y * w + f * kit.W + x] for y in range(kit.H) for x in range(kit.W))
+            for f in range(w // kit.W)]
+
+
 def bmp_palette_file(palette):
     """A minimal 8-bit BMP holding `palette` and one pixel."""
     table = b"".join(bytes((b, g, r, 0)) for r, g, b in palette)
@@ -74,8 +81,12 @@ class Build(unittest.TestCase):
         self.assertIn("8 frames, hold 12", said)
         png = kit.read_png(self.out.read_bytes())
         self.assertEqual((png["width"], png["height"], png["indexed"]), (kit.W * 8, kit.H, True))
+        self.assertEqual(len(png["palette"]), 256)
         self.assertTrue(all(tuple(c[:3]) == (i, i, i) for i, c in enumerate(png["palette"])),
                         "the colour table is a grey ramp, never the palette")
+        index = {k: kit.nearest(PALETTE, rgb) for k, rgb in lantern.COLOURS.items()}
+        self.assertEqual(strip_frames(png), lantern.frames(index),
+                         "the strip is the drawing, each colour at its nearest palette index")
         self.assertEqual(lantern.HOLD, 12)
         self.assertEqual(len(lantern.frames({k: 1 for k in lantern.COLOURS})), 8)
 
@@ -108,9 +119,29 @@ class CommittedStrip(unittest.TestCase):
     def test_the_committed_strip_is_indices_only(self):
         png = kit.read_png(STRIP.read_bytes())
         self.assertEqual((png["width"], png["height"], png["indexed"]), (kit.W * 8, kit.H, True))
+        self.assertEqual(len(png["palette"]), 256)
         self.assertTrue(all(tuple(c[:3]) == (i, i, i) for i, c in enumerate(png["palette"])),
                         "a grey ramp: the game's palette is never committed")
-        self.assertIn(0, png["pixels"], "see-through around the lantern")
+
+    def test_the_committed_strip_matches_the_drawing(self):
+        """The palette that built the strip is not here, so tie the strip to lantern.frames by
+        shape: see-through exactly where the drawing is, and each drawing colour at one index
+        throughout. A strip left stale after the drawing changes fails this."""
+        keys = sorted(lantern.COLOURS)
+        ident = {k: n + 1 for n, k in enumerate(keys)}
+        drawn = lantern.frames(ident)
+        committed = strip_frames(kit.read_png(STRIP.read_bytes()))
+        self.assertEqual(len(committed), len(drawn))
+        mapping = {}
+        for f, (want, got) in enumerate(zip(drawn, committed)):
+            for p, (k, i) in enumerate(zip(want, got)):
+                where = f"frame {f}, pixel {p}"
+                if k == 0:
+                    self.assertEqual(i, 0, f"{where}: see-through in the drawing")
+                else:
+                    self.assertNotEqual(i, 0, f"{where}: drawn, so not see-through")
+                    self.assertEqual(mapping.setdefault(k, i), i, f"{where}: {keys[k - 1]} at one index")
+        self.assertEqual(set(mapping), set(ident.values()), "every drawing colour appears")
 
 
 if __name__ == "__main__":
