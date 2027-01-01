@@ -20,7 +20,9 @@ lights, and what it never does. Only clients implement it.
 
 - Lighting is drawn only by clients. A client without lighting, Continuum
   among them, draws the classic frame. Nothing is sent over the network: the
-  look comes in a pack, through the ordinary [pack download](pack-format.md#download-and-cache).
+  look comes in a pack: one the zone declares, through the ordinary
+  [pack download](pack-format.md#download-and-cache), or one of the player's
+  own [personal packs](pack-format.md#personal-packs).
 - Lighting changes how the frame looks, never what happens. It changes no
   position, collision, hit or setting, so players with and without it play
   the same game.
@@ -78,7 +80,10 @@ level of 0, the client MUST draw the frame it would draw without lighting.
 ## What is lit
 
 Lights are things the client is already drawing in the world. Each sprite
-drawn from a sheet in the table below gives one light at its centre:
+drawn from a sheet in the table below gives one light at its centre. A
+client MUST NOT make a light for a sprite it doesn't draw, such as one just
+beyond the screen's edge (since 0.2.0; see
+[Security considerations](#security-considerations)):
 
 | Kind | Sheet | Radius | Strength |
 |---|---|---|---|

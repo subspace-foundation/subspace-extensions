@@ -307,8 +307,11 @@ From then on it is an own sequence in every way:
   sequence, apply to it;
 - nothing about the pack is sent, only the frames. A zone can't tell it came from a pack.
 
-The pack need not be running. Taking its banner is the player's choice of their own art, so
-it doesn't depend on a zone's `personal_packs` grant.
+The pack need not be running, but it MUST pass the pack-format checks that any personal pack
+passes before it is used ([archive checks](pack-format.md#archive-checks), and the
+[image limits](pack-format.md#image-limits) that bound what the client decodes). Taking its
+banner is the player's choice of their own art, so it doesn't depend on a zone's
+`personal_packs` grant: once taken, it is kept and sent like any own sequence.
 
 ## Operations
 

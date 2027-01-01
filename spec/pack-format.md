@@ -1239,8 +1239,9 @@ returns `false` and sends nothing. It receives none either: `on_ext` is never
 called. A client MUST NOT list personal packs in `CAPS`, so a zone never
 learns which ones a player has.
 
-**Their art** (since 0.18.0). A running personal pack's art changes only what
-its player sees, and only where a page says it may:
+**Their art** (since 0.18.0). A personal pack's art is used only where a page
+says it may. A running pack's stock sheets and lighting change only what its
+player sees; a banner the player takes from one becomes their own banner:
 
 - **Stock sheets:** its replacements are drawn as [Stock sheets](#stock-sheets)
   orders them, ahead of the zone's packs.
@@ -1472,9 +1473,9 @@ result that says it is invalid. So this page defines no error codes.
 
 ## Changes
 
-- **0.18.0** — [Personal packs](#personal-packs) says what their art does:
-  their stock sheets and lighting apply for their player only, ahead of the
-  zone's packs (lighting 0.2.0). Their ship sheets are not used
+- **0.18.0** — [Personal packs](#personal-packs) says what their art does.
+  Their lighting applies for their player only, ahead of the zone's packs
+  (lighting 0.2.0), as their stock sheets already did. Their ship sheets are not used
   (ship-visual 0.4.2), and their banners are never worn as a pack's
   banners, though the player may take one as the frames of their own
   sequence (banners 0.2.0). A zone that wants its own lighting kept grants
