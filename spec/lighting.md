@@ -3,7 +3,7 @@ id: lighting
 title: Lighting packs
 version: 0.2.0
 status: draft
-ops: [parse_look, load_lighting, choose_lighting]
+ops: [parse_look, load_lighting, choose_lighting, emissive_glow]
 errors: []
 ---
 
@@ -83,7 +83,10 @@ Lights are things the client is already drawing in the world. Each sprite
 drawn from a sheet in the table below gives one light at its centre. A
 client MUST NOT make a light for a sprite it doesn't draw, such as one just
 beyond the screen's edge (since 0.2.0; see
-[Security considerations](#security-considerations)):
+[Security considerations](#security-considerations)). Here a sprite is
+**drawn** when at least part of it is visible on the player's screen. One
+that a renderer keeps in a margin round the screen, or handles in any other
+way while it is wholly off the screen, is not drawn:
 
 | Kind | Sheet | Radius | Strength |
 |---|---|---|---|
@@ -167,6 +170,16 @@ added on top of the sheet at the same place, in its own colour, scaled by the
 `bloom` level. That is how a zone makes the lamps in a tileset or the lights
 on a station glow.
 
+**A personal pack's mask** (since 0.2.0). A mask from a
+[personal pack](pack-format.md#personal-packs) MUST NOT add glow at a pixel
+where the sheet, as the client draws it, is black or transparent, whoever's
+art that is: the zone's tileset, a replacement or the stock sheet. Otherwise
+a personal mask could light up a solid tile that the zone drew to look empty,
+or any other dark art, and show the player what the zone's art hides. A zone
+pack's mask has no such limit: the zone already knows what its own art hides.
+Here a pixel is black when its red, green and blue are all 0, and transparent
+when its alpha is 0 ([`emissive_glow`](#operations)).
+
 ### Sheets
 
 A mask may belong to any sheet the client draws in the world: `tiles` (the
@@ -227,6 +240,14 @@ reports frame statistics SHOULD report the lights drawn in a frame.
   `{ "from", "source" }`: `from` is `personal`, `zone_pack` or `null`, and
   `source` is the chosen pack's `source`, or `null` when no pack lights the
   world.
+- **`emissive_glow`** (since 0.2.0): input `{ "from", "mask", "sheet" }`.
+  `from` is `zone_pack` or `personal`: the kind of pack the mask comes from.
+  `mask` and `sheet` are the same size, as lists of rows. Each pixel is eight
+  lower-case hex digits, `rrggbbaa`: `mask` holds the mask's pixels, and
+  `sheet` the pixels of the sheet as the client draws it, at the same places.
+  The result is `{ "glow" }`, rows of booleans the same size. A pixel glows
+  when its mask pixel is neither black nor transparent, and, for a
+  `personal` mask, its sheet pixel is neither black nor transparent too.
 
 ## Security considerations
 
@@ -247,6 +268,10 @@ reports frame statistics SHOULD report the lights drawn in a frame.
   game doesn't already show them. A client MUST NOT make a light for a sprite
   it doesn't draw, such as one just beyond the screen's edge: with a large
   radius, that light would give away a ship the player can't see.
+- A personal pack's emissive mask adds no glow where the art beneath it is
+  black or transparent, so it can't light up what the zone's art hides, such
+  as a solid tile drawn to look empty. A zone pack's mask can, because the
+  zone chose both.
 
 ## Changes
 
@@ -255,6 +280,9 @@ reports frame statistics SHOULD report the lights drawn in a frame.
   its player only (pack-format 0.18.0). It also says a HUD style never
   lights the world, and that a zone keeps its own lighting by granting
   `hud_style` only, or nothing. A light comes only from a sprite the client
-  draws, never one beyond the screen's edge. Adds the `choose_lighting`
-  operation, with vectors in `choose.json`.
+  draws, meaning at least partly visible on the screen, never one beyond the
+  screen's edge. A personal pack's emissive mask adds no glow where the
+  sheet beneath it is black or transparent. Adds the `choose_lighting`
+  operation, with vectors in `choose.json`, and the `emissive_glow`
+  operation, with vectors in `emissive.json`.
 - **0.1.0**: first draft, from an existing client's lighting.

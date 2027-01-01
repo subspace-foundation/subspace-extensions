@@ -1,0 +1,230 @@
+{
+  "$schema": "../../schema/vectors.schema.json",
+  "spec": "lighting",
+  "spec_version": "0.2.0",
+  "description": "Where an emissive mask glows; a personal pack's mask never over black or transparent art.",
+  "cases": [
+    {
+      "id": "zone-mask-on-black",
+      "description": "A zone pack's mask glows wherever it is lit, even over black or transparent art.",
+      "section": "emissive-masks",
+      "op": "emissive_glow",
+      "input": {
+        "from": "zone_pack",
+        "mask": [
+          [
+            "ff8000ff",
+            "ff8000ff"
+          ],
+          [
+            "ff8000ff",
+            "000000ff"
+          ]
+        ],
+        "sheet": [
+          [
+            "000000ff",
+            "00000000"
+          ],
+          [
+            "40c040ff",
+            "40c040ff"
+          ]
+        ]
+      },
+      "expect": {
+        "ok": {
+          "glow": [
+            [
+              true,
+              true
+            ],
+            [
+              true,
+              false
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "id": "personal-mask-on-art",
+      "description": "A personal mask glows over coloured art.",
+      "section": "emissive-masks",
+      "op": "emissive_glow",
+      "input": {
+        "from": "personal",
+        "mask": [
+          [
+            "ff8000ff",
+            "ff8000ff"
+          ]
+        ],
+        "sheet": [
+          [
+            "40c040ff",
+            "10101080"
+          ]
+        ]
+      },
+      "expect": {
+        "ok": {
+          "glow": [
+            [
+              true,
+              true
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "id": "personal-mask-on-black",
+      "description": "A personal mask adds no glow over black art: a solid tile drawn to look empty stays dark.",
+      "section": "emissive-masks",
+      "op": "emissive_glow",
+      "input": {
+        "from": "personal",
+        "mask": [
+          [
+            "ff8000ff",
+            "ff8000ff"
+          ]
+        ],
+        "sheet": [
+          [
+            "000000ff",
+            "000000ff"
+          ]
+        ]
+      },
+      "expect": {
+        "ok": {
+          "glow": [
+            [
+              false,
+              false
+            ]
+          ]
+        }
+      },
+      "tags": [
+        "security"
+      ]
+    },
+    {
+      "id": "personal-mask-on-transparent",
+      "description": "A personal mask adds no glow over transparent art.",
+      "section": "emissive-masks",
+      "op": "emissive_glow",
+      "input": {
+        "from": "personal",
+        "mask": [
+          [
+            "ff8000ff"
+          ]
+        ],
+        "sheet": [
+          [
+            "00000000"
+          ]
+        ]
+      },
+      "expect": {
+        "ok": {
+          "glow": [
+            [
+              false
+            ]
+          ]
+        }
+      },
+      "tags": [
+        "security"
+      ]
+    },
+    {
+      "id": "personal-mask-mixed",
+      "description": "Per pixel: a personal mask glows only where both the mask and the art are neither black nor transparent.",
+      "section": "emissive-masks",
+      "op": "emissive_glow",
+      "input": {
+        "from": "personal",
+        "mask": [
+          [
+            "ff8000ff",
+            "000000ff",
+            "ff8000ff"
+          ],
+          [
+            "00000000",
+            "ff8000ff",
+            "ff8000ff"
+          ]
+        ],
+        "sheet": [
+          [
+            "40c040ff",
+            "40c040ff",
+            "000000ff"
+          ],
+          [
+            "40c040ff",
+            "00000000",
+            "10101080"
+          ]
+        ]
+      },
+      "expect": {
+        "ok": {
+          "glow": [
+            [
+              true,
+              false,
+              false
+            ],
+            [
+              false,
+              false,
+              true
+            ]
+          ]
+        }
+      },
+      "tags": [
+        "security"
+      ]
+    },
+    {
+      "id": "mask-black-or-transparent",
+      "description": "Black or transparent mask pixels never glow, from either kind of pack.",
+      "section": "emissive-masks",
+      "op": "emissive_glow",
+      "input": {
+        "from": "zone_pack",
+        "mask": [
+          [
+            "000000ff",
+            "00000000"
+          ]
+        ],
+        "sheet": [
+          [
+            "40c040ff",
+            "40c040ff"
+          ]
+        ]
+      },
+      "expect": {
+        "ok": {
+          "glow": [
+            [
+              false,
+              false
+            ]
+          ]
+        }
+      }
+    }
+  ]
+}

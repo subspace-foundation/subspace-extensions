@@ -228,7 +228,10 @@
           "from": "zone_pack",
           "source": "example.lights"
         }
-      }
+      },
+      "tags": [
+        "security"
+      ]
     },
     {
       "id": "personal-style-skipped",
@@ -259,7 +262,10 @@
           "from": "personal",
           "source": "b-glow"
         }
-      }
+      },
+      "tags": [
+        "security"
+      ]
     },
     {
       "id": "zone-style-skipped",
@@ -285,7 +291,10 @@
           "from": "zone_pack",
           "source": "example.lights"
         }
-      }
+      },
+      "tags": [
+        "security"
+      ]
     },
     {
       "id": "only-styles",

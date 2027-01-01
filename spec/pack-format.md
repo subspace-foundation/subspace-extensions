@@ -1470,6 +1470,17 @@ result that says it is invalid. So this page defines no error codes.
   personal packs is the way to allow some replacements and not others.
 - A replacement must be exactly its sheet's size, so a pack cannot make a
   sheet's frames land anywhere the game does not expect.
+- A personal pack's [lighting](lighting.md#security-considerations) is drawn
+  for its player only. It lights only sprites drawn on that player's screen,
+  never one beyond its edge. Its emissive masks add no glow where the art
+  beneath is black or transparent, so it can't reveal what the zone's art
+  hides. An operator who wants their own lighting kept grants `hud_style`
+  only, or nothing.
+- A banner the player takes from a personal pack becomes their own sequence,
+  which every player sees, as the classic banner always was. It passes the
+  banner art rules and this page's checks first, and then the zone's limits
+  on any own sequence ([banners](banners.md#a-players-own-sequence-from-a-personal-pack)).
+  The zone sees only the frames, never the pack.
 
 ## Changes
 
