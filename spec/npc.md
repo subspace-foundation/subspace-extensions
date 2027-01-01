@@ -2765,7 +2765,12 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     `quests`, an object of text (since 0.28.0, `flags` and `quests` hold the
     run's own pack's by bare name or id, and other packs' as
     `<pack_id>/<name>`, which nothing in the run matches or changes, even
-    when written with the run's own `pack_id`); and
+    when written with the run's own `pack_id`. The exception is a flag of
+    another pack than `pack_id` that `file_packs` gives a file to: that
+    pack's quests (since 0.36.0, in `run_quest`) and NPCs' dialogue (since
+    0.41.0, in `run_npc`) read, set and clear it as `<pack_id>/<name>`, as
+    [merged packs](#lasting-results) say. Quest states have no such
+    exception); and
     for `run_quest`, `xp` and `credits`, whole numbers, 0 or more, `looks`
     and `banners`, lists of text, and `wearing`, text.
   - `spawns`: a list of objects, each with an `npc` id as text, `at` a list of
@@ -3057,12 +3062,15 @@ server's Lua sandbox, under its budgets.
   `<pack_id>/<faction>` of the NPC's pack. A host's attitude change by
   faction turns an NPC when it names `<pack_id>/<faction>` of the NPC's
   pack, or the bare faction for `pack_id`'s own NPCs. These specify what an
-  existing engine already does. New: a dialogue's `title:` condition reads
+  existing engine already does. The players input's `flags` now says that
+  such a pack's `<pack_id>/<flag>` is matched and changed, where it said
+  nothing in the run does. New: a dialogue's `title:` condition reads
   `<pack_id>:<id>` for another pack's NPC, as that pack's quest grants it,
   and bare for `pack_id`'s own. Lasting results now says that quest ids
   (`quest:`, `start_quest`, quest states) are not keyed by pack. New vectors
   in `run-dialogue.json`: `file-packs-dialogue-flags`,
-  `file-packs-dialogue-standing`, `file-packs-dialogue-titles`, and the
+  `file-packs-dialogue-flag-passed` (a player's `<pack_id>/<flag>` passed
+  in), `file-packs-dialogue-standing`, `file-packs-dialogue-titles`, and the
   refusals `file-packs-bad-pack-id` and `file-packs-not-object`. Every npc
   vector file moves to 0.41.0.
 - **0.40.1**: wording in [Music](#music), with no change to what a host

@@ -1555,6 +1555,15 @@ def build_run():
                    {"tick": 3, "do": "pick", "pid": 1, "npc": 0, "node": 0, "option": 2}], "ticks": 5},
         lambda o: opts_of(o) == [[False, True, True], [True, True, True], [False, True, True]]
         and [(e["do"], e["arg"]) for e in evs(o, "action")] == [("set_flag", "met"), ("clear_flag", "met")])
+    run_case(D, "file-packs-dialogue-flag-passed", "A player's flag of another pack, passed in as <pack>/<flag>, is "
+             "the flag of that pack's NPC, by file_packs: example.npc-reef/met enables the reef NPC's Dive, and "
+             "Forget clears it (since 0.41.0).", "lasting-results", {
+        "files": {"server/npcs/diver.npc.toml": diver}, "pack_id": DOCKP,
+        "file_packs": {"server/npcs/diver.npc.toml": REEF},
+        "players": [pl(1, 1100, 1000, flags=[REEF + "/met"])], "spawns": [{"npc": "diver", "at": [1000, 1000]}],
+        "script": [{"tick": 1, "do": "open", "pid": 1, "npc": 0},
+                   {"tick": 2, "do": "pick", "pid": 1, "npc": 0, "node": 0, "option": 2}], "ticks": 5},
+        lambda o: opts_of(o) == [[True, True, True], [False, True, True]])
     trader = reef_npc("trader", '  { text = "Trade.", do = "end", if = "standing:dock >= 10", '
                                 'else_text = "[Reef friends]" },\n'
                                 '  { text = "Help.", do = "standing", arg = "dock", amount = 10, go = "a" },\n'
@@ -1575,10 +1584,10 @@ def build_run():
     run_case(D, "file-packs-dialogue-titles", "An NPC of another pack than pack_id, by file_packs, reads its own "
              "pack's title as <pack>:<id>, as that pack's quest grants it: Pearls is enabled for the player holding "
              "example.npc-reef:pearler and not for the one holding the bare pearler. pack_id's own NPC, with the "
-             "same option, reads the bare title (since 0.41.0).", "lasting-results", {
+             "same option, not in file_packs and so pack_id's, reads the bare title (since 0.41.0).", "lasting-results", {
         "files": {"server/npcs/shell.npc.toml": reef_npc("shell", pearl),
                   "server/npcs/keeper.npc.toml": reef_npc("keeper", pearl)}, "pack_id": DOCKP,
-        "file_packs": {"server/npcs/shell.npc.toml": REEF, "server/npcs/keeper.npc.toml": DOCKP},
+        "file_packs": {"server/npcs/shell.npc.toml": REEF},
         "players": [pl(1, 1100, 1000, titles=[REEF + ":pearler"]), pl(2, 1100, 1020, titles=["pearler"])],
         "spawns": [{"npc": "shell", "at": [1000, 1000]}, {"npc": "keeper", "at": [1050, 1000]}],
         "script": [{"tick": 1, "do": "open", "pid": 1, "npc": 0}, {"tick": 2, "do": "open", "pid": 2, "npc": 0},
