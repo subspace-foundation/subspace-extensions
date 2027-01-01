@@ -13,13 +13,13 @@ directory of conformance vectors, `conformance/vectors/<page id>/`.
 | [Lua sandbox](lua-sandbox.md) | 0.5.0 | draft | [lua-sandbox](../conformance/vectors/lua-sandbox/) |
 | [Lua client pack API](lua-client-api.md) | 0.24.1 | draft | [lua-client-api](../conformance/vectors/lua-client-api/) |
 | [Lua server module API](lua-server-api.md) | 0.18.1 | draft | [lua-server-api](../conformance/vectors/lua-server-api/) |
-| [Pack format, zone declaration, download and cache](pack-format.md) | 0.17.0 | draft | [pack-format](../conformance/vectors/pack-format/) |
+| [Pack format, zone declaration, download and cache](pack-format.md) | 0.18.0 | draft | [pack-format](../conformance/vectors/pack-format/) |
 | [Extended positions (POS_EXT)](positions-ext.md) | 0.1.0 | draft | [positions-ext](../conformance/vectors/positions-ext/) |
 | [Position rate](position-rate.md) | 0.2.0 | draft | [position-rate](../conformance/vectors/position-rate/) |
 | [Compression of large reliable packets](compression.md) | 0.1.0 | draft | [compression](../conformance/vectors/compression/) |
 | [Tile layer (TILE_LAYER)](tile-layer.md) | 0.1.1 | draft | [tile-layer](../conformance/vectors/tile-layer/) |
-| [Ship visuals (SHIP_VISUAL) and ship sheets](ship-visual.md) | 0.4.1 | draft | [ship-visual](../conformance/vectors/ship-visual/) |
-| [Lighting packs](lighting.md) | 0.1.0 | draft | [lighting](../conformance/vectors/lighting/) |
+| [Ship visuals (SHIP_VISUAL) and ship sheets](ship-visual.md) | 0.4.2 | draft | [ship-visual](../conformance/vectors/ship-visual/) |
+| [Lighting packs](lighting.md) | 0.2.0 | draft | [lighting](../conformance/vectors/lighting/) |
 | [Shop DATA messages](shop.md) | 0.3.0 | draft | [shop](../conformance/vectors/shop/) |
 | [Command discovery](commands.md) | 0.1.0 | draft | [commands](../conformance/vectors/commands/) |
 | [Matchmaking DATA messages](matchmaking.md) | 0.2.0 | draft | [matchmaking](../conformance/vectors/matchmaking/) |
@@ -33,7 +33,7 @@ directory of conformance vectors, `conformance/vectors/<page id>/`.
 | [Feature bundles](feature-bundle.md) | 0.13.3 | draft | [feature-bundle](../conformance/vectors/feature-bundle/) |
 | [A pilot's own graphics](own-graphics.md) | 0.1.0 | draft | [own-graphics](../conformance/vectors/own-graphics/) |
 | [NPC packs](npc.md) | 0.41.0 | draft | [npc](../conformance/vectors/npc/) |
-| [Animated banners](banners.md) | 0.1.0 | draft | [banners](../conformance/vectors/banners/) |
+| [Animated banners](banners.md) | 0.2.0 | draft | [banners](../conformance/vectors/banners/) |
 | [Pack sound and music cues](pack-cues.md) | 0.1.0 | draft | [pack-cues](../conformance/vectors/pack-cues/) |
 <!-- /spec-index -->
 

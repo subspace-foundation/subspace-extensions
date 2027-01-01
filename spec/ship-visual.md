@@ -1,7 +1,7 @@
 ---
 id: ship-visual
 title: Ship visuals (SHIP_VISUAL) and ship sheets
-version: 0.4.1
+version: 0.4.2
 status: draft
 ops: [resolve, fanout, load_sheets, choose_sprite]
 errors: [malformed]
@@ -107,7 +107,8 @@ changes nothing.
 
 A pack declares ship sprites in its `manifest.toml` as `[[ship_sheet]]` tables
 (the [pack format](pack-format.md#manifest-fields) reserves them for this
-page):
+page). A [personal pack](pack-format.md#personal-packs)'s ship sheets are not
+used: no `SHIP_VISUAL` can name one, since a personal pack has no `pack_idx`.
 
 ```toml
 [[ship_sheet]]
@@ -346,6 +347,9 @@ to draw every skin as the stock ship.
 
 ## Changes
 
+- **0.4.2** — [Ship sheets](#ship-sheets) says a personal pack's ship sheets
+  are not used, as pack-format 0.18.0 "Personal packs" requires. No change to
+  a message or the vectors.
 - **0.4.1** — Points at [stock sheets](pack-format.md#stock-sheets) where the
   page says to draw the stock sprite and the stock roll file: where a stock
   sheet replaces the ship, the client draws the ship's replacement, which has

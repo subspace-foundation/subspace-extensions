@@ -1,7 +1,7 @@
 ---
 id: pack-format
 title: Pack format, zone declaration, download and cache
-version: 0.17.0
+version: 0.18.0
 status: draft
 ops: [check_image, validate_manifest, validate_archive, content_hash, parse_packs_setting, personal_packs, load_layouts, load_hud, load_look, read_look_value, stock_sheets, verify_pack_signature, check_signed_entry]
 errors: []
@@ -1239,6 +1239,35 @@ returns `false` and sends nothing. It receives none either: `on_ext` is never
 called. A client MUST NOT list personal packs in `CAPS`, so a zone never
 learns which ones a player has.
 
+**Their art** (since 0.18.0). A personal pack's art is used only where a page
+says it may. A running pack's stock sheets and lighting change only what its
+player sees; a banner the player takes from one becomes their own banner:
+
+- **Stock sheets:** its replacements are drawn as [Stock sheets](#stock-sheets)
+  orders them, ahead of the zone's packs.
+- **Lighting:** its `[lighting]` table lights the world for its player, ahead
+  of the zone's packs ([lighting](lighting.md#when-lighting-is-on)). A HUD
+  style never lights the world.
+- **Ship sheets:** not used. A client MUST NOT load a personal pack's
+  `[[ship_sheet]]` tables. A ship sheet is drawn for a player when the zone's
+  [`SHIP_VISUAL`](ship-visual.md#visual-state) names it by the pack's
+  `pack_idx`, which a personal pack does not have, and a skin is how a ship
+  looks to everyone. For their own view of a ship, a personal pack replaces
+  `ship1`…`ship8` as a [stock sheet](#stock-sheets).
+- **Banners:** never worn as a pack's banner. A client MUST NOT offer a
+  personal pack's `[[banner]]` tables as ready-made banners, which are
+  granted from a banner pack the zone serves
+  ([banners](banners.md#banner-packs)). A client MAY let the player take one
+  as the frames of their own sequence
+  ([banners](banners.md#a-players-own-sequence-from-a-personal-pack)); it is
+  then the player's own banner, which every player sees, as the classic banner
+  always was, under the limits of any own sequence.
+
+Apart from that own banner, which the player sets on purpose, a personal pack
+never changes what another player sees. A zone that wants its own lighting
+kept grants `hud_style` only, which lets a player restyle their own HUD and
+nothing else, or grants nothing.
+
 **When ids clash.** When the zone's `CAPS_ACK` offers a pack, required or
 optional, with the same `pack_id` as a personal pack, the zone's pack is used
 and the personal pack is not started in that session, whatever the two
@@ -1441,9 +1470,28 @@ result that says it is invalid. So this page defines no error codes.
   personal packs is the way to allow some replacements and not others.
 - A replacement must be exactly its sheet's size, so a pack cannot make a
   sheet's frames land anywhere the game does not expect.
+- A personal pack's [lighting](lighting.md#security-considerations) is drawn
+  for its player only. It lights only sprites drawn on that player's screen,
+  never one beyond its edge. Its emissive masks add no glow where the art
+  beneath is exactly black or fully transparent, so a zone that wants art
+  hidden from them draws it that way. An operator who wants their own
+  lighting kept grants `hud_style` only, or nothing.
+- A banner the player takes from a personal pack becomes their own sequence,
+  which every player sees, as the classic banner always was. It passes the
+  banner art rules and this page's checks first, and then the zone's limits
+  on any own sequence ([banners](banners.md#a-players-own-sequence-from-a-personal-pack)).
+  The zone sees only the frames, never the pack.
 
 ## Changes
 
+- **0.18.0** — [Personal packs](#personal-packs) says what their art does.
+  Their lighting applies for their player only, ahead of the zone's packs
+  (lighting 0.2.0), as their stock sheets already did. Their ship sheets are not used
+  (ship-visual 0.4.2), and their banners are never worn as a pack's
+  banners, though the player may take one as the frames of their own
+  sequence (banners 0.2.0). A zone that wants its own lighting kept grants
+  `hud_style` only, or nothing. No vectors change here; lighting's
+  `choose_lighting` has the new cases.
 - **0.17.0** — A [`[[hud_slot]]`](#hud-slots-and-panels)'s `size` may give
   `scale` (lua-client-api 0.21.0) for every slot in the table that has no
   other size field: kept as given, like any size field, and kept within

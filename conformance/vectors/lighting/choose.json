@@ -1,0 +1,328 @@
+{
+  "$schema": "../../schema/vectors.schema.json",
+  "spec": "lighting",
+  "spec_version": "0.2.0",
+  "description": "Which pack lights the world: personal packs first, then the zone's declared packs, never a HUD style.",
+  "cases": [
+    {
+      "id": "zone-only",
+      "description": "In a zone with no personal packs running, the zone's first declared pack with a table lights the world.",
+      "section": "when-lighting-is-on",
+      "op": "choose_lighting",
+      "input": {
+        "zone_packs": [
+          {
+            "source": "example.dusk",
+            "lighting": false
+          },
+          {
+            "source": "example.lights",
+            "lighting": true
+          },
+          {
+            "source": "example.neon",
+            "lighting": true
+          }
+        ],
+        "personal": []
+      },
+      "expect": {
+        "ok": {
+          "from": "zone_pack",
+          "source": "example.lights"
+        }
+      }
+    },
+    {
+      "id": "none",
+      "description": "No pack has a table: lighting is off.",
+      "section": "when-lighting-is-on",
+      "op": "choose_lighting",
+      "input": {
+        "zone_packs": [
+          {
+            "source": "example.dusk",
+            "lighting": false
+          }
+        ],
+        "personal": [
+          {
+            "source": "warm-glow",
+            "lighting": false
+          }
+        ]
+      },
+      "expect": {
+        "ok": {
+          "from": null,
+          "source": null
+        }
+      }
+    },
+    {
+      "id": "nothing-offline",
+      "description": "Offline with no personal pack running, lighting is off.",
+      "section": "when-lighting-is-on",
+      "op": "choose_lighting",
+      "input": {
+        "zone_packs": [],
+        "personal": []
+      },
+      "expect": {
+        "ok": {
+          "from": null,
+          "source": null
+        }
+      }
+    },
+    {
+      "id": "personal-offline",
+      "description": "Offline, a running personal pack with a table lights the world.",
+      "section": "when-lighting-is-on",
+      "op": "choose_lighting",
+      "input": {
+        "zone_packs": [],
+        "personal": [
+          {
+            "source": "warm-glow",
+            "lighting": true
+          }
+        ]
+      },
+      "expect": {
+        "ok": {
+          "from": "personal",
+          "source": "warm-glow"
+        }
+      }
+    },
+    {
+      "id": "personal-ahead-of-zone",
+      "description": "Under a grant of all, a running personal pack's table comes ahead of the zone's.",
+      "section": "when-lighting-is-on",
+      "op": "choose_lighting",
+      "input": {
+        "zone_packs": [
+          {
+            "source": "example.lights",
+            "lighting": true
+          }
+        ],
+        "personal": [
+          {
+            "source": "warm-glow",
+            "lighting": true
+          }
+        ]
+      },
+      "expect": {
+        "ok": {
+          "from": "personal",
+          "source": "warm-glow"
+        }
+      }
+    },
+    {
+      "id": "personal-byte-order",
+      "description": "Of two personal packs with tables, the first in the byte order of entry names is used, whatever order they come in.",
+      "section": "when-lighting-is-on",
+      "op": "choose_lighting",
+      "input": {
+        "zone_packs": [
+          {
+            "source": "example.lights",
+            "lighting": true
+          }
+        ],
+        "personal": [
+          {
+            "source": "warm-glow",
+            "lighting": true
+          },
+          {
+            "source": "Night.zip",
+            "lighting": true
+          },
+          {
+            "source": "cold-glow",
+            "lighting": true
+          }
+        ]
+      },
+      "expect": {
+        "ok": {
+          "from": "personal",
+          "source": "Night.zip"
+        }
+      }
+    },
+    {
+      "id": "personal-without-table",
+      "description": "A running personal pack without a table leaves the zone's lighting.",
+      "section": "when-lighting-is-on",
+      "op": "choose_lighting",
+      "input": {
+        "zone_packs": [
+          {
+            "source": "example.lights",
+            "lighting": true
+          }
+        ],
+        "personal": [
+          {
+            "source": "waypoints.zip",
+            "lighting": false
+          }
+        ]
+      },
+      "expect": {
+        "ok": {
+          "from": "zone_pack",
+          "source": "example.lights"
+        }
+      }
+    },
+    {
+      "id": "no-grant",
+      "description": "In a zone that grants no personal_packs, none run, so the zone's pack lights the world.",
+      "section": "when-lighting-is-on",
+      "op": "choose_lighting",
+      "input": {
+        "zone_packs": [
+          {
+            "source": "example.lights",
+            "lighting": true
+          }
+        ],
+        "personal": []
+      },
+      "expect": {
+        "ok": {
+          "from": "zone_pack",
+          "source": "example.lights"
+        }
+      }
+    },
+    {
+      "id": "hud-style-grant",
+      "description": "Under a hud_style grant only styles run, and a style never lights the world: the zone's pack does.",
+      "section": "when-lighting-is-on",
+      "op": "choose_lighting",
+      "input": {
+        "zone_packs": [
+          {
+            "source": "example.lights",
+            "lighting": true
+          }
+        ],
+        "personal": [
+          {
+            "source": "my-hud",
+            "lighting": true,
+            "hud_style": true
+          }
+        ]
+      },
+      "expect": {
+        "ok": {
+          "from": "zone_pack",
+          "source": "example.lights"
+        }
+      },
+      "tags": [
+        "security"
+      ]
+    },
+    {
+      "id": "personal-style-skipped",
+      "description": "A personal HUD style with a table is skipped; the next personal pack with one is used.",
+      "section": "when-lighting-is-on",
+      "op": "choose_lighting",
+      "input": {
+        "zone_packs": [
+          {
+            "source": "example.lights",
+            "lighting": true
+          }
+        ],
+        "personal": [
+          {
+            "source": "a-hud",
+            "lighting": true,
+            "hud_style": true
+          },
+          {
+            "source": "b-glow",
+            "lighting": true
+          }
+        ]
+      },
+      "expect": {
+        "ok": {
+          "from": "personal",
+          "source": "b-glow"
+        }
+      },
+      "tags": [
+        "security"
+      ]
+    },
+    {
+      "id": "zone-style-skipped",
+      "description": "A zone's HUD style with a table is skipped; the next declared pack with one is used.",
+      "section": "when-lighting-is-on",
+      "op": "choose_lighting",
+      "input": {
+        "zone_packs": [
+          {
+            "source": "example.hud",
+            "lighting": true,
+            "hud_style": true
+          },
+          {
+            "source": "example.lights",
+            "lighting": true
+          }
+        ],
+        "personal": []
+      },
+      "expect": {
+        "ok": {
+          "from": "zone_pack",
+          "source": "example.lights"
+        }
+      },
+      "tags": [
+        "security"
+      ]
+    },
+    {
+      "id": "only-styles",
+      "description": "Only HUD styles have tables: lighting is off.",
+      "section": "when-lighting-is-on",
+      "op": "choose_lighting",
+      "input": {
+        "zone_packs": [
+          {
+            "source": "example.hud",
+            "lighting": true,
+            "hud_style": true
+          }
+        ],
+        "personal": [
+          {
+            "source": "my-hud",
+            "lighting": true,
+            "hud_style": true
+          }
+        ]
+      },
+      "expect": {
+        "ok": {
+          "from": null,
+          "source": null
+        }
+      }
+    }
+  ]
+}
