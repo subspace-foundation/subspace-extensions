@@ -630,17 +630,18 @@ in the same tick, phase 1's track is the one sent when the `phase` list
 gives it, and `engage`'s otherwise. A host also paces each player's music
 cues for a pack to at most two a second, pack cues' limit of music changes.
 A cue due sooner waits, and when the pace allows, only the latest waiting
-cue is sent. A reset, or a player leaving the arena or spectating, drops a
-loop still waiting for them. All the encounters of one pack share its one music track: a
-later encounter's cue replaces an earlier's for a player in both
-audiences.
+cue is sent. A reset or a defeat (with or without a `victory` track), or a
+player leaving the arena or spectating, drops any loop of that encounter
+still waiting to be sent to them. All the encounters of one pack share its
+one music track: a later encounter's cue replaces an earlier's for a
+player in both audiences.
 
 No vector checks these rules, because `run_npc` does not model cues; the
 events they map are checked there. Implementations test them: each key's
 event, a player joining the audience by a hit and a return to the arena
-getting the current loop, a death keeping the music,
-leaving the arena or spectating stopping it, `stop` only to listeners, one
-cue a tick, and the pacing.
+(entering it, or leaving the spectator ship) getting the current loop, a
+death keeping the music, leaving the arena or spectating stopping it,
+`stop` only to listeners, one cue a tick, and the pacing.
 
 ### Dialogue
 
@@ -3027,8 +3028,8 @@ server's Lua sandbox, under its budgets.
   does. A listener is one whose fight loop no later music cue of the pack
   has replaced, a quest `music` action's included. A return is being back
   in the arena in a ship: entering it, or leaving the spectator ship. A
-  reset, or a player leaving or spectating, drops a loop waiting on the
-  pace. The list of what implementations test no longer names "a late
+  reset or a defeat, or a player leaving or spectating, drops any loop of
+  that encounter still waiting on the pace. The list of what implementations test no longer names "a late
   arrival", which no rule has. Every npc vector file moves to 0.40.1.
 - **0.40.0**: [Music](#music): when a host plays an NPC's `[music]` tracks,
   and to whom. The host maps the engine's existing encounter events, with
