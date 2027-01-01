@@ -93,6 +93,13 @@ class PackSignatureFiles(unittest.TestCase):
             with self.subTest(case=case["id"]):
                 self.assertEqual(case["expect"]["ok"]["after"]["pack_signature_files"], replay(case))
 
+    def test_listed_features_sorted_by_id(self):
+        """0.47.4: after.features is list_features' answer, the features sorted by id in byte order."""
+        for case in self.doc["cases"]:
+            ids = [f["id"] for f in case["expect"]["ok"]["after"].get("features") or []]
+            with self.subTest(case=case["id"]):
+                self.assertEqual(ids, sorted(ids, key=str.encode))
+
     def test_vouchers_are_users(self):
         # A voucher is an installed feature whose pack is that archive, before the op and after it, and the file
         # it vouches for verifies against that archive.
