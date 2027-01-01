@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.39.1
+version: 0.40.0
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: [bad_input]
@@ -568,6 +568,50 @@ both times, `soft_at` must be below `hard_at` (`not_below`).
 (0–8 ids): names of tracks in the client half of the pack. Since 0.37.2, a
 track's id is the name of a sound directly in the client half's `sounds/`,
 without its extension, as [pack cues](pack-cues.md#cue-s2c-0x21) names it.
+
+**When each track plays** (since 0.40.0). The host plays `[music]` from the
+[encounter](#encounters-at-run-time) events the engine already reports, as
+it shows `announce`; the engine has no music event of its own. Each track is
+sent as a [`CUE`](pack-cues.md) of kind `music` on the pack's `pack_idx`:
+
+| Key | Sent on | Op |
+|---|---|---|
+| `engage` | the encounter engaging (`encounter`, `state` `engaged`) | `loop` |
+| `phase`, entry *n* (counted from 1) | the NPC entering phase *n* (`phase`, `phase` *n*) | `loop` |
+| `enrage` | the soft enrage (`enrage`, `stage` `soft`); the hard enrage sends nothing new | `loop` |
+| `victory` | the encounter's defeat (`encounter`, `state` `defeated`) | `play` |
+| (none) | the encounter resetting (`encounter`, `state` `resetting`) | `stop` |
+
+- A key with no track sends nothing, so the track already playing goes on:
+  with no `enrage` track, the engage or phase track keeps looping through
+  the enrage. A defeat with no `victory` track sends `stop`.
+- The fight tracks (`engage`, `phase`, `enrage`) loop until a later cue
+  replaces them, under pack cues' replacement rule; `victory` replaces the loop and plays once. (The quest
+  `music` action still always sends `play`.)
+- An `encounter` event that only reports a `set_encounter_open` setting is
+  not an engage, a reset or a defeat, and sends nothing.
+- Only an NPC with an `[encounter]` has these events, so the `[music]` of
+  an NPC without one is never played.
+
+**To whom.** The encounter's [engaged players](#encounters-at-run-time) who
+hold the pack and were granted `pack_cues`; others hear nothing, and a host
+with no cue message plays nothing. A player who becomes an engaged player
+while the encounter is engaged (a late join) is sent the track looping now,
+if there is one, as a `loop`. A player who stops being one while it is
+engaged is sent a `stop`. `victory` goes to the players engaged at the
+defeat, and a reset's `stop` to those engaged when it resets.
+
+**One cue a tick.** A host sends each player at most one music cue for an
+encounter in a tick: the last one these rules give. So at the engage of an
+NPC with phases, which enters phase 1 in the same tick, phase 1's track is
+the one sent when the `phase` list gives it, and `engage`'s otherwise. This
+keeps a phase change and an enrage in one tick within pack cues' two music
+changes a second. Pack music is one track per pack, so a player engaged in
+two encounters of one pack hears the later cue.
+
+No vector checks this rule, because `run_npc` does not model cues; the
+events it maps are checked there. Implementations test it themselves: each
+key's event, a late join, a drop and one cue a tick.
 
 ### Dialogue
 
@@ -2946,6 +2990,18 @@ server's Lua sandbox, under its budgets.
 
 ## Changes
 
+- **0.40.0**: [Music](#music): when a host plays an NPC's `[music]` tracks,
+  and to whom. The host maps the engine's existing encounter events, with
+  no new engine event. `engage` loops on the engage, `phase` entry *n* on
+  entering phase *n*, and `enrage` on the soft enrage; `victory` plays once
+  on the defeat (a `stop` with no `victory` track); a reset sends `stop`.
+  A key with no track sends nothing. The audience is the encounter's
+  engaged players who hold the pack and were granted `pack_cues`. A late
+  joiner is sent the current loop and a dropped player a `stop`, and each
+  player is sent at most one music cue for an encounter a tick, so phase
+  1's track wins over `engage`'s at the engage. No new vectors, since
+  `run_npc` does not model cues; implementations test the rule. Every npc
+  vector file moves to 0.40.0.
 - **0.39.1**: vectors for [merged packs](#lasting-results)' banner rule,
   and a wording fix: a host grants nothing for the `grant` event (not
   "row") of a `<pack_id>:<key>` that names no banner. New vectors in
