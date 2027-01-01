@@ -1117,11 +1117,11 @@ class World:
         elif do == "title":
             self.grant(p, "title", self.item_key(inst, a["id"]))
             if a.get("banner"):
-                self.grant(p, "banner", self.banner_id(a["banner"]))
+                self.grant(p, "banner", self.banner_id(inst, a["banner"]))
         elif do == "look":
             self.grant(p, "skin", self.item_key(inst, a["id"]))
         elif do == "grant_banner":
-            self.grant(p, "banner", self.banner_id(a["banner"]))
+            self.grant(p, "banner", self.banner_id(inst, a["banner"]))
         elif do == "record":
             v = (self.t - inst.start_tick) * 10
             best = p.records.get(a["board"])
@@ -1160,9 +1160,15 @@ class World:
                 p.items[row["item"]] = p.items.get(row["item"], 0) + row["amount"]
                 self.emit("item", pid=p.pid, item=row["item"], count=row["amount"])
 
-    def banner_id(self, v):
+    def banner_id(self, inst, v):
+        """A full <banner pack>/<key> is passed as it is. A bare key of pack_id's own quest resolves among the
+        pack's uses_banners, else stays bare; another pack's quest's bare key is <pack>:<key>, for the host to
+        resolve among that pack's uses_banners (since 0.38.0)."""
         if "/" in v:
             return v
+        pack = self.quest_pack(inst)
+        if pack != self.pack_id:
+            return f"{pack}:{v}"
         known = self.pack.banner_packs or {}
         having = [x for x in (self.pack.uses_banners or []) if v in known.get(x, ())]
         return f"{having[0]}/{v}" if len(having) == 1 else v
