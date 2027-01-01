@@ -1,7 +1,7 @@
 ---
 id: zone-link
 title: Zone link
-version: 0.47.3
+version: 0.47.4
 status: draft
 ops: [parse_frame, normalize_code, auth_proof, answer, zone_facts, catch_up, join_link, chat_token, check_chat_token, owner_script, rights, may, shown_level, trusted_login, live_swaps]
 errors: [malformed, oversize, unknown_type, bad_token, bad_mac, not_bound, expired, too_far, before_start, replayed]
@@ -5555,6 +5555,13 @@ it can check for itself.
 
 ## Changes
 
+- **0.47.4** — Vector fix, no change in behaviour: in
+  `pack-signature-files.json`, which moves to 0.47.4, the cases
+  `psf-update-none-shared` and `psf-update-bad-shared` list `after`'s
+  `features` sorted by id, in byte order, as
+  [`list_features`](#list_features) says: `example.beacon-glow` before
+  `example.beacon-skin`. They had listed them in the order the features
+  were installed.
 - **0.47.3** — Vectors only, no change in behaviour: `zone-packs-owner.json`
   moves to 0.47.3 with five cases on `pub` holding only a declined record,
   which is still a zone arena: staff with `zonelink_features` read its zone

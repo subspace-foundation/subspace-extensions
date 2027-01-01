@@ -32,7 +32,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FIX = ROOT / "conformance" / "fixtures"
 VEC = ROOT / "conformance" / "vectors" / "zone-link"
 OUT = VEC / "pack-signature-files.json"
-SPEC_VERSION = "0.42.2"
+SPEC_VERSION = "0.47.4"
 SITE = "https://subspacefoundation.com/features/"
 
 # --------------------------------------------------------------------------------------------- bundle signatures
@@ -330,6 +330,8 @@ def add(cid: str, description: str, case: dict, op: str, fid: str, installed: li
     inp["pack_signature_files"] = before
     after = case["expect"]["ok"]["after"]
     after["pack_signature_files"] = apply_files(before, op, fid, [(fid_of(b), b) for b in installed], fixture, ok)
+    # list_features lists the features sorted by id, in byte order (0.47.4)
+    after["features"].sort(key=lambda f: f["id"].encode())
     out = {"id": cid, "description": description, "section": case["section"], "op": case["op"],
            "input": inp, "expect": case["expect"]}
     if tags:
