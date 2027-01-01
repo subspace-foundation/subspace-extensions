@@ -16,8 +16,8 @@ There are two kinds:
 
 | Path | What it is |
 |---|---|
-| `pack/` | The pack: `manifest.toml` and one example banner, a twinkling star |
-| `lantern.py` | The Lanternkeeper banner, drawn in code: a lantern swinging on its hook, a flame flickering inside |
+| `pack/` | The pack: `manifest.toml` and two example banners, a twinkling star and the Lanternkeeper |
+| `lantern.py` | Draws the Lanternkeeper in code: a lantern swinging on its hook, a flame flickering inside. It reads the palette from `--palette` or the `BANNER_PALETTE` environment variable and writes the strip in `pack/` |
 
 ## The rules
 

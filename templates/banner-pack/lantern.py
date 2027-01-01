@@ -4,10 +4,13 @@ flickering flame inside. 8 frames of 12x8, shown 120 ms each.
 
     python templates/banner-pack/lantern.py --palette <tiles.bm2> -o templates/banner-pack/pack/assets/banners/lanternkeeper.png
 
-The colours below are this example's own. Each is matched to the nearest colour of the
-palette you point to, and only the resulting indices are written.
+The palette may instead come from the BANNER_PALETTE environment variable; --palette wins
+when both are given. The colours below are this example's own. Each is matched to the nearest
+colour of the palette you point to, and only the resulting indices are written, with a grey
+ramp as the PNG's colour table.
 """
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -48,6 +51,7 @@ FLAMES = {
 SEQ = ["tall", "right", "short", "tall", "tall", "left", "short", "tall"]
 SWING = [0, 1, 1, 0, 0, -1, -1, 0]  # the hook stays put; the lantern swings a pixel each way
 HOLD = 12                           # 120 ms a frame
+PALETTE_ENV = "BANNER_PALETTE"
 
 
 def frames(index):
@@ -67,12 +71,27 @@ def frames(index):
     return out
 
 
-def main():
+def palette_path(flag, env):
+    """The palette file to read: --palette if given, else the BANNER_PALETTE environment
+    variable. There is no default location, so a build never depends on the folder it is run
+    from. None when neither is set."""
+    if flag:
+        return Path(flag)
+    if env.get(PALETTE_ENV):
+        return Path(env[PALETTE_ENV])
+    return None
+
+
+def main(argv=None, env=None):
+    env = os.environ if env is None else env
     ap = argparse.ArgumentParser(description="Draw the Lanternkeeper banner.")
-    ap.add_argument("--palette", required=True)
+    ap.add_argument("--palette", help=f"the game's palette file (tiles.bm2); else ${PALETTE_ENV}")
     ap.add_argument("-o", "--output", required=True)
-    a = ap.parse_args()
-    palette = kit.read_palette(Path(a.palette))
+    a = ap.parse_args(argv)
+    path = palette_path(a.palette, env)
+    if path is None:
+        ap.error(f"give the game's palette file with --palette, or set {PALETTE_ENV}")
+    palette = kit.read_palette(path)
     index = {k: kit.nearest(palette, rgb) for k, rgb in COLOURS.items()}
     fs = frames(index)
     n = len(fs)
