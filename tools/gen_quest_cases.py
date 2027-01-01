@@ -2037,6 +2037,42 @@ goals = [ {{ id = "dropped", on = "ball_drop", ball = "@b", at = "@spot" }} ]
              lambda o: [(e["kind"], e["item"]) for e in evs(o, "grant")] == [
                  ("banner", "lantern"), ("title", HARBOUR + ":threader"), ("banner", HARBOUR + ":lantern")]
              and o["players"][0]["banners"] == [HARBOUR + ":lantern", HARBOUR + ":lanternkeeper", "lantern"])
+    # since 0.39.0: run_quest's check leaves another pack's bare banner keys unresolved, as the engine does; a key
+    # no merged banner pack has, or several have, is refused only in pack_id's own quest
+    rewards_both = QUEST_REWARDS + 'uses_banners = ["example.banners-dock", "example.banners-sea"]\n'
+
+    def banner_files(own_key, other_keys):
+        return quest_only(
+            own_quest(f'{{ do = "grant_banner", banner = "{own_key}" }}, {{ do = "complete" }}'),
+            {"server/quests/other.quest.toml": other_quest(
+                ", ".join(f'{{ do = "grant_banner", banner = "{k}" }}' for k in other_keys), "party > 0"),
+             "server/rewards.toml": rewards_both})
+    run_case(R, "grant-banner-key-other-pack-not-checked", "run_quest's check resolves no bare banner key of "
+             "another pack's quest, by file_packs, against the merged pack's uses_banners: beacon, which no banner "
+             "pack has, and anchor, which two have, would be refused in pack_id's own quest, but here the run goes "
+             "on and grants them as <pack>:<key>, for the host to resolve among that pack's uses_banners "
+             "(since 0.39.0).", "lasting-results",
+             {"files": banner_files("lantern", ["beacon", "anchor"]), "pack_id": "example.npc-dock",
+              "file_packs": by_pack, "banner_packs": BANNER_PACKS, "players": [pl(1, 100, 100)],
+              "script": talks[:2], "ticks": 20},
+             lambda o: [(e["kind"], e["item"]) for e in evs(o, "grant")] == [
+                 ("banner", "example.banners-dock/lantern"), ("banner", HARBOUR + ":beacon"),
+                 ("banner", HARBOUR + ":anchor")]
+             and o["players"][0]["banners"] == ["example.banners-dock/lantern", HARBOUR + ":anchor",
+                                                HARBOUR + ":beacon"])
+    for cid, what, own, fp in (
+            ("grant-banner-key-own-pack-unknown", "beacon, which no banner pack the pack uses has, in pack_id's own "
+             "quest (unknown_banner)", "beacon", by_pack),
+            ("grant-banner-key-own-pack-ambiguous", "anchor, which two banner packs the pack uses have, in "
+             "pack_id's own quest (ambiguous_banner)", "anchor", by_pack),
+            ("grant-banner-key-other-pack-without-file-packs", "beacon in the other quest when no file_packs "
+             "makes it another pack's (unknown_banner)", "lantern", None)):
+        inp = {"files": banner_files(own, ["beacon"] if fp is None else ["gull"]), "pack_id": "example.npc-dock",
+               "banner_packs": BANNER_PACKS, "players": [pl(1, 100, 100)], "script": talks[:2], "ticks": 20}
+        if fp is not None:
+            inp["file_packs"] = fp
+        bad_run_case(R, cid, f"run_quest refuses a pack that does not check valid: a bare banner key {what} "
+                     "(since 0.39.0).", "lasting-results", inp)
     run_case(Z, "file-packs-flags", "A quest of another pack, by file_packs, sets and clears and reads its own "
              "pack's flags, kept as <pack>/<flag>; the bare trusted, pack_id's own, is not touched (since 0.36.0).",
              "lasting-results",

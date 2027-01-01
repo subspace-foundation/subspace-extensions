@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.38.0
+version: 0.39.0
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: [bad_input]
@@ -1178,7 +1178,12 @@ names by the pack of its own file:
   and in the player's banners, whether it would resolve or not: the merged
   pack's `uses_banners` are not that pack's. The host resolves it among
   that pack's own `uses_banners`, as that pack's install did, so a bare
-  key gives the granting quest's pack's banner.
+  key gives the granting quest's pack's banner. If none of those banner
+  packs has the key, or more than one does, it names no banner and the
+  host grants nothing for that row (since 0.39.0). `run_quest`'s check
+  likewise leaves such a key unresolved, checking only its form
+  (`bad_banner`), so a key that only that pack's own `uses_banners` cover
+  does not make the merged pack invalid (since 0.39.0).
 
 `run_quest` models it with `file_packs`.
 
@@ -1244,8 +1249,10 @@ another banner pack never changes what an NPC pack grants.
 
 In an arena running several packs merged, the engine resolves a bare key
 only in the arena's pack's quests; another pack's quest names it
-`<pack_id>:<key>` for the host to resolve ([merged
-packs](#lasting-results), since 0.38.0).
+`<pack_id>:<key>` for the host to resolve, as above, among that pack's
+`uses_banners` ([merged packs](#lasting-results), since 0.38.0). A key
+none of them has, or more than one has, names no banner, and is not
+granted (since 0.39.0).
 
 ### Rewards of a quest
 
@@ -2782,7 +2789,10 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     pack that is several packs [merged](#lasting-results): a quest's pack is
     its file's (`server/quests/<id>.quest.toml`) entry, else `pack_id`.
     Absent means every file is `pack_id`'s. A value that is not a pack id,
-    or a `file_packs` that is not an object, is `bad_input`.
+    or a `file_packs` that is not an object, is `bad_input`. Since 0.39.0
+    the pack check does not resolve a bare banner key in a quest file that
+    `file_packs` gives another pack than `pack_id`: only its form is
+    checked ([merged packs](#lasting-results)).
   - `scripts`: function name → `true` or `false`, for `script:` atoms.
   - `seed`: as for `run_npc`. `clock`: the Unix time in seconds at tick 0,
     default 0.
@@ -2936,6 +2946,19 @@ server's Lua sandbox, under its budgets.
 
 ## Changes
 
+- **0.39.0**: [Merged packs](#lasting-results), finishing 0.38.0's banner
+  rule. `run_quest`'s pack check no longer resolves a bare banner key in a
+  quest file that `file_packs` gives another pack than `pack_id` against
+  the merged pack's `uses_banners`; it checks only the key's form, as the
+  engine grants it as `<pack_id>:<key>` and the host resolves it. So a key
+  only that pack's own `uses_banners` cover no longer makes the run
+  `bad_input`. A host resolving `<pack_id>:<key>` among that pack's
+  `uses_banners` grants nothing when none of them has the key or more than
+  one does. New vectors in `run-quests.json`:
+  `grant-banner-key-other-pack-not-checked`,
+  `grant-banner-key-own-pack-unknown`, `grant-banner-key-own-pack-ambiguous`
+  and `grant-banner-key-other-pack-without-file-packs`. Every npc vector
+  file moves to 0.39.0.
 - **0.38.0**: [Merged packs](#lasting-results): a quest of another pack
   than the arena's that grants a banner by a bare key (`grant_banner`, or a
   `title` action's `banner`) names it `<pack_id>:<key>` in the `grant`

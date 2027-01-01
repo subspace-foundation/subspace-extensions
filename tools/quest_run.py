@@ -50,7 +50,17 @@ class Inst:
 class World:
     def __init__(self, inp):
         check_run_input(inp, quest=True)
-        result, pack = check_pack(inp)
+        self.pack_id = inp.get("pack_id", DEFAULT_PACK_ID)
+        if not isinstance(self.pack_id, str) or not PACK_ID_RE.match(self.pack_id):
+            raise ValueError("pack_id must be a pack id")
+        # since 0.36.0: the pack each path belongs to, when the pack is several packs merged; a path not in it is
+        # pack_id's
+        self.file_packs = inp.get("file_packs", {})
+        if not isinstance(self.file_packs, dict) or not all(
+                isinstance(v, str) and PACK_ID_RE.match(v) for v in self.file_packs.values()):
+            raise ValueError("file_packs must be an object of pack ids")
+        # since 0.39.0: another pack's quest files' bare banner keys are not resolved by the check
+        result, pack = check_pack(inp, {k for k, v in self.file_packs.items() if v != self.pack_id})
         if not result["valid"]:
             raise ValueError("invalid pack")
         self.pack = pack
@@ -61,15 +71,6 @@ class World:
         self.rng = Rng(seed)
         self.clock = inp.get("clock", 0)
         self.spec_freq = inp.get("spec_freq", 8025)  # since 0.17.0
-        self.pack_id = inp.get("pack_id", DEFAULT_PACK_ID)
-        if not isinstance(self.pack_id, str) or not PACK_ID_RE.match(self.pack_id):
-            raise ValueError("pack_id must be a pack id")
-        # since 0.36.0: the pack each path belongs to, when the pack is several packs merged; a path not in it is
-        # pack_id's
-        self.file_packs = inp.get("file_packs", {})
-        if not isinstance(self.file_packs, dict) or not all(
-                isinstance(v, str) and PACK_ID_RE.match(v) for v in self.file_packs.values()):
-            raise ValueError("file_packs must be an object of pack ids")
         self.values = {k.lower(): v for k, v in (inp.get("values") or {}).items()}
         self.scripts = dict(inp.get("scripts", {}))
         self.players = {p["pid"]: QPlayer(p) for p in inp.get("players", [])}
