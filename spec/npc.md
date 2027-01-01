@@ -1219,10 +1219,12 @@ names by the pack of its own file:
   banner pack's, so it is passed as it is. A bare key is resolved as
   [banner references](#banner-references) say only in the arena's pack's
   quests. In another pack's it is `<pack_id>:<key>`, in the `grant` event
-  and in the player's banners, whether it would resolve or not: the merged
-  pack's `uses_banners` are not that pack's. The host resolves it among
-  that pack's own `uses_banners`, as that pack's install did, so a bare
-  key gives the granting quest's pack's banner. If none of those banner
+  and in the player's banners, whether it would resolve or not. A merged
+  pack holds each file once, so its `uses_banners` are those of whichever
+  pack holds its one `server/rewards.toml`, not necessarily that pack's.
+  The host resolves it among that pack's own `uses_banners`, as that
+  pack's install did, so a bare key gives the granting quest's pack's
+  banner. If none of those banner
   packs has the key, or more than one does, it names no banner and the
   host grants nothing for that `grant` event (since 0.39.0). `run_quest`'s
   check likewise leaves such a key unresolved, checking only its form
@@ -3000,8 +3002,11 @@ server's Lua sandbox, under its budgets.
   joiner is sent the current loop and a dropped player a `stop`, and each
   player is sent at most one music cue for an encounter a tick, so phase
   1's track wins over `engage`'s at the engage. No new vectors, since
-  `run_npc` does not model cues; implementations test the rule. Every npc
-  vector file moves to 0.40.0.
+  `run_npc` does not model cues; implementations test the rule. Wording:
+  a merged pack's `uses_banners` are those of whichever pack holds its one
+  `server/rewards.toml`, not always the arena's pack's, in
+  [merged packs](#lasting-results) and the 0.38.0 entry. Every npc vector
+  file moves to 0.40.0.
 - **0.39.1**: vectors for [merged packs](#lasting-results)' banner rule,
   and a wording fix: a host grants nothing for the `grant` event (not
   "row") of a `<pack_id>:<key>` that names no banner. New vectors in
@@ -3030,9 +3035,10 @@ server's Lua sandbox, under its budgets.
   `title` action's `banner`) names it `<pack_id>:<key>` in the `grant`
   event and the player's banners, as its titles and looks are named, and
   the host resolves it among that pack's own `uses_banners`. Before, it was
-  resolved among the merged pack's `uses_banners`, which are the arena's
-  pack's, or passed on bare, so the host could not tell whose banner it
-  was. The arena's own pack's quests, and a full `<banner pack>/<key>`,
+  resolved among the merged pack's `uses_banners`, which are those of
+  whichever pack holds its one `server/rewards.toml` (a merged pack holds
+  each file once), or passed on bare, so the host could not tell whose
+  banner it was. The arena's own pack's quests, and a full `<banner pack>/<key>`,
   are unchanged. The `grant-by-pack` vector in `run-quests.json` now
   expects `<pack_id>:<key>`; new vectors `grant-banner-bare-key-by-pack`
   and `grant-banner-bare-key-by-pack-unresolved`. Every npc vector file
