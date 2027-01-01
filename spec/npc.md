@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.40.0
+version: 0.40.1
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: [bad_input]
@@ -591,7 +591,8 @@ sent as a [`CUE`](pack-cues.md) of kind `music` on the pack's `pack_idx`:
   sends `play`.
 - A `stop` is sent only to the encounter's **listeners**: the players it
   has sent a fight loop that it has not since stopped, and that no later
-  cue has replaced, its own or another encounter's of the same pack. An
+  music cue of the pack has replaced: its own, another encounter's, or a
+  quest `music` action's. An
   NPC with no `[music]`, or with no fight track, has no listeners, so it
   never sends `stop`; its `victory`, if it has one, still plays. A `stop`'s
   `name` is empty, as pack cues allows for a music `stop`.
@@ -605,9 +606,9 @@ pack and were granted `pack_cues`; others hear nothing, and a host with no
 cue message plays nothing. The audience is the players in the `players`
 of the encounter's `encounter` `engaged` event, and each player whose
 accepted hit or damage lands on the NPC while the encounter is engaged: a
-`hit` event naming their `pid` whose `kind` is not `blocked`. This is the host's own list for music. The
-engine's engaged players are unchanged, and the audience may hold players
-they do not.
+`hit` event naming their `pid` whose `kind` is not `blocked`. This is the
+host's own list for music. The engine's engaged players are unchanged, and
+the audience may hold players they do not.
 
 - A player who joins the audience while a fight loop plays is sent that
   loop, as a `loop`.
@@ -615,8 +616,9 @@ they do not.
   on.
 - A player who leaves the arena, or changes to the spectator ship, hears
   nothing until they are back: a listener among them is sent `stop` as
-  they go. One who comes back into the arena in a ship while the
-  encounter is still engaged is sent the current fight loop again.
+  they go. One who is back in the arena in a ship (entering it, or
+  leaving the spectator ship) while the encounter is still engaged is sent
+  the current fight loop again.
 - The audience ends with the encounter: `victory` goes to those of it in
   the arena and not spectating at the defeat, and a reset's `stop` to its
   listeners.
@@ -628,16 +630,18 @@ in the same tick, phase 1's track is the one sent when the `phase` list
 gives it, and `engage`'s otherwise. A host also paces each player's music
 cues for a pack to at most two a second, pack cues' limit of music changes.
 A cue due sooner waits, and when the pace allows, only the latest waiting
-cue is sent. All the encounters of one pack share its one music track: a
-later encounter's cue replaces an earlier's for a player in both
-audiences.
+cue is sent. A reset or a defeat (with or without a `victory` track), or a
+player leaving the arena or spectating, drops any loop of that encounter
+still waiting to be sent to them. All the encounters of one pack share its
+one music track: a later encounter's cue replaces an earlier's for a
+player in both audiences.
 
 No vector checks these rules, because `run_npc` does not model cues; the
 events they map are checked there. Implementations test them: each key's
-event, a player joining the audience by a hit, a late arrival and a
-return to the arena getting the current loop, a death keeping the music,
-leaving the arena or spectating stopping it, `stop` only to listeners, one
-cue a tick, and the pacing.
+event, a player joining the audience by a hit and a return to the arena
+(entering it, or leaving the spectator ship) getting the current loop, a
+death keeping the music, leaving the arena or spectating stopping it,
+`stop` only to listeners, one cue a tick, and the pacing.
 
 ### Dialogue
 
@@ -3020,6 +3024,13 @@ server's Lua sandbox, under its budgets.
 
 ## Changes
 
+- **0.40.1**: wording in [Music](#music), with no change to what a host
+  does. A listener is one whose fight loop no later music cue of the pack
+  has replaced, a quest `music` action's included. A return is being back
+  in the arena in a ship: entering it, or leaving the spectator ship. A
+  reset or a defeat, or a player leaving or spectating, drops any loop of
+  that encounter still waiting on the pace. The list of what implementations test no longer names "a late
+  arrival", which no rule has. Every npc vector file moves to 0.40.1.
 - **0.40.0**: [Music](#music): when a host plays an NPC's `[music]` tracks,
   and to whom. The host maps the engine's existing encounter events, with
   no new engine event. `engage` loops on the engage, `phase` entry *n* on
