@@ -19,8 +19,8 @@ lights, and what it never does. Only clients implement it.
 ## Compatibility
 
 - Lighting is drawn only by clients. A client without lighting, Continuum
-  among them, draws the classic frame. Nothing is sent over the network: the
-  look comes in a pack: one the zone declares, through the ordinary
+  among them, draws the classic frame. Nothing is sent over the network. The
+  look comes in a pack, either one the zone declares, through the ordinary
   [pack download](pack-format.md#download-and-cache), or one of the player's
   own [personal packs](pack-format.md#personal-packs).
 - Lighting changes how the frame looks, never what happens. It changes no
@@ -257,4 +257,4 @@ reports frame statistics SHOULD report the lights drawn in a frame.
   `hud_style` only, or nothing. A light comes only from a sprite the client
   draws, never one beyond the screen's edge. Adds the `choose_lighting`
   operation, with vectors in `choose.json`.
-- **0.1.0**: first draft, from the client lighting in Dare's client.
+- **0.1.0**: first draft, from an existing client's lighting.
