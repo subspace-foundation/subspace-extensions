@@ -609,8 +609,25 @@ class Npc:
 
 
 class World:
+    def npc_pack(self, n):
+        """Since 0.41.0: the pack of the NPC's file, from file_packs, else pack_id."""
+        return self.file_packs.get(f"server/npcs/{n.id}.npc.toml", self.pack_id)
+
+    def flag_key(self, pack, flag):
+        """Since 0.41.0: a flag of pack: bare for pack_id's own, else <pack>/<flag>."""
+        return flag if pack == self.pack_id else f"{pack}/{flag}"
+
+    def title_key(self, pack, title):
+        """Since 0.41.0: a title of pack: bare for pack_id's own, else <pack>:<id>."""
+        return title if pack == self.pack_id else f"{pack}:{title}"
+
     def __init__(self, inp):
         check_run_input(inp)
+        # since 0.41.0: file_packs, for a pack that is several packs merged, as for run_quest
+        self.file_packs = inp.get("file_packs", {})
+        if not isinstance(self.file_packs, dict) or not all(
+                isinstance(v, str) and PACK_ID_RE.match(v) for v in self.file_packs.values()):
+            raise ValueError("file_packs must be an object of pack ids")
         result, pack = check_pack(inp)
         if not result["valid"]:
             raise ValueError("invalid pack")
@@ -2594,7 +2611,10 @@ def move_step(w, n, mv):
 
 # ---- dialogue
 
-def player_ctx(w, p):
+def player_ctx(w, n, p):
+    """A dialogue condition's values for player p, keyed by NPC n's pack (since 0.41.0)."""
+    pack = w.npc_pack(n)
+
     def ctx(name, arg):
         if name == "level":
             return p.level
@@ -2603,11 +2623,11 @@ def player_ctx(w, p):
         if name == "items":
             return p.items.get(arg, 0)
         if name == "standing":
-            return p.standing.get(arg if "/" in arg else f"{w.pack_id}/{arg}", 0)
+            return p.standing.get(arg if "/" in arg else f"{pack}/{arg}", 0)
         if name == "flag":
-            return arg in p.flags
+            return w.flag_key(pack, arg) in p.flags
         if name == "title":
-            return arg in p.titles
+            return w.title_key(pack, arg) in p.titles
         if name == "world":
             return arg in w.world_flags
         if name == "quest":
@@ -2630,7 +2650,7 @@ def send_node(w, n, p, node_id):
     nd = dlg["node"][idx]
     opts = []
     for o in nd["options"]:
-        ok = o["if"] is None or evaluate(o["if"], player_ctx(w, p))
+        ok = o["if"] is None or evaluate(o["if"], player_ctx(w, n, p))
         opts.append({"text": subst(w, n, p, o["text"]), "enabled": ok, "reason": "" if ok else o["else_text"]})
     n.__dict__.setdefault("dialog", {})[p.pid] = idx
     n.__dict__.setdefault("dialog_opts", {})[p.pid] = opts
@@ -2669,9 +2689,9 @@ def dialog_pick(w, n, p, node, option):
             act["count"] = o["count"]
         w.emit("action", **act)
         if o["do"] == "set_flag":
-            p.flags.add(o["arg"])
+            p.flags.add(w.flag_key(w.npc_pack(n), o["arg"]))
         elif o["do"] == "clear_flag":
-            p.flags.discard(o["arg"])
+            p.flags.discard(w.flag_key(w.npc_pack(n), o["arg"]))
         elif o["do"] == "give_item":
             p.items[o["arg"]] = p.items.get(o["arg"], 0) + o["count"]
         elif o["do"] == "take_item":
@@ -2680,7 +2700,7 @@ def dialog_pick(w, n, p, node, option):
             w.emit("xp", pid=p.pid, npc=n.index, amount=o["amount"] * ppm(w.std("XpScale")) // PPM,
                    reason="dialogue")
         elif o["do"] == "standing":
-            key = f"{w.pack_id}/{o['arg']}"
+            key = f"{w.npc_pack(n)}/{o['arg']}"
             p.standing[key] = max(-1000, min(1000, p.standing.get(key, 0) + o["amount"]))
         elif o["do"] == "start_quest":
             p.quests[o["arg"]] = "active"

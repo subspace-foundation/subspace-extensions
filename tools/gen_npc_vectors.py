@@ -22,7 +22,7 @@ import genargs  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
 OUT = REPO / "conformance" / "vectors" / "npc"
-SPEC_VERSION = "0.40.1"
+SPEC_VERSION = "0.41.0"
 
 # ---------------------------------------------------------------- example packs
 
@@ -1527,6 +1527,72 @@ def build_run():
                    {"tick": 8, "do": "open", "pid": 1, "npc": 0}], "ticks": 10},
         lambda o: [(e["tick"], e["node"], [x["enabled"] for x in e["options"]]) for e in evs(o, "dialog")]
         == [(1, 0, [False, True]), (4, 0, [True, True]), (6, 1, [True, True])])
+    # since 0.41.0: file_packs, for a pack that is several packs merged: an NPC's dialogue keys its flags,
+    # standing and titles by its file's pack, bare for pack_id's own
+    DOCKP, REEF = "example.npc-dock", "example.npc-reef"
+
+    def reef_npc(nid, options):
+        return npc(nid, '[behaviour]\ninitial = "f"\nstates = [ { id = "f", kind = "idle" } ]\n'
+                   '[dialogue]\ntalk_range = 200\nstart = "a"\n\n'
+                   '[[dialogue.node]]\nid = "a"\ntext = "Tide is out."\noptions = [\n' + options + ']\n',
+                   hostile=False)
+
+    def opts_of(o):
+        return [[x["enabled"] for x in e["options"]] for e in evs(o, "dialog")]
+
+    diver = reef_npc("diver", '  { text = "Dive.", do = "end", if = "flag:met", else_text = "[Strangers]" },\n'
+                              '  { text = "Meet.", do = "set_flag", arg = "met", go = "a" },\n'
+                              '  { text = "Forget.", do = "clear_flag", arg = "met", go = "a" },\n')
+    run_case(D, "file-packs-dialogue-flags", "An NPC of another pack than pack_id, by file_packs, sets, reads and "
+             "clears its own pack's flag as <pack>/<flag>: the player's bare met, pack_id's own, does not enable "
+             "Dive; Meet does, and Forget takes it away again. The action events keep the bare arg (since "
+             "0.41.0).", "lasting-results", {
+        "files": {"server/npcs/diver.npc.toml": diver}, "pack_id": DOCKP,
+        "file_packs": {"server/npcs/diver.npc.toml": REEF},
+        "players": [pl(1, 1100, 1000, flags=["met"])], "spawns": [{"npc": "diver", "at": [1000, 1000]}],
+        "script": [{"tick": 1, "do": "open", "pid": 1, "npc": 0},
+                   {"tick": 2, "do": "pick", "pid": 1, "npc": 0, "node": 0, "option": 1},
+                   {"tick": 3, "do": "pick", "pid": 1, "npc": 0, "node": 0, "option": 2}], "ticks": 5},
+        lambda o: opts_of(o) == [[False, True, True], [True, True, True], [False, True, True]]
+        and [(e["do"], e["arg"]) for e in evs(o, "action")] == [("set_flag", "met"), ("clear_flag", "met")])
+    trader = reef_npc("trader", '  { text = "Trade.", do = "end", if = "standing:dock >= 10", '
+                                'else_text = "[Reef friends]" },\n'
+                                '  { text = "Help.", do = "standing", arg = "dock", amount = 10, go = "a" },\n'
+                                '  { text = "Quay.", do = "end", if = "standing:example.npc-dock/dock >= 50", '
+                                'else_text = "[Quay friends]" },\n')
+    run_case(D, "file-packs-dialogue-standing", "An NPC of another pack than pack_id, by file_packs, keeps a bare "
+             "faction's standing under its own pack, <pack>/<faction>, and reads it so: pack_id's dock at 50 does "
+             "not enable Trade, Help's 10 does; a full faction id is read as it is (since 0.41.0).",
+             "lasting-results", {
+        "files": {"server/npcs/trader.npc.toml": trader}, "pack_id": DOCKP,
+        "file_packs": {"server/npcs/trader.npc.toml": REEF},
+        "players": [pl(1, 1100, 1000, standing={DOCKP + "/dock": 50})],
+        "spawns": [{"npc": "trader", "at": [1000, 1000]}],
+        "script": [{"tick": 1, "do": "open", "pid": 1, "npc": 0},
+                   {"tick": 2, "do": "pick", "pid": 1, "npc": 0, "node": 0, "option": 1}], "ticks": 5},
+        lambda o: opts_of(o) == [[False, True, True], [True, True, True]])
+    pearl = '  { text = "Pearls.", do = "end", if = "title:pearler", else_text = "[Pearlers]" },\n'
+    run_case(D, "file-packs-dialogue-titles", "An NPC of another pack than pack_id, by file_packs, reads its own "
+             "pack's title as <pack>:<id>, as that pack's quest grants it: Pearls is enabled for the player holding "
+             "example.npc-reef:pearler and not for the one holding the bare pearler. pack_id's own NPC, with the "
+             "same option, reads the bare title (since 0.41.0).", "lasting-results", {
+        "files": {"server/npcs/shell.npc.toml": reef_npc("shell", pearl),
+                  "server/npcs/keeper.npc.toml": reef_npc("keeper", pearl)}, "pack_id": DOCKP,
+        "file_packs": {"server/npcs/shell.npc.toml": REEF, "server/npcs/keeper.npc.toml": DOCKP},
+        "players": [pl(1, 1100, 1000, titles=[REEF + ":pearler"]), pl(2, 1100, 1020, titles=["pearler"])],
+        "spawns": [{"npc": "shell", "at": [1000, 1000]}, {"npc": "keeper", "at": [1050, 1000]}],
+        "script": [{"tick": 1, "do": "open", "pid": 1, "npc": 0}, {"tick": 2, "do": "open", "pid": 2, "npc": 0},
+                   {"tick": 3, "do": "open", "pid": 1, "npc": 1}, {"tick": 4, "do": "open", "pid": 2, "npc": 1}],
+        "ticks": 5},
+        lambda o: [(e["npc"], e["pid"], e["options"][0]["enabled"]) for e in evs(o, "dialog")]
+        == [(0, 1, True), (0, 2, False), (1, 1, False), (1, 2, True)])
+    for cid, desc, fp in (
+            ("file-packs-bad-pack-id", "a value that is not a pack id", {"server/npcs/diver.npc.toml": "Reef Pack"}),
+            ("file-packs-not-object", "a list in place of an object", ["server/npcs/diver.npc.toml"])):
+        bad_run_case(D, cid, f"A file_packs with {desc} is bad_input (since 0.41.0).", "lasting-results", {
+            "files": {"server/npcs/diver.npc.toml": diver}, "pack_id": DOCKP, "file_packs": fp,
+            "players": [pl(1, 1100, 1000)], "spawns": [{"npc": "diver", "at": [1000, 1000]}],
+            "script": [{"tick": 1, "do": "open", "pid": 1, "npc": 0}], "ticks": 5})
 
     R = "run-rewards"
     lootnpc = ('[behaviour]\ninitial = "f"\nstates = [ { id = "f", kind = "idle" } ]\n'

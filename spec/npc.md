@@ -1,7 +1,7 @@
 ---
 id: npc
 title: NPC packs
-version: 0.40.1
+version: 0.41.0
 status: draft
 ops: [check_npc_pack, run_npc, run_quest]
 errors: [bad_input]
@@ -1235,8 +1235,10 @@ so two packs never share them.
 
 **Merged packs.** Since 0.36.0. A server may run several NPC packs in one
 arena as one merged pack, telling the engine which pack each file came
-from; the merged pack's own id is the arena's pack. A quest keys what it
-names by the pack of its own file:
+from; the merged pack's own id is the arena's pack. A quest keys these by
+the pack of its own file, and since 0.41.0 an NPC's dialogue keys its
+flags, standing and titles by the pack of the NPC's file
+(`server/npcs/<id>.npc.toml`):
 
 - a flag (`flag:`, `set_flag`, `clear_flag`, `unlock`) and the faction an
   `npc_attitude` action names: bare for the arena's pack, as before, and
@@ -1263,7 +1265,23 @@ names by the pack of its own file:
   (`bad_banner`), so a key that only that pack's own `uses_banners` cover
   does not make the merged pack invalid (since 0.39.0).
 
-`run_quest` models it with `file_packs`.
+In an NPC's dialogue (since 0.41.0) that is its `flag:` condition and its
+`set_flag` and `clear_flag` options, a bare faction in its `standing:`
+condition and its `standing` option, and its `title:` condition, so the NPC
+of another pack sees the `<pack_id>:<id>` title its own pack's quest
+grants. A dialogue option's `action` event still carries its bare `arg` and
+names the NPC, so a host keys what it mirrors by that NPC's pack. A host's
+attitude change by faction, as a quest's `npc_attitude` action asks for,
+turns an NPC whose file gives faction `f` when it names `<pack_id>/f` with
+the NPC's pack, or the bare `f` when the NPC is the arena's pack's.
+`run_npc` has no input for such a change, so no vector checks it.
+
+Quest ids are not keyed by pack in a merged pack: a quest file's own id,
+`quest:`, `start_quest` and the quest states use the id as it is, whichever
+pack's file names it. A merged pack holds each quest file once, so its ids
+do not collide.
+
+`run_quest` and, since 0.41.0, `run_npc` model it with `file_packs`.
 
 **What lasts.** A player's XP, credits and items (the ledger), standing,
 flags and unlocks, titles, looks, banners and the one worn, records, and
@@ -2635,8 +2653,8 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
     and `"max"` for a number or an int.
 
 - **`run_npc`** (since 0.2.0): input `{ "files", "settings"?, "values"?,
-  "regions"?, "world"?, "scripts"?, "seed"?, "pack_id"?, "zone"?,
-  "reserved_ships"?, "npc_emit_budget"?, "banner_packs"?, "players",
+  "regions"?, "world"?, "scripts"?, "seed"?, "pack_id"?, "file_packs"?,
+  "zone"?, "reserved_ships"?, "npc_emit_budget"?, "banner_packs"?, "players",
   "spawns", "script", "ticks", "sample_every"?, "ship_settings"? }`.
   - `ship_settings` (since 0.16.0): object keyed by ship number as text
     (`"1"` through `"8"`), each an object of the six [Flight](#flight)
@@ -2646,6 +2664,12 @@ coordinate out of range is `out_of_range` at `[0]` or `[1]`. A rain's
   - `pack_id` (since 0.3.0): the pack's id (a
     [pack id](pack-format.md#manifest-fields)), for its factions; default
     `example.pack`. A player's `standing` is keyed `<pack_id>/<faction>`.
+  - `file_packs` (since 0.41.0): as for `run_quest`, an object of pack path
+    to pack id, for a pack that is several packs [merged](#lasting-results):
+    an NPC's pack is its file's (`server/npcs/<id>.npc.toml`) entry, else
+    `pack_id`, and its dialogue keys its flags, standing and titles by that
+    pack. Absent means every file is `pack_id`'s. A value that is not a pack
+    id, or a `file_packs` that is not an object, is `bad_input`.
   - `files` and `settings`: as for `check_npc_pack`; the pack must check
     valid.
   - `values`: the arena's setting values, key → value, for the pack's
@@ -3024,6 +3048,23 @@ server's Lua sandbox, under its budgets.
 
 ## Changes
 
+- **0.41.0**: [merged packs](#lasting-results) for NPCs. `run_npc` gains
+  `file_packs` (pack path to pack id), as `run_quest` has had since 0.36.0,
+  and an NPC's dialogue keys what it names by the pack of the NPC's file:
+  its `flag:` condition and `set_flag` and `clear_flag` options are bare for
+  `pack_id`'s own NPCs and `<pack_id>/<flag>` for another pack's, and a bare
+  faction in its `standing:` condition and `standing` option is kept under
+  `<pack_id>/<faction>` of the NPC's pack. A host's attitude change by
+  faction turns an NPC when it names `<pack_id>/<faction>` of the NPC's
+  pack, or the bare faction for `pack_id`'s own NPCs. These specify what an
+  existing engine already does. New: a dialogue's `title:` condition reads
+  `<pack_id>:<id>` for another pack's NPC, as that pack's quest grants it,
+  and bare for `pack_id`'s own. Lasting results now says that quest ids
+  (`quest:`, `start_quest`, quest states) are not keyed by pack. New vectors
+  in `run-dialogue.json`: `file-packs-dialogue-flags`,
+  `file-packs-dialogue-standing`, `file-packs-dialogue-titles`, and the
+  refusals `file-packs-bad-pack-id` and `file-packs-not-object`. Every npc
+  vector file moves to 0.41.0.
 - **0.40.1**: wording in [Music](#music), with no change to what a host
   does. A listener is one whose fight loop no later music cue of the pack
   has replaced, a quest `music` action's included. A return is being back
