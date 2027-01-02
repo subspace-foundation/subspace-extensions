@@ -314,10 +314,10 @@ notice and takes the totals from `INVENTORY`, never by adding the deltas up.
 
 ### The owner's settings in play
 
-This is client behaviour, so that every client treats a settings packet that
-arrives in play alike and a server knows what its players will see. It covers
-any S2C `0x0F` a client receives while the player is in a ship, not only one
-sent after a `BUY` or `SELL`.
+This is client behaviour, written down so that clients that follow this page
+treat a settings packet that arrives in play alike, and a server can expect
+what those players will see. It covers any S2C `0x0F` a client receives while
+the player is in a ship, not only one sent after a `BUY` or `SELL`.
 
 When such a packet arrives, a client SHOULD apply it to the player's own live
 ship as follows:
@@ -331,6 +331,11 @@ ship as follows:
 - A player in spectator mode is unaffected.
 - The new settings apply in full at the player's next spawn, and at the next
   S2C ship reset.
+
+So a raise shows at once only for a stat below the new initial value. A stat
+that prizes have already taken to or above it shows no gain until the next
+spawn. Lowered settings, and new initial guns, bombs or items, also wait for
+the next spawn.
 
 This follows nullspace, the nearest available client reference. A server
 that wants a lower value to take effect at once sends a ship reset after the
@@ -452,8 +457,9 @@ carry over a ship change.
 
 - **0.4.0** — [The owner's settings in play](#the-owners-settings-in-play):
   what a client does with a settings packet that arrives while its ship is in
-  play (each stat rises to the new initial value, none is lowered, energy and
-  prizes are kept). No change to the format.
+  play (each stat rises to the new initial value, none is lowered, and
+  energy, items, capabilities, guns and bombs are kept). No change to the
+  format.
 - **0.3.0** — Optional [item keys](#item-keys) at the end of `CATALOG`: the
   zone's stable name for each item, so a pack picks each item's art by key and
   never guesses it. Ignored by older packs.
