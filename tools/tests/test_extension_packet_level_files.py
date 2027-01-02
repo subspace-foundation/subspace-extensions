@@ -230,7 +230,7 @@ class LiveSwaps(unittest.TestCase):
     def test_pages(self):
         ep = EP.read_text(encoding="utf-8")
         zl = ZL.read_text(encoding="utf-8")
-        self.assertIn("level_files]", ep.split("\n", 6)[5])
+        self.assertIn("level_files", ep.split("\n", 6)[5][len("ops: ["):-1].split(", "))
         self.assertIn("live_swaps]", zl.split("\n", 6)[5])
         self.assertIn("| `0x12` | `level_file_swap` | none |", ep)
         self.assertIn("#### Live swap", zl)
