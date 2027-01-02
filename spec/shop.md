@@ -1,7 +1,7 @@
 ---
 id: shop
 title: Shop DATA messages
-version: 0.3.0
+version: 0.4.0
 status: draft
 ops: [decode, encode, handle]
 errors: [truncated, unknown_msg, malformed]
@@ -36,7 +36,9 @@ these messages under another id.
 - What an item does to a ship (more energy, a faster recharge, a larger
   radius) reaches its owner in the ordinary per-player settings packet, S2C
   `0x0F`, as it would without a pack. A changed radius or sprite reaches
-  everyone else through [`SHIP_VISUAL`](ship-visual.md).
+  everyone else through [`SHIP_VISUAL`](ship-visual.md). What a client does
+  with that packet while its ship is in play is in
+  [The owner's settings in play](#the-owners-settings-in-play).
 - Since 0.2.0 a server may add the player's experience to `INVENTORY` and send
   `REWARD`. Both are additions a 0.1 pack already ignores (bytes after a
   message's fields, and an unknown type), so a server sends them to every pack
@@ -307,7 +309,40 @@ notice and takes the totals from `INVENTORY`, never by adding the deltas up.
   [request rules](#request-rules) list, in that order. After a successful
   `BUY` or `SELL` that changes the ship's settings, the server then sends the
   owner's settings packet, S2C `0x0F`, once for all the changes, and after
-  that any `SHIP_VISUAL` the change requires.
+  that any `SHIP_VISUAL` the change requires. What the owner's client does
+  with it is in [The owner's settings in play](#the-owners-settings-in-play).
+
+### The owner's settings in play
+
+This is client behaviour, written down so that clients that follow this page
+treat a settings packet that arrives in play alike, and a server can expect
+what those players will see. It covers any S2C `0x0F` a client receives while
+the player is in a ship, not only one sent after a `BUY` or `SELL`.
+
+When such a packet arrives, a client SHOULD apply it to the player's own live
+ship as follows:
+
+- Each of the ship's stats (maximum energy, recharge, rotation, speed and
+  thrust) that is below the new initial value for the ship's type rises to
+  it, within that type's maximum.
+- No stat is lowered, and the ship's current energy is left as it is.
+- Items, capabilities, guns and bombs already collected are kept, and so is
+  the ship's position.
+- A player in spectator mode is unaffected.
+- The five stats and the starting loadout are set from the new settings in
+  full at the player's next spawn, and at the next S2C ship reset.
+
+Every other setting (a ship's radius, the energy a weapon costs, delays and
+the rest) takes effect as soon as the packet arrives. So a raise of the five
+stats shows at once only for a stat below the new initial value: a stat that
+prizes have already taken to or above it shows no gain until the next spawn.
+A lowered initial or maximum of the five stats, and new initial guns, bombs
+or items, wait for the next spawn or ship reset.
+
+This follows nullspace, the nearest available client reference. A server
+that wants a lower value to take effect at once sends a ship reset after the
+settings packet. The rule is not on the wire, so it has no conformance
+vectors.
 
 ### Request rules
 
@@ -422,6 +457,11 @@ carry over a ship change.
 
 ## Changes
 
+- **0.4.0** — [The owner's settings in play](#the-owners-settings-in-play):
+  what a client does with a settings packet that arrives while its ship is in
+  play (each stat rises to the new initial value, none is lowered, and
+  energy, items, capabilities, guns and bombs are kept). No change to the
+  format.
 - **0.3.0** — Optional [item keys](#item-keys) at the end of `CATALOG`: the
   zone's stable name for each item, so a pack picks each item's art by key and
   never guesses it. Ignored by older packs.
