@@ -20,7 +20,7 @@ directory of conformance vectors, `conformance/vectors/<page id>/`.
 | [Tile layer (TILE_LAYER)](tile-layer.md) | 0.1.1 | draft | [tile-layer](../conformance/vectors/tile-layer/) |
 | [Ship visuals (SHIP_VISUAL) and ship sheets](ship-visual.md) | 0.4.2 | draft | [ship-visual](../conformance/vectors/ship-visual/) |
 | [Lighting packs](lighting.md) | 0.2.0 | draft | [lighting](../conformance/vectors/lighting/) |
-| [Shop DATA messages](shop.md) | 0.3.0 | draft | [shop](../conformance/vectors/shop/) |
+| [Shop DATA messages](shop.md) | 0.4.0 | draft | [shop](../conformance/vectors/shop/) |
 | [Command discovery](commands.md) | 0.1.0 | draft | [commands](../conformance/vectors/commands/) |
 | [Matchmaking DATA messages](matchmaking.md) | 0.2.0 | draft | [matchmaking](../conformance/vectors/matchmaking/) |
 | [Player card DATA messages](player-card.md) | 0.1.0 | draft | [player-card](../conformance/vectors/player-card/) |
