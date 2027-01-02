@@ -1,7 +1,7 @@
 ---
 id: extension-packet
 title: Extension packet and capability handshake
-version: 0.21.0
+version: 0.21.1
 status: draft
 ops: [decode, encode, check_ack, transport_limits, assemble_pack_list, hud_policy, staff_levels, level_files, pack_location, mirror_hold]
 errors: [truncated, wrong_type, unknown_proto, unknown_msg, length_mismatch, oversize, bad_pack_idx, malformed, not_offered]
@@ -409,13 +409,14 @@ The fetch **fails** on anything else: a redirect the rules above refuse, a
 TLS or network error, another status, a body longer or shorter than `size`,
 another hash, a browser refusing the response for its own reasons (a mirror
 serving a browser client must allow it to read the response, for example
-with CORS), or the fetch taking too long. A client gives up on a fetch that
+with CORS), or the fetch taking too long. A client MAY give up on a fetch that
 has stopped making progress, which it SHOULD NOT do in less than 30 seconds
-with no bytes arriving, and on any fetch still unfinished **120 seconds**
-after the `PACK_LOCATION` arrived (the **fetch limit**), so that its fallback
-request reaches the server within the mirror hold. On a failure the client
-discards what it fetched and sends `PACK_WANT` for the same `sha256` again
-with the no-location bit. That second request is a new request under
+with no bytes arriving, and gives up on any fetch still unfinished
+**120 seconds** after the `PACK_LOCATION` arrived (the **fetch limit**), so
+that its fallback request reaches the server within the mirror hold. On a
+failure the client discards what it fetched and sends `PACK_WANT` for the
+same `sha256` again with the no-location bit. That second request is a new
+request under
 [a `PACK_WANT` with no answer](#a-pack_want-with-no-answer), and a client
 sends at most one of them per hash in a session.
 
@@ -1291,6 +1292,9 @@ Vectors use these operations. Bytes are hex, as in
 
 ## Changes
 
+- **0.21.1** — [`PACK_LOCATION`](#pack_location-s2c-0x22): giving up on a
+  stalled mirror fetch is written as MAY, as in pack-format 0.19.1, and the
+  120-second fetch limit stays a rule. No behaviour changes.
 - **0.21.0** — Assigns capability `0x14` to `pack_http`, which takes no
   value, and msg `0x22` to [`PACK_LOCATION`](#pack_location-s2c-0x22)
   (S2C): a granted zone may answer `PACK_WANT` with the archive's size and a
