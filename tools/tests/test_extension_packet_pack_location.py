@@ -205,7 +205,10 @@ class PackLocation(unittest.TestCase):
         self.assertIn("**150 seconds**", ep)
         self.assertIn("**120 seconds**", PF.read_text(encoding="utf-8"))
         self.assertEqual(json.loads(pl.HOLD_OUT.read_text(encoding="utf-8"))["spec_version"], "0.21.0")
-        self.assertIn("version: 0.21.0", ep.split("\n", 6)[3])
+        self.assertIn("version: 0.21.1", ep.split("\n", 6)[3])
+        # the same wording as pack-format: MAY give up on a stall, gives up at 120 s
+        self.assertIn("A client MAY give up on a fetch that\nhas stopped making progress", ep)
+        self.assertIn("and gives up on any fetch still unfinished\n**120 seconds**", ep)
         self.assertIn("| `0x14` | `pack_http` | none |", ep)
         self.assertIn("| `0x22` | `PACK_LOCATION` | S2C | yes |", ep)
         self.assertIn("#### Mirror URLs", ep)
