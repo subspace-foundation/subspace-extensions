@@ -1,9 +1,9 @@
 ---
 id: extension-packet
 title: Extension packet and capability handshake
-version: 0.20.0
+version: 0.21.0
 status: draft
-ops: [decode, encode, check_ack, transport_limits, assemble_pack_list, hud_policy, staff_levels, level_files]
+ops: [decode, encode, check_ack, transport_limits, assemble_pack_list, hud_policy, staff_levels, level_files, pack_location, mirror_hold]
 errors: [truncated, wrong_type, unknown_proto, unknown_msg, length_mismatch, oversize, bad_pack_idx, malformed, not_offered]
 ---
 
@@ -168,6 +168,8 @@ page.
 | `0x1F` | `STAFF_LEVELS` | S2C | yes | [STAFF_LEVELS](#staff_levels-s2c-0x1f) |
 | `0x20` | `LEVEL_FILE` | S2C | yes | [LEVEL_FILE](#level_file-s2c-0x20) |
 | `0x21` | `CUE` | S2C | no | body and rules in [pack cues](pack-cues.md) (draft), since 0.20.0 |
+| `0x22` | `PACK_LOCATION` | S2C | yes | [PACK_LOCATION](#pack_location-s2c-0x22), since 0.21.0 |
+| `0x23` | `PACK_HAVE` | C2S | yes | [PACK_HAVE](#pack_have-c2s-0x23), since 0.21.0 |
 
 A message sent in the wrong direction is ignored.
 
@@ -249,6 +251,8 @@ out; `PACK_LIST` and `PACK_LIST_ADD` take as many frames as the list needs.
 A client fetches required packs it lacks with `PACK_WANT` before entering an
 arena that requires them. The server holds arena entry until they are ready,
 or refuses it with its usual refusal; it never changes the login response.
+A pack the server sent to a mirror is ready only once the client sends
+`PACK_HAVE` ([arena entry](#pack_location-s2c-0x22)).
 
 Worked example: granting zstd and a 1000-byte `max_datagram`, with the pack
 above required at index 0:
@@ -270,9 +274,23 @@ The frame limit for this session becomes 1000 − 32 = 968 bytes.
 | Size | Type | Field |
 |---|---|---|
 | 32 | bytes | `sha256` of the wanted pack archive |
+| 1 | u8 | `want_flags`, optional, since 0.21.0 |
 
 ```
 40 01 03 00 ff ff 20 00  11 × 32
+```
+
+`want_flags` bit 0 is **no location**: the client asks for the archive itself,
+as `PACK_BLOB`, and not for a [`PACK_LOCATION`](#pack_location-s2c-0x22). A
+client sets it only on the one fallback request that `PACK_LOCATION`
+allows. Bits 1–7 are reserved: a sender sets them to 0 and a receiver ignores
+them. A client sends `want_flags` only when it sets a bit, so a request
+without it is exactly the 32 bytes above. A server that does not know the
+byte ignores it, as [Message bodies](#message-bodies) says, and it is never
+sent to a server that did not grant `pack_http`.
+
+```
+40 01 03 00 ff ff 21 00  11 × 32  01      no location
 ```
 
 ### `PACK_BLOB` (S2C, 0x04)
@@ -302,16 +320,174 @@ business; this page carries the bytes.
 | 32 | bytes | `sha256` | The hash asked for. |
 | 1 | u8 | `reason` | 1 not found, 2 refused, 3 busy (try later: in a later session, since a client asks for a hash once per session). Other values are reported as is and treated as refused. |
 
+### `PACK_LOCATION` (S2C, 0x22)
+
+Since 0.21.0. An answer to `PACK_WANT` that sends the client to fetch the
+archive over HTTPS, from a web host the zone's operator chose (a **mirror**),
+instead of carrying it in `PACK_BLOB`. It lets a zone serve large packs
+without holding them in its game connection. A client that fails to fetch the
+archive falls back to `PACK_BLOB`, so a broken mirror costs a player time and
+never a pack.
+
+| Size | Type | Field | Meaning |
+|---|---|---|---|
+| 32 | bytes | `sha256` | The hash asked for. |
+| 4 | u32 | `size` | The archive's length in bytes, 1–4194304 (the [pack format's archive limit](pack-format.md#limits)). Anything else is `malformed`. |
+| 2 | u16 | `url_len` | 9–400. Anything else is `malformed`. |
+| `url_len` | bytes | `url` | Where to fetch the archive. One that breaks the [mirror URL rules](#mirror-urls) is `malformed`. |
+
+It is a control message (`pack_idx` `0xFFFF`) sent in a reliable datagram;
+the limits above keep it within the 480-byte frame limit. The decoded body
+is `{ sha256_hex, size, url }`.
+
+```
+40 01 22 00 ff ff 48 00          header: PACK_LOCATION, control, len 72
+11 × 32                          sha256
+06 00 00 00                      size 6
+22 00                            url_len 34
+68747470733a2f2f6d6972726f722e6578616d706c652e6f72672f702f612e7a6970
+                                 https://mirror.example.org/p/a.zip
+```
+
+**What a server does.** A server sends `PACK_LOCATION` only to a client it
+granted `pack_http`, only for a hash it offered that client, only in answer
+to a `PACK_WANT` without the no-location bit, and only with a URL its
+operator set for that archive. It SHOULD check, when it takes the URL up, that
+the file there has that `size` and `sha256`, and use the URL only if it
+does. It answers a `PACK_WANT` with the no-location bit with `PACK_BLOB` or
+`PACK_UNAVAILABLE`, as a server without mirrors would, and never with
+`PACK_LOCATION`. Whether it answers a given request with `PACK_LOCATION` or
+`PACK_BLOB` is its own choice. A server MAY limit how many `PACK_WANT`s for
+one hash it answers in a session, but such a limit MUST still let it answer
+the one no-location request that follows a `PACK_LOCATION`.
+
+**Arena entry.** A server counts a client as holding a pack that was sent
+to a mirror only once the client says so with
+[`PACK_HAVE`](#pack_have-c2s-0x23), or once it has sent the client that
+pack's `PACK_BLOB` after the fallback request. A `PACK_LOCATION` alone
+counts for nothing. While it holds the client's arena entry for a required
+pack (see [`CAPS_ACK`](#caps_ack-s2c-0x02)), a server that sends
+`PACK_LOCATION` for it restarts its wait from then, and waits at least the
+**mirror hold** of **150 seconds** for `PACK_HAVE` or the fallback request
+before it refuses entry. After the fallback request it waits as it would for
+any `PACK_BLOB` it sends. The mirror hold is the client's fetch limit below,
+with time for the fallback request to arrive.
+
+**What a client does.** It ignores a `PACK_LOCATION` when it was not granted
+`pack_http`, when it has no request for that `sha256` still waiting for an
+answer, or when that request had the no-location bit. An ignored
+`PACK_LOCATION` answers nothing: the request goes on waiting, under
+[a `PACK_WANT` with no answer](#a-pack_want-with-no-answer). Otherwise the
+request is answered, and the client fetches `url` with a plain `GET` that
+carries nothing from the session: no player name, password, token or cookie,
+and no `Referer`.
+
+- **Redirects.** A client that sees each redirect (a native client) follows
+  at most **3**. It resolves each `Location` against the URL it came from,
+  and the result must pass the mirror URL rules, with a length of at most
+  2048 bytes instead of 400. A client that cannot see or count redirects (a
+  browser client, whose `fetch()` follows them under the browser's own rules
+  or refuses them all) either refuses every redirect, as a failure, or
+  follows them as the browser does, and then the final response's URL must
+  pass the same rules. The `pack_location` operation's `client` input says
+  which of these a case tests.
+- **The body.** `size` and `sha256` apply to the body after any HTTP
+  content coding is removed: the bytes a client's HTTP stack delivers, which
+  a browser has already decompressed. A mirror SHOULD serve the archive
+  with no content coding. The client stops and fails as soon as the body
+  exceeds `size` bytes, so it never holds more than `size` bytes of it.
+
+The fetch **succeeds** when the final response has status 200, its body is
+exactly `size` bytes, and the SHA-256 of those bytes is `sha256`. The client
+then treats the archive exactly as a `PACK_BLOB` that passed its hash check:
+it runs the [archive checks](pack-format.md#archive-checks), and only if they
+pass stores and uses it, and sends [`PACK_HAVE`](#pack_have-c2s-0x23). An
+archive that fails those checks leaves the pack inactive with no fallback,
+since `PACK_BLOB` would carry the same bytes, and no `PACK_HAVE` is sent.
+
+The fetch **fails** on anything else: a redirect the rules above refuse, a
+TLS or network error, another status, a body longer or shorter than `size`,
+another hash, a browser refusing the response for its own reasons (a mirror
+serving a browser client must allow it to read the response, for example
+with CORS), or the fetch taking too long. A client gives up on a fetch that
+has stopped making progress, which it SHOULD NOT do in less than 30 seconds
+with no bytes arriving, and on any fetch still unfinished **120 seconds**
+after the `PACK_LOCATION` arrived (the **fetch limit**), so that its fallback
+request reaches the server within the mirror hold. On a failure the client
+discards what it fetched and sends `PACK_WANT` for the same `sha256` again
+with the no-location bit. That second request is a new request under
+[a `PACK_WANT` with no answer](#a-pack_want-with-no-answer), and a client
+sends at most one of them per hash in a session.
+
+Each fetch's limit runs from its own `PACK_LOCATION`, however many fetches
+are waiting. A client that sends several `PACK_WANT`s at once SHOULD fetch
+the mirrors it is sent to in parallel; one that would rather fetch one at a
+time SHOULD send each `PACK_WANT` only once the fetch before it has ended,
+so that no fetch spends its limit queued behind another.
+
+A client MAY resume a fetch that broke off, within the fetch limit, with a
+`Range` request from the bytes it holds; the length and hash are checked on
+the whole archive, however many responses brought it. It SHOULD show the
+player the fetch's progress.
+
+**The player decides.** Fetching from a mirror tells the mirror's host the
+player's network address and when they joined, and a browser client's
+request also carries an `Origin` header naming the site the web client was
+loaded from. A client MUST let the player turn mirror fetching off, and then
+does not offer `pack_http`, so every pack comes from the zone. Whether it is
+on by default is the client's choice.
+
+#### Mirror URLs
+
+A mirror URL is a string that:
+
+- is 9 to 400 bytes long, each byte from `0x21` to `0x7E` (printable ASCII, no
+  space: anything else already percent-encoded);
+- starts with `https://`, in lower case;
+- has an authority, the part after `https://` up to the first `/`, `?` or the
+  end, that is a host of 1–253 of `a`–`z`, `A`–`Z`, `0`–`9`, `.` and `-`,
+  optionally followed by `:` and a port from 1 to 65535 without leading zeros
+  (so no `@` and no credentials);
+- has no `#` (no fragment).
+
+These are the rules zone-link gives a zone's [`play_url`](zone-link.md#zone_info), with another length limit.
+They allow an IP address or a local name as the host, so a zone could send
+its clients to a host on their own network; TLS still applies. A client MAY
+treat a mirror whose host is an IP address, or a name for the client's own
+machine or network, as a failed fetch.
+
+### `PACK_HAVE` (C2S, 0x23)
+
+Since 0.21.0. The client's word that it fetched an archive from a mirror and
+holds the pack, so the server can count it for arena entry.
+
+| Size | Type | Field | Meaning |
+|---|---|---|---|
+| 32 | bytes | `sha256` | The archive's hash. |
+
+A control message (`pack_idx` `0xFFFF`) sent in a reliable datagram. A client
+sends it once, only after a fetch that followed a
+[`PACK_LOCATION`](#pack_location-s2c-0x22) for that `sha256` succeeded and
+the archive passed the archive checks, and never otherwise. A server ignores
+a `PACK_HAVE` from a client it did not grant `pack_http`, and one for a hash
+it has not sent that client a `PACK_LOCATION` for in the session. The
+decoded body is `{ sha256_hex }`.
+
+```
+40 01 23 00 ff ff 20 00  11 × 32
+```
+
 ### A `PACK_WANT` with no answer
 
 A server SHOULD answer every `PACK_WANT` it receives, with `PACK_BLOB` or
-`PACK_UNAVAILABLE`. An answer can still fail to arrive: an older server
+`PACK_UNAVAILABLE` (or, since 0.21.0, with `PACK_LOCATION` when the request
+allows it). An answer can still fail to arrive: an older server
 dropped requests it would not serve, and a lost reliable stream or a server
 restart during a transfer loses one too.
 
 - A client MAY treat a `PACK_WANT` as failed after a **quiet period**: a time
-  in which neither its answer (`PACK_BLOB` or `PACK_UNAVAILABLE` for that
-  hash) nor any progress of a sized transfer from the server arrives. The
+  in which neither its answer (`PACK_BLOB`, `PACK_UNAVAILABLE` or a
+  `PACK_LOCATION` it does not ignore, for that hash) nor any progress of a sized transfer from the server arrives. The
   period counts from the request, and again from each slice of a sized
   transfer (the original protocol's `00 0A`) the client receives, whatever
   that transfer carries (a pack, a map or anything else).
@@ -328,7 +504,9 @@ restart during a transfer loses one too.
   server did not answer the request
   ([pack format: failures](pack-format.md#download-and-cache)).
 - A client MUST NOT send a second `PACK_WANT` for the same hash in the same
-  session, after giving up or otherwise, so a slow server is not flooded. It
+  session, after giving up or otherwise, so a slow server is not flooded. The
+  one exception is the fallback request with the no-location bit after a
+  [`PACK_LOCATION`](#pack_location-s2c-0x22) whose fetch failed. It
   MAY ask again in a later session, for example after reconnecting.
 - An answer that arrives after the client gave up does not change that
   session: the pack stays inactive. A late `PACK_UNAVAILABLE` is ignored. A
@@ -721,9 +899,10 @@ Capabilities are a list of entries, each:
 | `0x11` | `staff_levels` | none | The zone may send [`STAFF_LEVELS`](#staff_levels-s2c-0x1f): the staff levels of players in the arena, for the client's player list. | No player is marked as staff. |
 | `0x12` | `level_file_swap` | none | Since 0.19.0. The zone may send [`LEVEL_FILE`](#level_file-s2c-0x20): a rebuilt or removed graphics file of the client's arena, which the client wears at once. | The client wears an arena's level files as they were on entry, until it enters again. |
 | `0x13` | `pack_cues` | none | Since 0.20.0. The zone may send [`CUE`](pack-cues.md): one of a pack's own sounds or its music, which the client plays. | No cue is sent; a pack's audio plays only from its own script. |
+| `0x14` | `pack_http` | none | Since 0.21.0. The zone may answer `PACK_WANT` with [`PACK_LOCATION`](#pack_location-s2c-0x22), sending the client to fetch the archive from a mirror over HTTPS, with `PACK_BLOB` as the fallback. A client offers it only while its player allows mirror fetching. | Every archive comes in `PACK_BLOB`. |
 
 `ext_protocol` is a field of `CAPS` and `CAPS_ACK` rather than a capability
-entry. Ids `0x14`–`0xFF` are reserved for later versions; `0x00` is never
+entry. Ids `0x15`–`0xFF` are reserved for later versions; `0x00` is never
 used. Encoders SHOULD write entries in ascending `cap_id` order; decoders MUST
 accept any order. How each feature behaves is defined by its own page; this
 page only negotiates it.
@@ -909,13 +1088,16 @@ Vectors use these operations. Bytes are hex, as in
   `"compressed"`, `"data"`, `"tile_layer"`, `"ship_visual"`, `"cmd_list_req"`,
   `"cmd_list"`, `"cmd_list_changed"`, `"pack_list"`, `"settings"`,
   `"settings_set"`, `"settings_result"`, `"pack_list_add"`, `"banner_seq"`,
-  `"banner_seq_set"`, `"staff_levels"`, `"level_file"`, `"cue"`) and `body` is:
+  `"banner_seq_set"`, `"staff_levels"`, `"level_file"`, `"cue"`, `"pack_location"`, `"pack_have"`) and `body` is:
   - `caps`: `{ "ext_protocol", "api_version", "caps", "packs" }`
   - `caps_ack`: `{ "ext_protocol", "caps", "packs" }`, each pack also with
     `"required"` (boolean) and `"pack_idx"`, and a signed pack with
     `"signature": { "key_hex", "sig_hex" }`, absent when the entry is not
     signed
-  - `pack_want`: `{ "sha256_hex" }`
+  - `pack_want`: `{ "sha256_hex" }`, with `"no_location": true` when
+    `want_flags` has bit 0 set, absent otherwise
+  - `pack_location`: `{ "sha256_hex", "size", "url" }`
+  - `pack_have`: `{ "sha256_hex" }`
   - `pack_blob`: `{ "sha256_hex", "zip_hex" }`
   - `pack_unavailable`: `{ "sha256_hex", "reason" }`
   - `compressed`: `{ "body_hex" }`
@@ -945,6 +1127,8 @@ Vectors use these operations. Bytes are hex, as in
   `decode` returns. The result is `{ "bytes_hex" }`. Capabilities are written
   in ascending `cap_id` order. Encoding refuses what decoding would refuse
   (`bad_pack_idx`, `oversize`, the long flag in a datagram as `malformed`).
+  A `pack_want` is written with `want_flags` `01` when `no_location` is
+  `true`, and without `want_flags` otherwise.
 - **`check_ack`** — input `{ "caps_hex", "ack_hex" }`: a `CAPS` frame and the
   `CAPS_ACK` frame answering it, both as datagrams. Decodes both (their errors
   apply), then checks [Granting capabilities](#granting-capabilities). The
@@ -1008,6 +1192,53 @@ Vectors use these operations. Bytes are hex, as in
   or is not a `LEVEL_FILE`, changes nothing, and nor does a frame before the
   first entry. The level file check is zone-link's.
 
+- **`pack_location`** — since 0.21.0, input `{ "granted", "want_hex",
+  "frame_hex", "client"?, "fetch"? }`: whether `pack_http` was granted; the `PACK_WANT`
+  the client sent, still waiting for an answer; a frame the client then
+  received, as a datagram with frame limit 480; `client`, which redirect rule
+  the client follows: `"native"` (the default: at most 3 redirects, each
+  checked), `"browser"` (redirects followed as the browser does, only the
+  final URL checked) or `"no_redirects"` (every redirect refused); and, when
+  given, how the
+  client's fetch of the URL went, `{ "redirects", "status", "body_hex" }`:
+  the URLs it was redirected to, in order, each already resolved, `[]` for
+  none (for a `"browser"` client, whatever the browser followed, of which
+  only the last counts); the final
+  response's status, or `null` for a fetch that got none (a TLS, network or
+  browser error, or the client giving up); and the body it received, `""`
+  when there was none. The result is what the client does by
+  [`PACK_LOCATION`](#pack_location-s2c-0x22):
+  - `{ "action": "ignore" }` — the frame does not decode, is not a
+    `PACK_LOCATION`, or is one the client ignores; `fetch` plays no part;
+  - `{ "action": "fetch", "url", "size" }` — without `fetch`: the client
+    fetches `url`;
+  - `{ "action": "store", "have_hex" }` — the fetch succeeded, and the
+    archive goes on to the archive checks; if they pass, the client sends
+    this `PACK_HAVE`, as a datagram;
+  - `{ "action": "fall_back", "want_hex" }` — the fetch failed, and the
+    client sends this `PACK_WANT`, with the no-location bit, as a datagram.
+
+  For a `"native"` client the redirects are checked in order, and the first
+  that breaks the rules, or a fourth, fails the fetch whatever came after it.
+  Cases with no redirects hold for every kind of client. A `want_hex` that
+  is not a `PACK_WANT` is a broken case, not a vector.
+
+- **`mirror_hold`** — since 0.21.0, the server's side, input `{ "granted",
+  "sha256_hex", "steps", "at" }`: whether `pack_http` was granted; the hash
+  of a required pack the server is holding a client's arena entry for; what
+  happened, in order, each step `{ "at", "sent" }` (the server sent
+  `"pack_location"` or `"pack_blob"` for that hash) or `{ "at", "frame_hex"
+  }` (a frame received from the client, as a datagram), `at` in seconds; and
+  the time now. The result is `{ "held", "waiting" }`: whether the server
+  counts the client as holding the pack, and, when it does not, whether
+  [Arena entry](#pack_location-s2c-0x22) still has it wait rather than
+  refuse entry: until the mirror hold has passed since its last
+  `PACK_LOCATION`, unless the fallback request came first (after which its
+  wait is its own, and `waiting` is `false`). A `PACK_HAVE` counts only after
+  a `PACK_LOCATION` for that hash and with the grant; a frame that does not
+  decode, or is not a `PACK_HAVE` or `PACK_WANT` for that hash, changes
+  nothing.
+
 ## Errors
 
 - **`truncated`** — the input ended before a complete header, payload or field.
@@ -1030,7 +1261,25 @@ Vectors use these operations. Bytes are hex, as in
   MUST check each against the bytes actually present and MUST NOT allocate from
   a count before that check.
 - `PACK_BLOB` archives are untrusted until their hash matches, and remain
-  untrusted input to the pack loader after that.
+  untrusted input to the pack loader after that. So is an archive fetched
+  after `PACK_LOCATION`: a mirror is trusted for nothing, since the hash the
+  zone sent decides whether its bytes are used, and the size the zone sent
+  bounds what the client reads.
+- A `PACK_LOCATION` URL is chosen by the zone's operator, so a zone can send
+  its clients to fetch from any HTTPS host. The mirror URL rules keep it to
+  HTTPS on a named host and port, with no credentials, and the request
+  carries nothing from the session, so the host learns only what any web
+  request tells it: the player's network address and the time. That is why
+  the player can turn mirror fetching off, and why a client that has it off
+  does not offer `pack_http`.
+- A client stops reading a mirror's body as soon as it exceeds `size` bytes,
+  and a native client follows at most 3 redirects (a browser its own limit),
+  within the 120-second fetch limit, so a hostile mirror can neither fill
+  its memory nor hold it in a redirect loop. A server counts a mirrored pack
+  only after `PACK_HAVE`, so a client that never got the archive is never
+  admitted on the strength of a `PACK_LOCATION`. A fetch that fails falls back to the zone, once per hash
+  in a session, so a broken mirror cannot make the client ask the zone
+  without end either.
 - A server MUST NOT accept `DATA` on a `pack_idx` it did not assign to that
   client, so a pack cannot speak for another.
 - Granting `max_datagram` raises the frame limit only after `CAPS_ACK` has been
@@ -1042,6 +1291,25 @@ Vectors use these operations. Bytes are hex, as in
 
 ## Changes
 
+- **0.21.0** — Assigns capability `0x14` to `pack_http`, which takes no
+  value, and msg `0x22` to [`PACK_LOCATION`](#pack_location-s2c-0x22)
+  (S2C): a granted zone may answer `PACK_WANT` with the archive's size and a
+  [mirror URL](#mirror-urls), and the client fetches it over HTTPS and
+  checks its length and hash. On any failure the client sends `PACK_WANT`
+  once more with the new optional `want_flags` byte's no-location bit, and
+  the zone answers that with `PACK_BLOB` or `PACK_UNAVAILABLE`. Msg `0x23`
+  is [`PACK_HAVE`](#pack_have-c2s-0x23) (C2S): after a successful fetch the
+  client says it holds the pack, and only then does the server count it for
+  arena entry, waiting the 150-second mirror hold after `PACK_LOCATION`; a
+  client gives up on a fetch after 120 seconds. A browser client may refuse
+  redirects or follow the browser's own, with the final URL checked. The
+  player can turn mirror fetching off, and a client that has it off does not
+  offer `pack_http`. The `pack_location` operation gives what a client does
+  with a frame after its request and, when given, with its fetch, and
+  `mirror_hold` whether a server counts the pack or still waits; vectors
+  `pack-location.json`, with decode and encode cases in `decode.json` and
+  `encode.json`. The vector for an unknown `msg` moves from `0x22` to
+  `0x24`.
 - **0.20.0** — Assigns message `0x21` to `CUE` and capability `0x13` to
   `pack_cues`, both defined in [pack cues](pack-cues.md). `CUE` travels on
   its pack's `pack_idx`, as `DATA` does. The vector for an unknown `msg` moves
