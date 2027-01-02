@@ -1645,6 +1645,29 @@
       "tags": [
         "negative"
       ]
+    },
+    {
+      "id": "encode-pack-have",
+      "description": "PACK_HAVE for one hash.",
+      "section": "pack_have-c2s-0x23",
+      "op": "encode",
+      "input": {
+        "via": "datagram",
+        "frame": {
+          "msg": "pack_have",
+          "pack_idx": 65535,
+          "long": false,
+          "body": {
+            "sha256_hex": "1111111111111111111111111111111111111111111111111111111111111111"
+          }
+        }
+      },
+      "expect": {
+        "ok": {
+          "bytes_hex": "40012300ffff20001111111111111111111111111111111111111111111111111111111111111111"
+        }
+      }
     }
+
   ]
 }

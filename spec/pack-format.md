@@ -1020,6 +1020,16 @@ an optional one is left out of the list. A required pack whose manifest says
    fails in any way, it asks the server once more for the archive itself,
    which the server answers with `PACK_BLOB` or `PACK_UNAVAILABLE`. The
    player can turn mirror fetching off.
+   - The client gives up on a mirror fetch still unfinished **120 seconds**
+     after `PACK_LOCATION` arrived, and on one with no bytes arriving for a
+     time of its own of at least 30 seconds, and falls back.
+   - Once the archive passes the checks in step 4, the client sends
+     [`PACK_HAVE`](extension-packet.md#pack_have-c2s-0x23). The server counts
+     a mirrored pack as held, for a required pack's arena, only after
+     `PACK_HAVE` or once it has sent `PACK_BLOB` after the fallback request.
+   - While it holds arena entry for that pack, the server restarts its wait
+     when it sends `PACK_LOCATION`, and waits at least **150 seconds** for
+     `PACK_HAVE` or the fallback request before it refuses entry.
 4. The client checks that the SHA-256 of the received archive equals the hash,
    runs the [archive checks](#archive-checks), and only then stores and loads
    it.
@@ -1495,7 +1505,10 @@ result that says it is invalid. So this page defines no error codes.
   come from a mirror over HTTPS after
   [`PACK_LOCATION`](extension-packet.md#pack_location-s2c-0x22)
   (extension-packet 0.21.0), with one fallback request for `PACK_BLOB` when
-  the fetch fails. It is checked as a `PACK_BLOB` is.
+  the fetch fails. It is checked as a `PACK_BLOB` is. The client gives up on
+  a fetch after 120 seconds and says it holds the pack with `PACK_HAVE`; the
+  server counts the pack for arena entry only then, waiting at least 150
+  seconds after `PACK_LOCATION`.
 - **0.18.0** — [Personal packs](#personal-packs) says what their art does.
   Their lighting applies for their player only, ahead of the zone's packs
   (lighting 0.2.0), as their stock sheets already did. Their ship sheets are not used

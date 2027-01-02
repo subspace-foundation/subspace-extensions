@@ -2197,12 +2197,12 @@
       ]
     },
     {
-      "id": "decode-unknown-msg-0x23",
-      "description": "msg 0x23 is not assigned.",
+      "id": "decode-unknown-msg-0x24",
+      "description": "msg 0x24 is not assigned.",
       "section": "unknown-proto-and-msg",
       "op": "decode",
       "input": {
-        "bytes_hex": "40012300ffff0000",
+        "bytes_hex": "40012400ffff0000",
         "via": "datagram"
       },
       "expect": {
@@ -4035,6 +4035,59 @@
           }
         }
       }
+    },
+    {
+      "id": "decode-pack-have",
+      "description": "PACK_HAVE: the client holds a pack it fetched from a mirror.",
+      "section": "pack_have-c2s-0x23",
+      "op": "decode",
+      "input": {
+        "bytes_hex": "40012300ffff20001111111111111111111111111111111111111111111111111111111111111111",
+        "via": "datagram"
+      },
+      "expect": {
+        "ok": {
+          "msg": "pack_have",
+          "pack_idx": 65535,
+          "long": false,
+          "body": {
+            "sha256_hex": "1111111111111111111111111111111111111111111111111111111111111111"
+          }
+        }
+      }
+    },
+    {
+      "id": "decode-pack-have-truncated",
+      "description": "A PACK_HAVE with 31 bytes of hash is truncated.",
+      "section": "pack_have-c2s-0x23",
+      "op": "decode",
+      "input": {
+        "bytes_hex": "40012300ffff1f0011111111111111111111111111111111111111111111111111111111111111",
+        "via": "datagram"
+      },
+      "expect": {
+        "error": "truncated"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "decode-pack-have-on-pack-idx",
+      "description": "PACK_HAVE is a control message: on pack_idx 0 it is bad_pack_idx.",
+      "section": "pack_have-c2s-0x23",
+      "op": "decode",
+      "input": {
+        "bytes_hex": "40012300000020001111111111111111111111111111111111111111111111111111111111111111",
+        "via": "datagram"
+      },
+      "expect": {
+        "error": "bad_pack_idx"
+      },
+      "tags": [
+        "negative"
+      ]
     }
+
   ]
 }
