@@ -1021,8 +1021,11 @@ an optional one is left out of the list. A required pack whose manifest says
    which the server answers with `PACK_BLOB` or `PACK_UNAVAILABLE`. The
    player can turn mirror fetching off.
    - The client gives up on a mirror fetch still unfinished **120 seconds**
-     after `PACK_LOCATION` arrived, and on one with no bytes arriving for a
-     time of its own of at least 30 seconds, and falls back.
+     after `PACK_LOCATION` arrived, and falls back. It may also give up on a
+     fetch that has stopped making progress, which it SHOULD NOT do in less
+     than 30 seconds with no bytes arriving. Each fetch's limit runs from its
+     own `PACK_LOCATION`, so a client fetches several at once in parallel, or
+     asks for them one at a time.
    - Once the archive passes the checks in step 4, the client sends
      [`PACK_HAVE`](extension-packet.md#pack_have-c2s-0x23). The server counts
      a mirrored pack as held, for a required pack's arena, only after

@@ -4087,7 +4087,71 @@
       "tags": [
         "negative"
       ]
+    },
+    {
+      "id": "decode-caps-pack-http",
+      "description": "Since 0.21.0: CAPS offering pack_http (0x14), which takes no value.",
+      "section": "capabilities",
+      "op": "decode",
+      "input": {
+        "bytes_hex": "40010100ffff0600010101140000",
+        "via": "datagram"
+      },
+      "expect": {
+        "ok": {
+          "msg": "caps",
+          "pack_idx": 65535,
+          "long": false,
+          "body": {
+            "ext_protocol": 1,
+            "api_version": 1,
+            "caps": {
+              "pack_http": true
+            },
+            "packs": []
+          }
+        }
+      }
+    },
+    {
+      "id": "decode-caps-pack-http-with-value",
+      "description": "Since 0.21.0: pack_http with a value is malformed.",
+      "section": "capabilities",
+      "op": "decode",
+      "input": {
+        "bytes_hex": "40010100ffff070001010114010000",
+        "via": "datagram"
+      },
+      "expect": {
+        "error": "malformed"
+      },
+      "tags": [
+        "negative"
+      ]
+    },
+    {
+      "id": "decode-caps-ack-pack-http",
+      "description": "Since 0.21.0: CAPS_ACK granting pack_http.",
+      "section": "capabilities",
+      "op": "decode",
+      "input": {
+        "bytes_hex": "40010200ffff05000101140000",
+        "via": "datagram"
+      },
+      "expect": {
+        "ok": {
+          "msg": "caps_ack",
+          "pack_idx": 65535,
+          "long": false,
+          "body": {
+            "ext_protocol": 1,
+            "caps": {
+              "pack_http": true
+            },
+            "packs": []
+          }
+        }
+      }
     }
-
   ]
 }

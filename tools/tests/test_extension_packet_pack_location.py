@@ -130,6 +130,21 @@ class PackLocation(unittest.TestCase):
         self.assertEqual(got["mirror-hold-fallback"], {"held": False, "waiting": False})
         self.assertTrue(got["mirror-hold-fallback-blob"]["held"])
 
+    def test_capability_vectors(self):
+        """pack_http (0x14) is offered, refused with a value, granted and checked, as every capability is."""
+        ids = set()
+        for name in ("decode.json", "encode.json", "handshake.json"):
+            doc = json.loads((DECODE.parent / name).read_text(encoding="utf-8"))
+            self.assertEqual(doc["spec_version"], "0.21.0", name)
+            ids |= {c["id"] for c in doc["cases"]}
+        for cid in ("decode-caps-pack-http", "decode-caps-pack-http-with-value", "decode-caps-ack-pack-http",
+                    "encode-caps-pack-http", "check-ack-grants-pack-http", "check-ack-pack-http-not-offered"):
+            self.assertIn(cid, ids)
+        doc = json.loads(DECODE.read_text(encoding="utf-8"))
+        c = next(c for c in doc["cases"] if c["id"] == "decode-caps-pack-http")
+        self.assertEqual(c["input"]["bytes_hex"], "40010100ffff0600010101140000")
+        self.assertEqual(c["expect"]["ok"]["body"]["caps"], {"pack_http": True})
+
     def test_store_sends_have(self):
         doc = json.loads(pl.OUT.read_text(encoding="utf-8"))
         for c in doc["cases"]:

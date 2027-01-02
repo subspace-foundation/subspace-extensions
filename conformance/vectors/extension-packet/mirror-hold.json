@@ -82,7 +82,7 @@
     },
     {
       "id": "mirror-hold-restarts",
-      "description": "The hold counts from the last PACK_LOCATION, not from the first request.",
+      "description": "The hold counts from the PACK_LOCATION (at 20), not from the request or the start of the entry wait.",
       "section": "pack_location-s2c-0x22",
       "op": "mirror_hold",
       "input": {
@@ -189,7 +189,7 @@
     },
     {
       "id": "mirror-hold-not-granted",
-      "description": "Without pack_http a PACK_HAVE is ignored.",
+      "description": "Deliberately hostile: a server that sent PACK_LOCATION without granting pack_http, which the page forbids, still ignores the PACK_HAVE.",
       "section": "pack_location-s2c-0x22",
       "op": "mirror_hold",
       "input": {

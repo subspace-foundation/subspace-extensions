@@ -305,7 +305,7 @@ def hold_cases() -> list[dict]:
          True, [loc], 149, []),
         ("mirror-hold-expired", "150 seconds after PACK_LOCATION with no word, the server may refuse entry.",
          True, [loc], 150, ["negative"]),
-        ("mirror-hold-restarts", "The hold counts from the last PACK_LOCATION, not from the first request.",
+        ("mirror-hold-restarts", "The hold counts from the PACK_LOCATION (at 20), not from the request or the start of the entry wait.",
          True, [{"at": 20, "sent": "pack_location"}], 160, []),
         ("mirror-hold-location-alone", "A PACK_LOCATION alone never counts as held.",
          True, [loc], 5, ["security"]),
@@ -313,7 +313,8 @@ def hold_cases() -> list[dict]:
          True, [{"at": 3, "frame_hex": have(ZSHA).hex()}], 3, ["negative", "security"]),
         ("mirror-hold-have-other-hash", "A PACK_HAVE for another hash is ignored.",
          True, [loc, {"at": 4, "frame_hex": have(OTHER).hex()}], 4, ["negative", "security"]),
-        ("mirror-hold-not-granted", "Without pack_http a PACK_HAVE is ignored.",
+        ("mirror-hold-not-granted", "Deliberately hostile: a server that sent PACK_LOCATION without granting pack_http, which the page "
+         "forbids, still ignores the PACK_HAVE.",
          False, [loc, {"at": 4, "frame_hex": have(ZSHA).hex()}], 4, ["negative"]),
         ("mirror-hold-fallback", "After the fallback request the mirror hold ends; the server's own wait applies.",
          True, [loc, {"at": 30, "frame_hex": want(ZSHA, 1).hex()}], 31, []),

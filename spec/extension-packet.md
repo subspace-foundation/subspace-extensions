@@ -419,6 +419,12 @@ with the no-location bit. That second request is a new request under
 [a `PACK_WANT` with no answer](#a-pack_want-with-no-answer), and a client
 sends at most one of them per hash in a session.
 
+Each fetch's limit runs from its own `PACK_LOCATION`, however many fetches
+are waiting. A client that sends several `PACK_WANT`s at once SHOULD fetch
+the mirrors it is sent to in parallel; one that would rather fetch one at a
+time SHOULD send each `PACK_WANT` only once the fetch before it has ended,
+so that no fetch spends its limit queued behind another.
+
 A client MAY resume a fetch that broke off, within the fetch limit, with a
 `Range` request from the bytes it holds; the length and hash are checked on
 the whole archive, however many responses brought it. It SHOULD show the
