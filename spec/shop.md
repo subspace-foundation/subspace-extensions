@@ -329,13 +329,15 @@ ship as follows:
 - Items, capabilities, guns and bombs already collected are kept, and so is
   the ship's position.
 - A player in spectator mode is unaffected.
-- The new settings apply in full at the player's next spawn, and at the next
-  S2C ship reset.
+- The five stats and the starting loadout are set from the new settings in
+  full at the player's next spawn, and at the next S2C ship reset.
 
-So a raise shows at once only for a stat below the new initial value. A stat
-that prizes have already taken to or above it shows no gain until the next
-spawn. Lowered settings, and new initial guns, bombs or items, also wait for
-the next spawn.
+Every other setting (a ship's radius, the energy a weapon costs, delays and
+the rest) takes effect as soon as the packet arrives. So a raise of the five
+stats shows at once only for a stat below the new initial value: a stat that
+prizes have already taken to or above it shows no gain until the next spawn.
+A lowered initial or maximum of the five stats, and new initial guns, bombs
+or items, wait for the next spawn or ship reset.
 
 This follows nullspace, the nearest available client reference. A server
 that wants a lower value to take effect at once sends a ship reset after the
