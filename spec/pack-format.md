@@ -1,7 +1,7 @@
 ---
 id: pack-format
 title: Pack format, zone declaration, download and cache
-version: 0.19.0
+version: 0.19.1
 status: draft
 ops: [check_image, validate_manifest, validate_archive, content_hash, parse_packs_setting, personal_packs, load_layouts, load_hud, load_look, read_look_value, stock_sheets, verify_pack_signature, check_signed_entry]
 errors: []
@@ -1021,7 +1021,7 @@ an optional one is left out of the list. A required pack whose manifest says
    which the server answers with `PACK_BLOB` or `PACK_UNAVAILABLE`. The
    player can turn mirror fetching off.
    - The client gives up on a mirror fetch still unfinished **120 seconds**
-     after `PACK_LOCATION` arrived, and falls back. It may also give up on a
+     after `PACK_LOCATION` arrived, and falls back. It MAY also give up on a
      fetch that has stopped making progress, which it SHOULD NOT do in less
      than 30 seconds with no bytes arriving. Each fetch's limit runs from its
      own `PACK_LOCATION`, so a client fetches several at once in parallel, or
@@ -1504,6 +1504,9 @@ result that says it is invalid. So this page defines no error codes.
 
 ## Changes
 
+- **0.19.1** — [Download and cache](#download-and-cache): giving up on a
+  stalled mirror fetch is written as MAY, in the same terms as the rest of
+  the fetch limits. No behaviour changes.
 - **0.19.0** — [Download and cache](#download-and-cache): an archive may
   come from a mirror over HTTPS after
   [`PACK_LOCATION`](extension-packet.md#pack_location-s2c-0x22)

@@ -140,10 +140,35 @@ class PackLocation(unittest.TestCase):
         for cid in ("decode-caps-pack-http", "decode-caps-pack-http-with-value", "decode-caps-ack-pack-http",
                     "encode-caps-pack-http", "check-ack-grants-pack-http", "check-ack-pack-http-not-offered"):
             self.assertIn(cid, ids)
-        doc = json.loads(DECODE.read_text(encoding="utf-8"))
-        c = next(c for c in doc["cases"] if c["id"] == "decode-caps-pack-http")
-        self.assertEqual(c["input"]["bytes_hex"], "40010100ffff0600010101140000")
+        cases = {}
+        for name in ("decode.json", "encode.json", "handshake.json"):
+            doc = json.loads((DECODE.parent / name).read_text(encoding="utf-8"))
+            cases |= {c["id"]: c for c in doc["cases"]}
+        # CAPS: ext_protocol 1, api_version 1, one capability, 0x14 with no value, no packs
+        caps = "40010100ffff0600010101140000"
+        # CAPS_ACK: ext_protocol 1, one capability, 0x14 with no value, no packs
+        ack = "40010200ffff05000101140000"
+        c = cases["decode-caps-pack-http"]
+        self.assertEqual(c["input"]["bytes_hex"], caps)
         self.assertEqual(c["expect"]["ok"]["body"]["caps"], {"pack_http": True})
+        # the same CAPS with a one-byte value for 0x14, which has none
+        c = cases["decode-caps-pack-http-with-value"]
+        self.assertEqual(c["input"]["bytes_hex"], "40010100ffff070001010114010000")
+        self.assertEqual(c["expect"], {"error": "malformed"})
+        c = cases["decode-caps-ack-pack-http"]
+        self.assertEqual(c["input"]["bytes_hex"], ack)
+        self.assertEqual(c["expect"]["ok"]["body"]["caps"], {"pack_http": True})
+        c = cases["encode-caps-pack-http"]
+        self.assertEqual(c["input"]["frame"]["body"]["caps"],
+                         {"pack_http": True})
+        self.assertEqual(c["expect"]["ok"]["bytes_hex"], caps)
+        c = cases["check-ack-grants-pack-http"]
+        self.assertEqual((c["input"]["caps_hex"], c["input"]["ack_hex"]), (caps, ack))
+        self.assertEqual(c["expect"]["ok"]["caps"], {"pack_http": True})
+        # a CAPS offering positions_ext (0x01) only, answered by the same CAPS_ACK
+        c = cases["check-ack-pack-http-not-offered"]
+        self.assertEqual((c["input"]["caps_hex"], c["input"]["ack_hex"]), ("40010100ffff0600010101010000", ack))
+        self.assertEqual(c["expect"], {"error": "not_offered"})
 
     def test_store_sends_have(self):
         doc = json.loads(pl.OUT.read_text(encoding="utf-8"))
@@ -184,7 +209,9 @@ class PackLocation(unittest.TestCase):
         self.assertIn("| `0x14` | `pack_http` | none |", ep)
         self.assertIn("| `0x22` | `PACK_LOCATION` | S2C | yes |", ep)
         self.assertIn("#### Mirror URLs", ep)
-        self.assertIn("version: 0.19.0", PF.read_text(encoding="utf-8").split("\n", 6)[3])
+        self.assertIn("version: 0.19.1", PF.read_text(encoding="utf-8").split("\n", 6)[3])
+        # one wording for the fetch limits: MAY give up on a stall, as the page says it gives up at 120 s
+        self.assertIn("It MAY also give up on a\n     fetch that has stopped making progress", PF.read_text(encoding="utf-8"))
         self.assertEqual(json.loads(pl.OUT.read_text(encoding="utf-8"))["spec_version"], "0.21.0")
 
 
